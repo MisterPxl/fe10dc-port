@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Title-card banner process, event message display flags, 8014C9F8..8014D370. */
 #include "game/rM_8014C9F8/types.h"
 #if TARGET_PC
@@ -67,16 +68,16 @@ public:
 extern Pad5B8* lbl_804CB5B8;
 
 extern void fn_80079210(void*);
-extern void fn_80079474(void*);
-extern void fn_800068A0(void*, char*);
-extern void fn_80006A2C(void*);
-extern f32 fn_8017F68C(int, f32, f32, f32, f32);
+extern void heapFreeMainTwin(void*);
+extern void tplLoadAndBind(void*, char*);
+extern void tplRelease(void*);
+extern f32 easeValue(int, f32, f32, f32, f32);
 #if TARGET_PC
-extern FE10_PROTO char* fn_800C4058(p32arg);
+extern FE10_PROTO char* portraitNameForKey(p32arg);
 #else
-extern char* fn_800C4058(u32);
+extern char* portraitNameForKey(u32);
 #endif
-extern int fn_800CA3DC(char*, int, f32);
+extern int textWidthEscaped(char*, int, f32);
 extern char* strcpy(char*, const char*);
 #if TARGET_PC
 extern FE10_PROTO int fn_80291188(const char*, const char*);
@@ -102,7 +103,7 @@ struct Blk {
 };
 #endif
 
-Blk* fn_8014C9F8(Blk* p, int del) {
+Blk* stringHolderDtor(Blk* p, int del) {
     if (p != NULL) {
         if ((u8*)p + 4 != NULL && p->owned) {
             fn_80079210(p->d);
@@ -114,19 +115,19 @@ Blk* fn_8014C9F8(Blk* p, int del) {
     return p;
 }
 
-void fn_8014CA64(u32* p, u32 m) { *p &= ~m; }
-u32 fn_8014CA74(u32* p, u32 m) { return *p & m; }
-void fn_8014CA80(u32* p, u32 m) { *p |= m; }
-void fn_8014CA90(u32* p, u32 m) { *p ^= m; }
-void fn_8014CAA0(u8* p, u32 m) { *(u32*)(p + 0x48) &= ~m; }
-void fn_8014CAB0(u8* p, u32 m) { *(u32*)(p + 0x48) |= m; }
-void fn_8014CAC0(void* p) { fn_8008319C(p); }
-void fn_8014CAC4(u8* p, u8 v) { p[0x64] = v; }
-void fn_8014CACC(u8* p) { p[0x57] = 1; }
-void fn_8014CAD8(u8* p) { p[0x57] = 0; }
-f32 fn_8014CAE4(void) { return 16.666666f; }
+void flagWordClear(u32* p, u32 m) { *p &= ~m; }
+u32 flagWordTest(u32* p, u32 m) { return *p & m; }
+void flagWordSet(u32* p, u32 m) { *p |= m; }
+void flagWordToggle(u32* p, u32 m) { *p ^= m; }
+void portraitFlagsClear(u8* p, u32 m) { *(u32*)(p + 0x48) &= ~m; }
+void portraitFlagsSet(u8* p, u32 m) { *(u32*)(p + 0x48) |= m; }
+void rectNodeReleaseParentThunk(void* p) { nodeReleaseParent(p); }
+void rectNodeSetAlphaByte(u8* p, u8 v) { p[0x64] = v; }
+void rectNodeVisibleOn(u8* p) { p[0x57] = 1; }
+void rectNodeVisibleOff(u8* p) { p[0x57] = 0; }
+f32 frameLengthMs(void) { return 16.666666f; }
 
-void fn_8014CAEC(Banner* b) {
+void procFaceNameStep(Banner* b) {
     b->fadeFrom = 0;
     b->fadeTo = 0xFF;
     b->fadeCur = 0;
@@ -134,52 +135,52 @@ void fn_8014CAEC(Banner* b) {
     b->sleep = 8;
 }
 
-void fn_8014CB10(Banner* b) {
-    b->fadeFrom = fn_8017F68C(0, b->fadeFrom, b->fadeTo, b->fadeCur, b->fadeLen);
+void faceNameStep2(Banner* b) {
+    b->fadeFrom = easeValue(0, b->fadeFrom, b->fadeTo, b->fadeCur, b->fadeLen);
     b->fadeTo = 0;
     b->fadeCur = 0;
     b->fadeLen = 8;
     b->sleep = 8;
 }
 
-void fn_8014CBB8(Banner* b) { b->fadeCur++; }
+void faceNameCounterInc(Banner* b) { b->fadeCur++; }
 
-void fn_8014CEBC(u32 id, int x, int y, void* parent) {
-    Banner* b = (Banner*)fn_80083B84(lbl_80386C80);
+void faceNameShow(u32 id, int x, int y, void* parent) {
+    Banner* b = (Banner*)procFindByScript(lbl_80386C80);
     if (b != NULL) {
         if (b->id == id && b->x == x && b->y == y) {
             return;
         }
-        fn_80081A90(b);
+        nodeDestroy(b);
     }
     if (!(lbl_804CB878.w & 0x40)) {
-        b = (Banner*)fn_80081050(lbl_80386C80, parent);
+        b = (Banner*)procCreate(lbl_80386C80, parent);
         b->id = id;
-        strcpy(b->str, fn_800C4058(id));
+        strcpy(b->str, portraitNameForKey(id));
         b->x = x;
         b->y = y;
-        b->width = fn_800CA3DC(b->str, -1, 1.0f);
+        b->width = textWidthEscaped(b->str, -1, 1.0f);
     }
 }
 
-void fn_8014CF98(void) {
+void faceNameClose(void) {
     Proc* p;
     if (lbl_804CB878.w & 0x40) {
         return;
     }
-    p = fn_80083B84(lbl_80386C80);
+    p = procFindByScript(lbl_80386C80);
     if (p != NULL) {
         if (lbl_804CB700 & 3) {
-            fn_80081A90(p);
+            nodeDestroy(p);
         } else {
-            fn_80083B78(p);
+            nodeUnblock(p);
         }
     }
 }
 
 
 
-u32 fn_8014D070(
+u32 faceNameShowsPortrait(
 #if TARGET_PC
 const char* id
 #else
@@ -190,7 +191,7 @@ u32 id
     if (lbl_804CB878.w & 0x40) {
         return 0;
     }
-    b = (Banner*)fn_80083B84(lbl_80386C80);
+    b = (Banner*)procFindByScript(lbl_80386C80);
     if (b == NULL) {
         return 0;
     }
@@ -201,9 +202,9 @@ u32 id
 #endif
 }
 
-void fn_8014D0DC(Fade* f) {
+void procBriFaderUpdate(Fade* f) {
     f->cur++;
-    int v = fn_8017F68C(0, f->from, f->to, f->cur, f->len);
+    int v = easeValue(0, f->from, f->to, f->cur, f->len);
     u8* t = f->target;
     if (v > 0xFF) {
         v = 0xFF;
@@ -213,14 +214,14 @@ void fn_8014D0DC(Fade* f) {
     }
     t[0x41] = v;
     if (f->cur == f->len) {
-        fn_80083B78(f);
+        nodeUnblock(f);
     }
 }
 
-void fn_8014D1AC(u8* target, u32 to) {
+void briFadeTo(u8* target, u32 to) {
     u8 from = target[0x41];
     if (from != to) {
-        Fade* f = (Fade*)fn_80081050(lbl_80386CBC, target);
+        Fade* f = (Fade*)procCreate(lbl_80386CBC, target);
         f->target = target;
         f->cur = 0;
         f->len = 4;
@@ -230,7 +231,7 @@ void fn_8014D1AC(u8* target, u32 to) {
 }
 
 
-void fn_8014D220(u32* p) {
+void messageSkipReadyUpdate(u32* p) {
     u32 v = p[0];
     int on;
     Banner* b;
@@ -253,13 +254,13 @@ void fn_8014D220(u32* p) {
     ) {
         return;
     }
-    if (fn_80085708(lbl_80369C20) != NULL) {
+    if (nodeTableFindByName(lbl_80369C20) != NULL) {
         return;
     }
     if (lbl_804CB700 & 3) {
         on = 0;
     } else {
-        b = (Banner*)fn_80083B84(lbl_80386C80);
+        b = (Banner*)procFindByScript(lbl_80386C80);
         if (b == NULL) {
             on = 0;
         } else if (b->alpha == 0 || b->alpha == 0xFF) {
@@ -273,7 +274,7 @@ void fn_8014D220(u32* p) {
     }
 }
 
-void fn_8014D310(u32* p) {
+void talkStateFlagsReset(u32* p) {
     u32 t = lbl_804CB878.w >> 1 & 1;
     p[0] = 0;
     if (t) {
@@ -283,7 +284,7 @@ void fn_8014D310(u32* p) {
     lbl_804CB700 &= ~0x8002;
 }
 
-void fn_8014D350(u32* p) { *p &= ~0x130; }
-void fn_8014D364(u32* p) { *p = 0; }
+void talkStateFlagsClearBits130(u32* p) { *p &= ~0x130; }
+void talkStateWordClear(u32* p) { *p = 0; }
 
 }

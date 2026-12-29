@@ -1,36 +1,37 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 #if TARGET_PC
-FE10_PROTO void fn_80062380(char *, char *);
-FE10_PROTO void fn_80062454(void *);
+FE10_PROTO void mapLoadChapterData(char *, char *);
+FE10_PROTO void hudPresetPlain(void *);
 #else
-M2C_UNK fn_80062380();
-M2C_UNK fn_80062454();
+M2C_UNK mapLoadChapterData();
+M2C_UNK hudPresetPlain();
 #endif
-s32 fn_8007857C();
+s32 heapArenaFreeSize();
 #if TARGET_PC
-FE10_PROTO int fn_800785FC(char *, unsigned int);
+FE10_PROTO int heapCreate(char *, unsigned int);
 #else
-M2C_UNK fn_800785FC();
+M2C_UNK heapCreate();
 #endif
-M2C_UNK fn_800787E4();
+M2C_UNK heapDestroyCurrent();
 #if TARGET_PC
-FE10_PROTO void fn_80078C2C(char *);
+FE10_PROTO void heapSelectByName(char *);
 #else
-M2C_UNK fn_80078C2C();
+M2C_UNK heapSelectByName();
 #endif
-M2C_UNK fn_8012D58C();
-M2C_UNK fn_8012D620();
-M2C_UNK fn_8012D908();
+M2C_UNK unitsLoadModelsActiveArmies();
+M2C_UNK unitsStartModelsActiveArmies();
+M2C_UNK unitsRefreshMapPositionsActiveArmies();
 extern u8 lbl_80361684[0xbc];
 extern u8 lbl_803CAB38[0x988];
 
-void fn_80044A84(void) {
-    fn_800787E4();
-    fn_800785FC(lbl_80361684 + 0x8B, fn_8007857C());
-    fn_80078C2C(lbl_80361684 + 0x59);
-    fn_8012D58C();
-    fn_80062380(lbl_803CAB38, 0);
-    fn_80062454(lbl_803CAB38);
-    fn_8012D620();
-    fn_8012D908();
+void mapFileHeapRebuildAndHud(void) {
+    heapDestroyCurrent();
+    heapCreate(lbl_80361684 + 0x8B, heapArenaFreeSize());
+    heapSelectByName(lbl_80361684 + 0x59);
+    unitsLoadModelsActiveArmies();
+    mapLoadChapterData(lbl_803CAB38, 0);
+    hudPresetPlain(lbl_803CAB38);
+    unitsStartModelsActiveArmies();
+    unitsRefreshMapPositionsActiveArmies();
 }

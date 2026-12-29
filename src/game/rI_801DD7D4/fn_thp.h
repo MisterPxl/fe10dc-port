@@ -1,3 +1,4 @@
+#include "game/names.h"
 #ifndef RI_THP_H
 #define RI_THP_H
 /* THP movie player state (shape follows the DolphinSDK THPPlayer sample; names are guesses). */
@@ -115,7 +116,7 @@ void fn_8031D224(void*, void*, int);
 int fn_8031FC48(void*, void*, void*, void*, int, int, int);
 void fn_803202B0(void*);
 void fn_80320548(void*);
-void* fn_80079940(int, int);
+void* heapAllocAligned(int, int);
 int OSDisableInterrupts(void);
 void OSRestoreInterrupts(int);
 #ifdef __cplusplus

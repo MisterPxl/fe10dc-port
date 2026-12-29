@@ -1,10 +1,11 @@
+#include "game/names.h"
 /* Unit copy and stat clamp, 80127134, 80127DEC. */
 #include "game/rH_80112B48/unit.h"
 #pragma auto_inline off
 extern "C" {
-extern int fn_8011B77C(void*, void*);
-extern void fn_80111C78(Inv*, Inv*);
-extern s8 fn_801243F4(Unit*);
+extern int skillTableHasName(void*, void*);
+extern void itemSlotAssign(Inv*, Inv*);
+extern s8 unitItemModifierMaxHp(Unit*);
 extern void* lbl_804CA4EC;
 
 struct Sk { u32 a, b; };
@@ -40,7 +41,7 @@ static inline void CP(u16* w,const u16* q){ u16 x=*q++; u16 y=*q; *w++=x; *w=y; 
 
 #pragma push
 #pragma use_lmw_stmw on
-void fn_80127134(UC* d, UC* s) {
+void unitCopy(UC* d, UC* s) {
     if (s != 0 && s != d) {
     d->e4 = 0;
     d->e8 = 0;
@@ -87,7 +88,7 @@ void fn_80127134(UC* d, UC* s) {
     {
         int i;
         for (i = 0; i < 7; i++) {
-            fn_80111C78(&d->inv[i], &s->inv[i]);
+            itemSlotAssign(&d->inv[i], &s->inv[i]);
         }
     }
     {
@@ -154,7 +155,7 @@ static inline s16 StatBaseF(Unit* u, int i) {
 
 #define CLAMP_STAT(i)                                                   \
     m = u->job->max[i];                                                 \
-    if (u->job->promoted && fn_8011B77C(u->skills, lbl_804CA4EC)) {     \
+    if (u->job->promoted && skillTableHasName(u->skills, lbl_804CA4EC)) {     \
         m = ((Job*)u->job->promoted)->max[i];                           \
     }                                                                   \
     {                                                                   \
@@ -164,7 +165,7 @@ static inline s16 StatBaseF(Unit* u, int i) {
         }                                                               \
     }
 
-void fn_80127DEC(Unit* u) {
+void unitClampStatBonuses(Unit* u) {
     int m;
     CLAMP_STAT(0)
     CLAMP_STAT(1)
@@ -175,7 +176,7 @@ void fn_80127DEC(Unit* u) {
     CLAMP_STAT(6)
     CLAMP_STAT(7)
     m = 0x63;
-    if (u->job->promoted && fn_8011B77C(u->skills, lbl_804CA4EC)) {
+    if (u->job->promoted && skillTableHasName(u->skills, lbl_804CA4EC)) {
         m = 0x63;
     }
     {
@@ -185,7 +186,7 @@ void fn_80127DEC(Unit* u) {
         }
     }
     m = 0x14;
-    if (u->job->promoted && fn_8011B77C(u->skills, lbl_804CA4EC)) {
+    if (u->job->promoted && skillTableHasName(u->skills, lbl_804CA4EC)) {
         m = 0x14;
     }
     {
@@ -197,7 +198,7 @@ void fn_80127DEC(Unit* u) {
     {
         s16 v = StatBaseF(u, 0);
         {
-            s16 c = v + fn_801243F4(u);
+            s16 c = v + unitItemModifierMaxHp(u);
             if (u->hp > c) {
                 u->hp = c;
             }

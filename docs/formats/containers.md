@@ -75,8 +75,8 @@ object. Reader: `isbin.py`.
   the pointer table, then finds tables by label name (e.g. `PersonData`,
   `MESS_*`, `RID_*`). A pointer field with value 0 that is *not* in the table
   is a null pointer.
-* The model loader fn_80075874 treats table A as imports (resolved by name,
-  fn_80076D48) and B as exports; plain data files only use A, and the game
+* The model loader residentDataLink treats table A as imports (resolved by name,
+  residentSymbolAdd) and B as exports; plain data files only use A, and the game
   looks tables up by name there. See [graphics.md](graphics.md).
 * Labels are Shift-JIS (many are Japanese, e.g.
   `CONV_INFO_DATA_C0105_クルト`).
@@ -149,7 +149,7 @@ Standard Nintendo/Dolphin TPL (magic `00 20 AF 30`); see
   ("Crimea – palace – throne room") or `RID_472-涙のミカヤ02` (numbered event
   CG).
 * The message command `\x04R<name>|` / `\x04B<name>|` builds `"RID_" + name`
-  and looks it up here (fn_8014A5A8 / fn_8014A63C, string `RID_` at
+  and looks it up here (messageCmdShowPicture / messageCmdSetBackgroundByName, string `RID_` at
   0x804CA790; fallback `RID_ダミー`).
 
 Record layout (partly guessed):

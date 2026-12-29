@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* functionally equal (regs). Helpers from ../fn_8025EEF0.cpp, body from wip/fn_8025F068.cpp */
 /* Sound-player glue, sitting right after the game's
  * sound code. The classes use NW4R's snd headers (LinkList.h, SoundArchivePlayer.h
@@ -131,7 +132,7 @@ struct Fader {
     f32 to;    /* 0x20 */
 };
 
-f32 fn_8025F0E8(Fader* f) {
+f32 soundObjStepFade(Fader* f) {
     int dur = f->dur;
     int t = f->t;
     if (t < dur) {

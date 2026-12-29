@@ -1,13 +1,14 @@
+#include "game/names.h"
 /* functionally equal (check_regs: regs, 79 of 1396 words, registers only).
    Conversation room (E_ConversationRoomFe8): support pair list draw. Round 18, written from the asm;
-   same skeleton as fn_80277E10 (wip). */
+   same skeleton as conversationRoomTextListDraw (wip). */
 #include "game/rN_8025EEF0/roomdraw.h"
 
 extern "C" {
 extern s8 lbl_804CC098;
 extern RC lbl_804CC0A0;
 int fn_80291188(const char* a, const char* b);
-const char* fn_800D0864(const char* id);
+const char* messageTextResolve(const char* id);
 
 #if TARGET_PC
 struct Fe8Item {
@@ -56,13 +57,13 @@ struct Fe8St {
 
 static inline int roomFlag(int k) {
     if (isProc(lbl_8037359C)) {
-        return fn_80245368(((ConvSt*)lbl_804CC06C)->m8, k);
+        return conversationFlagTest(((ConvSt*)lbl_804CC06C)->m8, k);
     }
     if (isProc(lbl_8037359C + 0x13)) {
 #if TARGET_PC
-        return fn_80245368(((void*)fe10_p32(*(u32*)(lbl_804CC074))), k);
+        return conversationFlagTest(((void*)fe10_p32(*(u32*)(lbl_804CC074))), k);
 #else
-        return fn_80245368(*(void**)lbl_804CC074, k);
+        return conversationFlagTest(*(void**)lbl_804CC074, k);
 #endif
     }
     return 0;
@@ -83,14 +84,14 @@ static inline void pB(int x, int y, f32 w, f32 h, int i) {
     GXC t;
     f32 w2;
     f32 h2;
-    { const u8* p = fn_800CD204(1); c.r = p[0]; c.g = p[1]; c.b = p[2]; c.a = 0xFF; }
+    { const u8* p = textColourGet(1); c.r = p[0]; c.g = p[1]; c.b = p[2]; c.a = 0xFF; }
     texSize(i, w2, h2);
     { void* tx = roomTex();
     *(u32*)&t = *(u32*)&c;
-    fn_801BC88C(x, y, x + w, y + h, 0.0f, 0.0f, w2, h2, tx, i, &t, 0x11, 0); }
+    tplEntryQuadDraw(x, y, x + w, y + h, 0.0f, 0.0f, w2, h2, tx, i, &t, 0x11, 0); }
 }
 
-void fn_8027970C(void) {
+void conversationRoomFe8ListDraw(void) {
     int x;
     int y;
     int w;
@@ -103,16 +104,16 @@ void fn_8027970C(void) {
     h = roomData()->m46;
     if (roomData()->m54 > 0) {
         roomData()->m54--;
-        roomData()->m50 = fn_8017F68C(0.0f, 1.0f, 5 - roomData()->m54, 5.0f, 0);
+        roomData()->m50 = easeValue(0.0f, 1.0f, 5 - roomData()->m54, 5.0f, 0);
     }
-    fn_8007E154();
-    fn_8007E4E4(roomData()->m48, roomData()->m4C, 100.0f, roomData()->m50);
-    fn_8007E164();
-    fn_801BCA5C(-1.0f);
+    gfxStateBegin();
+    transformSetTranslateScale(roomData()->m48, roomData()->m4C, 100.0f, roomData()->m50);
+    gfxStateEnd();
+    gfxDepthAddInState(-1.0f);
     pB(x + 4, y + 3, w - 8, h - 6, 0xC);
-    fn_801BCA5C(-1.0f);
-    fn_80070688(x, y, w, h);
-    fn_801BCA5C(-1.0f);
+    gfxDepthAddInState(-1.0f);
+    windowFrameDrawFull(x, y, w, h);
+    gfxDepthAddInState(-1.0f);
     if (!lbl_804CC098) {
         lbl_804CC098 = 1;
     }
@@ -124,9 +125,9 @@ void fn_8027970C(void) {
         lbl_804CC0A0.w = 0x260;
         lbl_804CC0A0.h = (int)hh;
     }
-    fn_8007E154();
-    fn_8007E74C(fn_80272F94, &lbl_804CC0A0);
-    fn_8007E164();
+    gfxStateBegin();
+    gfxSetStateCallback(conversationRoomScissorSetRect, &lbl_804CC0A0);
+    gfxStateEnd();
     {
     f32 sc;
     f32 fr;
@@ -142,69 +143,69 @@ void fn_8027970C(void) {
         int px;
         BOOL r;
         if (n >= ST->n) break;
-        fn_80074EB4(tx, ty + 0x12, 0x180, 0x80);
-        fn_801BCA5C(-1.0f);
+        infoCardFrameDraw(tx, ty + 0x12, 0x180, 0x80);
+        gfxDepthAddInState(-1.0f);
         px = tx + 8;
         it = &ST->items[n];
         b = roomFlag(it->k28) != 0;
         r = allSeen(it->a);
         c = 0x14;
         if (!r) c = b;
-        fn_800CB3A8(px, ty, c, 1, 0, 1.0f, 0.0f, fn_800D0864(it->a));
-        px = fn_800CA3DC(fn_800D0864(it->a), -1, 1.0f) + px + 6;
-        fn_800CB3A8(px, ty, b, 1, 0, 1.0f, 0.0f, lbl_8037359C + 0x46);
-        px = fn_800CA3DC(fn_800D0864(lbl_8037359C + 0x46), -1, 1.0f) + px + 6;
+        textDrawFormattedSized(px, ty, c, 1, 0, 1.0f, 0.0f, messageTextResolve(it->a));
+        px = textWidthEscaped(messageTextResolve(it->a), -1, 1.0f) + px + 6;
+        textDrawFormattedSized(px, ty, b, 1, 0, 1.0f, 0.0f, lbl_8037359C + 0x46);
+        px = textWidthEscaped(messageTextResolve(lbl_8037359C + 0x46), -1, 1.0f) + px + 6;
         r = allSeen(it->b);
         c = 0x14;
         if (!r) c = b;
-        fn_800CB3A8(px, ty, c, 1, 0, 1.0f, 0.0f, fn_800D0864(it->b));
+        textDrawFormattedSized(px, ty, c, 1, 0, 1.0f, 0.0f, messageTextResolve(it->b));
         px = tx + 0x168;
         if (it->fC) {
-            fn_800CB3A8(px, ty, roomFlag(it->k20) != 0, 1, 0, 1.0f, 0.0f, lbl_8037359C + 0x48);
+            textDrawFormattedSized(px, ty, roomFlag(it->k20) != 0, 1, 0, 1.0f, 0.0f, lbl_8037359C + 0x48);
             px -= 0x1A;
         }
         if (it->f8) {
-            fn_800CB3A8(px, ty, roomFlag(it->k20) != 0, 1, 0, 1.0f, 0.0f, lbl_8037359C + 0x48);
+            textDrawFormattedSized(px, ty, roomFlag(it->k20) != 0, 1, 0, 1.0f, 0.0f, lbl_8037359C + 0x48);
             px -= 0x1A;
         }
         if (it->f14) {
-            fn_800CB3A8(px, ty, roomFlag(it->k24) != 0, 1, 0, 1.0f, 0.0f, lbl_8037359C + 0x4A);
+            textDrawFormattedSized(px, ty, roomFlag(it->k24) != 0, 1, 0, 1.0f, 0.0f, lbl_8037359C + 0x4A);
             px -= 0x1A;
         }
         if (it->f10) {
-            fn_800CB3A8(px, ty, roomFlag(it->k24) != 0, 1, 0, 1.0f, 0.0f, lbl_8037359C + 0x4A);
+            textDrawFormattedSized(px, ty, roomFlag(it->k24) != 0, 1, 0, 1.0f, 0.0f, lbl_8037359C + 0x4A);
             px -= 0x1A;
         }
         if (it->f1C) {
-            fn_800CB3A8(px, ty, roomFlag(it->k28) != 0, 1, 0, 1.0f, 0.0f, lbl_8037359C + 0x4C);
+            textDrawFormattedSized(px, ty, roomFlag(it->k28) != 0, 1, 0, 1.0f, 0.0f, lbl_8037359C + 0x4C);
             px -= 0x1A;
         }
         if (it->f18) {
-            fn_800CB3A8(px, ty, roomFlag(it->k28) != 0, 1, 0, 1.0f, 0.0f, lbl_8037359C + 0x4C);
+            textDrawFormattedSized(px, ty, roomFlag(it->k28) != 0, 1, 0, 1.0f, 0.0f, lbl_8037359C + 0x4C);
         }
-        fn_801BCA5C(1.0f);
+        gfxDepthAddInState(1.0f);
     }
     }
-    fn_8007E154();
-    fn_8007E7B4();
-    fn_8007E164();
-    fn_801BCA5C(-1.0f);
-    fn_80072ACC(x + 0x82, roomData()->m34 + 0xC, 0xEC, 0x17, 0x19, 0x64, 1);
-    fn_801BCA5C(-1.0f);
-    fn_800712E8(roomData()->m32, roomData()->m34, 1);
-    fn_801BCA5C(2.0f);
-    fn_8017980C(roomData()->m58, (int)((f32)(x + w - 0x16) + roomData()->m48), (int)((f32)(y + 0xC) + roomData()->m4C), h - 0x18);
-    fn_80179888(roomData()->m58, (int)(28.0f * curF()));
-    fn_8017985C(roomData()->m58, ST->n * 0x1C);
-    fn_80179864(roomData()->m58, 0xC4);
-    fn_80179A7C(roomData()->m58, (u8)*(s16*)(lbl_804CC074 + 0xEC));
-    fn_80179854(roomData()->m58, 95.0f);
+    gfxStateBegin();
+    gfxClearStateCallback();
+    gfxStateEnd();
+    gfxDepthAddInState(-1.0f);
+    captionLabelDraw(x + 0x82, roomData()->m34 + 0xC, 0xEC, 0x17, 0x19, 0x64, 1);
+    gfxDepthAddInState(-1.0f);
+    cursorArrowBounceDraw(roomData()->m32, roomData()->m34, 1);
+    gfxDepthAddInState(2.0f);
+    scrollbarSetRect(roomData()->m58, (int)((f32)(x + w - 0x16) + roomData()->m48), (int)((f32)(y + 0xC) + roomData()->m4C), h - 0x18);
+    scrollbarSetScrollRow(roomData()->m58, (int)(28.0f * curF()));
+    scrollbarSetTotalRows(roomData()->m58, ST->n * 0x1C);
+    scrollbarSetPageRows(roomData()->m58, 0xC4);
+    scrollbarSetAlpha(roomData()->m58, (u8)*(s16*)(lbl_804CC074 + 0xEC));
+    scrollbarSetDepth(roomData()->m58, 95.0f);
     if (1.0f == roomData()->m50) {
-        fn_80179A84(roomData()->m58);
+        scrollGaugeDraw(roomData()->m58);
     }
-    fn_8007E154();
-    fn_8007E4E4(0.0f, 0.0f, 100.0f, 1.0f);
-    fn_8007E164();
+    gfxStateBegin();
+    transformSetTranslateScale(0.0f, 0.0f, 100.0f, 1.0f);
+    gfxStateEnd();
 }
 
 }

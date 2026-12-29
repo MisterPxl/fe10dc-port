@@ -1,5 +1,6 @@
+#include "game/names.h"
 /*
- * fn_80092E10 (round 22, exact). Returns the u8 result of fn_801194FC on the string at +0x90.
+ * chapterAffinityIndex (round 22, exact). Returns the u8 result of affinityIndexFromName on the string at +0x90.
  * The parameter is `const`: that is what lets the `lwz r3,0x90(r3)` schedule before
  * `stw r0,0x14(r1)` (the old wip in wip/fn_80092E10.cpp had a plain pointer, 2 words off).
  */
@@ -7,7 +8,7 @@
 
 extern "C" {
 
-int fn_801194FC(char* s);
+int affinityIndexFromName(char* s);
 
 #if TARGET_PC
 typedef struct Obj90 {
@@ -21,9 +22,9 @@ typedef struct Obj90 {
 } Obj90;
 #endif
 
-u8 fn_80092E10(const Obj90* p)
+u8 chapterAffinityIndex(const Obj90* p)
 {
-    return fn_801194FC(p->p90);
+    return affinityIndexFromName(p->p90);
 }
 
 }

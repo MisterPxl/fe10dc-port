@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 #pragma use_lmw_stmw on
 class VObj {
@@ -18,7 +19,7 @@ public:
     virtual s32 v13();
 };
 extern "C" {
-s32 fn_800C9E00(VObj *arg0) {
+s32 tileSpriteTilesPerRow(VObj *arg0) {
     s32 t;
     t = arg0->v13();
     return arg0->v9() / t;

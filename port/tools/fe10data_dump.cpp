@@ -2,12 +2,12 @@
  *
  *   fe10data_dump <disc>/files --table persons|jobs|items
  *
- * Start-up done here (what the game's boot does before fn_80109B18, reduced to M1):
+ * Start-up done here (what the game's boot does before gameDatabaseLoad, reduced to M1):
  *   fe10_host_init()       window, OS arena, lock objects        (port/rvl-extra)
- *   fn_800784E0()          game heap system init                  (game code)
- *   fn_800785FC(name, n)   create heap 0 in the arena             (game code)
- *   fn_80076C28()          name table + its unit heap             (game code)
- *   fn_80109B18(...)       table start-up: FE10Data/Anim/Effect/Growth  (game code)
+ *   heapSystemInit()          game heap system init                  (game code)
+ *   heapCreate(name, n)   create heap 0 in the arena             (game code)
+ *   residentSymbolTableInit()          name table + its unit heap             (game code)
+ *   gameDatabaseLoad(...)       table start-up: FE10Data/Anim/Effect/Growth  (game code)
  *
  * Output reads the runtime structs the game built (PersonData 0xFC, JobData 0x11C,
  * ItemData 0x50 bytes per record, Wii layout kept on the host, pointer slots are 32-bit
@@ -23,12 +23,13 @@
 #include <string>
 
 #include "fe10/host.h"
+#include "fe10/names.h"
 
 extern "C" {
-void fn_800784E0(void);
-int fn_800785FC(const char* name, uint32_t size);
-void fn_80076C28(void);
-void fn_80109B18(const char* a, const char* b, const char* c, const char* d);
+void heapSystemInit(void);
+int heapCreate(const char* name, uint32_t size);
+void residentSymbolTableInit(void);
+void gameDatabaseLoad(const char* a, const char* b, const char* c, const char* d);
 extern int lbl_804CB790;      /* person count */
 extern uint8_t* lbl_804CB794; /* persons */
 extern int lbl_804CB798;      /* job count */
@@ -116,7 +117,7 @@ static void persons() {
     }
 }
 
-/* prev/next/alt were resolved by fn_801192F0 to job structs: print their JID */
+/* prev/next/alt were resolved by jobRecordResolvePointers to job structs: print their JID */
 static std::string jobref(const uint8_t* j, int o) {
     const uint8_t* t = ptrat(j, o);
     return t ? str(t, 0) : "null";
@@ -172,10 +173,10 @@ int main(int argc, char** argv) {
     fe10_host_init();
     fe10_data_from_disc(root);
     fe10_set_files_root(root);
-    fn_800784E0();
-    fn_800785FC("fe10host", 64u << 20);
-    fn_80076C28();
-    fn_80109B18("FE10Data.cms", "FE10Anim.cms", "FE10Effect.cms", "FE10Growth.cms");
+    heapSystemInit();
+    heapCreate("fe10host", 64u << 20);
+    residentSymbolTableInit();
+    gameDatabaseLoad("FE10Data.cms", "FE10Anim.cms", "FE10Effect.cms", "FE10Growth.cms");
     if (!strcmp(table, "persons")) persons();
     else if (!strcmp(table, "jobs")) jobs();
     else if (!strcmp(table, "items")) items();

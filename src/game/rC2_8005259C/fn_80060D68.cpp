@@ -1,4 +1,5 @@
-/* fn_80060D68 (round 16). x and y start from the same 0.0f through "x = y = c" so they are not CSEd. */
+#include "game/names.h"
+/* chapterStartInit (round 16). x and y start from the same 0.0f through "x = y = c" so they are not CSEd. */
 /* New-game and new-chapter setup of the global game data. Bits at +0x544 are looked up by name through a
  * hashed string table (names at +0x144, hashes at +0x344). */
 #include "game/rC2_8005259C/base.h"
@@ -62,35 +63,35 @@ extern u8 lbl_803C8E80[];
 extern u8 lbl_803E9288[];
 extern u8 lbl_803CB770[];
 extern Big lbl_803EC898;
-void* fn_8010B094(int);
-u8 fn_80092E10(void*);
-const char* fn_80092D04(void*, int);
+void* chapterDataFind(int);
+u8 chapterAffinityIndex(void*);
+const char* chapterVictoryConditionGet(void*, int);
 #if TARGET_PC
-FE10_PROTO ptr32<const char> fn_80092D88(void*, int);
+FE10_PROTO ptr32<const char> chapterDefeatConditionGet(void*, int);
 #else
-const char* fn_80092D88(void*, int);
+const char* chapterDefeatConditionGet(void*, int);
 #endif
 void fn_802910CC(void*, const char*, int);
-void fn_8010E7F4(void*, int);
-void fn_800615DC(GD*, int);
-void fn_80061808(GD*, f32);
-void fn_80063C30(void*);
-u32 fn_80076D18(const char*);
+void armyTeamBytesSet(void*, int);
+void gameDataMoneySet(GD*, int);
+void gameDataBonusExpSet(GD*, f32);
+void gameDataFlagArraysClear(void*);
+u32 stringHash(const char*);
 int fn_80291188(const char*, const char*);
-void fn_8002697C(void*);
-void fn_8012CBF0(void);
-void* fn_801059B0(void);
-void fn_80105704(void*);
+void battleFieldsResetAll(void*);
+void armiesInit(void);
+void* convoyListForCurrentArmy(void);
+void itemListClear(void*);
 void* memset(void*, int, u32);
-void fn_800660C4(void*);
-Ver* fn_8024BCA0(void);
-void* fn_800C3558(void);
-void fn_801D0C88(void*, const char*);
-int fn_801D0E68(void*, const char*);
-f32 fn_801142F0(Big*, f32, f32);
+void mapObjTableClear(void*);
+Ver* saveGameBlockAddress(void);
+void* scriptVmGetCurrent(void);
+void scriptVmLoadByName(void*, const char*);
+int scriptVmFunctionExists(void*, const char*);
+f32 mapSurfaceHeightAt(Big*, f32, f32);
 }
 static inline int flagFind(GD* t, const char* const& name) {
-    u32 h = fn_80076D18(name);
+    u32 h = stringHash(name);
     int i;
     for (i = 0; i < 0x80; i++) {
         if (h == t->hash[i] && fn_80291188(t->names[i], name) == 0) {
@@ -112,7 +113,7 @@ static inline void clearBit(GD* g, int i) {
 static inline void c1(GD* g, const char* s) { clearBit(g, flagFind(g, s)); }
 static inline f32 half(f32 v) { return v + 0.5f; }
 
-extern "C" void fn_80060D68(GD* g) {
+extern "C" void chapterStartInit(GD* g) {
     int z = 0;
     int o = 1;
     u8* d1;
@@ -127,9 +128,9 @@ extern "C" void fn_80060D68(GD* g) {
     g->hc2 = z;
     g->hc4 = z;
     g->hc6 = z;
-    g->b92 = fn_80092E10(fn_8010B094(g->b10));
+    g->b92 = chapterAffinityIndex(chapterDataFind(g->b10));
     {
-        Ver* v = fn_8024BCA0();
+        Ver* v = saveGameBlockAddress();
         v->w40 &= ~0x38;
     }
     d1 = g->a30;
@@ -148,7 +149,7 @@ extern "C" void fn_80060D68(GD* g) {
     g->a54[0x30] = z;
     {
         for (i = 0; i < 3; i++) {
-            const char* s = fn_80092D04(fn_8010B094(g->b10), i);
+            const char* s = chapterVictoryConditionGet(chapterDataFind(g->b10), i);
             if (s) {
                 fn_802910CC(d1, s, 0xc);
             }
@@ -157,23 +158,23 @@ extern "C" void fn_80060D68(GD* g) {
     }
     {
         for (int k = 0; k < 5; k++) {
-            const char* s = fn_80092D88(fn_8010B094(g->b10), k);
+            const char* s = chapterDefeatConditionGet(chapterDataFind(g->b10), k);
             if (s) {
                 fn_802910CC(d2, s, 0xc);
             }
             d2 += 0xc;
         }
     }
-    fn_8010E7F4(g->a134, 0);
-    fn_8010E7F4(g->a13c, 3);
-    fn_80063C30(g->names);
+    armyTeamBytesSet(g->a134, 0);
+    armyTeamBytesSet(g->a13c, 3);
+    gameDataFlagArraysClear(g->names);
     clearBit(g, flagFind(g, lbl_803620E4 + 0x20));
     c1(g, lbl_803620E4 + 0x2c);
-    fn_800660C4(lbl_803CB770);
+    mapObjTableClear(lbl_803CB770);
     {
-        fn_801D0C88(fn_800C3558(), lbl_803620E4 + 0x38);
-        if (fn_801D0E68(fn_800C3558(), lbl_803620E4 + 0x40)) {
-            fn_801D0C88(fn_800C3558(), lbl_803620E4 + 0x40);
+        scriptVmLoadByName(scriptVmGetCurrent(), lbl_803620E4 + 0x38);
+        if (scriptVmFunctionExists(scriptVmGetCurrent(), lbl_803620E4 + 0x40)) {
+            scriptVmLoadByName(scriptVmGetCurrent(), lbl_803620E4 + 0x40);
         }
     }
     {
@@ -184,7 +185,7 @@ extern "C" void fn_80060D68(GD* g) {
         f32 z;
         g->x934 = x;
         g->y938 = y;
-        z = fn_801142F0(&lbl_803EC898, x, y);
+        z = mapSurfaceHeightAt(&lbl_803EC898, x, y);
         if (z > lbl_803EC898.lim) {
             z = lbl_803EC898.lim;
         }

@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rC_8004BE18/helpbox.h"
 #pragma use_lmw_stmw on
 #if TARGET_PC
@@ -33,7 +34,7 @@ typedef struct MCEntry {
     u8 b3b;
 } MCEntry;
 #endif
-extern "C" MCEntry* fn_80085EF8(u8 id);
+extern "C" MCEntry* nodeTableAt(u8 id);
 extern char lbl_80361B38[];
 extern u8 lbl_804CB3F8;
 extern u8 lbl_804CB410[8];
@@ -47,7 +48,7 @@ static inline int slotKind(void) {
 /* The table address goes through a named local (else it was materialised after
  * the kind), and the declaration order (found by a permutation search) puts the
  * loop counter in r27 below the slot byte. */
-extern "C" void fn_80051FF4(void* parent) {
+extern "C" void ordersMenuOpen(void* parent) {
     u8* p;
     CursorRef* slot;
     MCEntry* e;
@@ -56,17 +57,17 @@ extern "C" void fn_80051FF4(void* parent) {
     FlagTable* t;
     lbl_804CB3F8 = lbl_803CA870.b0c;
     if (lbl_804CB3F8 == 0x33) {
-        fn_800310E4((void*)fn_800D0864(lbl_80361B38), 0, 0x28, 0);
+        noticePopupAdd((void*)messageTextResolve(lbl_80361B38), 0, 0x28, 0);
     } else {
-        fn_800310E4((void*)fn_800D0864(lbl_80361B38 + 0xa), 0, 0x28, 0);
+        noticePopupAdd((void*)messageTextResolve(lbl_80361B38 + 0xa), 0, 0x28, 0);
     }
-    p = (u8*)fn_800D5448(lbl_804CB410, parent, 0);
+    p = (u8*)menuNodeCreate(lbl_804CB410, parent, 0);
     if (p) {
         t = &lbl_803CAB38;
-        slot = fn_80062A9C(t, slotKind());
+        slot = gameDataArmyOrders(t, slotKind());
         if (slot) {
             for (i = 0; i < *(s8*)(p + 0xa4); i++) {
-                e = fn_80085EF8(p[0x40 + i]);
+                e = nodeTableAt(p[0x40 + i]);
                 b = slot->b4;
                 if (b == (u8)e->cmd->v58()) {
                     p[0xa6] = p[0xa7] = e->b3b;

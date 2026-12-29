@@ -1,7 +1,8 @@
-/* fn_802020AC: builds the help bar (0x68 widget, id -0x1000) and a 0x48 info panel (id 3) holding a
+#include "game/names.h"
+/* sellShopHelpLineBuild: builds the help bar (0x68 widget, id -0x1000) and a 0x48 info panel (id 3) holding a
    resource looked up by name and an icon for byte +0x44 of the screen, then sets the help text from the
    screen's context (+0x48)->+0x30.
-   Exact (check_func.py --symbol-map fn_802020AC.symbols.json --strict-references). */
+   Exact (check_func.py --symbol-map sellShopHelpLineBuild.symbols.json --strict-references). */
 #include "game/rI_801DD7D4/types.h"
 #include "game/helpbar.h"
 
@@ -46,17 +47,17 @@ struct Sc { u8 p[0x44]; u8 x44; u8 p45[3]; FE10_P32(Ctx) x48; };
 struct Sc { u8 p[0x44]; u8 x44; u8 p45[3]; Ctx* x48; };
 #endif
 extern "C" {
-void* fn_801E5640(void*, int, int);
-void fn_801E5448(void*, void*);
+void* uiTaskWindowFindById(void*, int, int);
+void uiSlideTaskInsertEntry(void*, void*);
 extern char lbl_8036FBC0[];
-void* fn_800D0864(const char*);
+void* messageTextResolve(const char*);
 #if TARGET_PC
-FE10_PROTO ptr32<void> fn_801E7204(u8);
+FE10_PROTO ptr32<void> shopMessageByKind(u8);
 #else
-void* fn_801E7204(u8);
+void* shopMessageByKind(u8);
 #endif
 }
-extern "C" void fn_802020AC(Sc* o) {
+extern "C" void sellShopHelpLineBuild(Sc* o) {
     HbHelpBar* s;
     HbInfoPanel* g;
     s = new HbHelpBar;
@@ -66,16 +67,16 @@ extern "C" void fn_802020AC(Sc* o) {
     s->flags |= 0x10;
     s->a60 = 0;
     s->a28 = 8;
-    fn_801E5448(o, s);
+    uiSlideTaskInsertEntry(o, s);
     g = new HbInfoPanel;
     g->id = 3;
     g->a28 = 0;
-    g->a40 = fn_800D0864(lbl_8036FBC0 + 1);
-    g->a44 = fn_801E7204(o->x44);
-    fn_801E5448(o, g);
+    g->a40 = messageTextResolve(lbl_8036FBC0 + 1);
+    g->a44 = shopMessageByKind(o->x44);
+    uiSlideTaskInsertEntry(o, g);
     {
         const char* m = o->x48->x30;
-        HbHelpBar* w = (HbHelpBar*)fn_801E5640(o, -0x1000, 0);
+        HbHelpBar* w = (HbHelpBar*)uiTaskWindowFindById(o, -0x1000, 0);
         if (w) w->a64 = m;
     }
 }

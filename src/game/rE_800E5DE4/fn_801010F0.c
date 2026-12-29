@@ -1,4 +1,5 @@
-/* fn_801010F0: exact (round 18). Helpers from fn_801006F0.c (exported bodies removed). UX/UY accessor inlines give the original load schedule. */
+#include "game/names.h"
+/* muRescueSlideUpdate: exact (round 18). Helpers from fn_801006F0.c (exported bodies removed). UX/UY accessor inlines give the original load schedule. */
 #include "game/rE_800E5DE4/mapunit.h"
 #pragma auto_inline off
 
@@ -63,57 +64,57 @@ extern u8 lbl_80367D50[];
 extern u8 lbl_8038536C[];
 extern u8 lbl_80385120[];
 extern u8 lbl_80385148[];
-extern void* fn_800811E4(void*, void*);
+extern void* procChildSpawnByPriority(void*, void*);
 #if TARGET_PC && defined(__cplusplus)
-#define fn_800811E4(a0, a1) (fe10_anyptr{fn_800811E4(a0, a1)})   /* C file compiled as C++ */
+#define fn_800811E4(a0, a1) (fe10_anyptr{procChildSpawnByPriority(a0, a1)})   /* C file compiled as C++ */
 #endif
 #if TARGET_PC && defined(__cplusplus)
-#define fn_800811E4(a0, a1) (fe10_anyptr{fn_800811E4(a0, a1)})   /* C file compiled as C++ */
+#define fn_800811E4(a0, a1) (fe10_anyptr{procChildSpawnByPriority(a0, a1)})   /* C file compiled as C++ */
 #endif
-extern void* fn_800893E4(void*, void*, Probe*);
+extern void* nodeTableFirstResultForScript(void*, void*, Probe*);
 #if TARGET_PC && defined(__cplusplus)
-#define fn_800893E4(a0, a1, a2) (fe10_anyptr{fn_800893E4(a0, a1, a2)})   /* C file compiled as C++ */
+#define fn_800893E4(a0, a1, a2) (fe10_anyptr{nodeTableFirstResultForScript(a0, a1, a2)})   /* C file compiled as C++ */
 #endif
 #if TARGET_PC && defined(__cplusplus)
-#define fn_800893E4(a0, a1, a2) (fe10_anyptr{fn_800893E4(a0, a1, a2)})   /* C file compiled as C++ */
+#define fn_800893E4(a0, a1, a2) (fe10_anyptr{nodeTableFirstResultForScript(a0, a1, a2)})   /* C file compiled as C++ */
 #endif
 #if TARGET_PC
-extern FE10_PROTO void* fn_80081050(void*, void *);
+extern FE10_PROTO void* procCreate(void*, void *);
 #if defined(__cplusplus)
-#define fn_80081050(a0, a1) (fe10_anyptr{fn_80081050(a0, a1)})   /* C file compiled as C++ */
+#define fn_80081050(a0, a1) (fe10_anyptr{procCreate(a0, a1)})   /* C file compiled as C++ */
 #endif
 #else
-extern void* fn_80081050(void*, int);
+extern void* procCreate(void*, int);
 #endif
-extern void fn_80104A70(void* a, void* b);
-extern void fn_800F6604(MapUnit*, char*);
+extern void unitProcNodeSameUnitDestroy(void* a, void* b);
+extern void unitAnimFilesPreloadByName(MapUnit*, char*);
 #if TARGET_PC
-extern FE10_PROTO int fn_800F0994(char*);
+extern FE10_PROTO int animModeIndexByName(char*);
 #else
-extern void* fn_800F0994(char*);
+extern void* animModeIndexByName(char*);
 #endif
 #if TARGET_PC
-extern FE10_PROTO void fn_80102928(MapUnit*, int, int, int, void *);
+extern FE10_PROTO void unitAnimRecordStart(MapUnit*, int, int, int, void *);
 #else
-extern void fn_80102928(MapUnit*, void*, int, int, int);
+extern void unitAnimRecordStart(MapUnit*, void*, int, int, int);
 #endif
-extern u32 fn_800F201C(int);
-extern f32 fn_8001EDF8(int, f32, f32, f32, f32);
-extern void fn_800F3B50(MapUnit*, f32, f32);
-extern void fn_80083B78(void*);
-extern void fn_80083DC4(void*, int);
-extern f32 fn_800FB08C(MapUnit*, MapUnit*);
-extern f32 fn_800FB100(MapUnit*, f32, f32);
+extern u32 unitTintColourAt(int);
+extern f32 easeInOutCurve(int, f32, f32, f32, f32);
+extern void mapPositionSet(MapUnit*, f32, f32);
+extern void nodeUnblock(void*);
+extern void procScriptGotoState(void*, int);
+extern f32 unitHeadingToUnit(MapUnit*, MapUnit*);
+extern f32 unitHeadingToPoint(MapUnit*, f32, f32);
 #if TARGET_PC
-extern FE10_PROTO void fn_80102E10(MapUnit*, int, void *, f32, void*);
+extern FE10_PROTO void unitTurnAnimStart(MapUnit*, int, void *, f32, void*);
 #else
-extern void fn_80102E10(MapUnit*, int, int, f32, void*);
+extern void unitTurnAnimStart(MapUnit*, int, int, f32, void*);
 #endif
-extern void fn_800F3F08(MapUnit*, int);
-extern int fn_80008C98(void*, int);
-void* fn_80100A04(MapUnit* u, s32 a, s32 b, void* parent);
+extern void unitModelSetAlpha(MapUnit*, int);
+extern int gActorHasEventId(void*, int);
+void* muShoveSpawn(MapUnit* u, s32 a, s32 b, void* parent);
 
-void fn_801006F0(UProc* p);
+void procMuShoveInit(UProc* p);
 
 
 static inline void U2C(GXColor* c, u32 v) {
@@ -131,35 +132,35 @@ static inline void SpawnFade(MapUnit* u) {
     Probe s;
     UProc* q;
     s.a = u;
-    fn_800893E4(lbl_80385120, fn_80104A70, &s);
+    nodeTableFirstResultForScript(lbl_80385120, unitProcNodeSameUnitDestroy, &s);
 #if TARGET_PC && defined(__cplusplus)
-    q = fn_80081050(lbl_80385120, (void*)3);
+    q = procCreate(lbl_80385120, (void*)3);
 #else
-    q = fn_80081050(lbl_80385120, 3);
+    q = procCreate(lbl_80385120, 3);
 #endif
     q->unit = u;
     q->s40.i = 2;
-    U2C(&c, fn_800F201C(1));
+    U2C(&c, unitTintColourAt(1));
     q->s38.c = c;
 }
 static inline void PA(MapUnit* u, char* name) {
-    fn_80102928(u, fn_800F0994(name), 2, 0, 0);
+    unitAnimRecordStart(u, animModeIndexByName(name), 2, 0, 0);
 }
-void fn_80100834(UProc* p);
+void procMuShoveUpdate(UProc* p);
 
 
 static inline void Face(MapUnit* a, MapUnit* b, void* p) {
     if (b) {
-        fn_80102E10(a, 0x10, 0, (f32)(int)fn_800FB08C(a, b), p);
+        unitTurnAnimStart(a, 0x10, 0, (f32)(int)unitHeadingToUnit(a, b), p);
     }
 }
-void fn_80100FA4(UProc* p);
+void muRescueStart(UProc* p);
 
 
-static inline f32 L(f32 a, f32 b, int n, f32 t) { return fn_8001EDF8(2, a, b, (f32)n, t); }
-void fn_801013EC(UProc* p);
+static inline f32 L(f32 a, f32 b, int n, f32 t) { return easeInOutCurve(2, a, b, (f32)n, t); }
+void procMuDropUpdate(UProc* p);
 
-void fn_80101268(UProc* p);
+void procMuDropInit(UProc* p);
 
 
 #if TARGET_PC   /* Wii layout: 32-bit pointer slots */
@@ -167,31 +168,31 @@ typedef struct MC { u8 pad[0x30]; FE10_P32(MapUnit) u; } MC;
 #else
 typedef struct MC { u8 pad[0x30]; MapUnit* u; } MC;
 #endif
-void fn_801016F8(UProc* p);
+void procMuSendUpdate(UProc* p);
 
-void fn_801018BC(UProc* p);
+void warpEffectChainStart(UProc* p);
 
 
-extern void fn_800E24F8(char*);
+extern void effectRecordPreload(char*);
 extern int fn_8028DB44(int);
-extern int fn_8011B77C(void*, void*);
+extern int skillTableHasName(void*, void*);
 extern void* lbl_804CA524;
-extern void fn_800F6604(MapUnit*, char*);
-extern void* fn_800E3A10(char*, void*);
+extern void unitAnimFilesPreloadByName(MapUnit*, char*);
+extern void* effectSpawnByName(char*, void*);
 #if TARGET_PC && defined(__cplusplus)
-#define fn_800E3A10(a0, a1) (fe10_anyptr{fn_800E3A10(a0, a1)})   /* C file compiled as C++ */
+#define fn_800E3A10(a0, a1) (fe10_anyptr{effectSpawnByName(a0, a1)})   /* C file compiled as C++ */
 #endif
 #if TARGET_PC && defined(__cplusplus)
-#define fn_800E3A10(a0, a1) (fe10_anyptr{fn_800E3A10(a0, a1)})   /* C file compiled as C++ */
+#define fn_800E3A10(a0, a1) (fe10_anyptr{effectSpawnByName(a0, a1)})   /* C file compiled as C++ */
 #endif
-extern void fn_800E48AC(void*, f32, f32, f32);
-extern void fn_8017DB90(int, int, int, int, void*);
+extern void effectSetPosition(void*, f32, f32, f32);
+extern void procFocusSpawn(int, int, int, int, void*);
 #if TARGET_PC
-FE10_PROTO void fn_80101B80(void *);
+FE10_PROTO void warpTargetFlashStart(void *);
 #else
-void fn_80101B80();
+void warpTargetFlashStart();
 #endif
-void fn_80100A68(UProc* p);
+void procMuTackleInit(UProc* p);
 
 
 #if TARGET_PC   /* Wii layout: 32-bit pointer slots */
@@ -199,23 +200,23 @@ typedef struct EvC { u8 pad[0x30]; struct EvC_ctl_t { u8 pad[0x9C]; FE10_P32(voi
 #else
 typedef struct EvC { u8 pad[0x30]; struct { u8 pad[0x9C]; void* cb; }* ctl; } EvC;
 #endif
-void fn_80101C60(UProc* p);
+void warpEffectChainInitTarget(UProc* p);
 
 
-/* fn_801010F0: fade a map unit out (alpha 255 to 0) while sliding its sprite back to the owner's position, 16 frames. */
+/* muRescueSlideUpdate: fade a map unit out (alpha 255 to 0) while sliding its sprite back to the owner's position, 16 frames. */
 static inline f32 UX(MapUnit* u) { return u->x; }
 static inline f32 UY(MapUnit* u) { return u->y; }
-void fn_801010F0(UProc* p) {
+void muRescueSlideUpdate(UProc* p) {
     int n = 0x10;
     int a;
     f32 x, y;
     p->s44.f += 1.0f;
-    a = fn_8001EDF8(2, 255.0f, 0.0f, (f32)n, p->s44.f);
-    x = fn_8001EDF8(2, p->s38.f, UX(p->unit), (f32)n, p->s44.f);
-    y = fn_8001EDF8(2, p->s3C.f, UY(p->unit), (f32)n, p->s44.f);
-    fn_800F3B50(p->s34.m, x, y);
-    fn_800F3F08(p->s34.m, a);
+    a = easeInOutCurve(2, 255.0f, 0.0f, (f32)n, p->s44.f);
+    x = easeInOutCurve(2, p->s38.f, UX(p->unit), (f32)n, p->s44.f);
+    y = easeInOutCurve(2, p->s3C.f, UY(p->unit), (f32)n, p->s44.f);
+    mapPositionSet(p->s34.m, x, y);
+    unitModelSetAlpha(p->s34.m, a);
     if (p->s44.f == (f32)n) {
-        fn_80083B78(p);
+        nodeUnblock(p);
     }
 }

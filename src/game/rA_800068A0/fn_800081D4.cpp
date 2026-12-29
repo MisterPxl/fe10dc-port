@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rA_800068A0/types.h"
 /* GActor frame step: advances the animation, collects key events and handles looping. */
 extern "C" {
@@ -35,9 +36,9 @@ typedef struct GActor {
 } GActor;
 #endif
 extern f32 lbl_804CA040;
-extern int fn_80009EF8(GAnim* a, int frame, int id);
-extern int fn_8000A22C(f32 a, f32 b, GAnim* an, GKey* out);
-extern void fn_8000A460(GKey* a, GKey* b, GKey* c);
+extern int gAnimKeyEventBefore(GAnim* a, int frame, int id);
+extern int gAnimEventsCollectInBand(f32 a, f32 b, GAnim* an, GKey* out);
+extern void gAnimKeysMerge(GKey* a, GKey* b, GKey* c);
 static inline f32 getDt(void) { return lbl_804CA040; }
 static inline BOOL hasKey(GActor* a, u16 id) {
     GKey* k = a->keys;
@@ -54,8 +55,8 @@ static inline GAnim* findAnim(GActor* a) {
     }
     return 0;
 }
-extern void fn_800156C8(GActor*);
-void fn_800081D4(GActor* a) {
+extern void gParticleEmittersTimeStep(GActor*);
+void gAnimClockAdvance(GActor* a) {
     GKey ev[4];
     f32 d = a->speed * getDt();
     f32 from, to;
@@ -65,7 +66,7 @@ void fn_800081D4(GActor* a) {
     a->flags = fl & ~2;
     if (fl & 4) return;
     if (a->child != 0 && !(a->flags & 0x100000)) {
-        fn_800081D4(a->child);
+        gAnimClockAdvance(a->child);
     }
     from = a->frame;
     to = from + d;
@@ -77,13 +78,13 @@ void fn_800081D4(GActor* a) {
                 to = from;
                 from -= d;
             } else {
-                from = (f32)fn_80009EF8(findAnim(a), (int)to, 3);
+                from = (f32)gAnimKeyEventBefore(findAnim(a), (int)to, 3);
                 to = from + d;
                 a->frame = to;
             }
         }
     }
-    fn_8000A22C(from, to, an, a->keys);
+    gAnimEventsCollectInBand(from, to, an, a->keys);
     int e = an->end;
     if (a->frame >= (f32)e || a->frame <= (f32)an->start) {
         BOOL lp = FALSE;
@@ -116,8 +117,8 @@ void fn_800081D4(GActor* a) {
                     to = (f32)an->end;
                 }
             }
-            if (fn_8000A22C(from, to, an, ev) > 0) {
-                fn_8000A460(a->keys, ev, a->keys);
+            if (gAnimEventsCollectInBand(from, to, an, ev) > 0) {
+                gAnimKeysMerge(a->keys, ev, a->keys);
             }
         } else {
             if (a->frame >= (f32)e) {
@@ -132,7 +133,7 @@ void fn_800081D4(GActor* a) {
         a->flags |= 2;
     }
     if (a->x54 != 0) {
-        fn_800156C8(a);
+        gParticleEmittersTimeStep(a);
     }
 }
 }

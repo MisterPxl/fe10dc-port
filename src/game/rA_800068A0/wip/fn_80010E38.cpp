@@ -1,11 +1,12 @@
-/* fn_80010E38 (GLightSet_Alloc): 13 of 87 words differ. It goes at the end of
- * fn_8000F48C.cpp after fn_80010DA4. The original inlines its own recursion two
+#include "game/names.h"
+/* gLightAllocate (GLightSet_Alloc): 13 of 87 words differ. It goes at the end of
+ * fn_8000F48C.cpp after gLightFindByKind. The original inlines its own recursion two
  * levels deep, but CW only auto-inlines functions without loops, so the levels
  * are spelled out. With the outer level written directly the callee registers
  * come out rotated (22 words); with the outer level also an inline (below) the
  * registers match but the outer return goes through the "converging mr r3"
  * pattern instead of returning directly. */
-GLight* fn_80010E38(GLightSet* s, int type);
+GLight* gLightAllocate(GLightSet* s, int type);
 
 /* The original inlines its own recursion two levels deep; a function with a
  * loop is only inlined when declared inline, so the levels are spelled out. */
@@ -36,7 +37,7 @@ GLight* fn_80010E38(GLightSet* s, int type);
     return NULL;
 
 static inline GLight* GLightSet_Alloc2(GLightSet* s, int type) {
-    GLIGHTSET_ALLOC_BODY(fn_80010E38)
+    GLIGHTSET_ALLOC_BODY(gLightAllocate)
 }
 
 static inline GLight* GLightSet_Alloc1(GLightSet* s, int type) {
@@ -49,7 +50,7 @@ static inline GLight* GLightSet_Alloc0(GLightSet* s, int type) {
 
 #pragma auto_inline off
 /* GLightSet_Alloc: types 1 and 2 also allocate a companion of type + 2 */
-GLight* fn_80010E38(GLightSet* s, int type) {
+GLight* gLightAllocate(GLightSet* s, int type) {
     return GLightSet_Alloc0(s, type);
 }
 #pragma auto_inline reset

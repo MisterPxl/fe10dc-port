@@ -1,25 +1,26 @@
+#include "game/names.h"
 #include "game/rI_801DD7D4/types.h"
 #pragma auto_inline off
 extern "C" {
 struct C4 { u8 r, g, b, a; };
-void fn_8007E154(void);
-void fn_8007E164(void);
-void fn_8007E720(f32);
+void gfxStateBegin(void);
+void gfxStateEnd(void);
+void gfxDepthAdd(f32);
 #if TARGET_PC
-FE10_PROTO void fn_8007E174(p32arg, u32);
+FE10_PROTO void gfxStateLoadTexture(p32arg, u32);
 #else
-void fn_8007E174(int, u32);
+void gfxStateLoadTexture(int, u32);
 #endif
-int fn_800CB0FC(f32, int);
-int fn_800CABA0(f32, const char*, int);
-void fn_801D9788(int, int, u32);
-void fn_800800D4(int);
-void fn_80080308(void);
-void fn_80080330(f32, f32);
-void fn_80080508(C4);
-void fn_80080ABC(int, f32);
-void fn_80080C24(const char*);
-C4* fn_800CD204(int);
+int textLineHeightScaled(f32, int);
+int textCharWidthScaled(f32, const char*, int);
+void unitInfoCardFrameDraw(int, int, u32);
+void gfxDrawBegin(int);
+void gfxDrawEnd(void);
+void gfxSetQuadPos(f32, f32);
+void gfxSetColourPacked(C4);
+void gfxTextSetOffsetX(int, f32);
+void gfxAppendText(const char*);
+C4* textColourGet(int);
 extern u8 lbl_803E7290[];
 struct D44 { u8 p[0x44]; };
 #if TARGET_PC
@@ -43,7 +44,7 @@ class MV { public:
 #endif
 static inline s16 gx(MV* o) { return o->tx; }
 static inline s16 gy(MV* o) { return o->ty; }
-void fn_8022BCA0(MV* o, int a) {
+void nameEntryTextRowDraw(MV* o, int a) {
 /*P*/
     s16 x;
     s16 y;
@@ -55,31 +56,31 @@ void fn_8022BCA0(MV* o, int a) {
     int d;
 /*E*/
     o->v14((void*)a);
-    fn_801D9788(0, 0, o->flags);
+    unitInfoCardFrameDraw(0, 0, o->flags);
     o->v18((void*)a);
-    fn_8007E154();
-    fn_8007E720(-0.1f);
-    fn_8007E164();
+    gfxStateBegin();
+    gfxDepthAdd(-0.1f);
+    gfxStateEnd();
     x = gx(o);
     y = gy(o);
     { s16 z = FONT->v4c(); a = z; }
     t1 = (0x1a - FONT->v50()) >> 1;
-    t2 = (0x1a - fn_800CB0FC(1.0f, -1)) >> 1;
+    t2 = (0x1a - textLineHeightScaled(1.0f, -1)) >> 1;
     if (o->a7c != NULL) FONT->v18(x - a, y + t1, o->a7c);
-    fn_8007E154();
-    fn_8007E174(0, 0x13);
-    fn_8007E164();
+    gfxStateBegin();
+    gfxStateLoadTexture(0, 0x13);
+    gfxStateEnd();
     yy = y + t2;
     s = o->a40;
     i = 0;
     while (*(int*)s != 0) {
-        d = (0xe - fn_800CABA0(1.0f, s, -1)) >> 1;
-        fn_800800D4(5);
-        fn_80080330((s16)x + d, yy);
-        fn_80080508(*fn_800CD204(i == o->a74 ? 6 : 1));
-        fn_80080ABC(1, 2.0f);
-        fn_80080C24(s);
-        fn_80080308();
+        d = (0xe - textCharWidthScaled(1.0f, s, -1)) >> 1;
+        gfxDrawBegin(5);
+        gfxSetQuadPos((s16)x + d, yy);
+        gfxSetColourPacked(*textColourGet(i == o->a74 ? 6 : 1));
+        gfxTextSetOffsetX(1, 2.0f);
+        gfxAppendText(s);
+        gfxDrawEnd();
         s += 4;
         x += 0xe;
         i++;

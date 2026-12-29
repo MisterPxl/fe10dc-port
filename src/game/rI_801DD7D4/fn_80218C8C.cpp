@@ -1,33 +1,34 @@
+#include "game/names.h"
 #include "game/rI_801DD7D4/types.h"
 #include "game/rI_801DD7D4/vobj.h"
 #pragma auto_inline off
 extern "C" {
 struct C4 { u8 r, g, b, a; };
-void fn_8007E154(void);
-void fn_8007E164(void);
+void gfxStateBegin(void);
+void gfxStateEnd(void);
 #if TARGET_PC
-FE10_PROTO void fn_8007E174(p32arg, u32);
+FE10_PROTO void gfxStateLoadTexture(p32arg, u32);
 #else
-void fn_8007E174(int, u32);
+void gfxStateLoadTexture(int, u32);
 #endif
-void fn_8007E720(f32);
-void fn_8007E7E8(int);
-int fn_800CB0FC(f32, int);
-const char* fn_800D0864(const char*);
-int fn_800CA3DC(f32, const char*, int);
-void fn_800CB3A8(f32, f32, int, int, int, int, int, const char*, ...);
-void fn_800800D4(int);
-void fn_80080ABC(int, f32);
-void fn_80176F7C(int, int, int, int, int);
-void fn_80080308(void);
-C4* fn_800CD204(int);
-void fn_80080508(C4);
-void fn_80176EA8(int, int, int, const char*);
-void fn_80080B00(int, void*, f32);
-void fn_801D9E24(int, int, int, int);
-void fn_801D8ADC(int, int, int, int);
+void gfxDepthAdd(f32);
+void gfxSetRgbScale(int);
+int textLineHeightScaled(f32, int);
+const char* messageTextResolve(const char*);
+int textWidthEscaped(f32, const char*, int);
+void textDrawFormattedSized(f32, f32, int, int, int, int, int, const char*, ...);
+void gfxDrawBegin(int);
+void gfxTextSetOffsetX(int, f32);
+void textDrawNumberAligned(int, int, int, int, int);
+void gfxDrawEnd(void);
+C4* textColourGet(int);
+void gfxSetColourPacked(C4);
+void textDrawAligned(int, int, int, const char*);
+void gfxTextSetOffsetXColour(int, void*, f32);
+void frameDrawWithBorder(int, int, int, int);
+void scrollListRowFrameDraw(int, int, int, int);
 int fn_8028DB44(int);
-void fn_800712E8(int, int, int);
+void cursorArrowBounceDraw(int, int, int);
 extern char lbl_80371974[];
 extern int lbl_804CAA68;
 #if TARGET_PC
@@ -52,7 +53,7 @@ struct Ctx { u8 p[0x2d]; u8 a2d; u8 a2e; u8 p2f[5]; int a34; struct Ctx_a38_t { 
 struct Ctx { u8 p[0x2d]; u8 a2d; u8 a2e; u8 p2f[5]; int a34; struct { u8 p[8]; void* a8; }* a38; };
 #endif
 static inline int mn(const int& a, const int& b) { return *(b < a ? &b : &a); }
-void fn_80218C8C(LW* o, int x, int y, s8 k, const char* name, int n, int d, int e) {
+void statRowDraw(LW* o, int x, int y, s8 k, const char* name, int n, int d, int e) {
 /*P*/
     s16 w;
     s16 h;
@@ -64,35 +65,35 @@ void fn_80218C8C(LW* o, int x, int y, s8 k, const char* name, int n, int d, int 
 /*E*/
     w = o->ix1 - o->ix0;
     h = o->rowH;
-    off = (h - fn_800CB0FC(1.0f, -1)) >> 1;
-    s = fn_800D0864(lbl_80371974 + 0xce);
-    sw = fn_800CA3DC(1.0f, s, -1);
-    fn_8007E154();
-    fn_8007E174(0, (u16)(o->flags | 3));
-    fn_8007E164();
+    off = (h - textLineHeightScaled(1.0f, -1)) >> 1;
+    s = messageTextResolve(lbl_80371974 + 0xce);
+    sw = textWidthEscaped(1.0f, s, -1);
+    gfxStateBegin();
+    gfxStateLoadTexture(0, (u16)(o->flags | 3));
+    gfxStateEnd();
     ty = y + off;
-    fn_800CB3A8(1.0f, 0.0f, (s16)(x + 8), (s16)ty, 0x1d, 1, 0, fn_800D0864(name));
-    fn_800800D4(5);
-    fn_80080ABC(1, 2.0f);
-    fn_80176F7C(x + 0x80, ty, 0, 0, n);
-    fn_80080308();
-    fn_800800D4(5);
-    fn_80080508(*fn_800CD204(0x1e));
+    textDrawFormattedSized(1.0f, 0.0f, (s16)(x + 8), (s16)ty, 0x1d, 1, 0, messageTextResolve(name));
+    gfxDrawBegin(5);
+    gfxTextSetOffsetX(1, 2.0f);
+    textDrawNumberAligned(x + 0x80, ty, 0, 0, n);
+    gfxDrawEnd();
+    gfxDrawBegin(5);
+    gfxSetColourPacked(*textColourGet(0x1e));
     rx = x + w;
-    fn_80176EA8(rx - o->tx, ty, 0, s);
-    fn_80080308();
-    fn_800800D4(5);
+    textDrawAligned(rx - o->tx, ty, 0, s);
+    gfxDrawEnd();
+    gfxDrawBegin(5);
     {
         int ci = 0x1f;
         if (e > 0) ci = 0x23;
-        fn_80080508(*fn_800CD204(ci));
+        gfxSetColourPacked(*textColourGet(ci));
     }
-    fn_80080B00(1, fn_800CD204(0x2a), 1.0f);
-    fn_80176F7C(rx - o->tx - sw - 3, ty, 0, 0, e);
-    fn_80080308();
-    fn_800800D4(5);
-    fn_80080ABC(1, 2.0f);
-    fn_80080508(*fn_800CD204((u8)(d > 0 ? 4 : (d < 0 ? 3 : 1))));
+    gfxTextSetOffsetXColour(1, textColourGet(0x2a), 1.0f);
+    textDrawNumberAligned(rx - o->tx - sw - 3, ty, 0, 0, e);
+    gfxDrawEnd();
+    gfxDrawBegin(5);
+    gfxTextSetOffsetX(1, 2.0f);
+    gfxSetColourPacked(*textColourGet((u8)(d > 0 ? 4 : (d < 0 ? 3 : 1))));
     {
         int t = n + d;
         switch (k) {
@@ -101,17 +102,17 @@ void fn_80218C8C(LW* o, int x, int y, s8 k, const char* name, int n, int d, int 
         case 2: if (t < 0) t = 0; break;
         case 3: if (t < 1) t = 1; break;
         }
-        fn_80176F7C(x + 0xdc, ty, 0, 0, mn(t, lbl_804CAA68));
+        textDrawNumberAligned(x + 0xdc, ty, 0, 0, mn(t, lbl_804CAA68));
     }
-    fn_80080308();
-    fn_8007E154();
-    fn_8007E720(0.1f);
-    fn_8007E164();
-    fn_801D9E24((s16)(x + 0xa8), (s16)(y + ((h - 0x1a) >> 1)), o->v34() == k, 0x10);
-    fn_8007E154();
-    fn_8007E720(-0.1f);
-    fn_8007E164();
-    fn_801D8ADC(x, (s16)(y + h - 0xa), 0x88, 0x10);
+    gfxDrawEnd();
+    gfxStateBegin();
+    gfxDepthAdd(0.1f);
+    gfxStateEnd();
+    frameDrawWithBorder((s16)(x + 0xa8), (s16)(y + ((h - 0x1a) >> 1)), o->v34() == k, 0x10);
+    gfxStateBegin();
+    gfxDepthAdd(-0.1f);
+    gfxStateEnd();
+    scrollListRowFrameDraw(x, (s16)(y + h - 0xa), 0x88, 0x10);
 }
 static inline BOOL ctxBusy(Ctx* c) { BOOL b = FALSE; if (c->a2d != 0 || c->a2e != 0) b = TRUE; return b; }
 static inline void* ctxTop(Ctx* c) { return c->a34 != 0 ? c->a38->a8 : NULL; }
@@ -129,7 +130,7 @@ class EV { public: virtual int v08(); virtual int v0C(); virtual int v10(); virt
     virtual int v20(); virtual int v24(); virtual int v28(); virtual int v2C(u32); };
 #endif
 struct LE { u8 p[0x118]; E28 e[4]; };
-void fn_8021991C(LW* o, Ctx* c) {
+void forgeOptionWindowDrawCursor(LW* o, Ctx* c) {
 /*P*/
     int x1;
     int sel;
@@ -169,15 +170,15 @@ void fn_8021991C(LW* o, Ctx* c) {
         sel = 0;
         if (!ctxBusy(c)) { if (ctxTop(c) == o) sel = 1; }
 #if TARGET_PC   /* mouse pointing (port/rvl-extra/mouse.cpp): forge tuning rows Mt/Hit/Crit/Wt, Color, OK, Return;
-                   the arrows step the value, a colour swatch picks the colour; set in the input step fn_80219C68 */
+                   the arrows step the value, a colour swatch picks the colour; set in the input step forgeEditorInput */
         if (sel) {
             extern int fe10_mouse_point(float* x, float* y, const float* m60);
             extern void fe10_mouse_grid_defer(const void* o, int t);
             extern void fe10_mouse_step(int dir);
             extern void fe10_mouse_confirm(void);
-            extern f32* fn_8007E4C4(f32*);
+            extern f32* drawStateMatrixGet(f32*);
             float mx, my;
-            int mr = fe10_mouse_point(&mx, &my, fn_8007E4C4(0));
+            int mr = fe10_mouse_point(&mx, &my, drawStateMatrixGet(0));
             if (mr) {
                 static const s16 ry[3] = {0x98, 0xc4, 0xe5};
                 int r = -1, k;
@@ -198,17 +199,17 @@ void fn_8021991C(LW* o, Ctx* c) {
             }
         }
 #endif
-        fn_8007E154();
-        fn_8007E720(-2.0f);
-        fn_8007E164();
+        gfxStateBegin();
+        gfxDepthAdd(-2.0f);
+        gfxStateEnd();
         {
             hh = o->rowH;
-            fn_800712E8(o->a50, o->a52 + ((hh - fn_800CB0FC(1.0f, -1)) >> 1), sel);
+            cursorArrowBounceDraw(o->a50, o->a52 + ((hh - textLineHeightScaled(1.0f, -1)) >> 1), sel);
         }
     }
-    fn_8007E154();
-    fn_8007E7E8(0x80);
-    fn_8007E164();
+    gfxStateBegin();
+    gfxSetRgbScale(0x80);
+    gfxStateEnd();
     {
         { int m = h * i; yy = m + o->ty; }
         switch ((s16)i) {

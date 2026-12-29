@@ -1,3 +1,4 @@
+#include "game/names.h"
 #ifndef RF_8017F400_GMAP_H
 #define RF_8017F400_GMAP_H
 #include "game/rF_8017F400/types.h"
@@ -182,11 +183,11 @@ extern GMap* lbl_804CB908[2];     /* active gmaps */
 extern GMapInfo lbl_80387D10[];   /* gmap table */
 extern int fn_80290DDC(char* buf, const char* fmt, ...); /* sprintf */
 extern int fn_80291188(const char* a, const char* b);    /* strcmp */
-extern void* fn_8023F1A4(const char* path, int arg);     /* load file */
+extern void* fileLoadByName(const char* path, int arg);     /* load file */
 #if TARGET_PC
-extern FE10_PROTO void fn_8023F1A8(ptr32<const void>);                     /* free file */
+extern FE10_PROTO void fileTableReleaseByHandle(ptr32<const void>);                     /* free file */
 #else
-extern void fn_8023F1A8(void* file);                     /* free file */
+extern void fileTableReleaseByHandle(void* file);                     /* free file */
 #endif
 
 #ifdef __cplusplus

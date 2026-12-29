@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rB_8002E1C4/types.h"
 
 /* Map-range highlight helpers. Each builds a small functor on the stack
@@ -17,8 +18,8 @@ typedef struct Functor {
 } Functor;
 
 extern u8 lbl_803E7320[];
-void fn_800CFB34(void* map);            /* clear highlight layer */
-void fn_800392FC(Functor* f, s8 x, s8 y); /* run functor over range */
+void pairListInit(void* map);            /* clear highlight layer */
+void neighbourUnitsOpenVisit(Functor* f, s8 x, s8 y); /* run functor over range */
 
 #define RANGE_FN(name, vtbl) \
     extern u8 vtbl[]; \
@@ -27,19 +28,19 @@ void fn_800392FC(Functor* f, s8 x, s8 y); /* run functor over range */
         Functor f; \
         f.vt = vtbl; \
         f.u = u; \
-        fn_800CFB34(lbl_803E7320); \
-        fn_800392FC(&f, f.u->x, f.u->y); \
+        pairListInit(lbl_803E7320); \
+        neighbourUnitsOpenVisit(&f, f.u->x, f.u->y); \
     }
 
 extern u8 lbl_80379528[];
 
-void fn_8003B514(MapUnit* u)
+void healingHandTargetsScan(MapUnit* u)
 {
     Functor f;
     f.vt = lbl_80379528;
     f.u = u;
-    fn_800CFB34(lbl_803E7320);
-    if (f.u->x114 != 1) fn_800392FC(&f, f.u->x, f.u->y);
+    pairListInit(lbl_803E7320);
+    if (f.u->x114 != 1) neighbourUnitsOpenVisit(&f, f.u->x, f.u->y);
 }
 
-RANGE_FN(fn_8003B574, lbl_80379518)
+RANGE_FN(evilEyeTargetsScan, lbl_80379518)

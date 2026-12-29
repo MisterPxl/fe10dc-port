@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Door falling apart: spins and sinks the door mesh while it fades out. */
 #include "game/rL_80133EB4/map3d.h"
 #if TARGET_PC
@@ -25,10 +26,10 @@ extern "C" {
 extern void fn_8031292C(void*, f32, f32, f32);
 extern void fn_803128AC(void*, f32, f32, f32);
 extern void fn_80312378(void*, void*, void*);
-extern void fn_801CA434(Mesh*, void*);
-extern void fn_801CA3DC(Mesh*, u8);
-extern void fn_80083B78(void*);
-extern f32 fn_8001EF30(f32, f32, f32, f32);
+extern void sceneryEntryMatrixGet(Mesh*, void*);
+extern void sceneryEntrySetAlpha(Mesh*, u8);
+extern void nodeUnblock(void*);
+extern f32 lerpFloat(f32, f32, f32, f32);
 #if TARGET_PC   /* float width of the definition: PowerPC registers hold both, host registers do not */
 extern f64 fn_80295940(f64);
 extern f64 fn_80295534(f64);
@@ -37,7 +38,7 @@ extern f64 fn_80295940(f32);
 extern f64 fn_80295534(f32);
 #endif
 extern void fn_80312654(void*, int, f32);
-void fn_8013C4A4(DoorProc* p) {
+void procBuildDestUpdate(DoorProc* p) {
     u8 m0[0x30];
     u8 m1[0x30];
     u8 m2[0x30];
@@ -47,7 +48,7 @@ void fn_8013C4A4(DoorProc* p) {
     f32 x, z, rot, ang, y;
 x = m->tx; y = m->ty; z = *(f32*)((u8*)m + 0xC); rot = 0.015625f * *(s16*)((u8*)m + 0xA);
     p->t++;
-    z = z + fn_8001EF30(0.0f, 1.0f, p->n, p->t);
+    z = z + lerpFloat(0.0f, 1.0f, p->n, p->t);
     x += 0.01f * (f32)fn_80295940(p->t);
     y = 0.01f * (f32)fn_80295534(p->t) + y;
     fn_8031292C(m0, 0.2f, 0.2f, 0.2f);
@@ -62,17 +63,17 @@ x = m->tx; y = m->ty; z = *(f32*)((u8*)m + 0xC); rot = 0.015625f * *(s16*)((u8*)
     fn_803128AC(m2, x, y, z);
     fn_80312378(m2, m3, m3);
     {
-        int a = fn_8001EF30(0.0f, 255.0f, p->n, p->t);
+        int a = lerpFloat(0.0f, 255.0f, p->n, p->t);
         u8 b = 0xFF - a;
-        fn_801CA434(p->m38, m3);
-        fn_801CA3DC(p->m38, b);
+        sceneryEntryMatrixGet(p->m38, m3);
+        sceneryEntrySetAlpha(p->m38, b);
         if (p->m44) {
-            fn_801CA434(p->m44, m3);
-            fn_801CA3DC(p->m44, b);
+            sceneryEntryMatrixGet(p->m44, m3);
+            sceneryEntrySetAlpha(p->m44, b);
         }
-        if (p->m3c) fn_801CA3DC(p->m3c, (u8)a);
+        if (p->m3c) sceneryEntrySetAlpha(p->m3c, (u8)a);
     }
-    if (p->t >= p->n) fn_80083B78(p);
+    if (p->t >= p->n) nodeUnblock(p);
 }
 
 }

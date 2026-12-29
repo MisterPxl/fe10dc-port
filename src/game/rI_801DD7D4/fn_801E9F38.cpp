@@ -1,12 +1,13 @@
+#include "game/names.h"
 #include "game/rI_801DD7D4/types.h"
 extern "C" {
 int fn_8028DB44(int);
-int fn_800CB0FC(int, f32);
-void fn_8007E154(void);
-void fn_8007E164(void);
-void fn_8007E720(f32);
-void fn_8007E7E8(int);
-void fn_800712E8(int, int, int);
+int textLineHeightScaled(int, f32);
+void gfxStateBegin(void);
+void gfxStateEnd(void);
+void gfxDepthAdd(f32);
+void gfxSetRgbScale(int);
+void cursorArrowBounceDraw(int, int, int);
 }
 #if TARGET_PC
 struct KO { u8 p[8]; FE10_P32(void) x8; };
@@ -38,10 +39,10 @@ public:
 #endif
 static inline int gx(MW* o) { return o->x1e; }
 static inline int gx2(MW* o) { int v = o->x1e; return v; }
-static inline void ALPHA(f32 f) { fn_8007E154(); fn_8007E720(f); fn_8007E164(); }
-static inline void BL(int v) { fn_8007E154(); fn_8007E7E8(v); fn_8007E164(); }
+static inline void ALPHA(f32 f) { gfxStateBegin(); gfxDepthAdd(f); gfxStateEnd(); }
+static inline void BL(int v) { gfxStateBegin(); gfxSetRgbScale(v); gfxStateEnd(); }
 static inline BOOL kbTest(KB* a) { BOOL b = 0; if (a->x2d != 0 || a->x2e != 0) b = 1; return b; }
-extern "C" void fn_801E9F38(MW* o, KB* a) {
+extern "C" void unitItemListDrawCursor(MW* o, KB* a) {
 /*P*/
     int d;
     BOOL sel;
@@ -75,7 +76,7 @@ extern "C" void fn_801E9F38(MW* o, KB* a) {
             ALPHA(-2.0f);
             {
             hh1 = o->x58;
-            fn_800712E8(o->x54, o->x56 + ((hh1 - fn_800CB0FC(-1, 1.0f)) >> 1), sel);
+            cursorArrowBounceDraw(o->x54, o->x56 + ((hh1 - textLineHeightScaled(-1, 1.0f)) >> 1), sel);
             }
             ALPHA(1.0f);
             o->v40(0, y, (s16)(o->x16 - o->x12), h, sel);
@@ -87,9 +88,9 @@ extern "C" void fn_801E9F38(MW* o, KB* a) {
         {
         int m = o->x52 * h; yy = m + o->x20;
         hh = o->x58;
-        d = (hh - fn_800CB0FC(-1, 1.0f)) >> 1;
+        d = (hh - textLineHeightScaled(-1, 1.0f)) >> 1;
         BL(0x40);
-        fn_800712E8((s16)x, yy + d, 0);
+        cursorArrowBounceDraw((s16)x, yy + d, 0);
         BL(0x80);
         }
     }

@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rS_8023FD30/types.h"
 extern "C" {
 extern u8* lbl_804CBFD0;
@@ -15,16 +16,16 @@ s32 fn_80314598(char*, void*, s32);
 s32 fn_80313E54(void*, s32, s32);
 s32 fn_80313C94(void*, void*, s32);
 s32 fn_80314818(void*);
-void* fn_80079958(u32, u32);
-void fn_80079978(void*);
-void fn_8008A48C(void*, void*);
-void fn_8024BED8(void*);
-void fn_80246ADC(void*);
-void fn_80245A74(void*, void*);
-void fn_80245F9C(void*, void*);
-void fn_80078E24(void*);
-void fn_8017F44C(void*, s32, u32);
-void fn_80245888(void*, void*);
+void* heapAllocAlignedTail(u32, u32);
+void heapFreeAligned(void*);
+void streamInitRead(void*, void*);
+void saveLoadGameState(void*);
+void saveJobVerifyBanner(void*);
+void saveSystemDataRead(void*, void*);
+void saveSlotHeaderRead(void*, void*);
+void gameHeapFree(void*);
+void wordFill(void*, s32, u32);
+void saveSystemDataWrite(void*, void*);
 s32 fn_8031490C(char*, void*, s32, void*, u32);
 s32 fn_80313D74(void*, void*, u32);
 s32 fn_80314C40(void*);
@@ -91,7 +92,7 @@ static inline u32 crcCalc(u32* t, u8* p, int n) {
 static inline s32 slotPos(s8 s) { return s * 0x18000 + 0x4000; }
 static inline s32 slotPos2(s8* s) { return *s * 0x18000 + 0x4000; }
 static inline u32* crcTableNew() {
-    u32* t = (u32*)fn_80079958(0x400, 0x40);
+    u32* t = (u32*)heapAllocAlignedTail(0x400, 0x40);
     for (u32 i = 0; i < 0x100; i++) {
         u32 c = i;
         for (int j = 0; j < 8; j++) {
@@ -111,7 +112,7 @@ static inline BOOL crcOk(SaveHeader* h, int size) {
     h->crc = 0;
     u32 got = crcCalc(t, (u8*)h, size);
     h->crc = stored;
-    fn_80079978(t);
+    heapFreeAligned(t);
     return stored == got;
 }
 static inline BOOL headerCrcOk(SaveHeader* h) {
@@ -182,11 +183,11 @@ struct LoadArg {
 #define READ_INTO(fn2, dst) \
         { \
             Reader r; \
-            fn_8008A48C(&r, buf); \
+            streamInitRead(&r, buf); \
             fn2(dst, &r); \
             r.vt = lbl_80380940; \
             if (r.own) { \
-                fn_80078E24(r.data); \
+                gameHeapFree(r.data); \
                 r.data = 0; \
                 r.own = 0; \
             } \
@@ -195,38 +196,38 @@ struct LoadArg {
 #pragma use_lmw_stmw on
 
 extern "C" {
-int fn_802479A8(void) {
+int saveJobLoadSystemFile(void) {
     void* dst = lbl_80427820;
-    SaveHeader* buf = (SaveHeader*)fn_80079958(0x4000, 0x40);
+    SaveHeader* buf = (SaveHeader*)heapAllocAlignedTail(0x4000, 0x40);
     s32 err;
     do {
         READ_FILE(0, 0x4000, sysOk, sysCrcOk)
-        READ_INTO(fn_80245A74, dst)
+        READ_INTO(saveSystemDataRead, dst)
     done:
         lbl_804CBFCC = err;
     } while (err == -3);
-    fn_80079978(buf);
+    heapFreeAligned(buf);
     return 0;
 }
 
 #pragma use_lmw_stmw off
-int fn_80247D88(void) {
-    SaveHeader* buf = (SaveHeader*)fn_80079958(0x4000, 0x40);
-    void* work = fn_80079958(0x2000, 0x40);
+int saveJobStoreSystemBlob(void) {
+    SaveHeader* buf = (SaveHeader*)heapAllocAlignedTail(0x4000, 0x40);
+    void* work = heapAllocAlignedTail(0x2000, 0x40);
     s32 err;
-    fn_8017F44C(buf, -1, 0x4000);
+    wordFill(buf, -1, 0x4000);
     Reader w;
     w.vt = lbl_80380928;
     w.own = 0;
     w.data = buf;
     w.cur = buf;
     w.size = 0x4000;
-    fn_80245888(lbl_80427820, &w);
+    saveSystemDataWrite(lbl_80427820, &w);
     if (sysOk(buf)) {
         u32* t = crcTableNew();
         buf->crc = 0;
         buf->crc = crcCalc(t, (u8*)buf, 0x4000);
-        fn_80079978(t);
+        heapFreeAligned(t);
     }
     do {
         u32 info[0x24];
@@ -259,11 +260,11 @@ int fn_80247D88(void) {
     done:
         lbl_804CBFCC = err;
     } while (err == -3);
-    fn_80079978(buf);
-    fn_80079978(work);
+    heapFreeAligned(buf);
+    heapFreeAligned(work);
     w.vt = lbl_80380940;
     if (w.own) {
-        fn_80078E24(w.data);
+        gameHeapFree(w.data);
         w.data = 0;
         w.own = 0;
     }
@@ -280,11 +281,11 @@ int fn(LoadArg* arg) { \
         READ_FILE(arg->slot * 0x18000 + pos, 0x18000, headerOk, headerCrcOk) \
         { \
             Reader r; \
-            fn_8008A48C(&r, buf); \
-            fn_8024BED8(&r); \
+            streamInitRead(&r, buf); \
+            saveLoadGameState(&r); \
             r.vt = lbl_80380940; \
             if (r.own) { \
-                fn_80078E24(r.data); \
+                gameHeapFree(r.data); \
                 r.data = 0; \
                 r.own = 0; \
             } \
@@ -299,15 +300,15 @@ int fn(LoadArg* arg) { \
 #define LOAD_TO_ARG(fn, pos) \
 int fn(LoadArg* arg) { \
     void* dst = arg->dst; \
-    SaveHeader* buf = (SaveHeader*)fn_80079958(0x18000, 0x40); \
+    SaveHeader* buf = (SaveHeader*)heapAllocAlignedTail(0x18000, 0x40); \
     s32 err; \
     do { \
         READ_FILE(arg->slot * 0x18000 + pos, 0x18000, headerOk, headerCrcOk) \
-        READ_INTO(fn_80245F9C, dst) \
+        READ_INTO(saveSlotHeaderRead, dst) \
     done: \
         lbl_804CBFCC = err; \
     } while (err == -3); \
-    fn_80079978(buf); \
+    heapFreeAligned(buf); \
     return 0; \
 }
 
@@ -315,11 +316,11 @@ int fn(LoadArg* arg) { \
 /* Clears one save slot: rewrites it with 0xFF bytes. */
 #define CLEAR_SLOT(fn, pos) \
 int fn(LoadArg* arg) { \
-    fn_80246ADC(arg); \
-    void* buf = fn_80079958(0x18000, 0x40); \
-    void* work = fn_80079958(0x2000, 0x40); \
+    saveJobVerifyBanner(arg); \
+    void* buf = heapAllocAlignedTail(0x18000, 0x40); \
+    void* work = heapAllocAlignedTail(0x2000, 0x40); \
     s32 err; \
-    fn_8017F44C(buf, -1, 0x18000); \
+    wordFill(buf, -1, 0x18000); \
     do { \
         u32 info[0x24]; \
         char tmp[0x40]; \
@@ -351,27 +352,27 @@ int fn(LoadArg* arg) { \
     done: \
         lbl_804CBFCC = err; \
     } while (err == -3); \
-    fn_80079978(buf); \
-    fn_80079978(work); \
+    heapFreeAligned(buf); \
+    heapFreeAligned(work); \
     return 0; \
 }
 
-LOAD_TO_HEADER(fn_802488B8, 0x4000)
-CLEAR_SLOT(fn_802493B4, 0x4000)
-LOAD_TO_ARG(fn_80249BDC, 0x4000)
-LOAD_TO_HEADER(fn_80249FF4, 0x94000)
-CLEAR_SLOT(fn_8024AB04, 0x94000)
-LOAD_TO_ARG(fn_8024AC94, 0x94000)
+LOAD_TO_HEADER(saveJobLoadSlotA, 0x4000)
+CLEAR_SLOT(saveJobEraseSlotA, 0x4000)
+LOAD_TO_ARG(saveJobReadSlotHeaderA, 0x4000)
+LOAD_TO_HEADER(saveJobLoadSuspend, 0x94000)
+CLEAR_SLOT(saveJobEraseSuspend, 0x94000)
+LOAD_TO_ARG(saveJobReadSuspendHeader, 0x94000)
 
-int fn_8024B0B4(void) {
-    SaveHeader* buf = (SaveHeader*)fn_80079958(0x4000, 0x40);
+int saveJobCheckSystemFile(void) {
+    SaveHeader* buf = (SaveHeader*)heapAllocAlignedTail(0x4000, 0x40);
     s32 err;
     do {
         READ_FILE(0, 0x4000, sysOk, sysCrcOk)
     done:
         lbl_804CBFCC = err;
     } while (err == -3);
-    fn_80079978(buf);
+    heapFreeAligned(buf);
     return 0;
 }
 }

@@ -1,4 +1,5 @@
-/* Light fade process step: interpolate, then copy position, range and scaled colours to the two lights (fn_8017DECC). */
+#include "game/names.h"
+/* Light fade process step: interpolate, then copy position, range and scaled colours to the two lights (pointLightFadeStep). */
 #include "game/rR_80175E5C/types.h"
 struct C4 { u8 r, g, b, a; };
 struct Vec { f32 x, y, z; };
@@ -49,9 +50,9 @@ struct LF {
 };
 #endif
 extern "C" {
-f32 fn_8001EF44(int, int, f32, f32);
-f32 fn_8001EF30(f32, f32, f32, f32);
-void fn_80083B78(void*);
+f32 lerpPingPongFloat(int, int, f32, f32);
+f32 lerpFloat(f32, f32, f32, f32);
+void nodeUnblock(void*);
 }
 static inline C4 Scale(C4 c, int pct) {
     int r = c.r * pct / 100;
@@ -62,27 +63,27 @@ static inline C4 Scale(C4 c, int pct) {
     c.b = b > 0xFF ? 0xFF : b;
     return c;
 }
-extern "C" void fn_8017DECC(LF* o) {
+extern "C" void pointLightFadeStep(LF* o) {
     switch (o->state) {
     case 0:
         o->cnt++;
-        o->t = fn_8001EF44(o->dur, o->cnt, 0.0f, 1.0f);
+        o->t = lerpPingPongFloat(o->dur, o->cnt, 0.0f, 1.0f);
         if (o->cnt >= o->dur) {
-            fn_80083B78(o);
+            nodeUnblock(o);
         }
         break;
     case 1:
         o->cnt++;
-        o->t = fn_8001EF30(0.0f, 1.0f, o->dur, o->cnt);
+        o->t = lerpFloat(0.0f, 1.0f, o->dur, o->cnt);
         if (o->cnt >= o->dur) {
             o->state = 3;
         }
         break;
     case 2:
         o->cnt++;
-        o->t = fn_8001EF30(1.0f, 0.0f, o->dur, o->cnt);
+        o->t = lerpFloat(1.0f, 0.0f, o->dur, o->cnt);
         if (o->cnt >= o->dur) {
-            fn_80083B78(o);
+            nodeUnblock(o);
         }
         break;
     case 3:

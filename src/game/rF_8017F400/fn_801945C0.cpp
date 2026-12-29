@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rF_8017F400/types.h"
 
 extern "C" {
@@ -140,115 +141,115 @@ extern u8 lbl_8041DA88[0x1098];
 extern DtorChain lbl_8041C9F8;
 extern DtorChain lbl_8041DA78;
 extern int lbl_804CBFCC;
-extern void fn_8019FAC8(void* p, int del);
-extern void fn_80245C88(void* p);
+extern void saveBufferFreeIfPositive(void* p, int del);
+extern void saveSlotHeaderInit(void* p);
 extern void* __register_global_object(void* obj, void* dtor, void* chain);
 #if TARGET_PC
-extern FE10_PROTO void fn_8024B978(int slot, ptr32<const void>, p32arg);
-extern FE10_PROTO void fn_8024BB8C(int slot, ptr32<const void>, p32arg);
+extern FE10_PROTO void saveStartReadSlotHeaderA(int slot, ptr32<const void>, p32arg);
+extern FE10_PROTO void saveStartReadSuspendHeader(int slot, ptr32<const void>, p32arg);
 #else
-extern void fn_8024B978(int slot, void* buf, int x);
-extern void fn_8024BB8C(int slot, void* buf, int x);
+extern void saveStartReadSlotHeaderA(int slot, void* buf, int x);
+extern void saveStartReadSuspendHeader(int slot, void* buf, int x);
 #endif
-extern void fn_80246494(void);
-extern void* fn_80081194(void* cls, void* parent);
-extern void fn_80083B78(void* proc);
-extern void fn_8007E154(void);
-extern void fn_8007E164(void);
-extern void fn_8007E4E4(f32 x, f32 y, f32 z, f32 w);
-extern char* fn_800CEB4C(void);
-extern char* fn_800CEC24(void);
-extern char* fn_800CF3A4(void);
-extern char* fn_800CF470(void);
-extern char* fn_800D0864(const char* id);
+extern void saveWaitUntilReady(void);
+extern void* spriteCreateActive(void* cls, void* parent);
+extern void nodeUnblock(void* proc);
+extern void gfxStateBegin(void);
+extern void gfxStateEnd(void);
+extern void transformSetTranslateScale(f32 x, f32 y, f32 z, f32 w);
+extern char* controlGlyphA(void);
+extern char* controlGlyphB(void);
+extern char* controlGlyphBar(void);
+extern char* controlGlyphMinus(void);
+extern char* messageTextResolve(const char* id);
 extern int fn_80290DDC(char* buf, const char* fmt, ...);
-extern SysInfo* fn_8024BC94(void);
+extern SysInfo* saveSystemBlockAddress(void);
 extern Pad* lbl_804CB5B8;
 extern s16 lbl_804CB93A;
-extern void fn_80253EE4(f32 vol, const char* name); /* play SFX */
-extern void fn_801795E8(void* w, int x);
+extern void soundSfxStart(f32 vol, const char* name); /* play SFX */
+extern void scrollArrowsDtor(void* w, int x);
 extern void* memset(void* p, int c, u32 n);
 extern char lbl_804CA440[8];
-extern void* fn_80078CCC(u32 size, const char* tag, int arg); /* alloc */
-extern void* fn_8017948C(void* w, int type);
-extern void fn_8017918C(void* w, int x, int y);
-extern void fn_801791D0(void* w, f32 v);
-extern void fn_8017920C(void* w, int a);
-extern void fn_801791D8(void* w, int n);
-extern f32 fn_8017F68C(int mode, f32 from, f32 to, f32 t, f32 d); /* interpolate */
-extern int fn_802450BC(SysInfo* s);
+extern void* heapAllocActive(u32 size, const char* tag, int arg); /* alloc */
+extern void* scrollArrowsCreate(void* w, int type);
+extern void scrollArrowPositionSet(void* w, int x, int y);
+extern void scrollArrowSetDepth(void* w, f32 v);
+extern void scrollArrowSetAlpha(void* w, int a);
+extern void scrollArrowSetDirection(void* w, int n);
+extern f32 easeValue(int mode, f32 from, f32 to, f32 t, f32 d); /* interpolate */
+extern int saveSystemHeaderIsValid(SysInfo* s);
 
-void fn_801945C0(WaitProc* p)
+void procFileMenuWaitUpdate(WaitProc* p)
 {
     p->cur += 1.0f;
     if (p->cur >= p->end) {
-        fn_80083B78(p);
+        nodeUnblock(p);
     }
 }
 
-void fn_801945E8(int frames, void* parent)
+void fileMenuWaitSpawn(int frames, void* parent)
 {
-    WaitProc* p = (WaitProc*)fn_80081194(lbl_803886D8, parent);
+    WaitProc* p = (WaitProc*)spriteCreateActive(lbl_803886D8, parent);
     p->cur = 0.0f;
     p->end = frames;
 }
 
-void fn_80194644(void)
+void fileMenuBackdropTransform(void)
 {
-    fn_8007E154();
-    fn_8007E4E4(0.0f, 0.0f, 120.0f, 1.0f);
-    fn_8007E164();
+    gfxStateBegin();
+    transformSetTranslateScale(0.0f, 0.0f, 120.0f, 1.0f);
+    gfxStateEnd();
 }
 
-void* fn_801947D4(void)
+void* fileMenuFadeRecord(void)
 {
     return &lbl_804CB934->x8c;
 }
 
-void* fn_801947E0(void)
+void* fileMenuTitleRecord(void)
 {
     return (u8*)lbl_804CB934 + 0x9C;
 }
 
-void* fn_801947EC(int i)
+void* fileMenuCardRecord(int i)
 {
     return (u8*)lbl_804CB934 + i * 0x28 + 0xB0;
 }
 
-void* fn_80194800(int i)
+void* fileMenuSlotRecord(int i)
 {
     return (u8*)lbl_804CB934 + i * 0x7C + 0x1A0;
 }
 
-void* fn_80194814(void)
+void* fileMenuRankPromptRecord(void)
 {
     return (u8*)lbl_804CB934 + 0x488;
 }
 
-void* fn_80194820(int i)
+void* fileMenuArrowRecord(int i)
 {
     return (u8*)lbl_804CB934 + i * 0x1C + 0x4B0;
 }
 
-void fn_80194834(int mode)
+void fileMenuSetHelpMode(int mode)
 {
     lbl_804CB934->mode = mode;
 }
 
 #pragma use_lmw_stmw on
-void fn_80194840(void)
+void fileMenuSetHelpText(void)
 {
-    char* a = fn_800CEB4C();
-    char* b = fn_800CEC24();
-    char* c = fn_800CF3A4();
-    char* d = fn_800CF470();
-    char* select = fn_800D0864(lbl_8036C5E8 + 0x0 /* "FM_SELECT" */);
-    char* decide = fn_800D0864(lbl_8036C5E8 + 0xA /* "FM_DECIDE" */);
-    char* cancel = fn_800D0864(lbl_8036C5E8 + 0x14 /* "FM_CANCEL" */);
-    char* check = fn_800D0864(lbl_8036C5E8 + 0x1E /* "FM_CHECK" */);
-    char* remain = fn_800D0864(lbl_8036C5E8 + 0x27 /* "FM_REMAIN" */);
-    char* suspend = fn_800D0864(lbl_8036C5E8 + 0x31 /* "FM_SUSPEND" */);
-    char* wiimenu = fn_800D0864(lbl_8036C5E8 + 0x3C /* "FM_WIIMENU" */);
+    char* a = controlGlyphA();
+    char* b = controlGlyphB();
+    char* c = controlGlyphBar();
+    char* d = controlGlyphMinus();
+    char* select = messageTextResolve(lbl_8036C5E8 + 0x0 /* "FM_SELECT" */);
+    char* decide = messageTextResolve(lbl_8036C5E8 + 0xA /* "FM_DECIDE" */);
+    char* cancel = messageTextResolve(lbl_8036C5E8 + 0x14 /* "FM_CANCEL" */);
+    char* check = messageTextResolve(lbl_8036C5E8 + 0x1E /* "FM_CHECK" */);
+    char* remain = messageTextResolve(lbl_8036C5E8 + 0x27 /* "FM_REMAIN" */);
+    char* suspend = messageTextResolve(lbl_8036C5E8 + 0x31 /* "FM_SUSPEND" */);
+    char* wiimenu = messageTextResolve(lbl_8036C5E8 + 0x3C /* "FM_WIIMENU" */);
     switch (lbl_804CB934->mode) {
     case 0:
         lbl_804CB934->text[0] = 0;
@@ -285,80 +286,80 @@ extern "C" int fe10_filemenu_active(void)
 }
 #endif
 
-void* fn_801949E4(void)
+void* saveSystemGetIfValid(void)
 {
-    SysInfo* s = fn_8024BC94();
-    if (fn_802450BC(s)) {
+    SysInfo* s = saveSystemBlockAddress();
+    if (saveSystemHeaderIsValid(s)) {
         return s;
     }
     return NULL;
 }
 
-void* fn_80194A28(int slot)
+void* saveSlotReadFileA(int slot)
 {
     if (!lbl_804CB938) {
-        fn_80245C88(lbl_8041CA08);
-        __register_global_object(lbl_8041CA08, fn_8019FAC8, &lbl_8041C9F8);
+        saveSlotHeaderInit(lbl_8041CA08);
+        __register_global_object(lbl_8041CA08, saveBufferFreeIfPositive, &lbl_8041C9F8);
         lbl_804CB938 = 1;
     }
-    fn_8024B978(slot, lbl_8041CA08, 0);
-    fn_80246494();
+    saveStartReadSlotHeaderA(slot, lbl_8041CA08, 0);
+    saveWaitUntilReady();
     if (lbl_804CBFCC == 0) {
         return lbl_8041CA08;
     }
     return NULL;
 }
 
-void* fn_80194AC0(int slot)
+void* saveSlotReadFileB(int slot)
 {
     if (!lbl_804CB939) {
-        fn_80245C88(lbl_8041DA88);
-        __register_global_object(lbl_8041DA88, fn_8019FAC8, &lbl_8041DA78);
+        saveSlotHeaderInit(lbl_8041DA88);
+        __register_global_object(lbl_8041DA88, saveBufferFreeIfPositive, &lbl_8041DA78);
         lbl_804CB939 = 1;
     }
-    fn_8024BB8C(slot, lbl_8041DA88, 0);
-    fn_80246494();
+    saveStartReadSuspendHeader(slot, lbl_8041DA88, 0);
+    saveWaitUntilReady();
     if (lbl_804CBFCC == 0) {
         return lbl_8041DA88;
     }
     return NULL;
 }
 
-int fn_80194B58(void)
+int saveSlotFileBLookupNone(void)
 {
     return -1;
 }
 
 #pragma use_lmw_stmw on
-int fn_80194B60(void)
+int saveFindFirstSlotWithFileB(void)
 {
     int i;
     for (i = 0; i < 6; i++) {
-        if (fn_80194AC0(i) != NULL) {
+        if (saveSlotReadFileB(i) != NULL) {
             return i;
         }
     }
     return -1;
 }
 
-int fn_80194C08(void)
+int saveCountSlotsWithFileB(void)
 {
     int i;
     int n = 0;
     for (i = 0; i < 6; i++) {
-        if (fn_80194AC0(i) != NULL) {
+        if (saveSlotReadFileB(i) != NULL) {
             n++;
         }
     }
     return n;
 }
 
-int fn_80194CB0(void)
+int saveCountSlotsWithFileA(void)
 {
     int i;
     int n = 0;
     for (i = 0; i < 6; i++) {
-        if (fn_80194A28(i) != NULL) {
+        if (saveSlotReadFileA(i) != NULL) {
             n++;
         }
     }
@@ -381,7 +382,7 @@ static inline void FM_CloseCursor(void)
     int i;
     for (i = 0; i < 2; i++) {
         if (cur->win[i] != NULL) {
-            fn_801795E8(cur->win[i], 1);
+            scrollArrowsDtor(cur->win[i], 1);
             cur->win[i] = NULL;
         }
     }
@@ -389,7 +390,7 @@ static inline void FM_CloseCursor(void)
     cur->x2 = 1;
 }
 
-void fn_801950F4(void)
+void procRankSeleWinStep(void)
 {
     FM_CloseCursor();
     FM_SetBarColor(0xA2, 15);

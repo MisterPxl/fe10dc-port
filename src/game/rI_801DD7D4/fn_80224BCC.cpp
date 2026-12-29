@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rI_801DD7D4/types.h"
 #include "game/rI_801DD7D4/rlist.h"
 #pragma auto_inline off
@@ -31,7 +32,7 @@ static inline LN3* erase3(L3* l, LN3* it, LN3* j) {
     }
     return j;
 }
-void fn_80224BCC(L3* l, Eq e) {
+void rowListRemoveValue(L3* l, Eq e) {
     LN3* end = (LN3*)&l->prev;
     LN3* it = l->next;
     while (it != end) {
@@ -48,8 +49,8 @@ void fn_80224BCC(L3* l, Eq e) {
     }
 }
 struct M1 { u8 p[0x56]; s16 x56; u8 p58[0x1c]; L3 list; };
-void fn_802237FC(M1* o, u32 v) {
-    fn_80224BCC(&o->list, Eq(v));
+void uiKeyListRemove(M1* o, u32 v) {
+    rowListRemoveValue(&o->list, Eq(v));
     if ((u32)o->x56 >= o->list.size) {
         o->x56 = o->list.size != 0 ? o->list.size - 1 : 0;
     }
@@ -57,20 +58,20 @@ void fn_802237FC(M1* o, u32 v) {
 extern char lbl_803CA870[];
 extern char lbl_8036F03C[];
 extern char lbl_804CA990[8];
-void* fn_801E5640(void*, int, int);
-void fn_800893AC(void*);
-void fn_800D56E8(void*);
-void fn_80083174(void*);
+void* uiTaskWindowFindById(void*, int, int);
+void procChildCountDec(void*);
+void menuNodeRebuildRows(void*);
+void nodeHoldParent(void*);
 #if TARGET_PC
-FE10_PROTO void fn_801E5734(void*, p32arg);
+FE10_PROTO void uiSlideTaskMoveEntryToEnd(void*, p32arg);
 #else
-void fn_801E5734(void*, int);
+void uiSlideTaskMoveEntryToEnd(void*, int);
 #endif
-void fn_80102C6C(void*, void*, int, int, int);
+void unitAnimRecordStartByName(void*, void*, int, int, int);
 #if TARGET_PC
-FE10_PROTO void fn_801EA538(void*, p32arg);
+FE10_PROTO void unitPanelModelAttach(void*, p32arg);
 #else
-void fn_801EA538(void*, int);
+void unitPanelModelAttach(void*, int);
 #endif
 struct F2 { u8 p[0x40]; int x40; };
 #if TARGET_PC
@@ -78,31 +79,31 @@ struct F1 { u8 p[0x40]; int x40; FE10_P32(F2) x44; u8 p48[0x14]; FE10_P32(u8) x5
 #else
 struct F1 { u8 p[0x40]; int x40; F2* x44; u8 p48[0x14]; u8* x5c; };
 #endif
-void fn_801FAF74(F1* o) {
+void outfitMenuReturn(F1* o) {
     
     u8* m;
     char* s;
     int v;
 
     m = o->x5c;
-    fn_800893AC(m);
+    procChildCountDec(m);
     v = *(s8*)(m + 0xa6);
-    fn_800D56E8(m);
+    menuNodeRebuildRows(m);
     m[0xa6] = v;
-    fn_80083174(o->x5c);
-    fn_801E5734(o, o->x40);
+    nodeHoldParent(o->x5c);
+    uiSlideTaskMoveEntryToEnd(o, o->x40);
     s = lbl_8036F03C + 0x4b;
-    u8* t = (u8*)fn_801E5640(o, -0x1000, 0);
+    u8* t = (u8*)uiTaskWindowFindById(o, -0x1000, 0);
 #if TARGET_PC
     if (t != NULL) *(u32*)(t + 0x64) = fe10_c32((const void*)s);   /* help text: 32-bit slot */
 #else
     if (t != NULL) *(char**)(t + 0x64) = s;
 #endif
 #if TARGET_PC
-    if (((void*)fe10_p32(*(u32*)(lbl_803CA870))) != NULL) fn_80102C6C(((void*)fe10_p32(*(u32*)(lbl_803CA870))), lbl_804CA990, 4, 0, 0);
+    if (((void*)fe10_p32(*(u32*)(lbl_803CA870))) != NULL) unitAnimRecordStartByName(((void*)fe10_p32(*(u32*)(lbl_803CA870))), lbl_804CA990, 4, 0, 0);
 #else
-    if (*(void**)lbl_803CA870 != NULL) fn_80102C6C(*(void**)lbl_803CA870, lbl_804CA990, 4, 0, 0);
+    if (*(void**)lbl_803CA870 != NULL) unitAnimRecordStartByName(*(void**)lbl_803CA870, lbl_804CA990, 4, 0, 0);
 #endif
-    if (o->x44 != NULL && o->x44->x40 != NULL) fn_801EA538(o->x44, o->x44->x40);
+    if (o->x44 != NULL && o->x44->x40 != NULL) unitPanelModelAttach(o->x44, o->x44->x40);
 }
 }

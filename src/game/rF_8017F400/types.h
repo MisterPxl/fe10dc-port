@@ -35,7 +35,7 @@ typedef struct Vec {
     f32 x, y, z;
 } Vec;
 
-/* 0x3250-byte keyframe track; ctor fn_8017FDC8; 8 of them are new[]'d by fn_80180CBC */
+/* 0x3250-byte keyframe track; ctor eventArrowReset; 8 of them are new[]'d by eventArrowManagerInit */
 typedef struct Track {
     GXColor color; /* 0x00 */
     u8 unk4;       /* 0x04 */

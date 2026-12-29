@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Map model: per-frame update and mesh picking. */
 #include "game/rL_80133EB4/map3d.h"
 #pragma auto_inline off
@@ -7,34 +8,34 @@ extern "C" {
 
 extern u8 lbl_804CB830;
 extern u8 lbl_803EC898[];
-extern int fn_801CA274(Mesh*, int, int);
+extern int sceneryEntryRectContains(Mesh*, int, int);
 #if TARGET_PC
-extern FE10_PROTO int fn_801CA138(MapGroup*, const char*, void*, void*);
+extern FE10_PROTO int entryNodeOverrideSetByName(MapGroup*, const char*, void*, void*);
 #else
-extern int fn_801CA138(MapGroup*, int, int, int);
+extern int entryNodeOverrideSetByName(MapGroup*, int, int, int);
 #endif
-extern void fn_801CA190(MapGroup*, void*, void*);
-extern void fn_8013450C(QTNode*, QTNode*);
-extern void fn_80134F90(MapModel*);
-extern void fn_801CC2BC(Mesh*, int, int);
-extern void fn_80010788(int, int, void*, void*);
-extern void fn_80137724(void*);
-extern void fn_8013531C(MapModel*);
-extern u8* fn_8000F470(void);
-extern void fn_80257948(Vec*, Vec*, Vec*);
+extern void entryNodeOverrideRemoveByName(MapGroup*, void*, void*);
+extern void sceneryQuadNodeCull(QTNode*, QTNode*);
+extern void sceneryUpdateVisibility(MapModel*);
+extern void sceneryEntryUpdate(Mesh*, int, int);
+extern void sceneCallbackRegister(int, int, void*, void*);
+extern void sceneryOverlayDraw(void*);
+extern void sceneryGroundScrollStep(MapModel*);
+extern u8* gCameraGetActive(void);
+extern void soundListenerLookAtSet(Vec*, Vec*, Vec*);
 extern void fn_80312318(void*, f32);
 extern void fn_80312654(void*, int, f32);
 extern void fn_8031292C(void*, f32, f32, f32);
 extern void fn_80312344(void*, void*);
 extern void fn_80312378(void*, void*, void*);
-extern void fn_802727A0(void*, void*);
+extern void sceneryEntrySoundUpdate(void*, void*);
 
 static inline BOOL IsShadowMode(void) { return lbl_804CB830 == 1 || lbl_804CB830 == 2; }
 
 static inline void LightsMul(MapModel* mm, void* mtx) {
     int i;
     MapEntry18* e = mm->lights;
-    for (i = 0; i < 16; i++, e++) fn_802727A0(e, mtx);
+    for (i = 0; i < 16; i++, e++) sceneryEntrySoundUpdate(e, mtx);
 }
 
 static inline Mesh* FindMesh(MapModel* mm, int x, int y, u32 need, u32 reject) {
@@ -43,7 +44,7 @@ static inline Mesh* FindMesh(MapModel* mm, int x, int y, u32 need, u32 reject) {
     for (i = mm->nMesh - 1; i >= 0; i--) {
         m = MeshAt(mm, i);
         u32 f = m->group->flags;
-        if ((f & reject) == 0 && (need == 0 || need == (need & f)) && fn_801CA274(m, x, y)) return m;
+        if ((f & reject) == 0 && (need == 0 || need == (need & f)) && sceneryEntryRectContains(m, x, y)) return m;
     }
     return 0;
 }
@@ -61,7 +62,7 @@ static inline void UpdateEnv(MapModel* mm) {
     fn_80312344(mm->xe4, mtxA);
     fn_80312378(mtxA, mtxC, mtxA);
     fn_80312378(mtxA, mtxB, mtxA);
-    for (i = 0; i < 16; i++) fn_802727A0(&mm->lights[i], mtxA);
+    for (i = 0; i < 16; i++) sceneryEntrySoundUpdate(&mm->lights[i], mtxA);
 }
 
 static inline void CullShadow(MapModel* mm) {
@@ -75,13 +76,13 @@ static inline void CullShadow(MapModel* mm) {
     }
 }
 
-Mesh* fn_80135800(MapModel* mm, int x, int y, u32 need, u32 reject) {
+Mesh* sceneryFindEntryByFlags(MapModel* mm, int x, int y, u32 need, u32 reject) {
     Mesh* m;
     int i;
     for (i = mm->nMesh - 1; i >= 0; i--) {
         m = MeshAt(mm, i);
         u32 f = m->group->flags;
-        if ((f & reject) == 0 && (need == 0 || need == (need & f)) && fn_801CA274(m, x, y)) return m;
+        if ((f & reject) == 0 && (need == 0 || need == (need & f)) && sceneryEntryRectContains(m, x, y)) return m;
     }
     return 0;
 }
@@ -91,17 +92,17 @@ static inline Mesh* FindMesh90(MapModel* mm, int x, int y) {
     int i;
     for (i = mm->nMesh - 1; i >= 0; i--) {
         m = MeshAt(mm, i);
-        if ((m->group->flags & 0x90) == 0 && fn_801CA274(m, x, y)) return m;
+        if ((m->group->flags & 0x90) == 0 && sceneryEntryRectContains(m, x, y)) return m;
     }
     return 0;
 }
 
-Mesh* fn_801358A8(MapModel* mm, int x, int y) {
+Mesh* sceneryHitElement(MapModel* mm, int x, int y) {
     Mesh* r = FindMesh90(mm, x, y);
     return r;
 }
 
-Mesh* fn_80135934(MapModel* mm, int idx, u32 need, u32 reject) {
+Mesh* sceneryNthEntryByFlags(MapModel* mm, int idx, u32 need, u32 reject) {
     Mesh* m;
     int n = 0;
     int i;
@@ -116,14 +117,14 @@ Mesh* fn_80135934(MapModel* mm, int idx, u32 need, u32 reject) {
     return 0;
 }
 
-int fn_8013599C(MapModel* mm, int x, int y, u32 need, u32 reject, Mesh** out) {
+int sceneryCollectEntriesAtPoint(MapModel* mm, int x, int y, u32 need, u32 reject, Mesh** out) {
     Mesh* m;
     int n = 0;
     int i;
     for (i = mm->nMesh - 1; i >= 0; i--) {
         m = MeshAt(mm, i);
         u32 f = m->group->flags;
-        if ((f & reject) == 0 && (need == 0 || need == (need & f)) && fn_801CA274(m, x, y)) {
+        if ((f & reject) == 0 && (need == 0 || need == (need & f)) && sceneryEntryRectContains(m, x, y)) {
             out[n++] = m;
         }
     }
@@ -156,7 +157,7 @@ static inline int DirY(u32 d) {
     return 0;
 }
 
-Mesh* fn_80135A54(MapModel* mm, int x, int y, u32 need, u32 reject) {
+Mesh* sceneryFindAtFlagged(MapModel* mm, int x, int y, u32 need, u32 reject) {
     Mesh* m = FindMesh(mm, x, y, need, reject);
     int i;
     if (m) return m;
@@ -168,7 +169,7 @@ Mesh* fn_80135A54(MapModel* mm, int x, int y, u32 need, u32 reject) {
     return 0;
 }
 
-MapGroup* fn_80135F90(
+MapGroup* sceneryEntriesSetHookByFlags(
 #if TARGET_PC
 MapModel* mm, const char* a, void* b, u32 need, u32 reject, void* c
 #else
@@ -179,16 +180,16 @@ MapModel* mm, int a, int b, u32 need, u32 reject, int c
     MapGroup* g = mm->group;
     int i;
     for (i = 0; i < mm->nGroup; i++, g++) {
-        if ((g->flags & reject) == 0 && need == (need & g->flags) && fn_801CA138(g, a, b, c)) r = g;
+        if ((g->flags & reject) == 0 && need == (need & g->flags) && entryNodeOverrideSetByName(g, a, b, c)) r = g;
     }
     return r;
 }
 
-void fn_8013602C(MapModel* mm, void* a, void* b) {
+void sceneryEntriesRemoveHook(MapModel* mm, void* a, void* b) {
     MapGroup* g = mm->group;
     int i;
     for (i = 0; i < mm->nGroup; i++, g++) {
-        fn_801CA190(g, a, b);
+        entryNodeOverrideRemoveByName(g, a, b);
     }
 }
 

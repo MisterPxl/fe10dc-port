@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rI_801DD7D4/types.h"
 #include "game/rI_801DD7D4/rlist.h"
 #pragma auto_inline off
@@ -36,7 +37,7 @@ static inline void rPush(RList* l, LNode* const& e, RObj* c) {
 struct LO { u8 p[0x74]; RList l; };
 static inline void rAdd(RList* l, RObj* c) { LNode* n = listFind(l, c); LNode* e = (LNode*)&l->prev; if (n == e) rPush(l, e, c); }
 static inline void rAdd2(RList* l, RObj* c) { LNode* e = (LNode*)&l->prev; LNode* n = listFind(l, c); if (n == e) rPush(l, e, c); }
-extern "C" void fn_80223708(LO* o, RObj* c) {
+extern "C" void uiKeyListAdd(LO* o, RObj* c) {
     rAdd(&o->l, c);
 
 }

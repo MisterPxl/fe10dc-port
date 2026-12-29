@@ -1,8 +1,9 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 s32 fn_803164E0();
 extern s32 lbl_804CBFCC;
 
-s32 fn_80246568(s32 **arg0) {
+s32 saveJobCheckFree(s32 **arg0) {
     s32 sp8;
     s32 *temp_r4;
     s32 var_r3;

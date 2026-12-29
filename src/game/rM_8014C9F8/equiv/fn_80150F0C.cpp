@@ -1,6 +1,7 @@
-/* symcheck: r21 review, flag was an artefact. fn_80150F0C: (a) `slots`: colour temporary and its two copies in
+#include "game/names.h"
+/* symcheck: r21 review, flag was an artefact. talkWindowDraw: (a) `slots`: colour temporary and its two copies in
    permuted slots, same bytes. See docs/SCHED_REVIEW.md. */
-/* Round 20, functionally equal (check_regs.py: slots): fn_80150F0C. Self-contained. fn_80150AC0.cpp with exported bodies removed plus the fragment from wip/near.cpp, completed: W1 (colour from four bytes) written out, the window colours lbl_804CA7A0..A6 declared as six separate u8 globals (the original loads each through its own sda21 symbol), fn_802291A8 taking its two colours by value. Differs only in the stack slots of the first colour pair (temporaries at 0x8/0xc and argument copies at 0x14/0x10 here; 0x14/0xc and 0x10/0x8 in the original). kC0/kC1 are the constants at lbl_804CE2BC (.sdata2, not reference-checked). */
+/* Round 20, functionally equal (check_regs.py: slots): talkWindowDraw. Self-contained. fn_80150AC0.cpp with exported bodies removed plus the fragment from wip/near.cpp, completed: W1 (colour from four bytes) written out, the window colours lbl_804CA7A0..A6 declared as six separate u8 globals (the original loads each through its own sda21 symbol), windowBarGradientDraw taking its two colours by value. Differs only in the stack slots of the first colour pair (temporaries at 0x8/0xc and argument copies at 0x14/0x10 here; 0x14/0xc and 0x10/0x8 in the original). kC0/kC1 are the constants at lbl_804CE2BC (.sdata2, not reference-checked). */
 /* Talk window: text lines, fades, page advance. 80150AC0..801520C0. */
 #include "game/rM_8014C9F8/win.h"
 #pragma auto_inline off
@@ -9,7 +10,7 @@ extern "C" {
 
 extern void* fn_80079150(int);
 extern void fn_80079210(void*);
-extern void fn_80079474(void*);
+extern void heapFreeMainTwin(void*);
 extern void fn_80081194b(void*);
 extern u8 lbl_80386DF0[];
 extern u8 lbl_80386E00[];
@@ -21,15 +22,15 @@ extern u8 lbl_80386E80[];
 extern u8 lbl_803CAB38[];
 extern char lbl_8036A080[];
 extern void* lbl_804CB8A8;
-extern Proc* fn_800811E4(void*, void*);
-extern u32* fn_80060728(void*);
-extern void* fn_800D4188(void*, void*);
-extern void fn_800D3BCC(void*, int);
-extern void fn_800D3C90(void*, int);
-extern void fn_80253EE4(char*, f32);
+extern Proc* procChildSpawnByPriority(void*, void*);
+extern u32* gameDataSettingsPtr(void*);
+extern void* menuObjectSpawn(void*, void*);
+extern void rectFadeProcSpawnIn(void*, int);
+extern void rectFadeOut(void*, int);
+extern void soundSfxStart(char*, f32);
 extern void fn_803080DC(int, int, int, int);
-extern void fn_801D0940(int, int, int, int);
-extern void fn_80150790(void*);
+extern void gfxSetScissorScaled(int, int, int, int);
+extern void messageLogWindowSpawn(void*);
 extern void DCFlushRange(void*, u32);
 
 #if TARGET_PC
@@ -53,39 +54,39 @@ public:
 };
 #endif
 extern Pad5B8* lbl_804CB5B8;
-void fn_80150AC0(Win* w, s16 x, s16 y);
+void talkWindowSetPos(Win* w, s16 x, s16 y);
 
-void fn_80150ACC(Win* w, s8 v);
+void talkWindowSetLineHeight(Win* w, s8 v);
 
-void fn_80150AD4(Win* w, s8 v);
+void talkWindowSetLineCount(Win* w, s8 v);
 
-void fn_80150ADC(Win* w, s16 v);
+void talkWindowSetTextWidth(Win* w, s16 v);
 
-void fn_80150AE4(Win* w, u8 v);
+void talkWindowSetScrollFrames(Win* w, u8 v);
 
-void fn_80150AEC(Win* w, void* o, s16 x, s16 y);
+void talkWindowSetKeyMarker(Win* w, void* o, s16 x, s16 y);
 
-void fn_80150AFC(Win* w, int x, int y);
+void talkWindowSetKeyMarkerPos(Win* w, int x, int y);
 
-void fn_80150B18(Win* w, u8 v);
+void talkWindowSetTextEffect(Win* w, u8 v);
 
-void fn_80150B4C(Win* w);
+void talkWindowDefaultsInit(Win* w);
 
-Win* fn_80150BE8(Win* w);
+Win* talkWindowLinesAlloc(Win* w);
 
-void fn_80150C68(Win* w);
+void talkLinesFree(Win* w);
 
-void fn_80151328(void* unused, s16* r);
+void talkWindowSetScissor(void* unused, s16* r);
 
-void fn_80151360(Win* w, u8 c);
+void talkWindowPushChar(Win* w, u8 c);
 
-void fn_801513B0(Win* w);
+void talkWindowCursorLineAdvance(Win* w);
 
-BOOL fn_801513E4(Win* w);
+BOOL talkLinesFull(Win* w);
 
-void fn_80151414(void* p);
+void procTalkWindowSpawn(void* p);
 
-void fn_80151424(WinFade* f);
+void procTalkFaderUpdate(WinFade* f);
 
 
 static inline void WinClear(Win* w) {
@@ -99,9 +100,9 @@ static inline void WinClear(Win* w) {
     w->tail = 0;
     w->reveal = 0;
 }
-void fn_801514E8(WinFade* f);
+void procTalkFaderStep(WinFade* f);
 
-void fn_80151548(Win* w, void* parent);
+void messageCmdClearLines(Win* w, void* parent);
 
 
 static inline void WinNext(Win* w) {
@@ -110,34 +111,34 @@ static inline void WinNext(Win* w) {
     w->head++;
     w->reveal = 0;
 }
-void fn_80151600(WinFade* f);
+void talkWindowClearOrScroll(WinFade* f);
 
-void fn_80151818(Win* w, void* parent);
+void talkTextScrollLine(Win* w, void* parent);
 
-void fn_801518C4(Win* w, void* parent);
+void messageCmdScrollLines(Win* w, void* parent);
 
-void fn_801519B8(WinFade* f);
+void procTalkKeyWait2Update(WinFade* f);
 
-void fn_80151AA0(Win* w, void* parent, int arg);
+void messageCmdKeyWaitFade(Win* w, void* parent, int arg);
 
-void fn_80151B94(WinFade* f);
+void procTWinFaderUpdate(WinFade* f);
 
-void fn_80151CC4(Win* w, void* parent);
+void talkWindowFadeIn(Win* w, void* parent);
 
-void fn_80151D28(Win* w, void* parent);
+void talkWindowFadeOut(Win* w, void* parent);
 
-void fn_80151D94(Proc* p);
+void talkWaitForAdvance(Proc* p);
 
-void fn_80151EC4(Proc* p);
+void talkTimedWaitUpdate(Proc* p);
 
-void fn_80151F08(void* a, void* parent, s16 t);
+void messageCmdTimedWait(void* a, void* parent, s16 t);
 
 
 
 
 
 #if TARGET_PC
-struct Dissolve : Proc {   /* Wii layout: fn_80081194 allocates the Wii size */
+struct Dissolve : Proc {   /* Wii layout: spriteCreateActive allocates the Wii size */
     FE10_P32(u8) tex;    /* 0x30 */
     FE10_P32(s16) order; /* 0x34 */
     int left;   /* 0x38 */
@@ -155,73 +156,73 @@ struct Dissolve : Proc {
 #pragma push
 #pragma use_lmw_stmw on
 
-void fn_80151F4C(Dissolve* d);
+void screenShuffleRevealStep(Dissolve* d);
 
 
 #pragma pop
 
-void fn_80152080(Dissolve* d);
+void screenShuffleFree(Dissolve* d);
 
 
 extern u8 lbl_80386E8C[];
-extern void* fn_800791B0(int);
-extern int fn_80089C88(int);
+extern void* heapAllocMain(int);
+extern int scriptGetRnd(int);
 
 
 
 
-extern void fn_80021BF4(int);
-extern void fn_80022158(int, int, int);
-extern void fn_80021C34(int);
+extern void gfxSetCombinerStageCountCached(int);
+extern void gfxSetCombinerSwapModeCached(int, int, int);
+extern void gfxSetTextureGeneratorCountCached(int);
 extern void fn_80312D2C(f32, f32, f32, f32, f32, f32, f32, f32, void*);
 extern void fn_80307F10(void*, int, int);
-extern void fn_80021F7C(int, int, int, int);
-extern void fn_80021BA4(int, int, int, int);
-extern void fn_80021CB4(int, int, int, int);
-extern void fn_80021E20(int, int, int, int, int);
-extern void fn_80021D18(int, int, int, int, int, int);
-extern void fn_80021E8C(int, int, int, int, int);
-extern void fn_80021D9C(int, int, int, int, int, int);
+extern void gfxSetTextureCoordGenCached(int, int, int, int);
+extern void gfxSetBlendModeCached(int, int, int, int);
+extern void gfxSetCombinerOrderCached(int, int, int, int);
+extern void gfxSetCombinerColorInputCached(int, int, int, int, int);
+extern void gfxSetCombinerColorOpCached(int, int, int, int, int, int);
+extern void gfxSetCombinerAlphaInputCached(int, int, int, int, int);
+extern void gfxSetCombinerAlphaOpCached(int, int, int, int, int, int);
 extern void fn_80306FD8(int, int, int, int, int);
 extern void fn_80305A40(void*, void*, int, int, int, int, int, int);
 extern void fn_80305C94(void*, f32, f32, f32, int, int, int, int, int);
-extern void fn_80022254(void*, int);
-void fn_80150CC4(u32 flag);
+extern void gfxLoadTextureObjectCached(void*, int);
+void talkWindowCombinerSetup(u32 flag);
 
 
-extern void* fn_800C409C(int);
-extern u8 fn_8014C83C(void);
-extern void fn_8007E154(void);
-extern void fn_8007E164(void);
-extern void fn_8007E4E4(f32, f32, f32, f32);
-extern void fn_8007E84C(int);
-extern void fn_8007E7DC(u8);
-extern void fn_8007E7E8(u8);
-extern void fn_8007E174(void*, int);
+extern void* faceSlotFindById(int);
+extern u8 talkBackgroundDimAmount(void);
+extern void gfxStateBegin(void);
+extern void gfxStateEnd(void);
+extern void transformSetTranslateScale(f32, f32, f32, f32);
+extern void drawStateWidescreenSqueeze(int);
+extern void gfxSetAlphaScale(u8);
+extern void gfxSetRgbScale(u8);
+extern void gfxStateLoadTexture(void*, int);
 #if TARGET_PC
-extern FE10_PROTO void fn_8007E74C(ptr32<const void>, ptr32<const void>);
-extern FE10_PROTO void fn_8007E780(ptr32<const void>, ptr32<const void>);
+extern FE10_PROTO void gfxSetStateCallback(ptr32<const void>, ptr32<const void>);
+extern FE10_PROTO void gfxSetStateCallbackAround(ptr32<const void>, ptr32<const void>);
 #else
-extern void fn_8007E74C(void*, void*);
-extern void fn_8007E780(void*, void*);
+extern void gfxSetStateCallback(void*, void*);
+extern void gfxSetStateCallbackAround(void*, void*);
 #endif
 #if TARGET_PC
-extern FE10_PROTO void fn_802291A8(int, int, int, const void*, const void*);  /* FE10_PROTO: argument convention of the definition (tools/port/byvalfix.py) */
-#define fn_802291A8(a0, a1, a2, a3, a4) fn_802291A8(a0, a1, a2, FE10_ADDR(a3), FE10_ADDR(a4))  /* FE10_PROTO */
+extern FE10_PROTO void windowBarGradientDraw(int, int, int, const void*, const void*);  /* FE10_PROTO: argument convention of the definition (tools/port/byvalfix.py) */
+#define fn_802291A8(a0, a1, a2, a3, a4) windowBarGradientDraw(a0, a1, a2, FE10_ADDR(a3), FE10_ADDR(a4))  /* FE10_PROTO */
 #else
-extern void fn_802291A8(int, int, int, Color, Color);
+extern void windowBarGradientDraw(int, int, int, Color, Color);
 #endif
-extern void fn_800800D4(int);
-extern void fn_80080ABC(int, f32);
-extern void fn_80080B70(int, f32);
-extern void fn_80080B00(int, void*, f32);
-extern void* fn_800CD204(int);
-extern int fn_8007E9BC(int);
-extern void fn_80080330(f32, f32);
-extern void fn_800804D4(u8, u8, u8, u8);
-extern void fn_80080C24(const char*);
-extern void fn_80080308(void);
-extern void fn_8007E7F4(void);
+extern void gfxDrawBegin(int);
+extern void gfxTextSetOffsetX(int, f32);
+extern void gfxTextSetOffsetY(int, f32);
+extern void gfxTextSetOffsetXColour(int, void*, f32);
+extern void* textColourGet(int);
+extern int screenXWidescreenAdjust(int);
+extern void gfxSetQuadPos(f32, f32);
+extern void gfxSetColour(u8, u8, u8, u8);
+extern void gfxAppendText(const char*);
+extern void gfxDrawEnd(void);
+extern void gfxResetState(void);
 extern u8 lbl_804CA7A0, lbl_804CA7A1, lbl_804CA7A2, lbl_804CA7A4, lbl_804CA7A5, lbl_804CA7A6;
 
 static inline Color WA(u8 r, u8 g, u8 b, u8 a) {
@@ -249,7 +250,7 @@ static inline Color W1(u8 r, u8 g, u8 b, u8 a) { Color c; c.r = r; c.g = g; c.b 
 /* ---- from build/tmp/r20small/rM/frag_fn_80150F0C.cpp ---- */
 extern "C" {
 /* from fn_80150AC0.cpp: 9 words differ, only the stack slots of the first colour pair.
-   Needs extern u8 lbl_804CA7A0..A6, a by-value fn_802291A8 and W1 from the attempt. */
+   Needs extern u8 lbl_804CA7A0..A6, a by-value windowBarGradientDraw and W1 from the attempt. */
 static const Color kC0={0xe,0x12,0xe,0xff};static const Color kC1={0x1c,0x27,0x1c,0xff};
 static inline void Back(Win* w){
 if (w->b83 != 0) {
@@ -257,72 +258,72 @@ if (w->b83 != 0) {
                 if (lbl_804CB878.has(0x1000)) {
                     a = 0xFF;
                 }
-                fn_802291A8(w->bx, w->by, w->bw, W1(lbl_804CA7A0, lbl_804CA7A1, lbl_804CA7A2, a), W1(lbl_804CA7A4, lbl_804CA7A5, lbl_804CA7A6, a));
+                windowBarGradientDraw(w->bx, w->by, w->bw, W1(lbl_804CA7A0, lbl_804CA7A1, lbl_804CA7A2, a), W1(lbl_804CA7A4, lbl_804CA7A5, lbl_804CA7A6, a));
             } else {
-                fn_802291A8(w->bx, w->by, w->bw, kC0, kC1);
+                windowBarGradientDraw(w->bx, w->by, w->bw, kC0, kC1);
             }
 }
-void fn_80150F0C(Win* w) {
+void talkWindowDraw(Win* w) {
     int i;
     if (w->parentNo >= 0) {
-        u8* o = (u8*)fn_800C409C(w->parentNo);
+        u8* o = (u8*)faceSlotFindById(w->parentNo);
         if (o != NULL) {
-            w->bright = o[0x41] + fn_8014C83C();
+            w->bright = o[0x41] + talkBackgroundDimAmount();
         }
         if (w->alpha != 0) {
-            fn_8007E154();
-            fn_8007E4E4(0.0f, 0.0f, w->bz, 1.0f);
+            gfxStateBegin();
+            transformSetTranslateScale(0.0f, 0.0f, w->bz, 1.0f);
             if (lbl_804CB878.has(0x200000)) {
-                fn_8007E84C(1);
+                drawStateWidescreenSqueeze(1);
             }
-            fn_8007E7DC(w->alpha);
-            fn_8007E7E8(w->bright / 2);
-            fn_8007E164();
+            gfxSetAlphaScale(w->alpha);
+            gfxSetRgbScale(w->bright / 2);
+            gfxStateEnd();
             Back(w);
         }
     }
-    fn_8007E154();
-    fn_8007E4E4(0.0f, 0.0f, 61.0f, 1.0f);
+    gfxStateBegin();
+    transformSetTranslateScale(0.0f, 0.0f, 61.0f, 1.0f);
     if (lbl_804CB8A8 != NULL) {
-        fn_8007E780(fn_80150CC4, NULL);
-        fn_8007E7DC(w->alpha);
+        gfxSetStateCallbackAround(talkWindowCombinerSetup, NULL);
+        gfxSetAlphaScale(w->alpha);
     } else {
-        fn_8007E174(NULL, 0x13);
-        fn_8007E7DC(w->alpha);
+        gfxStateLoadTexture(NULL, 0x13);
+        gfxSetAlphaScale(w->alpha);
         if (w->reveal != 0) {
-            fn_8007E74C(fn_80151328, w->scissor);
+            gfxSetStateCallback(talkWindowSetScissor, w->scissor);
             Rect4(w->scissor, w->x, w->y, w->x + w->w, w->y + w->h);
         }
     }
-    fn_8007E164();
+    gfxStateEnd();
     for (i = 0; i < w->rows; i++) {
         int x;
-        fn_800800D4(6);
+        gfxDrawBegin(6);
         switch (w->style) {
         case 3:
             break;
         case 1:
-            fn_80080ABC(1, 2.0f);
-            fn_80080B70(0, 1.0f);
+            gfxTextSetOffsetX(1, 2.0f);
+            gfxTextSetOffsetY(0, 1.0f);
             break;
         case 2:
-            fn_80080ABC(0, 2.0f);
-            fn_80080B70(1, 1.0f);
+            gfxTextSetOffsetX(0, 2.0f);
+            gfxTextSetOffsetY(1, 1.0f);
             break;
         case 4:
-            fn_80080B00(1, fn_800CD204(0x2A), 1.0f);
-            fn_80080B70(0, 1.0f);
+            gfxTextSetOffsetXColour(1, textColourGet(0x2A), 1.0f);
+            gfxTextSetOffsetY(0, 1.0f);
             break;
         }
         x = w->x;
         if (lbl_804CB878.has(0x200000)) {
-            x = fn_8007E9BC(x);
+            x = screenXWidescreenAdjust(x);
         }
-        fn_80080330(x, w->y + i * w->lineH - w->reveal);
-        fn_800804D4(w->bright * w->col.r / 0xFF, w->bright * w->col.g / 0xFF, w->bright * w->col.b / 0xFF, w->col.a);
-        fn_80080C24(w->lines[(w->head + i) % w->rows]->text);
-        fn_80080308();
+        gfxSetQuadPos(x, w->y + i * w->lineH - w->reveal);
+        gfxSetColour(w->bright * w->col.r / 0xFF, w->bright * w->col.g / 0xFF, w->bright * w->col.b / 0xFF, w->col.a);
+        gfxAppendText(w->lines[(w->head + i) % w->rows]->text);
+        gfxDrawEnd();
     }
-    fn_8007E7F4();
+    gfxResetState();
 }
 }

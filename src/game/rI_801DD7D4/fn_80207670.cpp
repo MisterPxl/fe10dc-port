@@ -1,4 +1,5 @@
-// fn_80207670 and neighbours: the shop buy flow. fn_802xxxxx pairs differ only in the list slot and callbacks.
+#include "game/names.h"
+// shopQuantityPanelBuild and neighbours: the shop buy flow. fn_802xxxxx pairs differ only in the list slot and callbacks.
 #pragma auto_inline off
 #pragma inline_max_size(20000)
 extern "C" {
@@ -8,7 +9,7 @@ extern "C" {
 #endif
 extern u8 lbl_8038E0E0[], lbl_8038C294[], lbl_8038CD98[];
 extern s16 lbl_804CAA0C[1];
-void* fn_8010E41C(void*, int);
+void* armyRelationTableBuild(void*, int);
 struct Col { u8 r, g, b, a; Col& operator=(const Col& o) { if (this != &o) { r = o.r; g = o.g; b = o.b; a = o.a; } return *this; } };
 #if TARGET_PC   /* WF-family window: Wii layout (32-bit vptr word and pointer slots) */
 struct Eff { FE10_P32(void) vt; int a4; int a8; u8 ac, ad; u8 pe[6]; s16 a14; u8 p16[2]; f32 a18, a1c; Col c; f32 a24; };
@@ -76,8 +77,8 @@ struct Un { u8 p[0xec]; int xec; u8 p2[4]; struct { u8 p[8]; u8 x8; }* xf4; };
 #endif
 static inline Un* unitAt(u8 id) { if (id != 0) return (Un*)(lbl_804CB810 + (id - 1) * 0x3f0); return NULL; }
 static inline void give(int u, Item* it, s16& n) {
-    while (n > 0 && (u8)fn_8012BDFC(u) < 7) {
-        fn_8012A440(u, it->x0 != NULL ? *it->x0 : 0);
+    while (n > 0 && (u8)unitCountItems(u) < 7) {
+        unitAddItemByName(u, it->x0 != NULL ? *it->x0 : 0);
         n--;
     }
 }
@@ -112,18 +113,18 @@ void FN(Sc* o) { \
     ((LA0*)o->x58)->w.sy = 0.0f; \
     ((LA0*)o->x58)->a44 = it; \
     pr = PRICE(o, it); \
-    n = fn_800626E0(lbl_803CAB38) / pr; \
+    n = gameDataMoneyGet(lbl_803CAB38) / pr; \
     j = 0; \
-    fn_8010E41C(buf, 4); \
+    armyRelationTableBuild(buf, 4); \
     bp = buf; \
     for (i = 1; i <= 0xfe; i++) { \
         Un* u = unitAt(i); \
         if (u->xec != 0 && bp[u->xf4->x8] != 0) { \
-            int k = 7 - (u8)fn_8012BDFC((int)u); \
+            int k = 7 - (u8)unitCountItems((int)u); \
             if (j < k) j = k; \
         } \
     } \
-    if (fn_80060754(lbl_803CAB38) != 0) { \
+    if (gameDataHasConvoy(lbl_803CAB38) != 0) { \
         j += avail2(); \
     } \
     { \
@@ -132,11 +133,11 @@ void FN(Sc* o) { \
         LA0* q = (LA0*)o->x58; \
         q->a4a = minS(c, *lbl_804CAA0C); \
     } \
-    fn_801E5448(o, w); \
-    fn_8014C2AC(o->x64->x14); \
+    uiSlideTaskInsertEntry(o, w); \
+    talkWindowResetForMessage(o->x64->x14); \
 }
-BODY_fn_80207670(fn_80207670, atA)
-BODY_fn_80207670(fn_8020CC28, atB)
+BODY_fn_80207670(shopQuantityPanelBuild, atA)
+BODY_fn_80207670(shopQuantityPanelBuildSecond, atB)
 #define BODY_fn_80208388(FN, AT) \
 void FN(Sc* o) { \
     int it; \
@@ -161,14 +162,14 @@ void FN(Sc* o) { \
         LA0* q = (LA0*)o->x58; q->a4a = minS(one, *lbl_804CAA0C); \
     } \
 }
-BODY_fn_80208388(fn_80208388, atA)
-BODY_fn_80208388(fn_8020D940, atB)
-void fn_80207C50(void*);
-void fn_80206C1C(void*);
-void fn_8020D208(void*);
-void fn_8020C1D4(void*);
-void fn_80212348(void*, int);
-#define MV(w, xv, yv) {     s16 y = yv;     Pt p;     p.x = xv;     p.y = y;     fn_801E495C(o, w, &p, 0); }
+BODY_fn_80208388(shopSingleCountPanelBuild, atA)
+BODY_fn_80208388(shopSingleCountPanelBuildSecond, atB)
+void shopQuantityPanelShow(void*);
+void shopListPanesSlideInRefresh(void*);
+void shopQuantityPanelShowSecond(void*);
+void shopListPanesSlideInRefreshSecond(void*);
+void shopListCursorSetSecond(void*, int);
+#define MV(w, xv, yv) {     s16 y = yv;     Pt p;     p.x = xv;     p.y = y;     uiSlideTaskCreateModeC(o, w, &p, 0); }
 #define BODY_fn_80209768(FN, NM, CN) \
 void FN(Sc* o) { \
 W* a; \
@@ -178,9 +179,9 @@ W* d; \
 int* m; \
 u32 cur; \
 int k; \
-     a = fn_801E5640(o, 3, 0);     b = fn_801E5640(o, 4, 0);     c = fn_801E5640(o, 6, 0);     d = fn_801E5640(o, 5, 0);     cur = fn_801E7A28(a);     fn_801E5954(o);     if (cur != fn_801E7A28(a)) {         cur = fn_801E7A28(a);         ((VS*)b)->v34(cur);         fn_801EA538(d, cur);     }     if (!inputBlocked()) {         k = ((VS*)lbl_804CB5B8)->v48();         if ((k & 0x400) && cur != 0) {             SND(0x82);             if (((VS*)a)->v50(cur) == 0) {                 fn_8014C2AC(o->x64->x40);                 { m = (int*)o->x64->x74; W* p = fn_801E5640(o, -0x1000, 0); if (p != NULL) { p->x64 = (const char*)m; } }                 fn_80083DC4(o, 0x14);             } else {                 fn_80083DC4(o, 0x11);             }         } else if ((k & 0x4000) && fn_80060754(lbl_803CAB38) != 0) {             SND(0x82);             m = fn_801059B0(); if (*m - fn_80105158(m) < ((W*)o->x58)->x48) {                 fn_8014C2AC(o->x64->x4c);                 { m = (int*)o->x64->x74; W* p = fn_801E5640(o, -0x1000, 0); if (p != NULL) { p->x64 = (const char*)m; } }                 fn_80083DC4(o, 0x16);             } else {                 fn_80083DC4(o, 0x12);             }         } else if ((k & 0x2000) && cur != 0) {             fn_801E6C44(cur, o, 1);             o->x5e = 0xf;             fn_80083DC4(o, 0x18);         } else if ((k & 0x1000) && cur != 0) {             fn_801E6D50(cur, o);             o->x5e = 0xf;             fn_80083DC4(o, 0x19);         } else if (k & 0x800) {             if (((W*)o->x58)->x44p->x26 == 0xff) {                 MV(a, a->xa, -(s16)(a->x10 - a->xc) >> 2);                 MV(b, -0x34, b->xc);                 if (c != NULL) {                     MV(c, 0x1a4, c->xc);                 }                 MV(d, 0x17e, d->xc);                 NM(o);                 fn_8014C2AC(o->x64->x18);                 fn_800D3BCC(o->x68, 0xc);                 fn_80083DC4(o, 9);             } else {                 MV(a, a->xa, -(s16)(a->x10 - a->xc) >> 2);                 MV(b, -0x34, b->xc);                 if (c != NULL) {                     MV(c, 0x1a4, c->xc);                 }                 MV(d, 0x17e, d->xc);                 fn_801E4F50(o, o->x58, 0);                 RELEASE(o);                 CN(o);                 fn_8014C2AC(o->x64->x10);                 fn_800D3BCC(o->x68, 0xc);                 { m = (int*)o->x64->x7c; W* p = fn_801E5640(o, -0x1000, 0); if (p != NULL) { p->x64 = (const char*)m; } }                 fn_80083DC4(o, 5);             }             SND(0x92);         }     } }
-BODY_fn_80209768(fn_80209768, fn_80207C50, fn_80206C1C)
-BODY_fn_80209768(fn_8020ED20, fn_8020D208, fn_8020C1D4)
+     a = uiTaskWindowFindById(o, 3, 0);     b = uiTaskWindowFindById(o, 4, 0);     c = uiTaskWindowFindById(o, 6, 0);     d = uiTaskWindowFindById(o, 5, 0);     cur = unitListWindowEntryAtCursor(a);     uiTaskWindowUpdateFirst(o);     if (cur != unitListWindowEntryAtCursor(a)) {         cur = unitListWindowEntryAtCursor(a);         ((VS*)b)->v34(cur);         unitPanelModelAttach(d, cur);     }     if (!inputBlocked()) {         k = ((VS*)lbl_804CB5B8)->v48();         if ((k & 0x400) && cur != 0) {             SND(0x82);             if (((VS*)a)->v50(cur) == 0) {                 talkWindowResetForMessage(o->x64->x40);                 { m = (int*)o->x64->x74; W* p = uiTaskWindowFindById(o, -0x1000, 0); if (p != NULL) { p->x64 = (const char*)m; } }                 procScriptGotoState(o, 0x14);             } else {                 procScriptGotoState(o, 0x11);             }         } else if ((k & 0x4000) && gameDataHasConvoy(lbl_803CAB38) != 0) {             SND(0x82);             m = convoyListForCurrentArmy(); if (*m - itemListOccupiedCount(m) < ((W*)o->x58)->x48) {                 talkWindowResetForMessage(o->x64->x4c);                 { m = (int*)o->x64->x74; W* p = uiTaskWindowFindById(o, -0x1000, 0); if (p != NULL) { p->x64 = (const char*)m; } }                 procScriptGotoState(o, 0x16);             } else {                 procScriptGotoState(o, 0x12);             }         } else if ((k & 0x2000) && cur != 0) {             procBaseXinfoSpawn(cur, o, 1);             o->x5e = 0xf;             procScriptGotoState(o, 0x18);         } else if ((k & 0x1000) && cur != 0) {             procBaseUlistSpawn(cur, o);             o->x5e = 0xf;             procScriptGotoState(o, 0x19);         } else if (k & 0x800) {             if (((W*)o->x58)->x44p->x26 == 0xff) {                 MV(a, a->xa, -(s16)(a->x10 - a->xc) >> 2);                 MV(b, -0x34, b->xc);                 if (c != NULL) {                     MV(c, 0x1a4, c->xc);                 }                 MV(d, 0x17e, d->xc);                 NM(o);                 talkWindowResetForMessage(o->x64->x18);                 rectFadeProcSpawnIn(o->x68, 0xc);                 procScriptGotoState(o, 9);             } else {                 MV(a, a->xa, -(s16)(a->x10 - a->xc) >> 2);                 MV(b, -0x34, b->xc);                 if (c != NULL) {                     MV(c, 0x1a4, c->xc);                 }                 MV(d, 0x17e, d->xc);                 uiFadeTaskCreateOut(o, o->x58, 0);                 RELEASE(o);                 CN(o);                 talkWindowResetForMessage(o->x64->x10);                 rectFadeProcSpawnIn(o->x68, 0xc);                 { m = (int*)o->x64->x7c; W* p = uiTaskWindowFindById(o, -0x1000, 0); if (p != NULL) { p->x64 = (const char*)m; } }                 procScriptGotoState(o, 5);             }             SND(0x92);         }     } }
+BODY_fn_80209768(shopRecipientInput, shopQuantityPanelShow, shopListPanesSlideInRefresh)
+BODY_fn_80209768(shopRecipientInputSecond, shopQuantityPanelShowSecond, shopListPanesSlideInRefreshSecond)
 #define BODY_fn_80209E28(FN, AT, SLOT, CNT, SW, CU, SETF) \
 void FN(Sc* o) { \
     W* sel; \
@@ -196,26 +197,26 @@ void FN(Sc* o) { \
     int pr; \
     int id; \
     int id2; \
-    h = fn_801E5640(o, 5, 0); \
+    h = uiTaskWindowFindById(o, 5, 0); \
     switch (lbl_803CA870[0xc]) { \
     case 0x81: { \
-        b = fn_801E5640(o, 3, 0); \
+        b = uiTaskWindowFindById(o, 3, 0); \
         w = FE10_SLOT(VL, o->x4c); \
         sel = (W*)o->x58; \
         it = SEL_ITEM(AT(w, w->v34())); \
         { \
             n = sel->x48; \
             pr = PRICE(o, (int)it); \
-            fn_800615DC(lbl_803CAB38, fn_800626E0(lbl_803CAB38) - pr * n); \
+            gameDataMoneySet(lbl_803CAB38, gameDataMoneyGet(lbl_803CAB38) - pr * n); \
         } \
         { \
             n2 = sel->x48; \
             count = 0; \
-            give(fn_801E7A28(b), (Item*)it, n2); \
-            if (n2 > 0 && fn_80060754(lbl_803CAB38) != 0) { \
+            give(unitListWindowEntryAtCursor(b), (Item*)it, n2); \
+            if (n2 > 0 && gameDataHasConvoy(lbl_803CAB38) != 0) { \
                 while (n2 > 0 && avail2() > 0) { \
                     if (it->x0 != NULL) id2 = *it->x0; else id2 = 0; \
-                    fn_80105260(fn_801059B0(), id2); \
+                    itemListAddItemByName(convoyListForCurrentArmy(), id2); \
                     n2--; \
                     count++; \
                 } \
@@ -251,18 +252,18 @@ void FN(Sc* o) { \
             int q = w->v34(); \
             SETF(w, *(s16*)((u8*)w + q * 2 + CU)); \
         } \
-        if (count > 0) fn_8014C2AC(o->x64->x30); \
-        if (h != NULL) fn_801E5734(o, h); \
+        if (count > 0) talkWindowResetForMessage(o->x64->x30); \
+        if (h != NULL) uiSlideTaskMoveEntryToEnd(o, h); \
         break; \
     } \
     case 0x80: \
-        fn_8014C2AC(o->x64->x24); \
-        fn_80083DC4(o, 0xe); \
+        talkWindowResetForMessage(o->x64->x24); \
+        procScriptGotoState(o, 0xe); \
         break; \
     } \
 }
-BODY_fn_80209E28(fn_80209E28, atA, 0x74, 3, SWa, 0x5e, fn_802121F8)
-BODY_fn_80209E28(fn_8020F3E0, atB, 0x80, 6, SWb, 0x64, fn_80212348)
+BODY_fn_80209E28(shopWhomConfirmAnswer, atA, 0x74, 3, SWa, 0x5e, shopListCursorSet)
+BODY_fn_80209E28(shopWhomConfirmAnswerSecond, atB, 0x80, 6, SWb, 0x64, shopListCursorSetSecond)
 #define BODY_fn_8020A4C4(FN, AT, SLOT, CNT, SW, CU, SETF) \
 void FN(Sc* o) { \
     W* sel; \
@@ -274,25 +275,25 @@ void FN(Sc* o) { \
     s16 n; \
     int pr; \
     int id; \
-    h = fn_801E5640(o, 5, 0); \
+    h = uiTaskWindowFindById(o, 5, 0); \
     switch (lbl_803CA870[0xc]) { \
     case 0x81: { \
-        fn_801E5640(o, 3, 0); \
+        uiTaskWindowFindById(o, 3, 0); \
         w = FE10_SLOT(VL, o->x4c); \
         sel = (W*)o->x58; \
         it = SEL_ITEM(AT(w, w->v34())); \
         { \
             n = sel->x48; \
             pr = PRICE(o, (int)it); \
-            fn_800615DC(lbl_803CAB38, fn_800626E0(lbl_803CAB38) - pr * n); \
+            gameDataMoneySet(lbl_803CAB38, gameDataMoneyGet(lbl_803CAB38) - pr * n); \
         } \
         { \
             s16 n2 = sel->x48; \
-            if (n2 > 0 && fn_80060754(lbl_803CAB38) != 0) { \
+            if (n2 > 0 && gameDataHasConvoy(lbl_803CAB38) != 0) { \
                 while (n2 > 0 && avail2() > 0) { \
                     int id2; \
                     if (it->x0 != NULL) id2 = *it->x0; else id2 = 0; \
-                    fn_80105260(fn_801059B0(), id2); \
+                    itemListAddItemByName(convoyListForCurrentArmy(), id2); \
                     n2--; \
                 } \
             } \
@@ -327,15 +328,15 @@ void FN(Sc* o) { \
             int q = w->v34(); \
             SETF(w, *(s16*)((u8*)w + q * 2 + CU)); \
         } \
-        if (h != NULL) fn_801E5734(o, h); \
+        if (h != NULL) uiSlideTaskMoveEntryToEnd(o, h); \
         break; \
     } \
     case 0x80: \
-        fn_8014C2AC(o->x64->x24); \
-        fn_80083DC4(o, 0xe); \
+        talkWindowResetForMessage(o->x64->x24); \
+        procScriptGotoState(o, 0xe); \
         break; \
     } \
 }
-BODY_fn_8020A4C4(fn_8020A4C4, atA, 0x74, 3, SWa, 0x5e, fn_802121F8)
-BODY_fn_8020A4C4(fn_8020FA7C, atB, 0x80, 6, SWb, 0x64, fn_80212348)
+BODY_fn_8020A4C4(shopWarehouseAnswer, atA, 0x74, 3, SWa, 0x5e, shopListCursorSet)
+BODY_fn_8020A4C4(shopWarehouseAnswerSecond, atB, 0x80, 6, SWb, 0x64, shopListCursorSetSecond)
 }

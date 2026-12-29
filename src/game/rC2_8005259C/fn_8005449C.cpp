@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Tile and skill healing at the start of a unit's turn. */
 #include "game/rC2_8005259C/base.h"
 struct TileD { u8 pad[6]; u8 heal; u8 flags; };
@@ -15,16 +16,16 @@ extern u8 lbl_803E7320[];
 extern void* lbl_804CA6C0;
 extern void* lbl_804CA6C4;
 extern void* lbl_804CA63C;
-s16 fn_801237EC(MU*);
-s16 fn_80122880(MU*);
-s16 fn_80123D1C(MU*);
-int fn_8011799C(void*, int, int);
-Tile* fn_801181E8(void*, int, int);
-int fn_8011B77C(void*, void*);
-Item* fn_8012759C(MU*);
-Item* fn_801116B8(Item*);
-int fn_801C875C(u32);
-Ent* fn_800CFBFC(void*);
+s16 unitEffectiveMaxHp(MU*);
+s16 unitLaguzMagic(MU*);
+s16 unitEffectiveLuck(MU*);
+int mapSquareInBounds(void*, int, int);
+Tile* mapCellTerrainRecord(void*, int, int);
+int skillTableHasName(void*, void*);
+Item* unitEquippedWeaponSlot(MU*);
+Item* itemSlotAttrsPtr(Item*);
+int itemTurnRecoveryBonus(u32);
+Ent* recordListAppendEmpty(void*);
 }
 static inline int dirBit(int i) {
     switch (i) {
@@ -51,7 +52,7 @@ static inline int dirY(int d) {
 }
 
 #pragma use_lmw_stmw on
-extern "C" void fn_8005449C(MU* u) {
+extern "C" void unitTurnStartHealQueue(MU* u) {
     int sum;
     int x;
     int y;
@@ -63,7 +64,7 @@ extern "C" void fn_8005449C(MU* u) {
     int d;
     sum = 0;
     hp = (s8)u->hp;
-    if (hp != fn_801237EC(u)) {
+    if (hp != unitEffectiveMaxHp(u)) {
         y = *(s8*)&u->y;
         x = *(s8*)&u->x;
         for (i = 0; i < 4; i++) {
@@ -76,8 +77,8 @@ extern "C" void fn_8005449C(MU* u) {
             }
             nx = x + dirX(d);
             ny = y + dirY(d);
-            if (fn_8011799C(lbl_803EC898, (s8)nx, (s8)ny)) {
-                t = fn_801181E8(lbl_803EC898, (s8)nx, (s8)ny);
+            if (mapSquareInBounds(lbl_803EC898, (s8)nx, (s8)ny)) {
+                t = mapCellTerrainRecord(lbl_803EC898, (s8)nx, (s8)ny);
                 switch (t->d->flags & 0x40) {
                 case 0:
                     break;
@@ -90,29 +91,29 @@ extern "C" void fn_8005449C(MU* u) {
         t = 0;
     found:
         if (!t) {
-            t = fn_801181E8(lbl_803EC898, (s8)u->x, (s8)u->y);
+            t = mapCellTerrainRecord(lbl_803EC898, (s8)u->x, (s8)u->y);
         }
         if (t) {
             u8 k = t->d->heal;
             if (k) {
-                int h = fn_801237EC(u);
+                int h = unitEffectiveMaxHp(u);
                 sum = h * k / 100;
             }
         }
-        if (fn_8011B77C(u->a12c, lbl_804CA6C0)) {
-            sum += fn_801237EC(u) / 10;
+        if (skillTableHasName(u->a12c, lbl_804CA6C0)) {
+            sum += unitEffectiveMaxHp(u) / 10;
         }
-        if (fn_8011B77C(u->a12c, lbl_804CA6C4)) {
-            sum += fn_80122880(u);
+        if (skillTableHasName(u->a12c, lbl_804CA6C4)) {
+            sum += unitLaguzMagic(u);
         }
-        if (fn_8011B77C(u->a12c, lbl_804CA63C)) {
-            sum += fn_80123D1C(u);
+        if (skillTableHasName(u->a12c, lbl_804CA63C)) {
+            sum += unitEffectiveLuck(u);
         }
-        if (fn_8012759C(u) && (fn_801116B8(fn_8012759C(u))->f0 & 0x40000)) {
-            sum += fn_801C875C(fn_8012759C(u)->f0);
+        if (unitEquippedWeaponSlot(u) && (itemSlotAttrsPtr(unitEquippedWeaponSlot(u))->f0 & 0x40000)) {
+            sum += itemTurnRecoveryBonus(unitEquippedWeaponSlot(u)->f0);
         }
         if (sum) {
-            Ent* e = fn_800CFBFC(lbl_803E7320);
+            Ent* e = recordListAppendEmpty(lbl_803E7320);
             u8 c = u->bfc; u8 y = u->y; u8 xx = u->x; e->x = xx; e->y = y; e->c = c; e->a4 = 0; e->a8 = sum;
         }
     }

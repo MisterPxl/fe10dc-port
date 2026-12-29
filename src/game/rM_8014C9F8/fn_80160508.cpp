@@ -1,4 +1,5 @@
-/* AI: set the chosen action (fn_80160508, fn_80160610) and best tile search fn_801610E8. */
+#include "game/names.h"
+/* AI: set the chosen action (aiStartAction, aiStartMove) and best tile search aiBestAttackTileSearch. */
 #include "game/rM_8014C9F8/ai.h"
 #if TARGET_PC
 struct Act2 {
@@ -31,30 +32,30 @@ struct Act2 {
 };
 #endif
 extern "C" {
-extern u8 fn_80172664(Unit*, s8*, s8*);
-extern int fn_801658E4(Unit*, int, int);
-extern u16 fn_801676D8(int, int);
-extern int fn_8015814C(Unit*, int, int, int);
-extern int fn_80158208(Unit*, int, int, int);
+extern u8 aiResolveMoveEndTile(Unit*, s8*, s8*);
+extern int aiTileClosedToArmy2Unit(Unit*, int, int);
+extern u16 aiThreatValueAtTile(int, int);
+extern int aiTileBonusHalfThunk(Unit*, int, int, int);
+extern int surroundingsScore(Unit*, int, int, int);
 
 #pragma use_lmw_stmw on
 static inline void Tail(Act2* p, u8 fl, s8& x, s8& y) {
     if (fl & 1) {
-        fn_800453B4((AiAct*)p, 0x25);
+        actionStateSet((AiAct*)p, 0x25);
         p->y = y;
         p->x = x;
         lbl_804183F0.res[4] = 0xC;
     } else if (fl & 2) {
-        fn_800453B4((AiAct*)p, 0x2E);
+        actionStateSet((AiAct*)p, 0x2E);
         p->y = y;
         p->x = x;
         lbl_804183F0.res[4] = 0xD;
     }
 }
-void fn_80160508(u8 act, Unit* t, int tx, int ty, int itm, int a, int b) {
+void aiStartAction(u8 act, Unit* t, int tx, int ty, int itm, int a, int b) {
     s8 x, y;
     Act2* p = (Act2*)&lbl_803CA870;
-    fn_800453B4((AiAct*)p, act);
+    actionStateSet((AiAct*)p, act);
     p->t = t;
     p->tx = tx;
     p->ty = ty;
@@ -66,14 +67,14 @@ void fn_80160508(u8 act, Unit* t, int tx, int ty, int itm, int a, int b) {
         Unit* u = lbl_803CA870.unit;
         x = u->x;
         y = u->y;
-        Tail(p, fn_80172664(u, &x, &y), x, y);
+        Tail(p, aiResolveMoveEndTile(u, &x, &y), x, y);
     }
     lbl_804183F0.done = 1;
 }
-void fn_80160610(u8 act, int mx, int my, Unit* t, int tx, int ty, int itm, int a, int b) {
+void aiStartMove(u8 act, int mx, int my, Unit* t, int tx, int ty, int itm, int a, int b) {
     s8 x, y;
     Act2* p = (Act2*)&lbl_803CA870;
-    fn_800453B4((AiAct*)p, act);
+    actionStateSet((AiAct*)p, act);
     p->x = mx;
     p->y = my;
     p->t = t;
@@ -87,11 +88,11 @@ void fn_80160610(u8 act, int mx, int my, Unit* t, int tx, int ty, int itm, int a
         Unit* u = lbl_803CA870.unit;
         x = u->x;
         y = u->y;
-        Tail(p, fn_80172664(u, &x, &y), x, y);
+        Tail(p, aiResolveMoveEndTile(u, &x, &y), x, y);
     }
     lbl_804183F0.done = 1;
 }
-BOOL fn_801610E8(Unit* u, Unit* v, u32 lim, u8 a, u8 b, s16* ox, s16* oy) {
+BOOL aiBestAttackTileSearch(Unit* u, Unit* v, u32 lim, u8 a, u8 b, s16* ox, s16* oy) {
     
     Map* m;
     int best;
@@ -101,24 +102,24 @@ BOOL fn_801610E8(Unit* u, Unit* v, u32 lim, u8 a, u8 b, s16* ox, s16* oy) {
     int x;
 
     m = &lbl_803EC898;
-    fn_801663E0(v->x, v->y, a, b, 7);
+    aiMarkAttackDiamond(v->x, v->y, a, b, 7);
     best = 0x80000000;
     low = 0x7FFFFFFF;
     for (y = m->y0; y <= m->y1 - 1; y++) {
         for (x = m->x0; x <= m->x1 - 1; x++) {
             if (m->costS[(s8)x + (s8)y * 0x40] < 0) continue;
             if (lbl_803EC898.b5S[(s8)x + (s8)y * 0x40]) continue;
-            if (fn_801658E4(u, (s8)x, (s8)y)) continue;
+            if (aiTileClosedToArmy2Unit(u, (s8)x, (s8)y)) continue;
             if (lbl_803EC898.g4[(s8)x + (s8)y * 0x40] == 0) continue;
             {
                 u32 t = m->ter[0][(s8)x + (s8)y * 0x40];
                 if (t && t != u->padFC[0]) continue;
             }
-            if (lim < fn_801676D8((s8)x, (s8)y)) continue;
+            if (lim < aiThreatValueAtTile((s8)x, (s8)y)) continue;
             if (low < (s16)lbl_803EC898.cost2[(s8)x + (s8)y * 0x40]) continue;
-            d = fn_8015814C(u, x, y, 0);
-            d += fn_80158208(u, x, y, 0);
-            d -= fn_801676D8((s8)x, (s8)y) >> 4;
+            d = aiTileBonusHalfThunk(u, x, y, 0);
+            d += surroundingsScore(u, x, y, 0);
+            d -= aiThreatValueAtTile((s8)x, (s8)y) >> 4;
             if (best < d) {
                 *ox = x;
                 best = d;

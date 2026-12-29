@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Cloud layer scroll step, then queues its draw callback. */
 #include "game/rL_80133EB4/types.h"
 #if TARGET_PC
@@ -30,41 +31,41 @@ struct DP2 {
 #endif
 extern "C" {
 extern u8 lbl_80386540[];
-extern WeatherP* fn_80083B84(void*);
-extern int fn_80068D74(void);
-extern u8* fn_8000F470(void);
+extern WeatherP* procFindByScript(void*);
+extern int mapVisualizeIsUnheld(void);
+extern u8* gCameraGetActive(void);
 #if TARGET_PC
-extern FE10_PROTO void fn_80011B90(p32arg, Vec*, Vec*);
+extern FE10_PROTO void gCameraProjectPoint(p32arg, Vec*, Vec*);
 #else
-extern void fn_80011B90(int, Vec*, Vec*);
+extern void gCameraProjectPoint(int, Vec*, Vec*);
 #endif
-extern void fn_8007E154(void);
-extern void fn_8007E4E4(f32, f32, f32, f32);
+extern void gfxStateBegin(void);
+extern void transformSetTranslateScale(f32, f32, f32, f32);
 #if TARGET_PC
-extern FE10_PROTO void fn_8007E374(void*, p32arg, int);
+extern FE10_PROTO void gfxStateLoadSheetTexture(void*, p32arg, int);
 #else
-extern void fn_8007E374(void*, int, int);
+extern void gfxStateLoadSheetTexture(void*, int, int);
 #endif
-extern void fn_8007E164(void);
-extern void fn_800800D4(int);
-extern void fn_801445E8(DP2*);
+extern void gfxStateEnd(void);
+extern void gfxDrawBegin(int);
+extern void sandStormLayersDraw(DP2*);
 #if TARGET_PC
-extern void fn_80080910(const void*, const void*);   /* host definition takes pointers (rJ fn_8007DEE4.cpp) */
+extern void drawStateCallbackSet(const void*, const void*);   /* host definition takes pointers (rJ fn_8007DEE4.cpp) */
 #else
-extern void fn_80080910(void (*)(DP2*), DP2*);
+extern void drawStateCallbackSet(void (*)(DP2*), DP2*);
 #endif
-extern void fn_80080308(void);
-void fn_80144938(DP2* p) {
-    WeatherP* w = fn_80083B84(lbl_80386540);
+extern void gfxDrawEnd(void);
+void sandStormLayersUpdate(DP2* p) {
+    WeatherP* w = procFindByScript(lbl_80386540);
     if (w->x30) {
         Vec a = {0.0f, 0.0f, 0.0f};
         Vec b = {0.0f, 0.0f, 0.0f};
         if (w->x32 == 0) {
             u8* cam;
-            if (fn_80068D74() == 0) return;
-            cam = fn_8000F470();
-            fn_80011B90(0, (Vec*)(cam + 0xE0), &a);
-            fn_80011B90(0, &p->cam, &b);
+            if (mapVisualizeIsUnheld() == 0) return;
+            cam = gCameraGetActive();
+            gCameraProjectPoint(0, (Vec*)(cam + 0xE0), &a);
+            gCameraProjectPoint(0, &p->cam, &b);
             a.x -= b.x;
             a.y -= b.y;
             p->cam = *(Vec*)(cam + 0xE0);
@@ -86,13 +87,13 @@ void fn_80144938(DP2* p) {
                 k *= 1.5f;
             }
         }
-        fn_8007E154();
-        fn_8007E4E4(0.0f, 0.0f, 800.0f, 1.0f);
-        fn_8007E374(p->tex, 5, 0x411);
-        fn_8007E164();
-        fn_800800D4(0xB);
-        fn_80080910(fn_801445E8, p);
-        fn_80080308();
+        gfxStateBegin();
+        transformSetTranslateScale(0.0f, 0.0f, 800.0f, 1.0f);
+        gfxStateLoadSheetTexture(p->tex, 5, 0x411);
+        gfxStateEnd();
+        gfxDrawBegin(0xB);
+        drawStateCallbackSet(sandStormLayersDraw, p);
+        gfxDrawEnd();
     }
 }
 

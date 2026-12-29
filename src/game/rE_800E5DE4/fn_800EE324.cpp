@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rE_800E5DE4/types.h"
 #pragma auto_inline off
 
@@ -30,21 +31,21 @@ typedef struct Popup {
 extern "C" {
 extern const f32 lbl_804CD9B8;
 #if TARGET_PC
-extern FE10_PROTO void fn_80011B90(p32arg, Vec*, Vec*);
+extern FE10_PROTO void gCameraProjectPoint(p32arg, Vec*, Vec*);
 #else
-extern void fn_80011B90(int, Vec*, Vec*);
+extern void gCameraProjectPoint(int, Vec*, Vec*);
 #endif
-extern void fn_8007E154(void);
-extern void fn_8007E164(void);
-extern void fn_8007E4E4(f32, f32, f32, f32);
+extern void gfxStateBegin(void);
+extern void gfxStateEnd(void);
+extern void transformSetTranslateScale(f32, f32, f32, f32);
 #if TARGET_PC
-extern FE10_PROTO void fn_8007E374(void*, p32arg, int);
+extern FE10_PROTO void gfxStateLoadSheetTexture(void*, p32arg, int);
 #else
-extern void fn_8007E374(void*, int, int);
+extern void gfxStateLoadSheetTexture(void*, int, int);
 #endif
-extern void fn_8007E7DC(u8);
-extern void fn_8007E7F4(void);
-extern void fn_80176B54(int, int, int, GXColor*, int, int, int, int, int, int);
+extern void gfxSetAlphaScale(u8);
+extern void gfxResetState(void);
+extern void numberDrawDigits(int, int, int, GXColor*, int, int, int, int, int, int);
 
 static const GXColor kc0 = {0xFF, 0xA0, 0xA0, 0xFF};
 static const GXColor kc1 = {0xA0, 0xFF, 0xA0, 0xFF};
@@ -59,18 +60,18 @@ static inline void Body(Popup* p, int n, const Vec& v, GXColor c) {
     } else {
         Set2(c, kc1);
     }
-    fn_8007E154();
-    fn_8007E4E4(v.x, v.y + p->f48, (f32)p->y, lbl_804CD9B8);
-    fn_8007E374(p->font, 0x1B, 0x11);
-    fn_8007E7DC(p->alpha);
-    fn_8007E164();
-    fn_80176B54(0, 0, 2, &c, 0, 0, 0x18, 0x20, 0x10, n);
-    fn_8007E7F4();
+    gfxStateBegin();
+    transformSetTranslateScale(v.x, v.y + p->f48, (f32)p->y, lbl_804CD9B8);
+    gfxStateLoadSheetTexture(p->font, 0x1B, 0x11);
+    gfxSetAlphaScale(p->alpha);
+    gfxStateEnd();
+    numberDrawDigits(0, 0, 2, &c, 0, 0, 0x18, 0x20, 0x10, n);
+    gfxResetState();
 }
-void fn_800EE324(Popup* p) {
+void numberPopupDraw(Popup* p) {
     int n = p->n;
     Vec v;
-    fn_80011B90(0, &p->pos, &v);
+    gCameraProjectPoint(0, &p->pos, &v);
     Body(p, n, v, kc2);
 }
 }

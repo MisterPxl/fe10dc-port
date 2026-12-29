@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Looks the map up in the environment sound table and copies its parameters. */
 #include "game/rL_80133EB4/types.h"
 #pragma use_lmw_stmw off
@@ -12,11 +13,11 @@ struct MA2 { u8 pad0[0x8A]; char name[0x27]; u8 xb1; };
 extern "C" {
 extern char lbl_803694D4[];
 #if TARGET_PC
-extern FE10_PROTO void * fn_80076F54(const char*);
+extern FE10_PROTO void * residentSymbolFind(const char*);
 #else
-extern int fn_80076F54(const char*);
+extern int residentSymbolFind(const char*);
 #endif
-extern int* fn_80077064(const char*);
+extern int* residentDataFindByName(const char*);
 extern int fn_80291188(const char*, const char*);
 static inline SndMap* FindA(const char* const& name) {
     /*P*/
@@ -27,8 +28,8 @@ static inline SndMap* FindA(const char* const& name) {
     int i;
 /*E*/
     f = lbl_803694D4 + 0x1BA;
-    if (fn_80076F54(f)) {
-        d = fn_80077064(f);
+    if (residentSymbolFind(f)) {
+        d = residentDataFindByName(f);
 #if TARGET_PC
         n = fe10_ld32(d);
 #else
@@ -54,8 +55,8 @@ static inline SndMap* FindB(const char* const& name) {
     int* d;
 /*E*/
     f = lbl_803694D4 + 0x1BA;
-    if (fn_80076F54(f)) {
-        d = fn_80077064(f);
+    if (residentSymbolFind(f)) {
+        d = residentDataFindByName(f);
 #if TARGET_PC
         n = fe10_ld32(d);
 #else
@@ -82,8 +83,8 @@ static inline SndMap* FindC(const char* const& name) {
     int i;
 /*E*/
     f = lbl_803694D4 + 0x1BA;
-    if (fn_80076F54(f)) {
-        d = fn_80077064(f);
+    if (residentSymbolFind(f)) {
+        d = residentDataFindByName(f);
 #if TARGET_PC
         n = fe10_ld32(d);
 #else
@@ -100,7 +101,7 @@ static inline SndMap* FindC(const char* const& name) {
     }
     return 0;
 }
-void fn_8013AC48(MapModel* mm) {
+void mapLoadSoundData(MapModel* mm) {
     const char* nb;
     char* name = mm->name;
     if (name) {

@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rF_8017F400/gmap.h"
 
 #pragma auto_inline off
@@ -23,9 +24,9 @@ typedef struct Model {
 } Model;
 #endif
 
-extern Model* fn_800E3C04(const char* name, void* archive);
-extern void fn_800E48AC(Model* m, f32 x, f32 y, f32 z);
-extern void fn_800E4AD4(Model* m, f32 v);
+extern Model* effectNodeCreateByNameOnScreen(const char* name, void* archive);
+extern void effectSetPosition(Model* m, f32 x, f32 y, f32 z);
+extern void effectSetUniformSize(Model* m, f32 v);
 extern const f32 lbl_804CE610;
 
 
@@ -36,12 +37,12 @@ static inline void GMapEntA_Stop(GMapEntA* e)
     }
 }
 
-void fn_80183B10(GMap* p, int i)
+void gmapPointDisable(GMap* p, int i)
 {
     GMapEntA_Stop(&p->a[i]);
 }
 
-void fn_80183B30(GMap* p)
+void worldMapPointsOffAll(GMap* p)
 {
     GMapEntA* e = p->a;
     for (int i = 0; i < 20; i++) {
@@ -52,21 +53,21 @@ void fn_80183B30(GMap* p)
     }
 }
 
-BOOL fn_80183BA8(GMap* p, int i)
+BOOL gmapPointIsEnabled(GMap* p, int i)
 {
     return p->a[i].state != 0;
 }
 
-void fn_80183BC8(GMap* p, int i, const char* name)
+void worldMapRegionOn(GMap* p, int i, const char* name)
 {
     GMapEntB* e = &p->b[i];
     e->state = 1;
     e->alpha = 0xFF;
-    Model* m = fn_800E3C04(name, p->proc);
+    Model* m = effectNodeCreateByNameOnScreen(name, p->proc);
     e->model = m;
-    fn_800E48AC(m, 0.0f, 0.0f, 0.0f);
+    effectSetPosition(m, 0.0f, 0.0f, 0.0f);
     m->node->unk8 = 0x3A7;
-    fn_800E4AD4(m, lbl_804CE610 /* 1.0f */);
+    effectSetUniformSize(m, lbl_804CE610 /* 1.0f */);
     m->node->flags |= 0x08000004;
 }
 
@@ -77,12 +78,12 @@ static inline void GMapEntB_Stop(GMapEntB* e)
     }
 }
 
-void fn_80183C60(GMap* p, int i)
+void worldMapRegionOff(GMap* p, int i)
 {
     GMapEntB_Stop(&p->b[i]);
 }
 
-void fn_80183C80(GMap* p)
+void worldMapRegionsOffAll(GMap* p)
 {
     GMapEntB* e = p->b;
     for (int i = 0; i < 10; i++) {
@@ -93,14 +94,14 @@ void fn_80183C80(GMap* p)
     }
 }
 
-BOOL fn_80183CF4(GMap* p, int i)
+BOOL gmapRegionIsEnabled(GMap* p, int i)
 {
     return p->b[i].state != 0;
 }
 
-extern int fn_801D09F0(void); /* widescreen? */
+extern int widescreenFlagGet(void); /* widescreen? */
 
-void fn_80183D14(GMap* g, int i, int x, s16 dur, u8 u6, BOOL flag)
+void worldMapFlagMarkOn(GMap* g, int i, int x, s16 dur, u8 u6, BOOL flag)
 {
     GMapEntC* e = &g->c[i];
     f32 fx;
@@ -109,7 +110,7 @@ void fn_80183D14(GMap* g, int i, int x, s16 dur, u8 u6, BOOL flag)
         e->flags |= 1;
     }
     e->state = 1;
-    if (!fn_801D09F0()) {
+    if (!widescreenFlagGet()) {
         fx = x;
     } else {
         f32 scale = 608.0 / g->view[2];
@@ -132,12 +133,12 @@ static inline void GMapEntC_Stop(GMapEntC* e)
     }
 }
 
-void fn_80183E34(GMap* p, int i)
+void gmapFlagMarkDisable(GMap* p, int i)
 {
     GMapEntC_Stop(&p->c[i]);
 }
 
-void fn_80183E54(GMap* p)
+void worldMapFlagMarksOffAll(GMap* p)
 {
     GMapEntC* e = p->c;
     for (int i = 0; i < 9; i++) {
@@ -148,12 +149,12 @@ void fn_80183E54(GMap* p)
     }
 }
 
-BOOL fn_80183EA8(GMap* p, int i)
+BOOL gmapFlagMarkIsEnabled(GMap* p, int i)
 {
     return p->c[i].state != 0;
 }
 
-void fn_80183EC8(GMap* g, int dur)
+void gmapHazeFadeOn(GMap* g, int dur)
 {
     g->fadeDur = dur;
     g->fadeTimer = dur;
@@ -163,7 +164,7 @@ void fn_80183EC8(GMap* g, int dur)
     }
 }
 
-void fn_80183EEC(GMap* g, int dur)
+void gmapHazeFadeOff(GMap* g, int dur)
 {
     g->fadeDur = dur;
     g->fadeTimer = dur;
@@ -173,7 +174,7 @@ void fn_80183EEC(GMap* g, int dur)
     }
 }
 
-void fn_80183F0C(GMap* g, f32 x0, f32 y0, f32 x1, f32 y1, int dur, u32 arg)
+void worldMapCameraMoveTo(GMap* g, f32 x0, f32 y0, f32 x1, f32 y1, int dur, u32 arg)
 {
     if (dur <= 0) {
         g->view[0] = x0;
@@ -197,7 +198,7 @@ void fn_80183F0C(GMap* g, f32 x0, f32 y0, f32 x1, f32 y1, int dur, u32 arg)
     g->unk2C = arg;
 }
 
-void fn_80183F74(GMap* g, int dur)
+void gmapFadeInStart(GMap* g, int dur)
 {
     if (dur <= 0) {
         g->alpha = 0xFF;
@@ -212,7 +213,7 @@ void fn_80183F74(GMap* g, int dur)
     g->alphaTimer = dur;
 }
 
-void fn_80183FB0(GMap* g, int dur)
+void gmapFadeOutStart(GMap* g, int dur)
 {
     if (dur <= 0) {
         g->alpha = 0;

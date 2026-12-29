@@ -1,4 +1,5 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
-s32 fn_8024B448(void) {
+s32 saveBlockCountConst(void) {
     return 0xA;
 }

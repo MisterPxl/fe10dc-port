@@ -1,11 +1,12 @@
-/* fn_800105AC (GCamera_SortDisps): 14 of 64 words differ, all from r4/r5
+#include "game/names.h"
+/* gCameraRenderCommandsSort (GCamera_SortDisps): 14 of 64 words differ, all from r4/r5
  * being swapped between the list-head pointer and the l->prio temporary.
- * Goes in fn_8000F48C.cpp after fn_800104DC. Every declaration order of the
+ * Goes in fn_8000F48C.cpp after gCameraResetScreenRect. Every declaration order of the
  * locals was tried (tools/perm), and a static inline per-list helper is worse
  * (36+ words). The `ins = cond ? ins : first` spelling is what gives the
  * original "blt; b; mr; b" block layout. */
 /* GCamera_SortDisps: stable insertion sort of every list by prio. */
-void fn_800105AC(GCamera* c) {
+void gCameraRenderCommandsSort(GCamera* c) {
     GDisp** head;
     int i;
     GDisp* p;

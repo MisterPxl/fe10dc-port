@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rB_8002E1C4/types.h"
 
 typedef struct MapUnit MapUnit;
@@ -7,19 +8,19 @@ typedef struct RangeState { FE10_P32(MapUnit) unit; u32 x4; u8 pad[0x130 - 8]; }
 typedef struct RangeState { MapUnit* unit; u32 x4; u8 pad[0x130 - 8]; } RangeState;
 #endif
 extern RangeState lbl_803CA870; /* current map-range state */
-void fn_800D042C(void* a, void* b);
+void cursorProcSpawn(void* a, void* b);
 extern u8 lbl_804CB188[8];
-void fn_8003A2A4(MapUnit* u);
-void fn_8003A30C(MapUnit* u);
+void talkTargetsScan(MapUnit* u);
+void adjacentScanSupportPartner(MapUnit* u);
 
-void fn_8003CF54(void* a)
+void actionEnterTalkTargets(void* a)
 {
-    fn_8003A2A4(lbl_803CA870.unit);
-    fn_800D042C(lbl_804CB188, a);
+    talkTargetsScan(lbl_803CA870.unit);
+    cursorProcSpawn(lbl_804CB188, a);
 }
 
-void fn_8003CF94(void* a)
+void actionEnterSupportTargets(void* a)
 {
-    fn_8003A30C(lbl_803CA870.unit);
-    fn_800D042C(lbl_804CB188, a);
+    adjacentScanSupportPartner(lbl_803CA870.unit);
+    cursorProcSpawn(lbl_804CB188, a);
 }

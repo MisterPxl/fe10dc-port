@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rE_800E5DE4/types.h"
 #pragma auto_inline off
 
@@ -43,57 +44,57 @@ extern u8 lbl_803672A0[];
 extern s32 lbl_803E7320[];
 extern const f32 lbl_804CD9B8;
 extern const f32 lbl_804CD9C0;
-extern f32 fn_80176A4C(f32, f32, f32, f32);
-extern void fn_801CAD54(void*, void*, int, f32);
+extern f32 angleBetween(f32, f32, f32, f32);
+extern void procBuildRotateSpawn(void*, void*, int, f32);
 #if TARGET_PC
-extern FE10_PROTO void fn_801030B8(void*, int, int, int, int, void *);
+extern FE10_PROTO void unitTurnTowardTile(void*, int, int, int, int, void *);
 #else
-extern void fn_801030B8(void*, int, int, int, int, int);
+extern void unitTurnTowardTile(void*, int, int, int, int, int);
 #endif
-extern void* fn_800E3A10(char*, void*);
-extern void* fn_800E3810(char*, void*);
-extern void fn_800E48AC(void*, f32, f32, f32);
-extern void* fn_800CFD18(void*, int);
-extern void* fn_800CFB0C(void*);
+extern void* effectSpawnByName(char*, void*);
+extern void* effectNodeCreateByName(char*, void*);
+extern void effectSetPosition(void*, f32, f32, f32);
+extern void* recordListAt(void*, int);
+extern void* armyUnitRecordFromIndex(void*);
 #if TARGET_PC
-extern FE10_PROTO void fn_80102C6C(void*, const char*, int, int, const void*);   /* last: Wii address in the low word */
-extern FE10_PROTO void fn_80102CD8(void*, intptr_t, intptr_t, intptr_t);
-extern FE10_PROTO void fn_80103234(void*, int, int, void *);
+extern FE10_PROTO void unitAnimRecordStartByName(void*, const char*, int, int, const void*);   /* last: Wii address in the low word */
+extern FE10_PROTO void unitAnimWaitSpawn(void*, intptr_t, intptr_t, intptr_t);
+extern FE10_PROTO void unitFlashReplaceSpawn(void*, int, int, void *);
 #else
-extern void fn_80102C6C(void*, char*, int, int, void*);
-extern void fn_80102CD8(void*, int, int, int);
-extern void fn_80103234(void*, int, int, int);
+extern void unitAnimRecordStartByName(void*, char*, int, int, void*);
+extern void unitAnimWaitSpawn(void*, int, int, int);
+extern void unitFlashReplaceSpawn(void*, int, int, int);
 #endif
-extern void fn_800E5878(void*, void*);
-extern void fn_80083B78(void*);
-extern Handle* fn_801D0784(void*, int);
+extern void effectAimAtUnit(void*, void*);
+extern void nodeUnblock(void*);
+extern Handle* battleFighterSlotAddress(void*, int);
 #if TARGET_PC
-extern FE10_PROTO void fn_8010301C(void*, void*, int, int, void *);
+extern FE10_PROTO void unitTurnTowardUnit(void*, void*, int, int, void *);
 #else
-extern void fn_8010301C(void*, void*, int, int, void*);
+extern void unitTurnTowardUnit(void*, void*, int, int, void*);
 #endif
-extern int fn_801CFE78(Seq2*, int);
-extern void fn_800EB4AC(BP2*, int);
-extern int fn_801D0214(Seq2*, int);
-extern int fn_801CFDEC(Seq2*, int);
-extern int fn_801D012C(Seq2*, int);
-extern void* fn_801D009C(Seq2*, int);
-extern int fn_8013B9B0(void);
-extern void fn_801CE2F4(void*, int, int);
-extern void fn_8007E154(void);
-extern void fn_8007E164(void);
-extern void fn_8007E4E4(f32, f32, f32, f32);
+extern int battleEventCodeInSetB(Seq2*, int);
+extern void unitActionEffectSpawnForSkill(BP2*, int);
+extern int battleEventCodeFighterSide(Seq2*, int);
+extern int battleEventCodeIsSkill(Seq2*, int);
+extern int battleEventCodeHasName(Seq2*, int);
+extern void* battleEventNameHandleForId(Seq2*, int);
+extern int sceneryMapProcGet(void);
+extern void effectNameBannerSpawn(void*, int, int);
+extern void gfxStateBegin(void);
+extern void gfxStateEnd(void);
+extern void transformSetTranslateScale(f32, f32, f32, f32);
 #if TARGET_PC
-extern FE10_PROTO void fn_8007E374(void*, void *, int);
+extern FE10_PROTO void gfxStateLoadSheetTexture(void*, void *, int);
 #else
-extern void fn_8007E374(void*, int, int);
+extern void gfxStateLoadSheetTexture(void*, int, int);
 #endif
-extern void fn_8007E7DC(u8);
-extern void fn_8007E7F4(void);
-extern void fn_800800D4(int);
-extern void fn_80080430(f32, f32, f32, f32, f32, f32);
-extern void fn_80080578(int);
-extern void fn_80080308(void);
+extern void gfxSetAlphaScale(u8);
+extern void gfxResetState(void);
+extern void gfxDrawBegin(int);
+extern void gfxSetQuadRectOffset(f32, f32, f32, f32, f32, f32);
+extern void drawStateQuadFinish(int);
+extern void gfxDrawEnd(void);
 
 
 
@@ -104,12 +105,12 @@ extern void fn_80080308(void);
 
 
 static inline void Rect(f32 a, f32 b, f32 c, f32 d, int w, int h) {
-    fn_80080430(a, b, c, d, (f32)w, (f32)h);
+    gfxSetQuadRectOffset(a, b, c, d, (f32)w, (f32)h);
 }
 #if TARGET_PC
-static inline void Tex(void* t, int n, int f) { fn_8007E374(t, (void*)(intptr_t)n, f); }
+static inline void Tex(void* t, int n, int f) { gfxStateLoadSheetTexture(t, (void*)(intptr_t)n, f); }
 #else
-static inline void Tex(void* t, int n, int f) { fn_8007E374(t, n, f); }
+static inline void Tex(void* t, int n, int f) { gfxStateLoadSheetTexture(t, n, f); }
 #endif
 
 typedef struct EvY {
@@ -133,17 +134,17 @@ extern u8 lbl_803CA870[];
 extern u8 lbl_803EC898[];
 extern const f32 lbl_804CD928;
 extern const f32 lbl_804CD92C;
-extern void* fn_8013B9A8(void);
-extern u8* fn_80135A54(void*, int, int, int, int);
-extern void fn_80083DC4(void*, int);
-extern f32 fn_801142F0(void*, f32, f32);
-extern void fn_800E24F8(char*);
-extern void fn_800F6604(void*, char*);
+extern void* sceneryRootGet(void);
+extern u8* sceneryFindAtFlagged(void*, int, int, int, int);
+extern void procScriptGotoState(void*, int);
+extern f32 mapSurfaceHeightAt(void*, f32, f32);
+extern void effectRecordPreload(char*);
+extern void unitAnimFilesPreloadByName(void*, char*);
 extern f32 fn_80313508(Vec*);
-extern void fn_800E4AD4(EvCmd*, f32);
-extern void fn_800E49AC(EvCmd*, f32);
-void fn_800E9DA4(EvCmd*);
-void fn_800E9DF0(EvCmd*);
+extern void effectSetUniformSize(EvCmd*, f32);
+extern void effectSetAngleYOrRandom(EvCmd*, f32);
+void ballistaArrowTrailColourSet(EvCmd*);
+void ballistaArrowFly(EvCmd*);
 
 
 
@@ -182,18 +183,18 @@ void pool_72a0() {
 }
 
 #pragma use_lmw_stmw on
-void fn_800EC0C8(BP2* p) {
-    void* a = HandleActor(fn_801D0784(p->seq, 0));
-    void* b = HandleActor(fn_801D0784(p->seq, 1));
-    void* c = HandleActor(fn_801D0784(p->seq, 2));
-    fn_80102C6C(a, "\x8d""\\\x82""\xa6""", 0x10, 0, p);
+void battleSeqFightersFaceAndGuard(BP2* p) {
+    void* a = HandleActor(battleFighterSlotAddress(p->seq, 0));
+    void* b = HandleActor(battleFighterSlotAddress(p->seq, 1));
+    void* c = HandleActor(battleFighterSlotAddress(p->seq, 2));
+    unitAnimRecordStartByName(a, "\x8d""\\\x82""\xa6""", 0x10, 0, p);
     if (b) {
-        fn_8010301C(a, b, 0x18, 0, p);
-        fn_8010301C(b, a, 0x18, 0, p);
-        fn_80102C6C(b, "\x8d""\\\x82""\xa6""", 0x10, 0, p);
+        unitTurnTowardUnit(a, b, 0x18, 0, p);
+        unitTurnTowardUnit(b, a, 0x18, 0, p);
+        unitAnimRecordStartByName(b, "\x8d""\\\x82""\xa6""", 0x10, 0, p);
         if (c) {
-            fn_8010301C(c, b, 0x18, 0, p);
-            fn_80102C6C(c, "\x8d""\\\x82""\xa6""", 0x10, 0, p);
+            unitTurnTowardUnit(c, b, 0x18, 0, p);
+            unitAnimRecordStartByName(c, "\x8d""\\\x82""\xa6""", 0x10, 0, p);
         }
     }
 }

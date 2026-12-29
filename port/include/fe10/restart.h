@@ -13,10 +13,10 @@ extern "C" {
 enum { FE10_RESTART_PREP, FE10_RESTART_BASE, FE10_RESTART_START, FE10_RESTART_COUNT };
 
 /* ---- game hooks (TARGET_PC blocks) ---- */
-void fe10_restart_chapter_start(void);      /* rK fn_800CD878: a chapter is about to begin */
-void fe10_restart_dispatch(void);           /* rK fn_800CD5F4, first: a loaded game is about to be entered */
-void fe10_restart_saved(int slot, int battle);  /* rS fn_80248CCC / fn_8024A410: a save was written */
-void fe10_restart_copied(int from, int to); /* rS fn_8024953C: a save slot was copied */
+void fe10_restart_chapter_start(void);      /* rK gameDataChapterHasBonusFlag: a chapter is about to begin */
+void fe10_restart_dispatch(void);           /* rK gameControllerModeSwitch, first: a loaded game is about to be entered */
+void fe10_restart_saved(int slot, int battle);  /* rS saveJobWriteSlotA / saveJobWriteSuspend: a save was written */
+void fe10_restart_copied(int from, int to); /* rS saveJobCopySlotA: a save slot was copied */
 
 /* ---- game thread ---- */
 void fe10_restart_frame(void);              /* once per frame: checkpoints in the base and the preparations */

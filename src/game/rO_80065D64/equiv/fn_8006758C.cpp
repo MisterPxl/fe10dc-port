@@ -1,62 +1,63 @@
-/* Round 20, functionally equal (check_regs.py: sched): fn_8006758C. Self-contained. fn_80067168.cpp with exported bodies removed plus the fragment from wip/near.cpp. Changed: mx and i are initialised after the terrain byte is cleared (the original uses a separate li r0,0 for that store). Moved (harmless): slwi of y and extsb of x swapped in the index computation. */
+#include "game/names.h"
+/* Round 20, functionally equal (check_regs.py: sched): unitSlotsRangeMark. Self-contained. fn_80067168.cpp with exported bodies removed plus the fragment from wip/near.cpp. Changed: mx and i are initialised after the terrain byte is cleared (the original uses a separate li r0,0 for that store). Moved (harmless): slwi of y and extsb of x swapped in the index computation. */
 /* Move range display for units, 80067168..800677E0. */
 #include "game/rO_80065D64/trap.h"
 #pragma auto_inline off
 
 extern "C" {
-extern void fn_80114888(Map*, int);
-extern void fn_801151BC(Map*, Unit*);
-extern void fn_8011567C(Map*, u8*);
-extern s8 fn_8012408C(Unit*);
-extern void fn_80115764(Map*, s8, s8, u16);
-extern void fn_80114B44(Map*, int, int);
-extern void fn_800676C4(Unit*);
-extern void fn_8006758C(Unit*);
-extern void fn_800673A0(int,int);
-extern int fn_800660E8(TrapList*);
-extern void fn_80115DEC(Map*, s8, s8, int, int);
-extern int fn_8012BA20(Unit*, u8*);
-extern u8 fn_801107A0(u8*, Unit*);
-extern u8 fn_801107C0(u8*, Unit*);
-extern int fn_8011B77C(void*, void*);
+extern void mapPlaneSelect(Map*, int);
+extern void mapMoveCostGridBuildForUnit(Map*, Unit*);
+extern void mapMoveCostArmyFlagsSet(Map*, u8*);
+extern s8 unitEffectiveMovement(Unit*);
+extern void mapMoveRangeFloodFill(Map*, s8, s8, u16);
+extern void mapPlaneFill(Map*, int, int);
+extern void unitBallistaRangeMark(Unit*);
+extern void unitSlotsRangeMark(Unit*);
+extern void mapRangeMarkFromStoppableSquares(int,int);
+extern int mapObjCountGet(TrapList*);
+extern void mapRangeFillFrom(Map*, s8, s8, int, int);
+extern int unitCanUseWeaponItem(Unit*, u8*);
+extern u8 itemMinRangeBase(u8*, Unit*);
+extern u8 itemMaxRangeWithSkill(u8*, Unit*);
+extern int skillTableHasName(void*, void*);
 extern void* lbl_804CA510;
-extern u8* fn_8010B204(u8);
-extern void fn_80117E30(Map*, s8, s8, u8);
-void fn_80067168(Unit* u);
+extern u8* itemRecordById(u8);
+extern void mapRangeClipToSide(Map*, s8, s8, u8);
+void unitMoveRangeComputeWithExtras(Unit* u);
 
-void fn_80067230(Unit* u);
+void unitMoveRangeCompute(Unit* u);
 
 
 #pragma push
 #pragma use_lmw_stmw on
 
-void fn_800672B8(Unit* u);
+void unitPlaceFreeTileScan(Unit* u);
 
-void fn_800673A0(int a, int b);
+void mapRangeMarkFromStoppableSquares(int a, int b);
 
 
 static inline int RangeMin(Inv* it, Unit* u) {
     if (it->item != 0) {
-        return fn_801107A0(it->item, u);
+        return itemMinRangeBase(it->item, u);
     }
     return 0;
 }
 
 static inline int RangeMax(Inv* it, Unit* u) {
     if (it->item != 0) {
-        return fn_801107C0(it->item, u);
+        return itemMaxRangeWithSkill(it->item, u);
     }
     return 0;
 }
 
-void fn_8006746C(Unit* u);
+void unitAttackRangeMarkFromTile(Unit* u);
 
-void fn_8006758C(Unit* u);
-void fn_800676C4(Unit* u);
+void unitSlotsRangeMark(Unit* u);
+void unitBallistaRangeMark(Unit* u);
 
 #pragma pop
 
-void fn_800677E0(void);
+void flutterOverlayPrepareNop(void);
 
 }
 
@@ -64,7 +65,7 @@ void fn_800677E0(void);
 /* ---- from build/tmp/r20small/rO/frag_fn_8006758C.cpp ---- */
 extern "C" {
 /* from fn_80067168.cpp: 71 of 77 words differ */
-void fn_8006758C(Unit* u) {
+void unitSlotsRangeMark(Unit* u) {
     Map* m = &lbl_803EC898;
     Inv* it = u->inv;
     s8 mn = 100;
@@ -79,7 +80,7 @@ void fn_8006758C(Unit* u) {
         if (it == 0 || it->item == 0) {
             break;
         }
-        if (fn_8012BA20(u, it->item)) {
+        if (unitCanUseWeaponItem(u, it->item)) {
             int a = RangeMin(it, u);
             int b = RangeMax(it, u);
             if (mn > a || b > mx) {
@@ -89,7 +90,7 @@ void fn_8006758C(Unit* u) {
                 if (mx < b) {
                     mx = b;
                 }
-                fn_800673A0((s8)a, (s8)b);
+                mapRangeMarkFromStoppableSquares((s8)a, (s8)b);
             }
         }
         it++;

@@ -1,4 +1,5 @@
-/* fn_801FEA10 (0x4AC), local-vector function, round 20: complete draft, class `other`.
+#include "game/names.h"
+/* outfitScrollListRemoveUnitEntries (0x4AC), local-vector function, round 20: complete draft, class `other`.
  * Removes from the twelve category lists every entry whose owner is `owner`: per list, the matching values
  * are first collected in a local std::vector<void*> (reserve(7), push_back), then each collected value is
  * erased from whichever list holds it (cursor clamped). The StringPool function is the documented dump of this file's real strings.
@@ -10,7 +11,7 @@
  *     original has them in r14/r22 (frame 0xa0);
  *   - push_back: the original computes `0x3FFFFFFF - cap` twice, ours once;
  *   - ~vector: the original has `size - size` as lwz/subf, ours folds it to 0.
- * Same open point as wip/r18i/fn_8023E264.cpp (fn_8023E264 / fn_8023E8EC), whose vector code this reuses.
+ * Same open point as wip/r18i/fn_8023E264.cpp (fileListPurge / fileListPurgeMem2), whose vector code this reuses.
  * PVec/SplitBuffer/Buf3 stand in for MSL std::vector<T*> and its __split_buffer; a port should use
  * std::vector. The error paths print to stderr and abort (MSL's length_error/bad_alloc without exceptions). */
 #include "game/rI_801DD7D4/types.h"
@@ -243,7 +244,7 @@ static inline void eraseItem(SS* s, void* it) {
     }
 }
 #pragma use_lmw_stmw on
-extern "C" void fn_801FEA10(SS* s, void* owner) {
+extern "C" void outfitScrollListRemoveUnitEntries(SS* s, void* owner) {
     for (int c = 0; c < 12; c++) {
         PVec v;
         reserve(&v, 7);

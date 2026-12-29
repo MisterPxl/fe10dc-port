@@ -134,7 +134,7 @@ public:
     void v38(MenuProc* a0) { return fe10_vcall_vt<void>(this, this->fe10_vt, 0x38, a0); }
     void v3C(MenuProc* a0) { return fe10_vcall_vt<void>(this, this->fe10_vt, 0x3C, a0); }
     u8 v40(MenuProc* a0) { return fe10_vcall_vt<u8>(this, this->fe10_vt, 0x40, a0); }
-    MenuItem* v44(int a0) { return fe10_vcall_vt<MenuItem*>(this, this->fe10_vt, 0x44, a0); }   /* fn_80024E80 returns a u32 element: fe10_vcall_vt maps it */
+    MenuItem* v44(int a0) { return fe10_vcall_vt<MenuItem*>(this, this->fe10_vt, 0x44, a0); }   /* menuNodeSlot44EntryAt returns a u32 element: fe10_vcall_vt maps it */
     int v48() { return fe10_vcall_vt<int>(this, this->fe10_vt, 0x48); }
     int v4C() { return fe10_vcall_vt<int>(this, this->fe10_vt, 0x4C); }
     int v50() { return fe10_vcall_vt<int>(this, this->fe10_vt, 0x50); }

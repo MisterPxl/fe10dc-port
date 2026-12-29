@@ -1,5 +1,6 @@
-// 2/69: original builds flags as li r4,0; ori r0,r4,0x204C (also fn_800B2710). Probably a bitfield/enum-typed constant.
-void fn_800BEC84(ChrB* c) {
+#include "game/names.h"
+// 2/69: original builds flags as li r4,0; ori r0,r4,0x204C (also fxEntityRelease). Probably a bitfield/enum-typed constant.
+void fxEntityInit(ChrB* c) {
     c->m54 = -1;
     c->m57 = -1;
     c->m55 = -1;
@@ -16,6 +17,6 @@ void fn_800BEC84(ChrB* c) {
     c->m40 = NULL;
     c->m98 = NULL;
     c->flags = 0x204C;
-    fn_800B29D0((Chr*)c);
+    effectStateReset((Chr*)c);
 }
 

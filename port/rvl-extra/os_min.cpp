@@ -108,6 +108,7 @@ typedef EXCEPTION_POINTERS* PEXCEPTION_POINTERS;
 #define FE10_UNPOISON(p, n) ASAN_UNPOISON_MEMORY_REGION(p, n)
 #define FE10_REDZONE 64
 #endif
+#include "fe10/names.h"
 #endif
 #ifndef FE10_POISON
 #define FE10_POISON(p, n) ((void)0)
@@ -349,7 +350,7 @@ static bool emulateHw(siginfo_t* si, void* ucv) {
         }
     }
     /* P4: a NULL pointer plus a small offset (the game reads through a null record pointer, e.g.
-       fn_800F416C reading job +0x18 -> 0 +0x24 for non-laguz classes). On the Wii such a read
+       unitAnimSetName reading job +0x18 -> 0 +0x24 for non-laguz classes). On the Wii such a read
        does not fault (Dolphin returns 0); here it reads the zero-filled window page at that
        offset (a zero page) and writes are discarded. Reported once per code site. */
     /* from 0x4: the game also reads NULL+4/+8 (Hammerne: the item "unit" has no army, AuraOn reads
@@ -452,7 +453,7 @@ static bool emulateHw(siginfo_t* si, void* ucv) {
 }
 #endif
 
-/* Ring of file loader events (FE_EV, src/game/rI_801DD7D4/fn_fe.h), for hangs in fn_8023BF78:
+/* Ring of file loader events (FE_EV, src/game/rI_801DD7D4/fn_fe.h), for hangs in fileTableLoad:
    entry address, its flags/refcount at that time, name, a number (message type, flags, result). */
 struct FeEvent { const char* what; const uint8_t* e; uint32_t arg, flags; uint16_t rc; char name[0x40]; };
 static FeEvent sFeEvents[1024];
@@ -2117,7 +2118,7 @@ char* fn_802910CC(char* d, const char* s, int n) { return strncpy(d, s, (size_t)
 struct HostMEMList { void* head; void* tail; uint16_t num; uint16_t offset; };
 struct HostMEMLink { void* prev; void* next; };
 /* weak: fe10_host's os_mem.c has the Wii-layout list (P3 round 2); M1 keeps this one */
-__attribute__((weak)) void* fn_802BC2A4(void* list, void* obj) {
+__attribute__((weak)) void* sound_ut_list_get_next(void* list, void* obj) {
     HostMEMList* l = (HostMEMList*)fe10_wptr(list);
     obj = fe10_wptr(obj);
     if (!obj) return l->head;

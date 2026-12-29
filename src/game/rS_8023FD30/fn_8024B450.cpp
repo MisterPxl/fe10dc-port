@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rS_8023FD30/types.h"
 
 /* Save-file worker thread starters. One thread (sThread) and one arg block are shared; each
@@ -43,49 +44,49 @@ extern "C" {
 extern char lbl_803910F0[];
 void fn_8031FC48(void*, void*, void*, void*, s32, s32, s32);
 void fn_803202B0(void*);
-void fn_80081194(void*, void*);
+void spriteCreateActive(void*, void*);
 
 #define JOB_DECL(name) void name(void*);
 
-JOB_DECL(fn_80246568)
-JOB_DECL(fn_80246E0C)
-JOB_DECL(fn_80246E68)
-JOB_DECL(fn_80247578)
-JOB_DECL(fn_802479A8)
-JOB_DECL(fn_80248154)
-JOB_DECL(fn_802488B8)
-JOB_DECL(fn_80248CCC)
-JOB_DECL(fn_802493B4)
-JOB_DECL(fn_8024953C)
-JOB_DECL(fn_80249BDC)
-JOB_DECL(fn_80249FF4)
-JOB_DECL(fn_8024A410)
-JOB_DECL(fn_8024AB04)
-JOB_DECL(fn_8024AC94)
-JOB_DECL(fn_8024B0B4)
+JOB_DECL(saveJobCheckFree)
+JOB_DECL(saveJobVerifyBannerEntry)
+JOB_DECL(saveJobFormat)
+JOB_DECL(saveJobEraseAll)
+JOB_DECL(saveJobLoadSystemFile)
+JOB_DECL(saveJobWriteSlot)
+JOB_DECL(saveJobLoadSlotA)
+JOB_DECL(saveJobWriteSlotA)
+JOB_DECL(saveJobEraseSlotA)
+JOB_DECL(saveJobCopySlotA)
+JOB_DECL(saveJobReadSlotHeaderA)
+JOB_DECL(saveJobLoadSuspend)
+JOB_DECL(saveJobWriteSuspend)
+JOB_DECL(saveJobEraseSuspend)
+JOB_DECL(saveJobReadSuspendHeader)
+JOB_DECL(saveJobCheckSystemFile)
 
 #define JOB_RUN(job) \
     fn_8031FC48(sThread, job, &sArg, sStack + 0x4000, 0x4000, 0x18, 1); \
     if (parent != 0) { \
-        fn_80081194(lbl_803910F0, parent); \
+        spriteCreateActive(lbl_803910F0, parent); \
     } \
     fn_803202B0(sThread);
 
-void fn_8024B450(s32 a, void* parent) {
+void saveStartCheckFree(s32 a, void* parent) {
     *(s32*)&sArg = a;
-    JOB_RUN(fn_80246568)
+    JOB_RUN(saveJobCheckFree)
 }
 
-void fn_8024B4D4(void* parent) { JOB_RUN(fn_80246E0C) }
-void fn_8024B554(void* parent) { JOB_RUN(fn_80246E68) }
-void fn_8024B5D4(void* parent) { JOB_RUN(fn_80247578) }
-void fn_8024B654(void* parent) { JOB_RUN(fn_802479A8) }
+void saveStartVerifyBanner(void* parent) { JOB_RUN(saveJobVerifyBannerEntry) }
+void saveStartFormat(void* parent) { JOB_RUN(saveJobFormat) }
+void saveStartEraseAll(void* parent) { JOB_RUN(saveJobEraseAll) }
+void saveStartLoadSystemFile(void* parent) { JOB_RUN(saveJobLoadSystemFile) }
 
-void fn_8024B6D4(u8 a, u8 c, s32 d, void* parent) {
+void saveStartWriteSlot(u8 a, u8 c, s32 d, void* parent) {
     sArg.a = a;
     sArg.c = c;
     sArg.d = d;
-    JOB_RUN(fn_80248154)
+    JOB_RUN(saveJobWriteSlot)
 }
 
 #define JOB_A(addr, job) \
@@ -98,28 +99,28 @@ JOB_A(8024B764, fn_802488B8)
 JOB_A(8024B7E8, fn_80248CCC)
 JOB_A(8024B86C, fn_802493B4)
 
-void fn_8024B8F0(u8 a, u8 b, void* parent) {
+void saveStartCopySlotA(u8 a, u8 b, void* parent) {
     sArg.a = a;
     sArg.b = b;
-    JOB_RUN(fn_8024953C)
+    JOB_RUN(saveJobCopySlotA)
 }
 
-void fn_8024B978(u8 a, s32 e, void* parent) {
+void saveStartReadSlotHeaderA(u8 a, s32 e, void* parent) {
     sArg.a = a;
     sArg.e = e;
-    JOB_RUN(fn_80249BDC)
+    JOB_RUN(saveJobReadSlotHeaderA)
 }
 
 JOB_A(8024BA00, fn_80249FF4)
 JOB_A(8024BA84, fn_8024A410)
 JOB_A(8024BB08, fn_8024AB04)
 
-void fn_8024BB8C(u8 a, s32 e, void* parent) {
+void saveStartReadSuspendHeader(u8 a, s32 e, void* parent) {
     sArg.a = a;
     sArg.e = e;
-    JOB_RUN(fn_8024AC94)
+    JOB_RUN(saveJobReadSuspendHeader)
 }
 
-void fn_8024BC14(void* parent) { JOB_RUN(fn_8024B0B4) }
+void saveStartCheckSystemFile(void* parent) { JOB_RUN(saveJobCheckSystemFile) }
 
 }

@@ -23,6 +23,7 @@
 #include "fe10/disc_image.h"
 #include "fe10/endian.h"
 #include "fe10/host.h"
+#include "fe10/names.h"
 
 extern "C" const char* fe10_files_root(void);   /* dvd_folder.cpp */
 extern "C" void fe10_snd_ai_dma(const void* p, uint32_t len);
@@ -324,8 +325,8 @@ void fe10_SetVolume__Q34nw4r3snd11SoundPlayerFf(void* sp, float v) {
 /* FE10_SND_TEST=LABEL[,LABEL...]: after 2 s of sound updates, play these game sound labels
    through the game's own sound manager (BGM_* into BGM slot 0, others as SE). A bring-up aid
    until the game reaches its title screen. */
-int fn_80251838(int slot, const char* name, float ms);   /* game: play into a pool A slot */
-int fn_80252C38(const char* name, float ms);             /* game: play into a free pool B slot */
+int soundBgmStartInSlot(int slot, const char* name, float ms);   /* game: play into a pool A slot */
+int soundEnvStart(const char* name, float ms);             /* game: play into a free pool B slot */
 static void soundTest(unsigned frame) {
     static const char* list = getenv("FE10_SND_TEST");
     if (!list || frame != 120) return;
@@ -340,7 +341,7 @@ static void soundTest(unsigned frame) {
         /* the game keeps labels in its heap; a window copy keeps them 32-bit addressable */
         char* w = (char*)fe10_alloc(lab.size() + 1, 4);
         memcpy(w, lab.c_str(), lab.size() + 1);
-        int r = lab.compare(0, 3, "BGM") == 0 ? fn_80251838(0, w, 0.0f) : fn_80252C38(w, 0.0f);
+        int r = lab.compare(0, 3, "BGM") == 0 ? soundBgmStartInSlot(0, w, 0.0f) : soundEnvStart(w, 0.0f);
         fprintf(stderr, "fe10-snd: test %s -> slot %d\n", w, r);
     }
 }

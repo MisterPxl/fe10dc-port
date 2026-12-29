@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rB_8002E1C4/types.h"
 
 #if TARGET_PC   /* process: Wii layout, 32-bit pointer slot */
@@ -11,12 +12,12 @@ typedef struct Obj355C0 {
 #define FE10_X34(...) __VA_ARGS__
 #endif
 
-void fn_80078E24(void* p); /* free/release */
+void gameHeapFree(void* p); /* free/release */
 
-void fn_800355C0(Obj355C0* o)
+void noticeFrameDestroy(Obj355C0* o)
 {
     if (o->x34 != 0) {
-        fn_80078E24(FE10_X34(o->x34));
+        gameHeapFree(FE10_X34(o->x34));
         o->x34 = 0;
     }
 }

@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rG_800A3D88/types.h"
 
 // Text widget: centre a string inside its parent window and draw it.
@@ -85,30 +86,30 @@ public:
     virtual void v17();
     virtual void v18(Par*);
 };
-int fn_800CB0FC(int, f32);
-int fn_800CA3DC(const char*, int, f32);
-void fn_800800D4(int);
-void fn_80080330(f32, f32);
-void fn_800804D4(int, int, int, int);
-void fn_80080C24(const char*);
-void fn_80080308();
-void fn_8007E154();
-void fn_8007E720(f32);
-void fn_8007E164();
-void fn_800A3D88(Txt* t, Par* p, Box* b) {
+int textLineHeightScaled(int, f32);
+int textWidthEscaped(const char*, int, f32);
+void gfxDrawBegin(int);
+void gfxSetQuadPos(f32, f32);
+void gfxSetColour(int, int, int, int);
+void gfxAppendText(const char*);
+void gfxDrawEnd();
+void gfxStateBegin();
+void gfxDepthAdd(f32);
+void gfxStateEnd();
+void tutorialMenuRowDrawLabel(Txt* t, Par* p, Box* b) {
     s16 h = p->m3c->v21();
-    s16 y = b->m32 + ((h - fn_800CB0FC(-1, 1.0f)) >> 1);
+    s16 y = b->m32 + ((h - textLineHeightScaled(-1, 1.0f)) >> 1);
     s16 w = p->m3c->v18();
-    int x = (w - fn_800CA3DC(t->v1(), -1, 1.0f)) / 2;
+    int x = (w - textWidthEscaped(t->v1(), -1, 1.0f)) / 2;
     f32 fx = x;
     t->v18(p);
-    fn_800800D4(5);
-    fn_80080330(fx, y);
-    fn_800804D4(0, 0, 0, 0xFF);
-    fn_80080C24(t->v1());
-    fn_80080308();
-    fn_8007E154();
-    fn_8007E720(1.0f);
-    fn_8007E164();
+    gfxDrawBegin(5);
+    gfxSetQuadPos(fx, y);
+    gfxSetColour(0, 0, 0, 0xFF);
+    gfxAppendText(t->v1());
+    gfxDrawEnd();
+    gfxStateBegin();
+    gfxDepthAdd(1.0f);
+    gfxStateEnd();
 }
 }

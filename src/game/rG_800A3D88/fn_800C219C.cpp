@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rG_800A3D88/types.h"
 
 #pragma auto_inline off
@@ -15,21 +16,21 @@ extern void* lbl_804CB6B4;
 extern void* lbl_804CB6B8;
 
 struct Save1 { u8 pad[0x1BC8]; u8 lang; };
-Save1* fn_8024BC94();
-int fn_801D09F0();
-void fn_8023F1A0(const char*, int);
-void* fn_8001D3EC(const char*, int);
-void fn_8001D424(void*);
-void* fn_80081194(void*, void*);
-void* fn_80081050(void*, void*);
-void fn_800C242C(void*);
-void fn_800C283C(void*);
-f32 fn_8017F68C(int, f32, f32, f32, f32);
-void fn_80083B78(void*);
+Save1* saveSystemBlockAddress();
+int widescreenFlagGet();
+void filePreloadByName(const char*, int);
+void* sheetLoadWithPalette(const char*, int);
+void sheetHandleRelease(void*);
+void* spriteCreateActive(void*, void*);
+void* procCreate(void*, void*);
+void statCardPanelsDraw(void*);
+void compactStatCardPanelsDraw(void*);
+f32 easeValue(int, f32, f32, f32, f32);
+void nodeUnblock(void*);
 
 static inline const char* TitleFile() {
-    int lang = (s8)fn_8024BC94()->lang;
-    return lbl_80382650[lang][fn_801D09F0()];
+    int lang = (s8)saveSystemBlockAddress()->lang;
+    return lbl_80382650[lang][widescreenFlagGet()];
 }
 
 #if TARGET_PC
@@ -124,7 +125,7 @@ struct TweenS {
 
 
 
-void fn_800C1220(Title*);
+void gaugePanelFieldsInit(Title*);
 
 
 
@@ -214,7 +215,7 @@ struct Fl { u8 pad[0x1F]; u8 m1f; };
 
 #define TWEEN_B(t, field, target, zero, cnt)                  \
     {                                                         \
-        TweenB* p = (TweenB*)fn_80081194(lbl_80382778, t);    \
+        TweenB* p = (TweenB*)spriteCreateActive(lbl_80382778, t);    \
         p->mode = zero;                                       \
         p->p = &(t)->field;                                   \
         p->from = (t)->field;                                 \
@@ -225,7 +226,7 @@ struct Fl { u8 pad[0x1F]; u8 m1f; };
 
 #define TWEEN_X(t, target, zero, cnt)                         \
     {                                                         \
-        TweenS* q = (TweenS*)fn_80081194(lbl_80382790, t);    \
+        TweenS* q = (TweenS*)spriteCreateActive(lbl_80382790, t);    \
         q->mode = 4;                                          \
         q->p = &(t)->x;                                       \
         q->from = (t)->x;                                     \
@@ -240,10 +241,10 @@ struct Fl { u8 pad[0x1F]; u8 m1f; };
 
 
 
-void fn_800C219C(Title* t) {
+void gaugePanelFadeOutStart(Title* t) {
     int z = 0;
     int n = 0xE;
-    TweenB* p = (TweenB*)fn_80081194(lbl_80382778, t);
+    TweenB* p = (TweenB*)spriteCreateActive(lbl_80382778, t);
     p->mode = z;
     u8* a = &t->m36;
     p->p = a;
@@ -261,10 +262,10 @@ void fn_800C219C(Title* t) {
     }
 }
 
-void fn_800C31EC(Title3* t) {
+void nameWindowFadeOutStart(Title3* t) {
     int z = 0;
     int n = 0xE;
-    TweenB* p = (TweenB*)fn_80081194(lbl_80382778, t);
+    TweenB* p = (TweenB*)spriteCreateActive(lbl_80382778, t);
     p->mode = z;
     u8* a = &t->m36;
     p->p = a;

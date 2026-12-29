@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Menu create, split from fn_800D4528.cpp. */
 #include "game/rK_800CF8BC/menu.h"
 
@@ -26,10 +27,10 @@ static const Color k1a = {0xC8, 0, 0, 0xFF};
 static const Color k1b = {0xC8, 0, 0, 0xFF};
 
 extern "C" {
-ItemProc* fn_80085EF8(u8);
-void fn_80253EE4(const char*, f32);
-MenuProc* fn_800811E4(u8*, void*);
-void fn_800D5798(MenuProc*, MenuDef*);
+ItemProc* nodeTableAt(u8);
+void soundSfxStart(const char*, f32);
+MenuProc* procChildSpawnByPriority(u8*, void*);
+void menuNodeRowsBuild(MenuProc*, MenuDef*);
 
 static inline BOOL ItemEq(ItemProc* a, ItemProc* b) {
     return a == b;
@@ -43,13 +44,13 @@ static inline BOOL Paused(MenuProc* p) {
 
 #pragma use_lmw_stmw on
 
-static inline ItemProc* Cur(MenuProc* p) { return fn_80085EF8(p->items[p->cur]); }
+static inline ItemProc* Cur(MenuProc* p) { return nodeTableAt(p->items[p->cur]); }
 
 static inline int MenuH(MenuDef* m, u8 n) {
     return m->v5C() * (s8)n + m->v4C(); //M
 }
 
-void fn_800D5798(MenuProc* p, MenuDef* m);
+void menuNodeRowsBuild(MenuProc* p, MenuDef* m);
 
 #if TARGET_PC
 struct Sel {
@@ -65,12 +66,12 @@ struct Sel {
 };
 #endif
 
-MenuProc* fn_800D5448(MenuDef* m, void* parent, int layer) {
-    MenuProc* p = fn_800811E4(lbl_80383ED0, parent);
+MenuProc* menuNodeCreate(MenuDef* m, void* parent, int layer) {
+    MenuProc* p = procChildSpawnByPriority(lbl_80383ED0, parent);
     if (layer) {
         p->layer = layer;
     }
-    fn_800D5798(p, m);
+    menuNodeRowsBuild(p, m);
     p->def = m;
     p->x = m->v60();
     p->y = m->v64();
@@ -93,7 +94,7 @@ p->h = MenuH(m, p->n);
     p->sleep = m->v68();
     p->state = 1;
     if (m->v74()) {
-        fn_80253EE4(m->v74(), 0.0f);
+        soundSfxStart(m->v74(), 0.0f);
     }
     if (m->v0C()) {
         p->cur = -1;
@@ -104,7 +105,7 @@ p->h = MenuH(m, p->n);
         const char* names[16];
         int k = 0;
         for (int i = 0; i < p->n && k < 16; i++) {
-            ItemProc* it = fn_80085EF8(p->items[i]);
+            ItemProc* it = nodeTableAt(p->items[i]);
             MenuItem* mi = it ? (MenuItem*)it->item : 0;
             names[k++] = mi ? fe10_vcall_vt<const char*>(mi, mi->fe10_vt, 0x0C) : "";
         }

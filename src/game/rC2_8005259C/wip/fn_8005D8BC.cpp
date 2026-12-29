@@ -1,4 +1,5 @@
-/* NEAR MISS: 4 of 82 words (fn_8005DFD0 differs only in the callee fn_8006F6A4). `w` wants r29 and
+#include "game/names.h"
+/* NEAR MISS: 4 of 82 words (menuLineLabelDrawMarked differs only in the callee menuLineHighlightIconsAltDraw). `w` wants r29 and
  * `top` r30, ours are swapped. Declaration order, an inline for the centring and an int w did not help. */
 #include "game/rC2_8005259C/decls.h"
 #pragma use_lmw_stmw off
@@ -16,16 +17,16 @@ class SelfD { public:
   virtual void v54(MEnt* e);
 };
 extern "C" {
-int fn_800CB0FC(int n, f32 s);
-int fn_800CA3DC(const char* str, int n, f32 s);
-void fn_8006F1B4(int a, s16 b, u8 c);
-void fn_800800D4(int n);
-void fn_80080330(f32 x, f32 y);
-void fn_80080ABC(int a, f32 s);
-void fn_80080C24(const char* s);
-void fn_80080308(void);
+int textLineHeightScaled(int n, f32 s);
+int textWidthEscaped(const char* str, int n, f32 s);
+void menuLineHighlightIconsDraw(int a, s16 b, u8 c);
+void gfxDrawBegin(int n);
+void gfxSetQuadPos(f32 x, f32 y);
+void gfxTextSetOffsetX(int a, f32 s);
+void gfxAppendText(const char* s);
+void gfxDrawEnd(void);
 }
-extern "C" void fn_8005D8BC(SelfD* self, Menu* m, MEnt* e) {
+extern "C" void menuLineLabelDraw(SelfD* self, Menu* m, MEnt* e) {
         const char* s;
     int fh;
     int top;
@@ -33,16 +34,16 @@ extern "C" void fn_8005D8BC(SelfD* self, Menu* m, MEnt* e) {
     s16 w;
 
     w = m->owner->v50();
-    top = (0x1f - fn_800CB0FC(-1, 1.0f)) >> 1;
+    top = (0x1f - textLineHeightScaled(-1, 1.0f)) >> 1;
     s = e->cmd->v18((MenuEntry*)e);
-    tw = fn_800CA3DC(s, -1, 1.0f);
-    fn_8006F1B4(0, e->y, e->b38);
+    tw = textWidthEscaped(s, -1, 1.0f);
+    menuLineHighlightIconsDraw(0, e->y, e->b38);
     self->v50(m);
-    fn_800800D4(5);
-    fn_80080330((f32)((w - tw) >> 1), (f32)(top + e->y));
+    gfxDrawBegin(5);
+    gfxSetQuadPos((f32)((w - tw) >> 1), (f32)(top + e->y));
     self->v54(e);
-    fn_80080ABC(1, 2.0f);
-    fn_80080C24(e->cmd->v18((MenuEntry*)e));
-    fn_80080308();
+    gfxTextSetOffsetX(1, 2.0f);
+    gfxAppendText(e->cmd->v18((MenuEntry*)e));
+    gfxDrawEnd();
 }
 /* SOLVED: see ../fn_8005D8BC.cpp (declare top as s16). Kept only for history. */

@@ -1,15 +1,16 @@
-/* fn_8022ADF0 (round m4, m4-b): exact. From wip/r13b/fn_8022ADF0.cpp: the cursor box corners (x, y, x+0x30, y+0x30)
+#include "game/names.h"
+/* gridCursorFrameDraw (round m4, m4-b): exact. From wip/r13b/fn_8022ADF0.cpp: the cursor box corners (x, y, x+0x30, y+0x30)
  * are s16 locals computed before the colour, and the box inline takes all four. Eases the cursor position
  * (a50/a52) toward the selected cell and draws an 8-line frame when the parent is in mode 1. */
 #include "game/rI_801DD7D4/types.h"
 #pragma auto_inline off
 extern "C" {
 struct C4 { u8 r, g, b, a; };
-void fn_8007E154(void);
-void fn_8007E164(void);
-void fn_8007E720(f32);
+void gfxStateBegin(void);
+void gfxStateEnd(void);
+void gfxDepthAdd(f32);
 int fn_8028DB44(int);
-void fn_801D6F1C(s16, s16, s16, s16, u32, const C4&);
+void panelBorderCornersDraw(s16, s16, s16, s16, u32, const C4&);
 struct P3 { u8 p[0x70]; int a70; };
 #if TARGET_PC
 class MV { public:
@@ -24,16 +25,16 @@ class MV { public:
 };
 #endif
 static inline void box(MV* o, s16 x, s16 y, s16 x2, s16 y2, const C4& k2) {
-    fn_801D6F1C(x, y - 1, x2, y - 1, o->flags, k2);
-    fn_801D6F1C(x, y2, x2, y2, o->flags, k2);
-    fn_801D6F1C(x - 1, y, x - 1, y2, o->flags, k2);
-    fn_801D6F1C(x2, y, x2, y2, o->flags, k2);
-    fn_801D6F1C(x, y, x2, y, o->flags, k2);
-    fn_801D6F1C(x, y2 - 1, x2, y2 - 1, o->flags, k2);
-    fn_801D6F1C(x, y, x, y2, o->flags, k2);
-    fn_801D6F1C(x2 - 1, y, x2 - 1, y2, o->flags, k2);
+    panelBorderCornersDraw(x, y - 1, x2, y - 1, o->flags, k2);
+    panelBorderCornersDraw(x, y2, x2, y2, o->flags, k2);
+    panelBorderCornersDraw(x - 1, y, x - 1, y2, o->flags, k2);
+    panelBorderCornersDraw(x2, y, x2, y2, o->flags, k2);
+    panelBorderCornersDraw(x, y, x2, y, o->flags, k2);
+    panelBorderCornersDraw(x, y2 - 1, x2, y2 - 1, o->flags, k2);
+    panelBorderCornersDraw(x, y, x, y2, o->flags, k2);
+    panelBorderCornersDraw(x2 - 1, y, x2 - 1, y2, o->flags, k2);
 }
-void fn_8022ADF0(MV* o) {
+void gridCursorFrameDraw(MV* o) {
     int r;
     int cw;
     s16 tx;
@@ -64,9 +65,9 @@ void fn_8022ADF0(MV* o) {
     yd = o->a52;
     on = o->a3c->a70 == 1;
     if (on) {
-        fn_8007E154();
-        fn_8007E720(-2.0f);
-        fn_8007E164();
+        gfxStateBegin();
+        gfxDepthAdd(-2.0f);
+        gfxStateEnd();
         {
             s16 bx = xd + (((s16)cw - 0x30) >> 1);
             s16 by = yd + (((s16)ch - 0x30) >> 1);

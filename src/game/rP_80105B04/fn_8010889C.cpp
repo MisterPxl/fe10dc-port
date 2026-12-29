@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rP_80105B04/rp.h"
 
 /* Packed record, likely a set of per-stat shift registers, cleared by chained
@@ -53,7 +54,7 @@ static inline int Count(Hist* h) {
     return n;
 }
 extern "C" {
-void fn_80108E20(Hist* h, int mode);
+void unitTimersTick(Hist* h, int mode);
 extern Game lbl_803CAB38;
 
 static inline void Reset(Hist* h) {
@@ -72,87 +73,87 @@ static inline u8 Adj(UnitA* u, u8 v) {
     if (g->side != u->side->idx) v++;
     return v;
 }
-void fn_80108830(Hist* h, UnitA* u, u8 v) {
+void unitStatusSetSlotE(Hist* h, UnitA* u, u8 v) {
     if (h->lock) return;
     v = Adj(u, v);
     Reset(h);
     h->f4 = v;
 }
-void fn_801088DC(Hist* h, UnitA* u, u8 v) {
+void unitStatusSetSlotC(Hist* h, UnitA* u, u8 v) {
     if (h->lock) return;
     v = Adj(u, v);
     Reset(h);
     h->f2 = v;
 }
-void fn_80108948(Hist* h, UnitA* u, u8 v) {
+void unitStatusSetSlotB(Hist* h, UnitA* u, u8 v) {
     if (h->lock) return;
     v = Adj(u, v);
     Reset(h);
     h->f1 = v;
 }
-void fn_801089B4(Hist* h, UnitA* u, u8 v) {
+void unitStatusSetSlotD(Hist* h, UnitA* u, u8 v) {
     if (h->lock) return;
     v = Adj(u, v);
     Reset(h);
     h->f3 = v;
 }
-void fn_80108A20(Hist* h, UnitA* u, u8 v) {
+void unitStatusSetSlotA(Hist* h, UnitA* u, u8 v) {
     if (h->lock) return;
     v = Adj(u, v);
     Reset(h);
     h->f0 = v;
 }
-void fn_80108AD0(Hist* h, UnitA* u, u8 v) {
+void unitStatusSetSlotG3(Hist* h, UnitA* u, u8 v) {
     if (h->lock) return;
     v = Adj(u, v);
     Reset(h);
     h->g3 = v;
 }
-void fn_80108B3C(Hist* h, UnitA* u, u8 v) {
+void unitStatusSetSlotG2(Hist* h, UnitA* u, u8 v) {
     if (h->lock) return;
     v = Adj(u, v);
     Reset(h);
     h->g2 = v;
 }
-void fn_80108BA8(Hist* h, UnitA* u, u8 v) {
+void unitStatusSetSlotG1(Hist* h, UnitA* u, u8 v) {
     if (h->lock) return;
     v = Adj(u, v);
     Reset(h);
     h->g1 = v;
 }
-void fn_80108C14(Hist* h, UnitA* u, u8 v) {
+void unitStatusSetSlotG0(Hist* h, UnitA* u, u8 v) {
     if (h->lock) return;
     v = Adj(u, v);
     Reset(h);
     h->g0 = v;
 }
-void fn_8010889C(Hist* h) {
+void unitStatusClearAll(Hist* h) {
     if (h->lock) return;
     Reset(h);
 }
-void fn_80108A8C(Hist* h, UnitA* u, int v) {
+void unitStatusHeaderReset(Hist* h, UnitA* u, int v) {
     if (h->lock) return;
     Reset(h);
     h->lock = v;
 }
-void fn_80108C80(Hist* h, UnitA* u, u8 v) {
+void unitHolyWaterStatusSet(Hist* h, UnitA* u, u8 v) {
     if (h->lock) return;
     h->h1 = Adj(u, v);
 }
-void fn_80108CC0(Hist* h, UnitA* u, u8 v) {
+void unitLightStatusSet(Hist* h, UnitA* u, u8 v) {
     if (h->lock) return;
     h->h0 = Adj(u, v);
 }
 
-int fn_80108D00(Hist* h, int mode) {
+int unitStatusWearsOffAfterTick(Hist* h, int mode) {
     Hist t;
     if (Count(h) == 0) return 0;
     t = *h;
-    fn_80108E20(&t, mode);
+    unitTimersTick(&t, mode);
     if (Count(&t) == 0) return 1;
     return 0;
 }
-void fn_80108E20(Hist* h, int mode) {
+void unitTimersTick(Hist* h, int mode) {
     switch (mode) {
     case 0:
         break;
@@ -171,8 +172,8 @@ void fn_80108E20(Hist* h, int mode) {
         break;
     }
 }
-int fn_80108F68(Hist* h);
-void fn_80109078(Hist* h) {
+int unitStatusAnyActive(Hist* h);
+void unitStatusTimersClearAll(Hist* h) {
     h->f4 = 0;
     h->f2 = 0;
     h->f1 = 0;
@@ -186,7 +187,7 @@ void fn_80109078(Hist* h) {
     h->h1 = 0;
     h->h0 = 0;
 }
-void fn_80109094(Hist* h, u32 i, int v) {
+void unitStatusSetSlotByIndex(Hist* h, u32 i, int v) {
     switch (i) {
     case 0: h->f4 = v; break;
     case 2: h->f2 = v; break;
@@ -202,10 +203,10 @@ void fn_80109094(Hist* h, u32 i, int v) {
     case 20: h->h0 = v; break;
     }
 }
-int fn_80109174(Hist* h) {
+int unitStatusCountActiveSlots(Hist* h) {
     return Count(h);
 }
-int fn_801091E0(Hist* h, int i) {
+int unitStatusSlotKindAt(Hist* h, int i) {
     int n = 0;
     if (h->f4) n++;
     if (i + 1 == n) return 0x1A;
@@ -221,28 +222,28 @@ int fn_801091E0(Hist* h, int i) {
     if (i + 1 == n) return 0x1F;
     return 0;
 }
-int fn_801092C4(Hist* h);
-int fn_8010931C(Hist* h) {
+int unitStatusAnyActiveAlt(Hist* h);
+int unitStatusBlocksAttack(Hist* h) {
     if (h->f2) return 1;
     if (h->f0) return 1;
     return h->lock;
 }
-int fn_80109348(Hist* h) {
+int unitMoveStopStatusAny(Hist* h) {
     if (h->f2) return 1;
     if (h->f3) return 1;
     if (h->f0) return 1;
     return h->lock;
 }
-int fn_80109384(Hist* h) {
+int unitStatusBlocksAttackAlt(Hist* h) {
     if (h->f2) return 1;
     if (h->f0) return 1;
     return h->lock;
 }
-int fn_801093B0(Hist* h) {
+int unitStatusAnyActiveNoFirst(Hist* h) {
     if (h->f2) return 1;
     if (h->f1) return 1;
     if (h->f0) return 1;
     return h->lock;
 }
-int fn_80109014(Hist* h);
+int unitLightStatusBelowMax(Hist* h);
 }

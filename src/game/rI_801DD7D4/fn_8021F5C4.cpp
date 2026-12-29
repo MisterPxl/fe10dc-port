@@ -1,14 +1,15 @@
-/* fn_8021F5C4: builds the title bar (0x50 widget, id 0x80, kept in the screen at 0x54) and the help bar of a
+#include "game/names.h"
+/* eduExpHeaderAndHelpBuild: builds the title bar (0x50 widget, id 0x80, kept in the screen at 0x54) and the help bar of a
    screen, enables the help bar's second line in the special modes and sets the help text.
-   Exact (check_func.py --symbol-map fn_8021F5C4.symbols.json --strict-references): help bar via game/helpbar.h. */
+   Exact (check_func.py --symbol-map eduExpHeaderAndHelpBuild.symbols.json --strict-references): help bar via game/helpbar.h. */
 #include "game/helpbar.h"
 #include "game/rI_801DD7D4/fn_wf.h"
 #pragma auto_inline off
 extern "C" {
 extern u8 lbl_8038CA50[], lbl_8038CA18[];
-int fn_80058718(void);
-int fn_8002460C(void);
-void* fn_801E5640(void*, int, int);
+int sallyProcIsRunning(void);
+int reinforceProcIsRunning(void);
+void* uiTaskWindowFindById(void*, int, int);
 extern char lbl_80371CCC[];
 extern char lbl_80371E1C[];
 extern char lbl_803712F8[];
@@ -38,11 +39,11 @@ static inline WA* newA(void) {
     return a;
 }
 static inline void setHelp(void* s, const char* const& t) {
-    HbHelpBar* h = (HbHelpBar*)fn_801E5640(s, -0x1000, 0);
+    HbHelpBar* h = (HbHelpBar*)uiTaskWindowFindById(s, -0x1000, 0);
     if (h != NULL) h->a64 = t;
 }
 extern "C" {
-void fn_8021F5C4(Sc* s) {
+void eduExpHeaderAndHelpBuild(Sc* s) {
     {
         WA* r = newA();
         s->a54 = r;
@@ -51,7 +52,7 @@ void fn_8021F5C4(Sc* s) {
     s->a54->w.id = 0x80;
     s->a54->w.a28 = 8;
     s->a54->a40 = lbl_80371CCC;
-    fn_801E5448(s, s->a54);
+    uiSlideTaskInsertEntry(s, s->a54);
     {
         HbHelpBar* b = new HbHelpBar;
         int one = 1;
@@ -61,9 +62,9 @@ void fn_8021F5C4(Sc* s) {
         b->flags |= 0x10;
         b->a60 = 0;
         b->a28 = 8;
-        fn_801E5448(s, b);
-        if (fn_80058718() != 0 && fn_8002460C() != 0) {
-            HbHelpBar* h = (HbHelpBar*)fn_801E5640(s, -0x1000, 0);
+        uiSlideTaskInsertEntry(s, b);
+        if (sallyProcIsRunning() != 0 && reinforceProcIsRunning() != 0) {
+            HbHelpBar* h = (HbHelpBar*)uiTaskWindowFindById(s, -0x1000, 0);
             if (h != NULL) h->a60 = one;
         }
     }

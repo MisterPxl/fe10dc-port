@@ -1,4 +1,5 @@
-/* fn_801805E0: per-frame update of a map path trail (Track). Advances the head along the key range, resamples the
+#include "game/names.h"
+/* eventArrowUpdate: per-frame update of a map path trail (Track). Advances the head along the key range, resamples the
    key points with a Catmull-Rom spline (16 steps per segment) into pts[], builds 2D normals into nrm[], trims the
    last point to the fractional head position and reports the head position to the game data.
    Compiled as C like fn_8017FDC8.c: only C keeps the dead stack copy of the default colour. */
@@ -13,12 +14,12 @@ typedef struct Track2 {
 } Track2;
 extern u8 lbl_804CA7D0, lbl_804CA7D1, lbl_804CA7D2, lbl_804CA7D3;
 extern u8 lbl_803CAB38[];
-extern f32 fn_8001EBC8(int, f32, f32, f32, f32);
-extern f32 fn_8001EF30(f32, f32, f32, f32);
-extern f32 fn_8001EFE4(f32, f32, f32, f32, f32);
+extern f32 easeOutCurve(int, f32, f32, f32, f32);
+extern f32 lerpFloat(f32, f32, f32, f32);
+extern f32 splineCatmullRomFloat(f32, f32, f32, f32, f32);
 extern void fn_803134C4(const Vec* a, Vec* b);
-extern void fn_800620A8(void*, f32 x, f32 y);
-void fn_801805E0(Track2* t);
+extern void mapCursorSetTilePos(void*, f32 x, f32 y);
+void eventArrowUpdate(Track2* t);
 
 static inline void Reset(Track2* p) {
     GXColor c;
@@ -45,13 +46,13 @@ static inline f32 KeyPos(Track2* t, f32 x) {
     }
     if (i == 0) return 0.0f;
     if (t->keys[i] == t->keys[i - 1]) return (f32)(i - 1);
-    return fn_8001EF30((f32)(i - 1), (f32)i, (f32)(t->keys[i] - t->keys[i - 1]), x - (f32)t->keys[i - 1]);
+    return lerpFloat((f32)(i - 1), (f32)i, (f32)(t->keys[i] - t->keys[i - 1]), x - (f32)t->keys[i - 1]);
 }
 static inline Vec MkVec(f32 x, f32 y) { Vec r = { 0.0f, 0.0f, 0.0f }; r.x = x; r.y = y; return r; }
 
-static inline f32 Ease(f32 x, f32 b, f32 a) { return fn_8001EBC8(2, a, b, b - a, x); }
+static inline f32 Ease(f32 x, f32 b, f32 a) { return easeOutCurve(2, a, b, b - a, x); }
 static inline Vec MkVec2(f32 y, f32 x) { Vec r = { 0.0f, 0.0f, 0.0f }; r.x = x; r.y = y; return r; }
-void fn_801805E0(Track2* t) {
+void eventArrowUpdate(Track2* t) {
     int i, j;
     Vec* out;
     Vec* p;
@@ -86,9 +87,9 @@ void fn_801805E0(Track2* t) {
         if (i == t->count - 2) p3 = &t->vals[t->count - 1]; else p3 = &t->vals[i + 2];
         for (j = 1; j <= 0x10; j++) {
             f32 s = (f32)j * 0.0625f;
-            out->x = fn_8001EFE4(p0->x, p1->x, p2->x, p3->x, s);
-            out->y = fn_8001EFE4(p0->y, p1->y, p2->y, p3->y, s);
-            out->z = fn_8001EFE4(p0->z, p1->z, p2->z, p3->z, s);
+            out->x = splineCatmullRomFloat(p0->x, p1->x, p2->x, p3->x, s);
+            out->y = splineCatmullRomFloat(p0->y, p1->y, p2->y, p3->y, s);
+            out->z = splineCatmullRomFloat(p0->z, p1->z, p2->z, p3->z, s);
             out++;
         }
     }
@@ -117,7 +118,7 @@ void fn_801805E0(Track2* t) {
         p++;
         n++;
     }
-    f = 1.0f + fn_8001EF30(0.0f, (f32)(t->unkA - 1), (f32)(t->count - 1), t->unkC);
+    f = 1.0f + lerpFloat(0.0f, (f32)(t->unkA - 1), (f32)(t->count - 1), t->unkC);
     if ((f32)t->unkA > f) {
         if (0.0f == f - (f32)(int)f) {
             t->unkA = (int)f;
@@ -129,18 +130,18 @@ void fn_801805E0(Track2* t) {
             fr = f - (f32)(int)f;
             a = &t->pts[t->unkA - 2];
             b = &t->pts[t->unkA - 1];
-            b->x = fn_8001EF30(a->x, b->x, 1.0f, fr);
-            b->y = fn_8001EF30(a->y, b->y, 1.0f, fr);
-            b->z = fn_8001EF30(a->z, b->z, 1.0f, fr);
+            b->x = lerpFloat(a->x, b->x, 1.0f, fr);
+            b->y = lerpFloat(a->y, b->y, 1.0f, fr);
+            b->z = lerpFloat(a->z, b->z, 1.0f, fr);
             a = &t->nrm[t->unkA - 2];
             b = &t->nrm[t->unkA - 1];
-            b->x = fn_8001EF30(a->x, b->x, 1.0f, fr);
-            b->y = fn_8001EF30(a->y, b->y, 1.0f, fr);
-            b->z = fn_8001EF30(a->z, b->z, 1.0f, fr);
+            b->x = lerpFloat(a->x, b->x, 1.0f, fr);
+            b->y = lerpFloat(a->y, b->y, 1.0f, fr);
+            b->z = lerpFloat(a->z, b->z, 1.0f, fr);
         }
     }
     if (t->unk4 != 0) {
         if (t->unk10 >= t->unk18) return;
-        fn_800620A8(lbl_803CAB38, t->pts[t->unkA - 1].x, t->pts[t->unkA - 1].y);
+        mapCursorSetTilePos(lbl_803CAB38, t->pts[t->unkA - 1].x, t->pts[t->unkA - 1].y);
     }
 }

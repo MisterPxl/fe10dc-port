@@ -1,4 +1,5 @@
-/* fn_80265574: exact (round m7). The text position reuses the function's int locals x and y
+#include "game/names.h"
+/* relationChartLinkDraw: exact (round m7). The text position reuses the function's int locals x and y
  * (`x = (int)(...); y = (int)(...); draw((s16)x, (s16)y, ...)`), which gives lwz r0 / lwz r4 before the extsh pair. */
 /* Dictionary relation chart: label and text */
 #include "game/rN_8025EEF0/dict.h"
@@ -6,13 +7,13 @@
 
 extern "C" {
 
-void fn_801BCA5C(f32 v);
-void fn_801BCA94(void);
-int fn_800CA3DC(const char* s, int a, f32 v);
-void fn_800CB3A8(int x, int y, int a, int b, int c, f32 s, f32 t, const char* f, ...);
-u8* fn_800D4228(const char* s);
-u8* fn_800D4188(const char* s, void* p);
-void fn_80263DE0(const char* s);
+void gfxDepthAddInState(f32 v);
+void gfxSelectScreenMatrix(void);
+int textWidthEscaped(const char* s, int a, f32 v);
+void textDrawFormattedSized(int x, int y, int a, int b, int c, f32 s, f32 t, const char* f, ...);
+u8* rectNodeFindByName(const char* s);
+u8* menuObjectSpawn(const char* s, void* p);
+void glossaryTextSplitLinesRaw(const char* s);
 
 #if TARGET_PC
 struct RelLabel { FE10_BP32(const char) name; FE10_BES16 x; FE10_BES16 y; FE10_BP32(const char) msg; FE10_BES32 style; u8 pad10[4]; FE10_BES16 tx; FE10_BES16 ty; };   /* dictionary.bin: big-endian */
@@ -24,11 +25,11 @@ static inline void SetPos(u8* p, f32 x, f32 y) { *(f32*)(p + 0x40) = x; *(f32*)(
 static inline void SetV(u8* p, f32 x, f32 y) { *(f32*)(p + 0x4C) = x; *(f32*)(p + 0x50) = y; }
 static inline void SetS(u8* p, f32 x, f32 y) { *(f32*)(p + 0x54) = x; *(f32*)(p + 0x58) = y; }
 
-static inline void DrawA(int x, int y, int c, f32 sc, const char* s) { fn_800CB3A8((s16)x, (s16)y, c, 1, 0, sc, 0.0f, s); }
-static inline void DrawB(s16 x, s16 y, int c, f32 sc, const char* s) { fn_800CB3A8(x, y, c, 1, 0, sc, 0.0f, s); }
-static inline void DrawC(f32 x, f32 y, int c, f32 sc, const char* s) { fn_800CB3A8((s16)x, (s16)y, c, 1, 0, sc, 0.0f, s); }
+static inline void DrawA(int x, int y, int c, f32 sc, const char* s) { textDrawFormattedSized((s16)x, (s16)y, c, 1, 0, sc, 0.0f, s); }
+static inline void DrawB(s16 x, s16 y, int c, f32 sc, const char* s) { textDrawFormattedSized(x, y, c, 1, 0, sc, 0.0f, s); }
+static inline void DrawC(f32 x, f32 y, int c, f32 sc, const char* s) { textDrawFormattedSized((s16)x, (s16)y, c, 1, 0, sc, 0.0f, s); }
 
-void fn_80265574(RelLabel* e) {
+void relationChartLinkDraw(RelLabel* e) {
         u8* p;
     f32 lh;
     const char* s;
@@ -53,9 +54,9 @@ void fn_80265574(RelLabel* e) {
 #else
         fn_80290DDC(buf, lbl_80372C90 + 0x11C, e->name);
 #endif
-        p = fn_800D4228(buf);
+        p = rectNodeFindByName(buf);
         if (p == 0) {
-            p = fn_800D4188(buf, lbl_804CC000);
+            p = menuObjectSpawn(buf, lbl_804CC000);
         }
         if (p != 0) {
             SetPos(p, (f32)x + lbl_804CC008->f54, (f32)y + lbl_804CC008->f58);
@@ -78,19 +79,19 @@ void fn_80265574(RelLabel* e) {
             color = 0x2E;
             break;
         }
-        fn_801BCA5C(-5.0f);
-        fn_801BCA94();
-        fn_80263DE0(fn_800D0864(e->msg));
+        gfxDepthAddInState(-5.0f);
+        gfxSelectScreenMatrix();
+        glossaryTextSplitLinesRaw(messageTextResolve(e->msg));
         if (lbl_804CC008->nlines >= 2) {
             ty = (f32)ty - lh * (f32)(lbl_804CC008->nlines - 1) / 2.0f;
         }
         for (i = 0; i < lbl_804CC008->nlines; i++) {
             s = lbl_804CC008->lines[i];
-            x = (int)((f32)tx - sc * (f32)fn_800CA3DC(s, -1, 1.0f) / 2.0f);
+            x = (int)((f32)tx - sc * (f32)textWidthEscaped(s, -1, 1.0f) / 2.0f);
             y = (int)(lh * (f32)i + (f32)ty);
-            fn_800CB3A8((s16)x, (s16)y, color, 1, 0, sc, 0.0f, s);
+            textDrawFormattedSized((s16)x, (s16)y, color, 1, 0, sc, 0.0f, s);
         }
-        fn_801BCA5C(5.0f);
+        gfxDepthAddInState(5.0f);
     }
 }
 

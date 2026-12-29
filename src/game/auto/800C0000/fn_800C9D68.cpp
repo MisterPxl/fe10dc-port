@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 #pragma use_lmw_stmw on
 struct O {
@@ -7,11 +8,11 @@ struct O {
 };
 extern "C" {
 #if TARGET_PC
-FE10_PROTO u16** fn_80006A0C(p32arg, s32);
+FE10_PROTO u16** tplGetEntry(p32arg, s32);
 #else
-u16** fn_80006A0C(s32, s32);
+u16** tplGetEntry(s32, s32);
 #endif
-u16 fn_800C9D68(O *arg0) {
-    return (*fn_80006A0C(arg0->x, arg0->v7()))[1];
+u16 tileSpriteTextureWidth(O *arg0) {
+    return (*tplGetEntry(arg0->x, arg0->v7()))[1];
 }
 }

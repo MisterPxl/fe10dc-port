@@ -1,4 +1,5 @@
-/* fn_8017B040: functionally equal (regs, 12 of 72 words differ in registers only). Helpers from fn_8017B160.cpp (exported bodies removed), body from wip/fn_8017B040.cpp. */
+#include "game/names.h"
+/* postEffectTransitionUpdate: functionally equal (regs, 12 of 72 words differ in registers only). Helpers from fn_8017B160.cpp (exported bodies removed), body from wip/fn_8017B040.cpp. */
 /* Screen filter process: blur, cross-fade, glow, zoom, depth of field, wave. */
 typedef signed char s8;
 typedef unsigned char u8;
@@ -64,92 +65,92 @@ extern u8 lbl_80387B88[], lbl_80387BB0[], lbl_80387C38[];
 void fn_803031CC();
 void fn_80302B80(int, int);
 void fn_80303200(int, int, int, int, int);
-void fn_80021C34(u8);
-void fn_80021B2C(int);
-void fn_80021A08(int, int, int, int, int, int, int);
-void fn_80021BF4(u8);
-void fn_80021CB4(int, int, int, int);
-void fn_80021860(int, int, int);
-void fn_80021B68(int);
-void fn_80021BA4(int, int, int, int);
+void gfxSetTextureGeneratorCountCached(u8);
+void gfxSetNumChansCached(int);
+void gfxSetChannelControlCached(int, int, int, int, int, int, int);
+void gfxSetCombinerStageCountCached(u8);
+void gfxSetCombinerOrderCached(int, int, int, int);
+void gfxSetDepthModeCached(int, int, int);
+void gfxSetCullModeCached(int);
+void gfxSetBlendModeCached(int, int, int, int);
 void fn_80304314(int, int, int);
-void fn_80011838(int);
+void gSceneDrawPassSet(int);
 void fn_80305A40(void*, void*, u16, u16, int, int, int, int);
 void fn_80305C94(void*, int, int, f32, f32, f32, int, int, int);
-void fn_80022254(void*, int);
-void fn_80021E20(int, int, int, int, int);
-void fn_80021D18(int, int, int, int, int, int);
-void fn_80021E8C(int, int, int, int, int);
-void fn_80021D9C(int, int, int, int, int, int);
+void gfxLoadTextureObjectCached(void*, int);
+void gfxSetCombinerColorInputCached(int, int, int, int, int);
+void gfxSetCombinerColorOpCached(int, int, int, int, int, int);
+void gfxSetCombinerAlphaInputCached(int, int, int, int, int);
+void gfxSetCombinerAlphaOpCached(int, int, int, int, int, int);
 void fn_80307F10(void*, int, int);
-void fn_80021F7C(int, int, int, int);
-void fn_80012268();
-int fn_80011EB4();
-int fn_80011F38();
-int fn_80011E28();
-int fn_80011EAC();
-int fn_80011FBC();
-int fn_80011FC4();
-int fn_80012048();
+void gfxSetTextureCoordGenCached(int, int, int, int);
+void gMaterialResourcesReset();
+int gMaterialTexMapAlloc();
+int gMaterialTexCoordAlloc();
+int gMaterialTevStageAlloc();
+int gMaterialTevStageCount();
+int gMaterialTexCoordCount();
+int gMaterialTexMatrixAlloc();
+int gMaterialIndStageAlloc();
 void fn_80306EA0(int, C4);
-void fn_80021FF0(int, int);
+void gfxSetCombinerKColorSelCached(int, int);
 #if TARGET_PC
-FE10_PROTO void fn_8000FF74(p32arg);
-FE10_PROTO void fn_800104DC(p32arg);
+FE10_PROTO void gCameraSetScreenSpace(p32arg);
+FE10_PROTO void gCameraResetScreenRect(p32arg);
 #else
-void fn_8000FF74(int);
-void fn_800104DC(int);
+void gCameraSetScreenSpace(int);
+void gCameraResetScreenRect(int);
 #endif
-void fn_8001F4D8(int, int, int, int, int, int, void*, int, int);
-void fn_8001F5B8(int, int, int, int, int, int, void*, int, C4*, void*, u16);
-int fn_80007630(void*, const char*);
+void screenRectCopyToTexture(int, int, int, int, int, int, void*, int, int);
+void screenRectDrawGradient(int, int, int, int, int, int, void*, int, C4*, void*, u16);
+int gActorFindBoneByName(void*, const char*);
 int fn_8030585C(int, int, int, int, int);
-void fn_80020E7C(int);
-void* fn_80020E74();
-void* fn_80078D9C(int, const char*, int);
+void gSceneCaptureBufferReserve(int);
+void* gSceneCaptureBufferGet();
+void* heapAllocFileCacheMode(int, const char*, int);
 void DCFlushRange(void*, int);
-void fn_8017F464(void*, u32, int);
-void fn_80021958(int, C4);
-void fn_800218A8(int, C4);
-void fn_80021C74(int);
+void wordFill8(void*, u32, int);
+void gfxSetChannelMaterialColorCached(int, C4);
+void gfxSetChannelAmbientColorCached(int, C4);
+void gfxSetIndirectStageCountCached(int);
 void fn_80306B6C(int, int, int, int, int);
-void fn_8001E51C(void*);
+void mat23Identity(void*);
 void fn_803067E0(int, void*, s8);
 void fn_80306A38(int, int, int);
 void fn_80306934(int, int, int);
 void fn_80306B24(int);
 void fn_8031292C(void*, f32, f32, f32);
-u32 fn_80089ED0();
-void* fn_80007F3C(void*);
+u32 randStir();
+void* gActorOwnerMeshData(void*);
 #if TARGET_PC
-FE10_PROTO void fn_80014E24(void*, const char*, void*, p32arg);
+FE10_PROTO void gModelMaterialHookAddByName(void*, const char*, void*, p32arg);
 #else
-void fn_80014E24(void*, const char*, void*, int);
+void gModelMaterialHookAddByName(void*, const char*, void*, int);
 #endif
-void* fn_800893E4(void*, void*, void*);
-void fn_8017D838(void* p, void* arg);
-void fn_8017D84C(void*);
-void* fn_80081194(void*, void*);
-void* fn_80081050(void*, void*);
+void* nodeTableFirstResultForScript(void*, void*, void*);
+void waveWaterFindByKey(void* p, void* arg);
+void waveWaterEntryDraw(void*);
+void* spriteCreateActive(void*, void*);
+void* procCreate(void*, void*);
 char* strcpy(char*, const char*);
-void fn_800CB278(int, int, int, const char*, ...);
-void fn_8007E4E4(f32, f32, f32, f32);
+void textDrawFormattedSimple(int, int, int, const char*, ...);
+void transformSetTranslateScale(f32, f32, f32, f32);
 #if TARGET_PC
-FE10_PROTO void* fn_80010BB0(ptr32<const void>);
+FE10_PROTO void* gLightAt(ptr32<const void>);
 #else
-void* fn_80010BB0(void*);
+void* gLightAt(void*);
 #endif
-void* fn_80010DA4(void*, int);
-void* fn_80010E38(void*, int);
-void fn_80081A90(void*);
-void fn_8007E154();
-void fn_8007E164();
-void fn_8007E174(void* tex, u16 flags);
-void fn_800800D4(int mode);
-void fn_80080308();
-void fn_80080388(f32 x, f32 y, f32 w, f32 h);
-void fn_80080578(int);
-void fn_80080940(C4 a, C4 b, C4 c, C4 d);
+void* gLightFindByKind(void*, int);
+void* gLightAllocate(void*, int);
+void nodeDestroy(void*);
+void gfxStateBegin();
+void gfxStateEnd();
+void gfxStateLoadTexture(void* tex, u16 flags);
+void gfxDrawBegin(int mode);
+void gfxDrawEnd();
+void gfxSetQuadRect(f32 x, f32 y, f32 w, f32 h);
+void drawStateQuadFinish(int);
+void gfxSetVertexColours(C4 a, C4 b, C4 c, C4 d);
 
 static inline void Pos(f32 x, f32 y, f32 z) {
     FIFOF = x;
@@ -169,34 +170,34 @@ static inline void Konst(u8 a) {
     c.a = a;
     fn_80306EA0(0, c);
 }
-void fn_8017B160(int x, int y, int w, int h, int tw, int th, void* tex, int fmt, u8 a, u8 add);
+void screenQuadDrawTextured(int x, int y, int w, int h, int tw, int th, void* tex, int fmt, u8 a, u8 add);
 
-void fn_8017C2F4(void* a);
+void waveWaterBuffersAcquire(void* a);
 
 
 static inline const C4& White() {
     C4 c = {0xFF, 0xFF, 0xFF, 0xFF};
     return c;
 }
-void fn_8017CD80(void* a);
+void waterDistortionDraw(void* a);
 
-void fn_8017D1DC(u8* o);
+void waveWaterInit(u8* o);
 
-void fn_8017D84C(void* a);
+void waveWaterEntryDraw(void* a);
 
-void fn_8017DAD4(const char* name, int a, void* parent, int b);
+void procPreLoadSpawn(const char* name, int a, void* parent, int b);
 
-void fn_8017DC24(f32 r, f32 g, f32 t, int lo, int hi);
+void valueSliderDraw(f32 r, f32 g, f32 t, int lo, int hi);
 
-void fn_8017E25C(u8* o);
+void procPointLightStep(u8* o);
 
-void fn_8017E9E0(u8* o);
+void procLightChangeDtor(u8* o);
 
 }
 
 /* ---- from rR_80175E5C/wip/fn_8017B040.cpp ---- */
 extern "C" {
-/* fn_8017B040: 12 of 72 words differ, all volatile register numbers around the wait countdown and the fn_8001EBC8 arguments. Uses the declarations of fn_8017B160.cpp. */
+/* postEffectTransitionUpdate: 12 of 72 words differ, all volatile register numbers around the wait countdown and the easeOutCurve arguments. Uses the declarations of fn_8017B160.cpp. */
 #if TARGET_PC
 struct FadeIn {
     u8 pad0[0x30];
@@ -223,12 +224,12 @@ struct FadeIn {
 };
 #endif
 
-void fn_8017B638(Filter* o);
-void fn_80010788(int, int, void*, void*);
-f32 fn_8001EBC8(f32, f32, f32, f32, int);
-void fn_80083B78(void*);
-void fn_8017B040(FadeIn* o) {
-    fn_80010788(3, 0x9C, fn_8017B638, o->f);
+void transitionEffectDraw(Filter* o);
+void sceneCallbackRegister(int, int, void*, void*);
+f32 easeOutCurve(f32, f32, f32, f32, int);
+void nodeUnblock(void*);
+void postEffectTransitionUpdate(FadeIn* o) {
+    sceneCallbackRegister(3, 0x9C, transitionEffectDraw, o->f);
     if (o->wait > 0) {
         s16 w = o->wait - 1;
         o->wait = w;
@@ -242,10 +243,10 @@ void fn_8017B040(FadeIn* o) {
     if (o->t < o->dur) {
         u16 nt = o->t + 1;
         o->t = nt;
-        o->f->a2 = fn_8001EBC8(o->from, o->to, o->dur, nt, 2);
+        o->f->a2 = easeOutCurve(o->from, o->to, o->dur, nt, 2);
     } else {
         o->f->a2 = o->to;
-        if (o->to == 0) fn_80083B78(o);
+        if (o->to == 0) nodeUnblock(o);
     }
 }
 }

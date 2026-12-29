@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rE_800E5DE4/types.h"
 #pragma auto_inline off
 #pragma use_lmw_stmw on
@@ -27,22 +28,22 @@ typedef struct BtlProc {
 #endif
 extern "C" {
 #if TARGET_PC
-extern FE10_PROTO char ** fn_801CE474(Handle*);
-extern FE10_PROTO char* fn_800E28AC(p32arg, int);
+extern FE10_PROTO char ** fighterWeaponSlot(Handle*);
+extern FE10_PROTO char* itemEffectRecordAt(p32arg, int);
 #else
-extern int fn_801CE474(Handle*);
-extern char* fn_800E28AC(int, int);
+extern int fighterWeaponSlot(Handle*);
+extern char* itemEffectRecordAt(int, int);
 #endif
-extern Cmd* fn_800E3810(char*, BtlProc*);
-extern void fn_800E461C(int);
-extern void fn_800E4904(Cmd*, int, void*);
-extern void fn_800E48F0(Cmd*, int, int);
-extern void fn_800FB228(void*, int);
-extern void fn_800ECD90(void* c);
-extern void fn_800ECE7C(void* c);
-extern void fn_800ED0E0(void* c);
+extern Cmd* effectNodeCreateByName(char*, BtlProc*);
+extern void muEffectIdClear(int);
+extern void effectSetSlotAlt(Cmd*, int, void*);
+extern void effectSetSlot(Cmd*, int, int);
+extern void unitModelSetFlag8(void*, int);
+extern void battleSeqAimToBoneStep(void* c);
+extern void battleSeqWeaponEffectStep(void* c);
+extern void battleSeqSkillEffectEnd(void* c);
 static inline void* Act(Handle* h) { return h->obj ? h->obj->actor : 0; }
-void fn_800ED100(BtlProc* p) {
+void battleSeqWeaponEffectSpawn(BtlProc* p) {
 /*P*/
     void* a;
     void* b;
@@ -52,23 +53,23 @@ void fn_800ED100(BtlProc* p) {
 /*E*/
     a = Act(p->h1);
     b = Act(p->h2);
-    c = fn_800E3810(fn_800E28AC(fn_801CE474(p->h1), 1), p);
+    c = effectNodeCreateByName(itemEffectRecordAt(fighterWeaponSlot(p->h1), 1), p);
     if (c) {
-        fn_800E461C(1);
+        muEffectIdClear(1);
         kind = p->seq->kind;
         b1 = p->seq->b1;
         c->ctl->h8 = 500;
-        c->ctl->v98 = fn_800ECD90;
-        c->ctl->v9C = fn_800ECE7C;
-        c->ctl->vA0 = fn_800ED0E0;
+        c->ctl->v98 = battleSeqAimToBoneStep;
+        c->ctl->v9C = battleSeqWeaponEffectStep;
+        c->ctl->vA0 = battleSeqSkillEffectEnd;
         c->ctl->flags |= 0x200;
         c->ctl->h4 = 1;
-        fn_800E4904(c, 0, p);
-        fn_800E4904(c, 1, a);
-        fn_800E4904(c, 2, b);
-        fn_800E48F0(c, 3, kind);
-        fn_800E48F0(c, 4, b1);
-        fn_800FB228(a, 1);
+        effectSetSlotAlt(c, 0, p);
+        effectSetSlotAlt(c, 1, a);
+        effectSetSlotAlt(c, 2, b);
+        effectSetSlot(c, 3, kind);
+        effectSetSlot(c, 4, b1);
+        unitModelSetFlag8(a, 1);
     }
 }
 }

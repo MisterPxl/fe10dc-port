@@ -1,7 +1,8 @@
+#include "game/names.h"
 /*
- * fn_80095514: 3 of 74 words differ: the int-to-float conversion registers (want f2 const, f1
+ * scriptGMapPointOn: 3 of 74 words differ: the int-to-float conversion registers (want f2 const, f1
  * value; ours f1 const, f0 value). Needs GXColor, Color2 and callColor below, plus IsValidPtr,
- * fn_80184648 and lbl_803E5028 from ../fn_80092D04.cpp. fn_80183944 takes GXColor by value.
+ * worldMapFindByName and lbl_803E5028 from ../fn_80092D04.cpp. worldMapPointEffectCreate takes GXColor by value.
  */
 struct GXColor {
     u8 r, g, b, a;
@@ -18,10 +19,10 @@ struct Color2 {
 
 static inline void callColor(void* q, int a, int b, int c, GXColor col, f32 v)
 {
-    fn_80183944(q, a, b, c, col, v);
+    worldMapPointEffectCreate(q, a, b, c, col, v);
 }
 
-int fn_80095514(int a, int b, int c, int d, u32 color)
+int scriptGMapPointOn(int a, int b, int c, int d, u32 color)
 {
     void* q;
     if (!IsValidPtr(lbl_803E5028)) {
@@ -30,7 +31,7 @@ int fn_80095514(int a, int b, int c, int d, u32 color)
     if (lbl_804CB700 & 0x8001) {
         return 0;
     }
-    q = fn_80184648(lbl_803E5028);
+    q = worldMapFindByName(lbl_803E5028);
     if (q == NULL) {
         return 0;
     }

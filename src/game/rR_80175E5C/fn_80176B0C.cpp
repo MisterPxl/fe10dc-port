@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Small leftovers: widget counter, palette refresh, null u64, position setter. */
 #include "game/rR_80175E5C/types.h"
 #if TARGET_PC
@@ -7,30 +8,30 @@
 #endif
 extern "C" {
 extern u8 lbl_80387A40[];
-void* fn_80081050(void*, void*);
-void fn_80010F94(void*, void*);
+void* procCreate(void*, void*);
+void gLightRelease(void*, void*);
 #if TARGET_PC
-FE10_PROTO void fn_801C6D98(f32, f32, i32arg, int);
+FE10_PROTO void numberReadoutDrawThunk(f32, f32, i32arg, int);
 #else
-void fn_801C6D98(f32, f32, void*, int);
+void numberReadoutDrawThunk(f32, f32, void*, int);
 #endif
 
-void* fn_80177418(u8* o, void* parent) {
-    void* p = fn_80081050(lbl_80387A40, parent);
+void* procLeafSpawn(u8* o, void* parent) {
+    void* p = procCreate(lbl_80387A40, parent);
     F(p, u8*, 0x30) = o;
     F(o, int, 0x30)++;
     return p;
 }
 
-unsigned long long fn_8017DA30() {
+unsigned long long savedTimestampGetStub() {
     return 0;
 }
 
-void fn_8017E30C(u8* p) {
+void procPointLightDtor(u8* p) {
     void* a = F(p, void*, 0x64);
     void* b;
     if (a != NULL && (b = F(p, void*, 0x68)) != NULL) {
-        fn_80010F94(a, b);
+        gLightRelease(a, b);
         if (p[0x54] != 0) {
             u8* q = F(p, u8*, 0x64);
             q[2] = p[0x59];
@@ -48,13 +49,13 @@ void fn_8017E30C(u8* p) {
     }
 }
 
-#if TARGET_PC   /* the third argument is the number to draw (rI fn_801EACE8 passes a difference) */
-void fn_801DBD98(int x, int y, int p) {
-    fn_801C6D98(x, y, p, 0);
+#if TARGET_PC   /* the third argument is the number to draw (rI unitParamRowDraw passes a difference) */
+void unitParamNumberDraw(int x, int y, int p) {
+    numberReadoutDrawThunk(x, y, p, 0);
 }
 #else
-void fn_801DBD98(int x, int y, void* p) {
-    fn_801C6D98(x, y, p, 0);
+void unitParamNumberDraw(int x, int y, void* p) {
+    numberReadoutDrawThunk(x, y, p, 0);
 }
 #endif
 }

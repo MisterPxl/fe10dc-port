@@ -1,14 +1,15 @@
-/* EXACT (round 23a): fn_801ECF94, fn_801EDF9C, fn_801EEFA4, fn_801FE8BC, from equiv/fn_801ECF94.cpp. Steering: const LV* parameter (load order), ty/cu/tp locals assigned ty, tp, cu (registers), the row offset in an int local and in.y stored before in.x (operand order of the add). */
-/* (older header, kept for history)  symcheck: r21 review, flag was an artefact. fn_801FE8BC, fn_801EEFA4, fn_801EDF9C, fn_801ECF94: (a) stale
-   temporaries before fn_801E2204 (reads r3-r5); the stack pair passed is equal. See docs/SCHED_REVIEW.md. */
-/* fn_801ECF94: class `sched` (round 19): same instructions per basic block as the original, a few of them
+#include "game/names.h"
+/* EXACT (round 23a): scrollListCursorPoint, tabScrollListCursorPoint, pageScrollListCursorPoint, uiListCursorRowAnchor, from equiv/fn_801ECF94.cpp. Steering: const LV* parameter (load order), ty/cu/tp locals assigned ty, tp, cu (registers), the row offset in an int local and in.y stored before in.x (operand order of the add). */
+/* (older header, kept for history)  symcheck: r21 review, flag was an artefact. uiListCursorRowAnchor, pageScrollListCursorPoint, tabScrollListCursorPoint, scrollListCursorPoint: (a) stale
+   temporaries before uiNodeMapPoint (reads r3-r5); the stack pair passed is equal. See docs/SCHED_REVIEW.md. */
+/* scrollListCursorPoint: class `sched` (round 19): same instructions per basic block as the original, a few of them
    (independent loads, constants or stores) in another order; checked with tools/equiv/dd.py. */
-/* fn_801ECF94: screen position of the selected row of the active list column
-   (x = text origin, y = (cur - top) * 0x1c + text origin y, mapped through fn_801E2204). */
+/* scrollListCursorPoint: screen position of the selected row of the active list column
+   (x = text origin, y = (cur - top) * 0x1c + text origin y, mapped through uiNodeMapPoint). */
 #include "game/rI_801DD7D4/types.h"
 #pragma auto_inline off
 struct P2 { s16 x, y; };
-extern "C" u32* fn_801E2204(void*, P2*, P2*);
+extern "C" u32* uiNodeMapPoint(void*, P2*, P2*);
 #if TARGET_PC
 class LV { public:
     uint32_t fe10_vt; /* MWCC vptr (fe10/vcall.h, tools/port/vconv.py) */
@@ -33,9 +34,9 @@ extern "C" u32 fn(const LV* oc) { \
     u8* c = (u8*)o + o->v34() * 2; \
     { s16 ty, cu, tp; ty = o->ty; tp = F16(c, 0x58); cu = F16(c, CU); \
       int d = (s16)(cu - tp) * 0x1c; in.y = d + ty; in.x = o->tx; } \
-    return *fn_801E2204(o, &out, &in); \
+    return *uiNodeMapPoint(o, &out, &in); \
 }
-POS(fn_801ECF94, 0x68)
-POS(fn_801EDF9C, 0x5e)
-POS(fn_801EEFA4, 0x64)
-POS(fn_801FE8BC, 0x70)
+POS(scrollListCursorPoint, 0x68)
+POS(tabScrollListCursorPoint, 0x5e)
+POS(pageScrollListCursorPoint, 0x64)
+POS(uiListCursorRowAnchor, 0x70)

@@ -1,4 +1,5 @@
-/* fn_80077A58: functionally equal (regs level per tools/check_regs.py; registers differ from the original). Glyph advance of the character at s. From wip/fn_80077A58.cpp. */
+#include "game/names.h"
+/* fontGlyphWidth: functionally equal (regs level per tools/check_regs.py; registers differ from the original). Glyph advance of the character at s. From wip/fn_80077A58.cpp. */
 /* Font: glyph lookup by Shift-JIS code. */
 #include "game/rJ_800799AC/types.h"
 
@@ -75,20 +76,20 @@ void __register_global_object(void* o, void* dtor, void* chain);
 extern Font lbl_803CD858;
 extern Font* lbl_804CB598;
 extern int lbl_804CA3B0;
-void fn_80078E24(void* p);
+void gameHeapFree(void* p);
 #if TARGET_PC
-FE10_PROTO void fn_8023F1A8(ptr32<const void>);
+FE10_PROTO void fileTableReleaseByHandle(ptr32<const void>);
 #else
-void fn_8023F1A8(void* p);
+void fileTableReleaseByHandle(void* p);
 #endif
-void* fn_8023F1A4(const char* name, int flags);
+void* fileLoadByName(const char* name, int flags);
 #if TARGET_PC
-FE10_PROTO void fn_8023F1A0(const char* name, int flags);
+FE10_PROTO void filePreloadByName(const char* name, int flags);
 #else
-int fn_8023F1A0(const char* name, int flags);
+int filePreloadByName(const char* name, int flags);
 #endif
 void fn_80079210(void* p);
-int fn_801D09F0(void);
+int widescreenFlagGet(void);
 
 static inline int dist(Glyph* const& a, Glyph* const& b) {
     return b - a;
@@ -180,9 +181,9 @@ static inline BOOL isSjis(const u8* s) {
         } \
     }
 
-void* fn_80077360(Font* f, int del);
+void* bufferHolderDtor(Font* f, int del);
 
-void fn_80077400(Font* f);
+void bufferHolderClear(Font* f);
 
 static inline void fontLoad(Font* f, FontHdr* h) {
     Glyph* g;
@@ -197,36 +198,36 @@ static inline void fontLoad(Font* f, FontHdr* h) {
     f->cur = (Glyph*)((u32)f->hdr + h->glyphs);
 }
 
-FontHdr* fn_80077478(Font* f, const char* name, int flags);
+FontHdr* gameFontLoad(Font* f, const char* name, int flags);
 
 /* Find a character's glyph; returns the next character */
-u8* fn_80077524(Font* f, const u8* s, void** pix, u32* w, u32* h, int* adv);
+u8* fontGlyphLookup(Font* f, const u8* s, void** pix, u32* w, u32* h, int* adv);
 
-int fn_800778A8(const u8** ps);
+int fontStringAdvanceGlyph(const u8** ps);
 
-int fn_80077C08(void);
+int systemFontPreload(void);
 
-int fn_80077C4C(void);
+int fontLoadDefault(void);
 
-Font* fn_80077DB0(Font* f);
+Font* textSourceSwap(Font* f);
 
-Glyph* fn_80077DDC(const u8* s);
+Glyph* fontGlyphEntry(const u8* s);
 
-void* fn_80077360(Font* f, int del);
-void fn_80077F68(void);
+void* bufferHolderDtor(Font* f, int del);
+void fontBufferHolderStaticInit(void);
 
 }
 
 
-/* ---- fn_80077A58 ---- */
+/* ---- fontGlyphWidth ---- */
 extern "C" {
 /* Near misses from fn_80077360.cpp (fragments; SEEK is the macro there).
- * fn_80077A58: 16 of 98: font pointer should be r5 and the u16 key r4, swapped here.
- * fn_800776F8: 3 of 108: lbz r30,1(r3) then lbz r3,0(r3); here the first byte loads first into r6.
- * fn_80077D44: 3 of 27: wants srwi r4; addi r0,r4,1; add r3,r3,r0, but ptr + flag + 1 is always
+ * fontGlyphWidth: 16 of 98: font pointer should be r5 and the u16 key r4, swapped here.
+ * fontGlyphAdvanceNext: 3 of 108: lbz r30,1(r3) then lbz r3,0(r3); here the first byte loads first into r6.
+ * characterStepOver: 3 of 27: wants srwi r4; addi r0,r4,1; add r3,r3,r0, but ptr + flag + 1 is always
  * reassociated (about 20 spellings tried).
  */
-int fn_80077A58(const u8* s) {
+int fontGlyphWidth(const u8* s) {
 /*P*/
     Font* f;
     int half2;

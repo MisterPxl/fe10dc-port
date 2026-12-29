@@ -1,15 +1,16 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 #if TARGET_PC
-FE10_PROTO void fn_8017B040(void *);
+FE10_PROTO void postEffectTransitionUpdate(void *);
 #else
-M2C_UNK fn_8017B040(s32);
+M2C_UNK postEffectTransitionUpdate(s32);
 #endif
 
 #if TARGET_PC
-void fn_8017C1A8(s8 *arg0) /* host: the running Proc* (process-script callback) */
+void procPostEffectUpdate(s8 *arg0) /* host: the running Proc* (process-script callback) */
 #else
-void fn_8017C1A8(s32 arg0)
+void procPostEffectUpdate(s32 arg0)
 #endif
 {
-    fn_8017B040(arg0);
+    postEffectTransitionUpdate(arg0);
 }

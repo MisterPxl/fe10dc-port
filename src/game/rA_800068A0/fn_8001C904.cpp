@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rA_800068A0/types.h"
 extern "C" {
 typedef struct Key { int frame; int ofs; int cnt; int ofs2; int cnt2; u8 pad[0x1C-0x14]; } Key;
@@ -62,7 +63,7 @@ static inline s8 ST4(register f32 v) { u32 tmp; register u32* p = &tmp; register
 #endif
 static inline f32 LERP(f32 a, f32 b, f32 t) { f32 d = a * t; return b + d; }
 #pragma fp_contract off
-void fn_8001C904(Act* a) {
+void modelMorphApply(Act* a) {
     SRes* st;
     Key* k;
     Key* prev;

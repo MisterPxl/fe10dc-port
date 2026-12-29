@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rC2_8005259C/base.h"
 struct Rec { u8 b0, b1; u16 h2; u32 w4; s16 h8; s16 ha; int wc; };
 struct GS { u8 pad[0x10]; u8 b10; u8 p11[0x543]; Rec recs[0x3c]; };
@@ -17,17 +18,17 @@ extern "C" {
 extern GS lbl_803CAB38;
 extern UX* lbl_804CB810;
 extern char lbl_803620E4[116];
-ChapD* fn_8010B094(u8);
-Ver* fn_8024BC94(void);
-int fn_8012D07C(int);
+ChapD* chapterDataFind(u8);
+Ver* saveSystemBlockAddress(void);
+int unitsCountByArmyMask(int);
 int fn_80290DDC(char*, const char*, ...);
-u32 fn_8023F9F4(const char*);
-void fn_80075D78(const char*);
-void fn_8010C8EC(const char*, int);
-void fn_800763E0(const char*);
-void fn_8010E41C(void*, int);
-void fn_80128E14(UX*, int);
-void fn_801283F8(UX*);
+u32 fileTableFlagsOfName(const char*);
+void residentFileLoadLinked(const char*);
+void disposJoinSpawn(const char*, int);
+void fileEntryReleaseInternal(const char*);
+void armyRelationTableBuild(void*, int);
+void unitTransformUpdate(UX*, int);
+void unitInitTransformGauge(UX*);
 }
 static inline UX* unitAt(u8 id) {
     if (id) {
@@ -45,13 +46,13 @@ static inline int firstFree(GS* g) {
     return -1;
 }
 
-extern "C" void fn_80063858(void) {
+extern "C" void chapterDebugDisposLoad(void) {
     char a[0x20];
     char b[0x20];
     u8 buf[0x10];
     GS* g = &lbl_803CAB38;
-    ChapD* c = fn_8010B094(g->b10);
-    if (c && (fn_8024BC94()->w24 & 0x20000) && firstFree(g) == 0 && fn_8012D07C(5) == 0) {
+    ChapD* c = chapterDataFind(g->b10);
+    if (c && (saveSystemBlockAddress()->w24 & 0x20000) && firstFree(g) == 0 && unitsCountByArmyMask(5) == 0) {
         const char* s = lbl_803620E4;
 #if TARGET_PC
         fn_80290DDC(a, s + 0x51, (const char*)(c->name));
@@ -59,20 +60,20 @@ extern "C" void fn_80063858(void) {
         fn_80290DDC(a, s + 0x51, c->name);
 #endif
         fn_80290DDC(b, s + 0x5c);
-        if (fn_8023F9F4(b) != 0x40000) {
-            fn_80075D78(b);
-            fn_8010C8EC(a, -1);
-            fn_800763E0(b);
+        if (fileTableFlagsOfName(b) != 0x40000) {
+            residentFileLoadLinked(b);
+            disposJoinSpawn(a, -1);
+            fileEntryReleaseInternal(b);
         }
-        fn_8010E41C(buf, 5);
+        armyRelationTableBuild(buf, 5);
         {
             u8* p = buf;
             int i;
             for (i = 1; i <= 0xfe; i++) {
                 UX* u = unitAt(i);
                 if (u->ec && p[u->f4->b8]) {
-                    fn_80128E14(u, 0);
-                    fn_801283F8(u);
+                    unitTransformUpdate(u, 0);
+                    unitInitTransformGauge(u);
                 }
             }
         }

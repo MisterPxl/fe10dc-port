@@ -1,9 +1,10 @@
+#include "game/names.h"
 #include "game/rS_8023FD30/types.h"
 extern "C" {
 u8 fn_80325918(void);
 u16 fn_8031C044(void);
 static inline u8 lang() { return fn_8031C044() == 1; }
-s8 fn_80244CDC(void) {
+s8 languageSlotIndex(void) {
     int r;
     switch (fn_80325918()) {
     case 0:

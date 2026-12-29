@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rK_800CF8BC/types.h"
 #include "game/rH_80112B48/map.h"
 #include "game/rH_80112B48/unit.h"
@@ -111,37 +112,37 @@ struct SelProc : MapSelProc {
 extern u8 lbl_80383AC8[];
 
 extern "C" {
-int fn_801D09F0();
-u8 fn_80118130(Map*, int, int);
-void fn_80114B44(Map*, int, int);
-void fn_8013F1C4();
-void fn_8013F204();
-void fn_80131DE4();
-void fn_800620A8(Fl*, f32, f32);
-void fn_80253EE4(const char*, f32);
-void fn_80133034();
-SelProc* fn_80081194(u8*, void*);
+int widescreenFlagGet();
+u8 mapCellTerrainGroup(Map*, int, int);
+void mapPlaneFill(Map*, int, int);
+void moveLimitViewStart();
+void moveLimitViewStop();
+void mapCursorUpdate();
+void mapCursorSetTilePos(Fl*, f32, f32);
+void soundSfxStart(const char*, f32);
+void mapCursorAnimateAndPlace();
+SelProc* spriteCreateActive(u8*, void*);
 #if TARGET_PC
-FE10_PROTO SelProc* fn_80081050(u8*, p32arg);
+FE10_PROTO SelProc* procCreate(u8*, p32arg);
 #else
-SelProc* fn_80081050(u8*, int);
+SelProc* procCreate(u8*, int);
 #endif
-f32 fn_8017F68C(int, f32, f32, f32, f32);
-char* fn_80076F54(const char*);
+f32 easeValue(int, f32, f32, f32, f32);
+char* residentSymbolFind(const char*);
 int fn_80290D04(char*, int, const char*, ...);
 int fn_80290DDC(char*, const char*, ...);
 int strlen(const char*);
 char* strcpy(char*, const char*);
 void fn_80291CEC(int, char*, int);
-int fn_8023F9F4(const char*);
-s8 fn_80244D88();
-void fn_80079474(void*);
-void fn_800761F0(void*);
-void fn_80006A2C(void*);
-void fn_80083DC4(void*, int);
-void fn_80083B78(void*);
-void fn_800068EC(void*, void*, int);
-void fn_80006A64(void*, Tex*, int);
+int fileTableFlagsOfName(const char*);
+s8 languageSlotFromSystemConfig();
+void heapFreeMainTwin(void*);
+void residentFileReleaseRef(void*);
+void tplRelease(void*);
+void procScriptGotoState(void*, int);
+void nodeUnblock(void*);
+void tplLoadAndBindFlags(void*, void*, int);
+void tplGetTextureObject(void*, Tex*, int);
 u16 fn_80305DF8(Tex*);
 u16 fn_80305E0C(Tex*);
 #if TARGET_PC
@@ -157,60 +158,60 @@ void fe10_movie_subtitle_next(f32 frames, int line_end);
 #define CAP_TICK(p, first) p->t + 1   /* no extra tokens for MWCC (tools/port/ppcheck.py) */
 #define CAP_NEXT(d, end)
 #endif
-void fn_8007E154();
-void fn_8007E164();
-void fn_8007E4E4(f32, f32, f32, f32);
-void fn_8007E7DC(int);
-void fn_8007E7E8(int);
-void fn_8007E84C(int);
-void fn_8007E174(Tex*, int);
-void fn_800800D4(int);
-void fn_80080388(f32, f32, f32, f32);
-void fn_800803C8(f32, f32, f32, f32);
-void fn_800804F4(u8);
-void fn_80080308();
-const char* fn_800CEB4C();
-const char* fn_800CEC24();
-const char* fn_800CECFC();
-const char* fn_800CEDD4();
-const char* fn_800CEEAC();
-const char* fn_800CEF84();
-const char* fn_800CF05C();
-const char* fn_800CF134();
-const char* fn_800CF20C();
-const char* fn_800CF2D8();
-const char* fn_800CF3A4();
-const char* fn_800CF470();
-const char* fn_800CF53C();
-const char* fn_800CF608();
-const char* fn_800CF6E0();
-const char* fn_800CF7B8();
-char* fn_800D0BFC(const char*);
-int fn_800D0998(const char*);
+void gfxStateBegin();
+void gfxStateEnd();
+void transformSetTranslateScale(f32, f32, f32, f32);
+void gfxSetAlphaScale(int);
+void gfxSetRgbScale(int);
+void drawStateWidescreenSqueeze(int);
+void gfxStateLoadTexture(Tex*, int);
+void gfxDrawBegin(int);
+void gfxSetQuadRect(f32, f32, f32, f32);
+void gfxSetQuadUvRect(f32, f32, f32, f32);
+void gfxSetAlpha(u8);
+void gfxDrawEnd();
+const char* controlGlyphA();
+const char* controlGlyphB();
+const char* controlGlyphX();
+const char* controlGlyphY();
+const char* controlGlyphL();
+const char* controlGlyphR();
+const char* controlGlyphZ();
+const char* controlGlyphStart();
+const char* controlGlyphLowerD();
+const char* controlGlyphLowerS();
+const char* controlGlyphBar();
+const char* controlGlyphMinus();
+const char* controlGlyphPlus();
+const char* controlGlyphC();
+const char* controlGlyphLowerL();
+const char* controlGlyphUnderscore();
+char* messageGlyphExpand(const char*);
+int messageGlyphExpandedLength(const char*);
 
 
-int fn_800CF8BC() { return 0; }
-int fn_800CF8C4() { return 0x20; }
-int fn_800CF8CC() { return fn_801D09F0() ? 18.331657f : 24.0f; }
-int fn_800CF90C() { return 0x18; }
-int fn_800CF914() { return 0x18; }
-int fn_800CF91C() { return fn_801D09F0() ? 18.331657f : 24.0f; }
-int fn_800CF95C() { return 0xA; }
-int fn_800CF964() { return 0xF0; }
-int fn_800CF96C() { return fn_801D09F0() ? 586.61304f : 768.0f; }
-int fn_800CF9AC() { return 0x20; }
-int fn_800CF9B4() { return fn_801D09F0() ? 24.442211f : 32.0f; }
-int fn_800CF9F4() { return 0x20; }
-int fn_800CF9FC() { return fn_801D09F0() ? 24.442211f : 32.0f; }
-int fn_800CFA3C() { return 3; }
-int fn_800CFA44() { return 0x20; }
-int fn_800CFA4C() { return 0x60; }
-int fn_800CFA54() { return fn_801D09F0() ? 782.15076f : 1024.0f; }
-int fn_800CFA94() { return 1; }
-u8* fn_800CFA9C() { return fn_801D09F0() ? lbl_80383A88 : lbl_80383A78; }
-u8* fn_800CFAD4() { return fn_801D09F0() ? lbl_80383AB0 : lbl_80383AA0; }
+int iconSheet24PictureIndex() { return 0; }
+int iconSheet24Columns() { return 0x20; }
+int iconSheet24CellWidth() { return widescreenFlagGet() ? 18.331657f : 24.0f; }
+int iconSheet24CellHeight() { return 0x18; }
+int tileSpriteSheetSlot88() { return 0x18; }
+int tileSpriteSheetSlot84ByLang() { return widescreenFlagGet() ? 18.331657f : 24.0f; }
+int iconSheet24Rows() { return 0xA; }
+int iconSheet24TextureHeight() { return 0xF0; }
+int iconSheet24TextureWidth() { return widescreenFlagGet() ? 586.61304f : 768.0f; }
+int iconSheet32CellHeight() { return 0x20; }
+int iconSheet32CellWidth() { return widescreenFlagGet() ? 24.442211f : 32.0f; }
+int tileSpriteSheetSlotA4() { return 0x20; }
+int tileSpriteSheetSlotA0ByLang() { return widescreenFlagGet() ? 24.442211f : 32.0f; }
+int iconSheet32Rows() { return 3; }
+int iconSheet32Columns() { return 0x20; }
+int iconSheet32TextureHeight() { return 0x60; }
+int iconSheet32TextureWidth() { return widescreenFlagGet() ? 782.15076f : 1024.0f; }
+int iconSheet32PictureIndex() { return 1; }
+u8* windowIconFileName() { return widescreenFlagGet() ? lbl_80383A88 : lbl_80383A78; }
+u8* windowIconFileNameAlt() { return widescreenFlagGet() ? lbl_80383AB0 : lbl_80383AA0; }
 
-Unit* fn_800CFB0C(TileEntry* e) {
+Unit* armyUnitRecordFromIndex(TileEntry* e) {
     int u = e->unit;
     if (u) {
         return &lbl_804CB810[u - 1];
@@ -218,7 +219,7 @@ Unit* fn_800CFB0C(TileEntry* e) {
     return 0;
 }
 
-void fn_800CFB34(TileList* l) {
+void pairListInit(TileList* l) {
     l->n = 0;
     l->cur = 0;
     l->e[0].x = -1;
@@ -231,11 +232,11 @@ static inline TileEntry* ListGet(TileList* l, int i) {
     return &l->e[i];
 }
 
-int fn_800CFB4C(TileList* l) {
+int pairListFirstTerrainGroup(TileList* l) {
     int r = 0;
     int i;
     for (i = 0; i < l->n; i++) {
-        int t = fn_80118130(&lbl_803EC898, ListGet(l, i)->x, (s8)*(u8*)&ListGet(l, i)->y);
+        int t = mapCellTerrainGroup(&lbl_803EC898, ListGet(l, i)->x, (s8)*(u8*)&ListGet(l, i)->y);
         if (r == 0) {
             r = t;
         } else if (r != t) {
@@ -245,7 +246,7 @@ int fn_800CFB4C(TileList* l) {
     return r;
 }
 
-TileEntry* fn_800CFBFC(TileList* l) {
+TileEntry* recordListAppendEmpty(TileList* l) {
     TileEntry* e = &l->e[l->n++];
     e->x = 0;
     e->y = 0;
@@ -258,7 +259,7 @@ TileEntry* fn_800CFBFC(TileList* l) {
     return e;
 }
 
-TileEntry* fn_800CFC50(TileList* l, s8 x, s8 y, u8 unit, void* p) {
+TileEntry* recordListAppendInit(TileList* l, s8 x, s8 y, u8 unit, void* p) {
     TileEntry* e = &l->e[l->n++];
     e->x = 0;
     e->y = 0;
@@ -275,7 +276,7 @@ TileEntry* fn_800CFC50(TileList* l, s8 x, s8 y, u8 unit, void* p) {
     return e;
 }
 
-TileEntry* fn_800CFCB4(TileList* l, s8 x, s8 y) {
+TileEntry* recordListFindByPair(TileList* l, s8 x, s8 y) {
     int i;
     for (i = 0; i < l->n; i++) {
         if (x == l->e[i].x && y == l->e[i].y) {
@@ -285,14 +286,14 @@ TileEntry* fn_800CFCB4(TileList* l, s8 x, s8 y) {
     return 0;
 }
 
-TileEntry* fn_800CFD18(TileList* l, int i) {
+TileEntry* recordListAt(TileList* l, int i) {
     if (i >= l->n) {
         return 0;
     }
     return &l->e[i];
 }
 
-TileEntry* fn_800CFD3C(TileList* l) {
+TileEntry* recordListCurrent(TileList* l) {
     int i = l->cur;
     if (i >= l->n) {
         return 0;
@@ -300,23 +301,23 @@ TileEntry* fn_800CFD3C(TileList* l) {
     return &l->e[i];
 }
 
-void fn_800CFD64(TileList* l) { l->cur++; }
-void fn_800CFD74(TileList* l) { l->n = l->cur; }
+void recordListCursorAdvance(TileList* l) { l->cur++; }
+void recordListTruncateAtCursor(TileList* l) { l->n = l->cur; }
 
-void fn_800CFD80() {
+void targetCursorShowTargets() {
     int i;
-    fn_80114B44(&lbl_803EC898, 6, -1);
-    fn_80114B44(&lbl_803EC898, 9, 0);
+    mapPlaneFill(&lbl_803EC898, 6, -1);
+    mapPlaneFill(&lbl_803EC898, 9, 0);
     for (i = 0; i < lbl_803E7320.n; i++) {
         TileEntry* e = ListGet(&lbl_803E7320, i);
         lbl_803EC898.g4[e->x + (e->y << 6)] = 1;
     }
-    fn_8013F1C4();
+    moveLimitViewStart();
 }
 
-void fn_800CFE3C() { fn_8013F204(); }
+void targetCursorEnd() { moveLimitViewStop(); }
 
-int fn_800CFE40(Menu*, MapSelProc* p) {
+int targetCursorConfirm(Menu*, MapSelProc* p) {
     TileEntry* e = p->e40;
     if (e == 0) {
         return 0x10;
@@ -326,12 +327,12 @@ int fn_800CFE40(Menu*, MapSelProc* p) {
     lbl_803CA870.x = x;
     lbl_803CA870.y = y;
     if (e->unit) {
-        lbl_803CA870.unit = fn_800CFB0C(e);
+        lbl_803CA870.unit = armyUnitRecordFromIndex(e);
     }
     return 5;
 }
 
-int fn_800CFEA8() {
+int targetCursorCancel() {
     lbl_803CAB38.b92C = 0xF;
     return 9;
 }
@@ -344,7 +345,7 @@ static inline void SetPos(MapSelProc* p, f32 x, f32 y) {
     p->x = (int)p->fx;
     p->y = (int)p->fy;
     if (p->px != p->x || p->py != p->y) {
-        TileEntry* e = fn_800CFCB4(&lbl_803E7320, p->x, p->y);
+        TileEntry* e = recordListFindByPair(&lbl_803E7320, p->x, p->y);
         p->e40 = e;
         if (e) {
             p->e44 = e;
@@ -356,17 +357,17 @@ static inline BOOL Moved(MapSelProc* p) {
     return p->x != p->px || p->y != p->py;
 }
 
-void fn_800CFEC0(Menu* m, MapSelProc* p) {
+void gridSelectorCursorUpdate(Menu* m, MapSelProc* p) {
     if ((lbl_804CB5B8->v34() & 0xF) == 0) {
 #if TARGET_PC   /* mouse pointing (port/rvl-extra/mouse.cpp): only the tiles of this selection */
         {
             extern void fe10_mouse_select(int on);
             fe10_mouse_select(1);
-            fn_80131DE4();
+            mapCursorUpdate();
             fe10_mouse_select(0);
         }
 #else
-        fn_80131DE4();
+        mapCursorUpdate();
 #endif
         f32 y = lbl_803CAB38.y;
         f32 x = lbl_803CAB38.x;
@@ -386,8 +387,8 @@ void fn_800CFEC0(Menu* m, MapSelProc* p) {
         s8 ix = n->x;
         s8 iy = n->y;
         SetPos(p, 0.5f + ix, 0.5f + iy);
-        fn_800620A8(&lbl_803CAB38, n->x, n->y);
-        fn_80253EE4(lbl_80366400, 0.0f);
+        mapCursorSetTilePos(&lbl_803CAB38, n->x, n->y);
+        soundSfxStart(lbl_80366400, 0.0f);
         p->e40 = n;
         if (n) {
             p->e44 = n;
@@ -398,9 +399,9 @@ void fn_800CFEC0(Menu* m, MapSelProc* p) {
     }
 }
 
-void fn_800D0258() { fn_80133034(); }
+void targetCursorMapCursorAnimate() { mapCursorAnimateAndPlace(); }
 
-void fn_800D025C(MapSelProc* p) {
+void cursorUpdateTick(MapSelProc* p) {
     u8 r = 0;
     if (p->e40 == 0) {
         p->menu->count = 0;
@@ -420,21 +421,21 @@ void fn_800D025C(MapSelProc* p) {
     }
     lbl_804CB728 = r;
     if (r & 4) {
-        fn_80253EE4(p->menu->v30(), 0.0f);
+        soundSfxStart(p->menu->v30(), 0.0f);
     }
     if (r & 8) {
-        fn_80253EE4(lbl_80366400 + 0x19, 0.0f);
+        soundSfxStart(lbl_80366400 + 0x19, 0.0f);
     }
     if (r & 0x10) {
-        fn_80253EE4(lbl_80366400 + 0x29, 0.0f);
+        soundSfxStart(lbl_80366400 + 0x29, 0.0f);
     }
     if (r & 1) {
-        fn_80083DC4(p, 0x63);
+        procScriptGotoState(p, 0x63);
     }
 }
 
-int fn_800D03FC(MapSelProc* p) { return p->menu->v10(p); }
-int fn_800D0414(MapSelProc* p) { return p->menu->v2C(p); }
+int procCursorInputStepForward(MapSelProc* p) { return p->menu->v10(p); }
+int procCursorInputDrawForward(MapSelProc* p) { return p->menu->v2C(p); }
 
 static inline TileEntry* First() {
     if (0 >= lbl_803E7320.n) {
@@ -443,9 +444,9 @@ static inline TileEntry* First() {
     return &lbl_803E7320.e[0];
 }
 
-SelProc* fn_800D042C(Menu* m, void* parent);
+SelProc* cursorProcSpawn(Menu* m, void* parent);
 
-void fn_800D0788(int* a, int* b, int* c, int* d) {
+void cursorSlideInEase(int* a, int* b, int* c, int* d) {
     int t;
     *c = 0;
     t = *a;
@@ -453,29 +454,29 @@ void fn_800D0788(int* a, int* b, int* c, int* d) {
     if (t > 8) {
         t = 8;
     }
-    *b = fn_8017F68C(6, -64.0f, 0.0f, t, 8.0f);
-    *d = fn_8017F68C(0, 0.0f, 255.0f, t, 8.0f);
+    *b = easeValue(6, -64.0f, 0.0f, t, 8.0f);
+    *d = easeValue(0, 0.0f, 255.0f, t, 8.0f);
 }
 
 static inline const char* MsgGet(const char* s) {
-    const char* p = fn_80076F54(s);
+    const char* p = residentSymbolFind(s);
     if (p == 0) {
         p = s;
     } else if (*p == 0x40) {
-        p = fn_800D0BFC(p + 1);
+        p = messageGlyphExpand(p + 1);
     }
     return p;
 }
 
-const char* fn_800D0864(const char* s) { return MsgGet(s); }
+const char* messageTextResolve(const char* s) { return MsgGet(s); }
 
-const char* fn_800D08B4(const char* s, int fm) {
+const char* messageTextResolveFormatted(const char* s, int fm) {
     char buf[0x80];
     if (fm == 0) {
         return MsgGet(s);
     }
     fn_80290D04(buf, 0x80, lbl_80366438, s);
-    if (fn_80076F54(buf) == 0) {
+    if (residentSymbolFind(buf) == 0) {
         return MsgGet(s);
     }
     return MsgGet(buf);
@@ -494,9 +495,9 @@ static inline BOOL IsSjis(const u8* s) {
     return 0;
 }
 
-const char* fn_800D0B90(int c);
+const char* messageControlGlyphLookup(int c);
 
-int fn_800D0998(const char* s) {
+int messageGlyphExpandedLength(const char* s) {
     MsgVar* tbl = lbl_803E8D28;
     int n = 0;
     while (*s) {
@@ -516,7 +517,7 @@ int fn_800D0998(const char* s) {
             case '[': {
                 int i = s[1];
                 s += 3;
-                n += strlen(fn_800D0B90(i));
+                n += strlen(messageControlGlyphLookup(i));
                 continue;
             }
             default:
@@ -535,67 +536,67 @@ int fn_800D0998(const char* s) {
     return n;
 }
 
-char* fn_800D0AE4(int i, int v) {
+char* messageArgSetInt(int i, int v) {
     MsgVar* e = &lbl_803E8D28[i];
     fn_80291CEC(v, e->str, 10);
     e->len = strlen(e->str);
     return e->str;
 }
 
-void fn_800D0B38(int i, const char* s) {
+void messageArgSetString(int i, const char* s) {
     MsgVar* e = &lbl_803E8D28[i];
     e->len = strlen(s);
     strcpy(e->str, s);
 }
 
-const char* fn_800D0B90(int c) {
+const char* messageControlGlyphLookup(int c) {
     const char* r = 0;
     switch (c) {
-    case 0x41: r = fn_800CEB4C(); break;
-    case 0x42: return fn_800CEC24();
-    case 0x58: return fn_800CECFC();
-    case 0x59: return fn_800CEDD4();
-    case 0x4C: return fn_800CEEAC();
-    case 0x52: return fn_800CEF84();
-    case 0x5A: return fn_800CF05C();
+    case 0x41: r = controlGlyphA(); break;
+    case 0x42: return controlGlyphB();
+    case 0x58: return controlGlyphX();
+    case 0x59: return controlGlyphY();
+    case 0x4C: return controlGlyphL();
+    case 0x52: return controlGlyphR();
+    case 0x5A: return controlGlyphZ();
     case 0x50:
-    case 0x53: return fn_800CF134();
-    case 0x64: return fn_800CF20C();
-    case 0x73: return fn_800CF2D8();
-    case 0x7C: return fn_800CF3A4();
-    case 0x2D: return fn_800CF470();
-    case 0x2B: return fn_800CF53C();
-    case 0x43: return fn_800CF608();
-    case 0x6C: return fn_800CF6E0();
-    case 0x5F: r = fn_800CF7B8(); break;
+    case 0x53: return controlGlyphStart();
+    case 0x64: return controlGlyphLowerD();
+    case 0x73: return controlGlyphLowerS();
+    case 0x7C: return controlGlyphBar();
+    case 0x2D: return controlGlyphMinus();
+    case 0x2B: return controlGlyphPlus();
+    case 0x43: return controlGlyphC();
+    case 0x6C: return controlGlyphLowerL();
+    case 0x5F: r = controlGlyphUnderscore(); break;
     }
     return r;
 }
 
-char* fn_800D0BFC(const char* s);
+char* messageGlyphExpand(const char* s);
 
-char* fn_800D0DBC(const char* name) {
-    s8 lang = fn_80244D88();
+char* messageFilePathBuild(const char* name) {
+    s8 lang = languageSlotFromSystemConfig();
     fn_80290DDC(lbl_803E8E38, lbl_80366438 + 6, lang >= 0 ? lbl_8037AB10[lang] : lbl_804CA0C0, name);
-    if (fn_8023F9F4(lbl_803E8E38) == 0x40000) {
+    if (fileTableFlagsOfName(lbl_803E8E38) == 0x40000) {
         fn_80290DDC(lbl_803E8E38, lbl_80366438 + 0x10, name);
     }
     return lbl_803E8E38;
 }
 
-void fn_800D0E6C() {}
+void movieCaptionProcNop() {}
 
-void fn_800D0E70(CapProc* p) {
+void procMovieCaptionDtor(CapProc* p) {
     if (p->o30) {
-        fn_80079474(p->o30);
+        heapFreeMainTwin(p->o30);
         p->o30 = 0;
     }
     if (p->o34) {
-        fn_800761F0(p->o34);
+        residentFileReleaseRef(p->o34);
         p->o34 = 0;
     }
     if (p->o38) {
-        fn_80006A2C(&p->o38);
+        tplRelease(&p->o38);
     }
 }
 
@@ -603,23 +604,23 @@ static inline void ImgDraw(Img* i, u8 a) {
 #if TARGET_PC   /* host: subtitles can be switched off, and are sharpened over a replacement movie */
     if (!fe10_movie_subtitle(&i->t, fn_80305DEC(&i->t), i->w, i->h, (int)fn_80305E20(&i->t))) return;
 #endif
-    fn_8007E154();
-    fn_8007E4E4(0.0f, 0.0f, 9.0f, 1.0f);
-    fn_8007E7DC(0xFF);
-    fn_8007E7E8(0x80);
-    fn_8007E84C(1);
-    fn_8007E164();
-    fn_8007E154();
-    fn_8007E174(&i->t, 0x10);
-    fn_8007E164();
-    fn_800800D4(1);
-    fn_80080388((0x260 - i->w) >> 1, 0x1B0 - i->h, i->w, i->h);
-    fn_800803C8(0.0f, 0.0f, 1.0f, 1.0f);
-    fn_800804F4(a);
-    fn_80080308();
+    gfxStateBegin();
+    transformSetTranslateScale(0.0f, 0.0f, 9.0f, 1.0f);
+    gfxSetAlphaScale(0xFF);
+    gfxSetRgbScale(0x80);
+    drawStateWidescreenSqueeze(1);
+    gfxStateEnd();
+    gfxStateBegin();
+    gfxStateLoadTexture(&i->t, 0x10);
+    gfxStateEnd();
+    gfxDrawBegin(1);
+    gfxSetQuadRect((0x260 - i->w) >> 1, 0x1B0 - i->h, i->w, i->h);
+    gfxSetQuadUvRect(0.0f, 0.0f, 1.0f, 1.0f);
+    gfxSetAlpha(a);
+    gfxDrawEnd();
 }
 
-void fn_800D0EE0(CapProc* p) {
+void movieCaptionFadeOutUpdate(CapProc* p) {
     Cap* c = p->cap;
     f32 d = c->x10 / 16.666666f;
     if (d <= (f32)(p->t = CAP_TICK(p, 0))) {
@@ -627,14 +628,14 @@ void fn_800D0EE0(CapProc* p) {
         p->t = 0;
         p->cap++;
         if (p->cap->id >= 0) {
-            fn_80083DC4(p, 1);
+            procScriptGotoState(p, 1);
         } else {
-            fn_80083DC4(p, 2);
+            procScriptGotoState(p, 2);
         }
     } else {
-        f32 v = fn_8017F68C(0, 1.0f, 0.0f, p->t, p->cap->x10 / 16.666666f);
+        f32 v = easeValue(0, 1.0f, 0.0f, p->t, p->cap->x10 / 16.666666f);
         Tex t;
-        fn_80006A64(p->o38, &t, p->cap->id);
+        tplGetTextureObject(p->o38, &t, p->cap->id);
         Img i;
         i.t = t;
         i.w = fn_80305DF8(&i.t);
@@ -643,23 +644,23 @@ void fn_800D0EE0(CapProc* p) {
     }
 }
 
-void fn_800D1124(CapProc* p) {
+void movieCaptionHoldUpdate(CapProc* p) {
     Cap* c = p->cap;
     f32 d = c->xC / 16.666666f;
     if (d <= (f32)(p->t = CAP_TICK(p, 0))) {
         CAP_NEXT(d, 0)
         p->t = 0;
         Tex t;
-        fn_80006A64(p->o38, &t, p->cap->id);
+        tplGetTextureObject(p->o38, &t, p->cap->id);
         Img i;
         i.t = t;
         i.w = fn_80305DF8(&i.t);
         i.h = fn_80305E0C(&i.t);
         ImgDraw(&i, 0xFF);
-        fn_80083B78(p);
+        nodeUnblock(p);
     } else {
         Tex t;
-        fn_80006A64(p->o38, &t, p->cap->id);
+        tplGetTextureObject(p->o38, &t, p->cap->id);
         Img i;
         i.t = t;
         i.w = fn_80305DF8(&i.t);
@@ -668,24 +669,24 @@ void fn_800D1124(CapProc* p) {
     }
 }
 
-void fn_800D1418(CapProc* p) {
+void movieCaptionFadeInUpdate(CapProc* p) {
     Cap* c = p->cap;
     f32 d = c->x8 / 16.666666f;
     if (d <= (f32)(p->t = CAP_TICK(p, 0))) {
         CAP_NEXT(d, 0)
         p->t = 0;
         Tex t;
-        fn_80006A64(p->o38, &t, p->cap->id);
+        tplGetTextureObject(p->o38, &t, p->cap->id);
         Img i;
         i.t = t;
         i.w = fn_80305DF8(&i.t);
         i.h = fn_80305E0C(&i.t);
         ImgDraw(&i, 0xFF);
-        fn_80083B78(p);
+        nodeUnblock(p);
     } else {
-        f32 v = fn_8017F68C(0, 0.0f, 1.0f, p->t, p->cap->x8 / 16.666666f);
+        f32 v = easeValue(0, 0.0f, 1.0f, p->t, p->cap->x8 / 16.666666f);
         Tex t;
-        fn_80006A64(p->o38, &t, p->cap->id);
+        tplGetTextureObject(p->o38, &t, p->cap->id);
         Img i;
         i.t = t;
         i.w = fn_80305DF8(&i.t);
@@ -694,15 +695,15 @@ void fn_800D1418(CapProc* p) {
     }
 }
 
-void fn_800D176C(CapProc* p) {
+void movieCaptionLoadUpdate(CapProc* p) {
     Cap* c = p->cap;
     if (c->x4 / 16.666666f <= (f32)(p->t = CAP_TICK(p, p->o38 == 0 && p->t == 0))) {
         if (p->o38 == 0) {
-            fn_800068EC(&p->o38, p->o30, 0x2080);
+            tplLoadAndBindFlags(&p->o38, p->o30, 0x2080);
         }
         CAP_NEXT(c->x4 / 16.666666f, 0)
         p->t = 0;
-        fn_80083B78(p);
+        nodeUnblock(p);
     }
 }
 }

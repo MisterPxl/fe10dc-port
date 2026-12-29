@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* 800FA590: not close (24+ words). addi r4,r30,0x48 plus lwz 0x48(r30) means pooled file static const data at lbl_80367A58 (see 800F33A4 for the copy shape, which is solved). 800FB398 has the same shape. */
 #include "game/rE_800E5DE4/mapunit.h"
 #pragma auto_inline off
@@ -11,22 +12,22 @@ extern const u8 lbl_80367AA0[], lbl_80367AF0[];
 static inline f32 fe10_ldf(const u8* p) { u32 v = fe10_ld32(p); f32 f; __builtin_memcpy(&f, &v, 4); return f; }
 #endif
 #if TARGET_PC
-extern Vec fn_800076E8(void*, int);  /* by value on the host (tools/port/sretfix.py) */
-#define fn_800076E8(o, ...) ((void)(*(o) = fn_800076E8(__VA_ARGS__)))
+extern Vec gActorBoneWorldPosition(void*, int);  /* by value on the host (tools/port/sretfix.py) */
+#define fn_800076E8(o, ...) ((void)(*(o) = gActorBoneWorldPosition(__VA_ARGS__)))
 #else
-extern void fn_800076E8(Vec*, void*, int);
+extern void gActorBoneWorldPosition(Vec*, void*, int);
 #endif
-extern u32 fn_8017FA1C(void);
+extern u32 gameTimeCounterGet(void);
 extern void fn_80312654(f32 (*)[4], int, f32);
 extern void fn_80312AC0(f32 (*)[4], const Vec*, const Vec*, const Vec*);
 extern void fn_80312D2C(f32 (*)[4], f32, f32, f32, f32, f32, f32, f32, f32);
 extern void fn_80312378(f32 (*)[4], f32 (*)[4], f32 (*)[4]);
 extern void fn_803128AC(f32 (*)[4], f32, f32, f32);
 extern void fn_80307F10(f32 (*)[4], int, int);
-extern void fn_80021F7C(int, int, int, int);
-extern void fn_800F280C(GXColor, void*, f32, f32);
-extern void fn_800F3050(int, GXColor, void*, f32, f32);
-void fn_800FA590(MapUnit* m, int k) {
+extern void gfxSetTextureCoordGenCached(int, int, int, int);
+extern void mapSplatColourAt(GXColor, void*, f32, f32);
+extern void mapSplatColourAtAlt(int, GXColor, void*, f32, f32);
+void unitMarkerOverlayDrawOne(MapUnit* m, int k) {
     const u8* b = lbl_80367A58;
     f32 x = m->x;
     f32 y = m->y;
@@ -45,14 +46,14 @@ void fn_800FA590(MapUnit* m, int k) {
     f32 l[3][4];
     f32 o[3][4];
     if ((m->flags & 0x400) && m->unkC8 >= 0) {
-        fn_800076E8(&rt, m->model, m->unkC8);
+        gActorBoneWorldPosition(&rt, m->model, m->unkC8);
         *(W3*)&a = *(W3*)&rt;
         x = a.x;
         y = a.y;
     }
     f32 ang = m->unk2 + 0xB4;
     f32 s = 0.5f;
-    fn_8017FA1C();
+    gameTimeCounterGet();
     t0.x = x;
     t0.y = y;
     *(W3*)&tgt = *(W3*)&t0;
@@ -85,7 +86,7 @@ void fn_800FA590(MapUnit* m, int k) {
         fn_80312378(o, l, v);
     }
     fn_80307F10(v, 0x1E, 0);
-    fn_80021F7C(0, 0, 0, 0x1E);
+    gfxSetTextureCoordGenCached(0, 0, 0, 0x1E);
     {
         u8 al = m->unk33;
 #if TARGET_PC
@@ -111,9 +112,9 @@ void fn_800FA590(MapUnit* m, int k) {
             g.b >>= 1;
         }
         if (k < 0) {
-            fn_800F280C(g, 0, x, y);
+            mapSplatColourAt(g, 0, x, y);
         } else {
-            fn_800F3050(k, g, 0, x, y);
+            mapSplatColourAtAlt(k, g, 0, x, y);
         }
     }
 }

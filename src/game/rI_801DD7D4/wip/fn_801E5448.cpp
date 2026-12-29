@@ -1,6 +1,7 @@
+#include "game/names.h"
 /* wip near misses for fn_801E5448.cpp (whole file kept so declarations stay together):
-   fn_801E5448: 11 of 68 words differ
-   fn_801E6A88: size 0x54, want 0x58; 5 wrong reference(s); 17 of 21 words differ
+   uiSlideTaskInsertEntry: 11 of 68 words differ
+   procBasePopupHelpStep: size 0x54, want 0x58; 5 wrong reference(s); 17 of 21 words differ
 */
 #include "game/rI_801DD7D4/types.h"
 #include "game/rI_801DD7D4/vobj.h"
@@ -17,7 +18,7 @@ typedef struct Seq {
 } Seq;
 
 #pragma auto_inline off
-void fn_801E5448(Seq* o, RObj* c) {
+void uiSlideTaskInsertEntry(Seq* o, RObj* c) {
     if (c != NULL) {
         LNode* n = listFind(&o->list, c);
         LNode* e = (LNode*)&o->list.prev;
@@ -45,27 +46,27 @@ extern volatile u32 lbl_804CB700;
 extern VO0N* lbl_804CB5B8;
 typedef struct HelpWin { u32 flags; u8 pad[0xd8 - 4]; s16 xd8; } HelpWin;
 extern HelpWin lbl_8041EB20;
-void fn_8007E154(void);
-void fn_8007E164(void);
-void fn_8007E7B4(void);
-void fn_8007E7DC(u8);
-void fn_8007E7E8(int);
-void* fn_80081194(void*, void*);
-void fn_801A1AC4(HelpWin*, void* parent, void* text, f32, f32);
-void fn_801A1CFC(HelpWin*);
-void fn_80083B78(void*);
-void fn_801C6D2C(void*, void*, void*, void*, int);
-void* fn_80085708(const char*);
-void fn_800893C4(void*);
-void fn_800893D4(void*);
-u8* fn_80060728(void*);
-void fn_801BA39C(void*);
-void fn_80253EE4(void*, f32);
-void fn_80020764(int, int, int, int, int);
-void fn_801E6BD8(void);
+void gfxStateBegin(void);
+void gfxStateEnd(void);
+void gfxClearStateCallback(void);
+void gfxSetAlphaScale(u8);
+void gfxSetRgbScale(int);
+void* spriteCreateActive(void*, void*);
+void helpWindowOpenFromList(HelpWin*, void* parent, void* text, f32, f32);
+void helpWindowClose(HelpWin*);
+void nodeUnblock(void*);
+void procXinfoSpawn(void*, void*, void*, void*, int);
+void* nodeTableFindByName(const char*);
+void procHoldCountInc(void*);
+void procHoldCountDec(void*);
+u8* gameDataSettingsPtr(void*);
+void unitListWithoutFadeSpawn(void*);
+void soundSfxStart(void*, f32);
+void screenRectDrawCornerAlpha(int, int, int, int, int);
+void xinfoOnStart(void);
 
 #pragma use_lmw_stmw on
-void fn_801E5558(Seq* o, RObj* c, int rec) {
+void uiTaskWindowRemove(Seq* o, RObj* c, int rec) {
     LNode* n;
     LNode* e;
     if (c == NULL) {
@@ -91,10 +92,10 @@ void fn_801E5558(Seq* o, RObj* c, int rec) {
 
 #pragma use_lmw_stmw off
 
-void fn_801E5860(void) { lbl_804CBE30++; }
-void fn_801E5870(void) { lbl_804CBE30--; }
-void fn_801E5880(Seq* o) { o->x30++; }
-void fn_801E5890(Seq* o) { o->x30--; }
+void uiWindowsDrawLockInc(void) { lbl_804CBE30++; }
+void uiWindowsDrawLockDec(void) { lbl_804CBE30--; }
+void procLockInc(Seq* o) { o->x30++; }
+void procLockDec(Seq* o) { o->x30--; }
 
 #if TARGET_PC
 class SeqItem : public RObj {
@@ -118,7 +119,7 @@ public:
 };
 #endif
 
-void fn_801E58A0(Seq* o) {
+void listDrawRows(Seq* o) {
     if (lbl_804CBE30 <= 0 && o->x30 <= 0) {
         LNode* n = o->list.next;
         LNode* e = (LNode*)&o->list.prev;
@@ -127,18 +128,18 @@ void fn_801E58A0(Seq* o) {
             ((SeqItem*)n->val)->v20(o);
         }
     }
-    fn_8007E154();
-    fn_8007E7B4();
-    fn_8007E7DC(0xff);
-    fn_8007E7E8(0x80);
-    fn_8007E164();
+    gfxStateBegin();
+    gfxClearStateCallback();
+    gfxSetAlphaScale(0xff);
+    gfxSetRgbScale(0x80);
+    gfxStateEnd();
 }
 
 static inline RObj* seqBack(Seq* o) {
     return o->list.size != 0 ? o->list.prev->val : NULL;
 }
 
-void fn_801E5954(Seq* o) {
+void uiTaskWindowUpdateFirst(Seq* o) {
     if (seqBack(o) != NULL) {
         ((SeqItem*)seqBack(o))->v28(o);
     }
@@ -153,11 +154,11 @@ static inline void helpSet(HelpWin* h) {
 }
 
 static inline void helpOpen(HelpWin* h, void* parent, void* c, f32 a, f32 b) {
-    fn_801A1AC4(h, parent, c, a, b);
+    helpWindowOpenFromList(h, parent, c, a, b);
     helpSet(h);
 }
 
-void fn_801E6A88(ProcH* p) {
+void procBasePopupHelpStep(ProcH* p) {
     helpOpen(&lbl_8041EB20, p, p->x54, p->x30, p->x34);
 }
 
@@ -171,17 +172,17 @@ static inline BOOL inputBlocked(void) {
     return b;
 }
 
-void fn_801E6AE0(void* p) {
+void procBasePopupHelpUpdate(void* p) {
     if (!inputBlocked()) {
         if (lbl_804CB5B8->v48() & 0xF0FFFF) {
-            fn_801A1CFC(&lbl_8041EB20);
-            fn_80083B78(p);
+            helpWindowClose(&lbl_8041EB20);
+            nodeUnblock(p);
         }
     }
 }
 
-void fn_801E6B64(void* a, void* parent, f32 x, f32 y) {
-    ProcH* p = (ProcH*)fn_80081194(lbl_8038CBC8, parent);
+void procBasePopupHelpSpawn(void* a, void* parent, f32 x, f32 y) {
+    ProcH* p = (ProcH*)spriteCreateActive(lbl_8038CBC8, parent);
     p->x30 = x;
     p->x34 = y;
     p->x54 = a;
@@ -189,72 +190,72 @@ void fn_801E6B64(void* a, void* parent, f32 x, f32 y) {
 
 typedef struct ProcA { u8 pad[0x30]; void* x30; void* x34; } ProcA;
 
-void fn_801E6BBC(ProcA* p) {
-    fn_801C6D2C(p->x30, p, p->x34, fn_801E6BD8, 0);
+void xinfoSpawnWithCallback(ProcA* p) {
+    procXinfoSpawn(p->x30, p, p->x34, xinfoOnStart, 0);
 }
 
-void fn_801E6BD8(void) {
+void xinfoOnStart(void) {
     void* p;
-    fn_801E5860();
-    p = fn_80085708(lbl_804CA958);
+    uiWindowsDrawLockInc();
+    p = nodeTableFindByName(lbl_804CA958);
     if (p != NULL) {
-        fn_800893C4(p);
+        procHoldCountInc(p);
     }
 }
 
-void fn_801E6C0C(void) {}
+void xinfoNop(void) {}
 
-void fn_801E6C10(void) {
+void procBaseXinfoDtor(void) {
     void* p;
-    fn_801E5870();
-    p = fn_80085708(lbl_804CA960);
+    uiWindowsDrawLockDec();
+    p = nodeTableFindByName(lbl_804CA960);
     if (p != NULL) {
-        fn_800893D4(p);
+        procHoldCountDec(p);
     }
 }
 
-void fn_801E6C44(void* a, void* parent, void* c) {
-    ProcA* p = (ProcA*)fn_80081194(lbl_8038CBE8, parent);
+void procBaseXinfoSpawn(void* a, void* parent, void* c) {
+    ProcA* p = (ProcA*)spriteCreateActive(lbl_8038CBE8, parent);
     p->x30 = a;
     p->x34 = c;
 }
 
-void fn_801E6C8C(void) {
+void xinfoOnEnd(void) {
     void* p;
-    fn_801E5870();
-    p = fn_80085708(lbl_804CA950);
+    uiWindowsDrawLockDec();
+    p = nodeTableFindByName(lbl_804CA950);
     if (p != NULL) {
-        fn_800893D4(p);
+        procHoldCountDec(p);
     }
 }
 
-void fn_801E6CC0(ProcA* o) {
+void xinfoUnitListSpawn(ProcA* o) {
     void* v = o->x30;
 #if TARGET_PC
-    *(uint32_t*)(fn_80060728(lbl_803CAB38) + 0x28) = fe10_c32((const void*)(v));
+    *(uint32_t*)(gameDataSettingsPtr(lbl_803CAB38) + 0x28) = fe10_c32((const void*)(v));
 #else
-    *(void**)(fn_80060728(lbl_803CAB38) + 0x28) = v;
+    *(void**)(gameDataSettingsPtr(lbl_803CAB38) + 0x28) = v;
 #endif
-    fn_801BA39C(o);
+    unitListWithoutFadeSpawn(o);
 }
 
-void fn_801E6D0C(void) {
+void xinfoOnStartAlt(void) {
     void* p;
-    fn_801E5860();
-    p = fn_80085708(lbl_804CA948);
+    uiWindowsDrawLockInc();
+    p = nodeTableFindByName(lbl_804CA948);
     if (p != NULL) {
-        fn_800893C4(p);
+        procHoldCountInc(p);
     }
 }
 
-void fn_801E6D40(void) { fn_80253EE4(lbl_8038CC80, 0.0f); }
+void xinfoPlaySelectCue(void) { soundSfxStart(lbl_8038CC80, 0.0f); }
 
-void fn_801E6D50(void* a, void* parent) {
-    ProcA* p = (ProcA*)fn_80081194(lbl_8038CC18, parent);
+void procBaseUlistSpawn(void* a, void* parent) {
+    ProcA* p = (ProcA*)spriteCreateActive(lbl_8038CC18, parent);
     p->x30 = a;
 }
 
-void fn_801E6D88(void) { fn_80020764(0, 0, 0x260, 0x1c0, 0); }
+void screenAlphaClear(void) { screenRectDrawCornerAlpha(0, 0, 0x260, 0x1c0, 0); }
 
 typedef struct va_list_ {
     char gpr;
@@ -265,44 +266,44 @@ typedef struct va_list_ {
 } va_list_;
 typedef struct GXColor { u8 r, g, b, a; } GXColor;
 void fn_80290C84(char*, const char*, va_list_*);
-void fn_800800D4(int);
-void fn_80080330(f32, f32);
-GXColor* fn_800CD204(int);
-void fn_80080508(GXColor*);
-void fn_80080B00(int, GXColor*, f32);
-void fn_80080C24(char*);
-void fn_80080308(void);
+void gfxDrawBegin(int);
+void gfxSetQuadPos(f32, f32);
+GXColor* textColourGet(int);
+void gfxSetColourPacked(GXColor*);
+void gfxTextSetOffsetXColour(int, GXColor*, f32);
+void gfxAppendText(char*);
+void gfxDrawEnd(void);
 
-void fn_801E6DA0(int x, int y, int col, const char* fmt, ...) {
+void uiTextDrawColour(int x, int y, int col, const char* fmt, ...) {
     va_list_ ap;
     char buf[0x100];
     __builtin_va_info(&ap);
     fn_80290C84(buf, fmt, &ap);
-    fn_800800D4(5);
-    fn_80080330(x, y);
+    gfxDrawBegin(5);
+    gfxSetQuadPos(x, y);
     {
-        GXColor c = *fn_800CD204(col);
-        fn_80080508(&c);
+        GXColor c = *textColourGet(col);
+        gfxSetColourPacked(&c);
     }
-    fn_80080B00(1, fn_800CD204(0x2a), 1.0f);
-    fn_80080C24(buf);
-    fn_80080308();
+    gfxTextSetOffsetXColour(1, textColourGet(0x2a), 1.0f);
+    gfxAppendText(buf);
+    gfxDrawEnd();
 }
 
-void fn_801E6EE8(int mode, int x, int y, int col, const char* fmt, ...) {
+void uiTextDrawColourMode(int mode, int x, int y, int col, const char* fmt, ...) {
     va_list_ ap;
     char buf[0x100];
     __builtin_va_info(&ap);
     fn_80290C84(buf, fmt, &ap);
-    fn_800800D4(mode);
-    fn_80080330(x, y);
+    gfxDrawBegin(mode);
+    gfxSetQuadPos(x, y);
     {
-        GXColor c = *fn_800CD204(col);
-        fn_80080508(&c);
+        GXColor c = *textColourGet(col);
+        gfxSetColourPacked(&c);
     }
-    fn_80080B00(1, fn_800CD204(0x2a), 1.0f);
-    fn_80080C24(buf);
-    fn_80080308();
+    gfxTextSetOffsetXColour(1, textColourGet(0x2a), 1.0f);
+    gfxAppendText(buf);
+    gfxDrawEnd();
 }
 
 }

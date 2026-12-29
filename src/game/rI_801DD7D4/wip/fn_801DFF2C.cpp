@@ -1,6 +1,7 @@
-/* wip: fn_801DFF2C; everything matches except the register numbers in the two lazy
+#include "game/names.h"
+/* wip: askWindowBuild; everything matches except the register numbers in the two lazy
    static constructors (inline helper form was 25/105 words off; the placement-new form below is worse).
-   fn_801E00D0, fn_801E0274 and fn_801E041C share this shape. */
+   askWindowBuildMultiLine, askWindowBuildWide and messageWindowBuildYesNo share this shape. */
 #include "game/rI_801DD7D4/types.h"
 #include "game/rI_801DD7D4/vobj.h"
 #pragma auto_inline off
@@ -93,7 +94,7 @@ public:
     KC(const char* s) : KB(s, 0x1f, 4) { vt = lbl_8038C740; }
 };
 
-Win* fn_801DFF2C(void* a) {
+Win* askWindowBuild(void* a) {
     Win* w;
     if (!lbl_804CBE18) {
         new (&lbl_8041EFB0) KA(lbl_8036ED60);

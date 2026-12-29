@@ -1,8 +1,9 @@
+#include "game/names.h"
 /* Near misses in region rH. Not compiled by anything; each comment says what is left.
  * They use the structs in map.h / unit.h and extern lists from their neighbours. */
 
-/* fn_80119BB4: register swap only: count/e/found allocation */
-void fn_80119BB4(void* a, void* b, u8 c) {
+/* supportEntryAddFromFe8: register swap only: count/e/found allocation */
+void supportEntryAddFromFe8(void* a, void* b, u8 c) {
 
     int r = 0;
     int i;
@@ -24,10 +25,10 @@ void fn_80119BB4(void* a, void* b, u8 c) {
     }
 }
 
-/* fn_801197F4: v in r30 across subf; ours splits the live range */
-int fn_801197F4(SupData* p, int i) {
+/* supportBonusIndexForPartner: v in r30 across subf; ours splits the live range */
+int supportBonusIndexForPartner(SupData* p, int i) {
     int v = (s8)p->e[i].val;
-    u8* a = fn_8010B1D8(p->pid);
+    u8* a = personRecordByName(p->pid);
     v -= SupGet(a, p->e[i].pid);
     if ((s8)v > 4) {
         v = 4;
@@ -38,8 +39,8 @@ int fn_801197F4(SupData* p, int i) {
     return v;
 }
 
-/* fn_80113794: add/lhz register swap only */
-void fn_80113794(Map* m, s8 x, s8 y, u32 f) {
+/* mapGridFlagOrWithNeighbours: add/lhz register swap only */
+void mapGridFlagOrWithNeighbours(Map* m, s8 x, s8 y, u32 f) {
     FlagOr(m, x, y, f);
     if (x > 0) {
         FlagOr(m, x - 1, y, f & 0x222);
@@ -55,8 +56,8 @@ void fn_80113794(Map* m, s8 x, s8 y, u32 f) {
     }
 }
 
-/* fn_80113890: add/lhz register swap only */
-void fn_80113890(Map* m, s8 x, s8 y, u32 f) {
+/* mapGridFlagClearWithNeighbours: add/lhz register swap only */
+void mapGridFlagClearWithNeighbours(Map* m, s8 x, s8 y, u32 f) {
     FlagClr(m, x, y, f);
     if (x > 0) {
         FlagClr(m, x - 1, y, f & 0x222);
@@ -72,8 +73,8 @@ void fn_80113890(Map* m, s8 x, s8 y, u32 f) {
     }
 }
 
-/* fn_801135C0: second loop registers, row temp */
-void fn_801135C0(Map* m) {
+/* mapGridRangeBorderFlagsSet: second loop registers, row temp */
+void mapGridRangeBorderFlagsSet(Map* m) {
     int i;
     int j;
     for (i = m->x0; i < m->x1; i++) {
@@ -87,8 +88,8 @@ void fn_801135C0(Map* m) {
     }
 }
 
-/* fn_80113BB4: v register (r7, reused from m->w) */
-void fn_80113BB4(Map* m) {
+/* mapGridEdgeFlagsInit: v register (r7, reused from m->w) */
+void mapGridEdgeFlagsInit(Map* m) {
     int x;
     int y;
     for (y = 0; y < m->h; y++) {
@@ -102,11 +103,11 @@ void fn_80113BB4(Map* m) {
             m->flags[(s8)x + ((s8)y << 6)] = v;
         }
     }
-    fn_8017F464(m->border, 0xF000F0, 0x80);
+    wordFill8(m->border, 0xF000F0, 0x80);
 }
 
-/* fn_80112F64: second loop e/temp registers swapped */
-int fn_80112F64(UnitH* u) {
+/* bondCountForUnit: second loop e/temp registers swapped */
+int bondCountForUnit(UnitH* u) {
     int n = 0;
     {
         PairEnt* e;
@@ -128,8 +129,8 @@ int fn_80112F64(UnitH* u) {
     return n;
 }
 
-/* fn_80112FFC: second loop e/temp registers swapped */
-void* fn_80112FFC(UnitH* u, int k) {
+/* bondPartnerAt: second loop e/temp registers swapped */
+void* bondPartnerAt(UnitH* u, int k) {
     int n = 0;
     {
         PairEnt* e;
@@ -161,8 +162,8 @@ void* fn_80112FFC(UnitH* u, int k) {
     return 0;
 }
 
-/* fn_801130D4: second loop e/temp registers swapped */
-void fn_801130D4(void* a, void* b, u32 c, u8 d) {
+/* bondRecordAdd: second loop e/temp registers swapped */
+void bondRecordAdd(void* a, void* b, u32 c, u8 d) {
     int n;
     int found = 0;
     {
@@ -199,8 +200,8 @@ void fn_801130D4(void* a, void* b, u32 c, u8 d) {
     }
 }
 
-/* fn_801161B0: register colouring only; same instructions */
-void fn_801161B0(Map* m, u32 dir, int dx, int dy) {
+/* mapRangeFillStep: register colouring only; same instructions */
+void mapRangeFillStep(Map* m, u32 dir, int dx, int dy) {
     int t = (dir & 0xf) << 4;
     MapNode* n = m->head;
     u8 y0 = n->y;
@@ -237,9 +238,9 @@ void fn_801161B0(Map* m, u32 dir, int dx, int dy) {
     }
 }
 
-/* fn_80126B0C: TeamIs || chain is 3 words off; ours folds the contiguous compares */
-u8 fn_80126B0C(Unit* u) {
-    if (*(u32*)fn_80060728(lbl_803CAB38) & 3) {
+/* unitGetExperience: TeamIs || chain is 3 words off; ours folds the contiguous compares */
+u8 unitGetExperience(Unit* u) {
+    if (*(u32*)gameDataSettingsPtr(lbl_803CAB38) & 3) {
         return 0xff;
     }
     if (u->team[8] == 1 || u->team[8] == 2 || u->team[8] == 3) {
@@ -248,27 +249,27 @@ u8 fn_80126B0C(Unit* u) {
     return u->ff;
 }
 
-/* fn_80126C28: add into r3 then addi back to r31; ours adds in place */
-u8 fn_80126C28(Unit* u) {
+/* unitLevelForExpCalc: add into r3 then addi back to r31; ours adds in place */
+u8 unitLevelForExpCalc(Unit* u) {
     int r = u->gauge;
-    if (fn_8011B77C(u->skills, lbl_804CA4E8)) {
+    if (skillTableHasName(u->skills, lbl_804CA4E8)) {
         s8 v = u->gauge;
         if (v >= 30) {
-            r += fn_8010ECA0();
+            r += difficultyExpLevelBonusUpper();
         } else {
             BOOL m = 0;
             if (v >= 15 && v < 30) {
                 m = 1;
             }
             if (m) {
-                r += fn_8010EC08();
+                r += difficultyExpLevelBonusLower();
             }
         }
-    } else if (fn_8011B77C(u->skills, lbl_804CA4E4)) {
-        int t = fn_8010ECA0();
+    } else if (skillTableHasName(u->skills, lbl_804CA4E4)) {
+        int t = difficultyExpLevelBonusUpper();
         r = t + r + 0x28;
-    } else if (fn_8011B77C(u->skills, lbl_804CA4E0)) {
-        int t = fn_8010EC08();
+    } else if (skillTableHasName(u->skills, lbl_804CA4E0)) {
+        int t = difficultyExpLevelBonusLower();
         r = t + r + 0x14;
     }
     if (r > 0xff) {
@@ -280,47 +281,47 @@ u8 fn_80126C28(Unit* u) {
     return r;
 }
 
-/* fn_80126F34: abs: register order */
-u8 fn_80126F34(Unit* a, Unit* b) {
+/* unitTileDistance: abs: register order */
+u8 unitTileDistance(Unit* a, Unit* b) {
     int dy = __abs(a->y - b->y);
     int dx = __abs(a->x - b->x);
     return dx + dy;
 }
 
-/* fn_80120F50: r3/r4 swap in the inlined gauge check */
-int fn_80120F50(Unit* u) {
+/* unitHeronBlissEffectId: r3/r4 swap in the inlined gauge check */
+int unitHeronBlissEffectId(Unit* u) {
     if (!fn_80120CAC_i(u)) {
         return -1;
     }
     return HeroId(u, 0x42, 0x44, 0x43, 0x44);
 }
 
-/* fn_80121080: r3/r4 swap in the inlined gauge check */
-int fn_80121080(Unit* u) {
+/* unitHeronSorrowEffectId: r3/r4 swap in the inlined gauge check */
+int unitHeronSorrowEffectId(Unit* u) {
     if (!fn_80120CAC_i(u)) {
         return -1;
     }
     return HeroId(u, 0x45, 0x47, 0x46, 0x47);
 }
 
-/* fn_80127650: only u (r29 vs r28) and promo swapped; u is reused as r */
-BOOL fn_80127650(Unit* u, void* x) {
+/* unitMeetsRequirement: only u (r29 vs r28) and promo swapped; u is reused as r */
+BOOL unitMeetsRequirement(Unit* u, void* x) {
     u8* promo;
     promo = 0;
-    if (fn_8011B77C(u->skills, lbl_804CA4E8)) {
+    if (skillTableHasName(u->skills, lbl_804CA4E8)) {
         promo = (u8*)u->job->promoted;
     }
-    switch ((u8)fn_8010B260(x)) {
+    switch ((u8)idPrefixKindFromString(x)) {
     case 1: {
         Person* p = u->person;
-        return p == fn_8010B1D8(x);
+        return p == personRecordByName(x);
     }
     case 2: {
         Job* j = u->job;
         BOOL r = 1;
-        if (j != fn_8010B200(x)) {
+        if (j != jobRecordByName(x)) {
             BOOL t = 0;
-            if (promo && promo == fn_8010B200(x)) {
+            if (promo && promo == jobRecordByName(x)) {
                 t = 1;
             }
             if (!t) {
@@ -332,14 +333,14 @@ BOOL fn_80127650(Unit* u, void* x) {
     case 3: {
         u8 tbl[0x18];
         int i;
-        if (fn_801059B0() && fn_8010536C(fn_801059B0(), x) >= 0) {
+        if (convoyListForCurrentArmy() && itemListFindItemByName(convoyListForCurrentArmy(), x) >= 0) {
             return 1;
         }
-        fn_8010E41C(tbl, 4);
+        armyRelationTableBuild(tbl, 4);
         for (i = 1; i <= 0xfe; i++) {
             Unit* v = UnitGet(i);
             if (v->person && tbl[v->team[8]]) {
-                if ((s8)fn_8012C9BC(v, fn_8010B228(x)) >= 0) {
+                if ((s8)unitIndexOfItem(v, itemRecordByName(x)) >= 0) {
                     return 1;
                 }
             }
@@ -347,10 +348,10 @@ BOOL fn_80127650(Unit* u, void* x) {
         return 0;
     }
     case 9:
-        return fn_8011B77C(u->skills, x);
+        return skillTableHasName(u->skills, x);
     case 10: {
         BOOL r = 0;
-        if (fn_801109B8((u8*)u->job + 0xee, x) || (promo && fn_801109B8(promo + 0xee, x))) {
+        if (classTagsHaveByName((u8*)u->job + 0xee, x) || (promo && classTagsHaveByName(promo + 0xee, x))) {
             r = 1;
         }
         return r;
@@ -359,12 +360,12 @@ BOOL fn_80127650(Unit* u, void* x) {
     return 0;
 }
 
-/* fn_80127B68: loop index / flags registers swapped */
-Unit* fn_80127B68(Unit* u) {
+/* unitFindGroupLeader: loop index / flags registers swapped */
+Unit* unitFindGroupLeader(Unit* u) {
     u8 tbl[5];
     u32 f;
     int i;
-    fn_8010E41C(tbl, 5);
+    armyRelationTableBuild(tbl, 5);
     for (i = 1; i <= 0xfe; i++) {
         Unit* v = UnitGet(i);
         if (v->person) {
@@ -380,15 +381,15 @@ Unit* fn_80127B68(Unit* u) {
     return 0;
 }
 
-/* fn_80127CA0: loop index / flags registers swapped */
-Unit* fn_80127CA0(Unit* u) {
+/* unitFindTeamCommander: loop index / flags registers swapped */
+Unit* unitFindTeamCommander(Unit* u) {
     u8 tbl[5];
     u32 f;
     int i;
     if (u->u117 == 0) {
         return 0;
     }
-    fn_8010E41C(tbl, 0);
+    armyRelationTableBuild(tbl, 0);
     for (i = 1; i <= 0xfe; i++) {
         Unit* v = UnitGet(i);
         if (v->person) {
@@ -404,9 +405,9 @@ Unit* fn_80127CA0(Unit* u) {
     return 0;
 }
 
-/* fn_8011D17C: hash char register order */
-void fn_8011D17C(void) {
-    u8* t = fn_8010B240(0);
+/* databaseTerrainHashAll: hash char register order */
+void databaseTerrainHashAll(void) {
+    u8* t = terrainRecordById(0);
     u32* d = lbl_80413098;
     int i;
     for (i = 0; i < 0xc7; i++) {
@@ -416,21 +417,21 @@ void fn_8011D17C(void) {
     }
 }
 
-/* fn_8011D1E4: hash char register order */
-u8 fn_8011D1E4(const char* s) {
+/* databaseTerrainIdFind: hash char register order */
+u8 databaseTerrainIdFind(const char* s) {
     return TerrainId(StrHash(s));
 }
 
-/* fn_8011EFC8: less-than idiom operands */
-BOOL fn_8011EFC8(Unit* a, Unit* b) {
-    int y = fn_80123BF0(b);
-    int x = fn_80123BF0(a);
+/* unitIsFasterThan: less-than idiom operands */
+BOOL unitIsFasterThan(Unit* a, Unit* b) {
+    int y = unitEffectiveSpeed(b);
+    int x = unitEffectiveSpeed(a);
     return y > x;
 }
 
-/* fn_8011F428: name / table walker registers swapped (7 words) */
-BOOL fn_8011F428(Unit* u) {
-    u8* cfg = fn_8006074C(&lbl_803CAB38);
+/* unitCanJoinParty: name / table walker registers swapped (7 words) */
+BOOL unitCanJoinParty(Unit* u) {
+    u8* cfg = gameDataCurrentChapterRecord(&lbl_803CAB38);
     const char* name = lbl_80369010 + 0xa;
     if (flagGet(&lbl_803CAB38, name)) {
         return 0;
@@ -453,14 +454,14 @@ BOOL fn_8011F428(Unit* u) {
             return 1;
         }
     }
-    if (fn_8011B77C(u->skills, lbl_804CA598)) {
+    if (skillTableHasName(u->skills, lbl_804CA598)) {
         return 1;
     }
     return (((u8*)u->person)[0xe0] & (cfg[0x8e] & 0x1f)) != 0;
 }
 
-/* fn_80117F74: while(1) keeps a dead blr at the end; all other words equal */
-void fn_80117F74(const char* s, u8* d) {
+/* mapRouteCharToDirection: while(1) keeps a dead blr at the end; all other words equal */
+void mapRouteCharToDirection(const char* s, u8* d) {
     while (1) {
         switch (*s) {
         case 0:
@@ -484,8 +485,8 @@ void fn_80117F74(const char* s, u8* d) {
     }
 }
 
-/* fn_80116CFC: loop index registers; hand abs for dy, __abs for dx */
-void fn_80116CFC(Map* m, s8 cx, s8 cy, s8 r) {
+/* mapGridDiamondMask: loop index registers; hand abs for dy, __abs for dx */
+void mapGridDiamondMask(Map* m, s8 cx, s8 cy, s8 r) {
     int y;
     int x;
     for (y = 0; (s8)y < m->h; y++) {
@@ -499,25 +500,25 @@ void fn_80116CFC(Map* m, s8 cx, s8 cy, s8 r) {
     }
 }
 
-/* fn_8012A850: second loop registers, first loop uses add of an offset */
-void fn_8012A850(Unit* u) {
+/* unitCompactItems: second loop registers, first loop uses add of an offset */
+void unitCompactItems(Unit* u) {
     Inv t[7];
-    fn_80111B34(&t[0]);
-    fn_80111B34(&t[1]);
-    fn_80111B34(&t[2]);
-    fn_80111B34(&t[3]);
-    fn_80111B34(&t[4]);
-    fn_80111B34(&t[5]);
-    fn_80111B34(&t[6]);
+    itemSlotClearReturnSelf(&t[0]);
+    itemSlotClearReturnSelf(&t[1]);
+    itemSlotClearReturnSelf(&t[2]);
+    itemSlotClearReturnSelf(&t[3]);
+    itemSlotClearReturnSelf(&t[4]);
+    itemSlotClearReturnSelf(&t[5]);
+    itemSlotClearReturnSelf(&t[6]);
     {
         int n = 0;
         Inv* it = u->inv;
         int i;
         for (i = 0; i < 7; i++) {
             if (it->item) {
-                fn_80111C78(&t[n], it);
+                itemSlotAssign(&t[n], it);
                 n++;
-                fn_80110D38(it);
+                itemSlotClear(it);
             }
             it++;
         }
@@ -529,22 +530,22 @@ void fn_8012A850(Unit* u) {
             if (it->item == 0) {
                 break;
             }
-            fn_801116B8(it);
-            fn_80111C78(&u->inv[(u8)i], it);
+            itemSlotAttrsPtr(it);
+            itemSlotAssign(&u->inv[(u8)i], it);
             it++;
         }
     }
-    fn_80111C24(&t[6], -1);
-    fn_80111C24(&t[5], -1);
-    fn_80111C24(&t[4], -1);
-    fn_80111C24(&t[3], -1);
-    fn_80111C24(&t[2], -1);
-    fn_80111C24(&t[1], -1);
-    fn_80111C24(&t[0], -1);
+    itemSlotDtor(&t[6], -1);
+    itemSlotDtor(&t[5], -1);
+    itemSlotDtor(&t[4], -1);
+    itemSlotDtor(&t[3], -1);
+    itemSlotDtor(&t[2], -1);
+    itemSlotDtor(&t[1], -1);
+    itemSlotDtor(&t[0], -1);
 }
 
-/* fn_8012A9A4: needs lwzu: the source walks a pointer */
-BOOL fn_8012A9A4(Unit* u) {
+/* unitHasDropMarkedItem: needs lwzu: the source walks a pointer */
+BOOL unitHasDropMarkedItem(Unit* u) {
     Inv* it;
     if (u->inv[0].item && u->inv[0].bit40) {
         return 1;
@@ -571,27 +572,27 @@ BOOL fn_8012A9A4(Unit* u) {
     return 0;
 }
 
-/* fn_8012C398: uses index*2 temp; needs mr r0,r3 argument copy */
-BOOL fn_8012C398(Unit* u, u8 i) {
-    s16 old = fn_8012C0A8(u, i, u->s2D4[i]);
-    s16 now = fn_8012C0A8(u, i, (s16)fn_80111488(old));
+/* unitRaiseWeaponRank: uses index*2 temp; needs mr r0,r3 argument copy */
+BOOL unitRaiseWeaponRank(Unit* u, u8 i) {
+    s16 old = unitWeaponRankAdjust(u, i, u->s2D4[i]);
+    s16 now = unitWeaponRankAdjust(u, i, (s16)weaponExpNextRankThreshold(old));
     int a;
     int b;
     u->s2D4[i] = now;
-    a = (s16)fn_80111230(old);
-    b = (s16)fn_80111230(now);
+    a = (s16)weaponExpToRankFloor(old);
+    b = (s16)weaponExpToRankFloor(now);
     return a != b;
 }
 
-/* fn_8012D3EC: loop index / off register order, g vs r */
-void fn_8012D3EC(void* r) {
-    u8* g = fn_8024BCA0();
+/* unitsLoadAll: loop index / off register order, g vs r */
+void unitsLoadAll(void* r) {
+    u8* g = saveGameBlockAddress();
     int n;
     {
         int off = 0;
         int i;
         for (i = 0; i < 0xb; i++) {
-            fn_8010DF10((u8*)lbl_804CB814 + off, (u8)i);
+            armyListInit((u8*)lbl_804CB814 + off, (u8)i);
             off += 0xc;
         }
     }
@@ -599,8 +600,8 @@ void fn_8012D3EC(void* r) {
         int off = 0;
         int i;
         for (i = 0; i < 0xfe; i++) {
-            fn_801221E8((Unit*)((u8*)lbl_804CB810 + off), i + 1);
-            fn_8010E168(&lbl_804CB814[4], (Unit*)((u8*)lbl_804CB810 + off));
+            unitRecordReset((Unit*)((u8*)lbl_804CB810 + off), i + 1);
+            armyListAddBack(&lbl_804CB814[4], (Unit*)((u8*)lbl_804CB810 + off));
             off += 0x3f0;
         }
     }
@@ -611,9 +612,9 @@ void fn_8012D3EC(void* r) {
     {
         int i;
         for (i = 0; i < n; i++) {
-            fn_8010E27C(&lbl_804CB814[4], &lbl_804CB810[i]);
-            if (!fn_80121A28(&lbl_804CB810[i], r)) {
-                fn_8010E168(&lbl_804CB814[4], &lbl_804CB810[i]);
+            armyListRemove(&lbl_804CB814[4], &lbl_804CB810[i]);
+            if (!unitLoadFromStream(&lbl_804CB810[i], r)) {
+                armyListAddBack(&lbl_804CB814[4], &lbl_804CB810[i]);
             }
         }
     }
@@ -621,7 +622,7 @@ void fn_8012D3EC(void* r) {
         int i;
         for (i = 0; i < 0xb; i++) {
             if (i != 4) {
-                fn_8010DF24(&lbl_804CB814[i]);
+                armyListBuildFromUnits(&lbl_804CB814[i]);
             }
         }
     }
@@ -630,20 +631,20 @@ void fn_8012D3EC(void* r) {
         for (i = 0; i < n; i++) {
             Unit* u = &lbl_804CB810[i];
             if (u->prev == 0 && u->next == 0) {
-                fn_8010E168(&lbl_804CB814[u->team[8]], u);
+                armyListAddBack(&lbl_804CB814[u->team[8]], u);
             }
         }
     }
 }
 
-/* fn_8012CC80: only register order around the second loop */
-void fn_8012CC80(void) {
+/* unitsResetForChapter: only register order around the second loop */
+void unitsResetForChapter(void) {
     Unit* u = lbl_804CB814[0].tail;
     int i;
     int off;
     while (u) {
         Unit* p = u->prev;
-        fn_8011FDD8(u, 5);
+        unitChangeArmy(u, 5);
         u = p;
     }
     off = 0;
@@ -656,9 +657,9 @@ void fn_8012CC80(void) {
             case 1:
             case 2:
             case 3:
-                fn_8010E27C(&lbl_804CB814[v->team[8]], v);
-                fn_801221E8(v, -1);
-                fn_8010E168(&lbl_804CB814[4], v);
+                armyListRemove(&lbl_804CB814[v->team[8]], v);
+                unitRecordReset(v, -1);
+                armyListAddBack(&lbl_804CB814[4], v);
             }
         }
         off += 0x3f0;
@@ -671,18 +672,18 @@ void fn_8012CC80(void) {
         for (i = 1; i <= 0xfe; i++) {
             Unit* v = UnitGet(i);
             if (v->person && tbl[v->team[8]]) {
-                fn_80126EB0(v, 0, 0);
+                unitSetTilePosition(v, 0, 0);
             }
         }
     }
-    fn_8010DF10(&lbl_804CB814[0], 0);
-    fn_8010DF10(&lbl_804CB814[1], 1);
-    fn_8010DF10(&lbl_804CB814[2], 2);
-    fn_8010DF10(&lbl_804CB814[3], 3);
+    armyListInit(&lbl_804CB814[0], 0);
+    armyListInit(&lbl_804CB814[1], 1);
+    armyListInit(&lbl_804CB814[2], 2);
+    armyListInit(&lbl_804CB814[3], 3);
 }
 
-/* fn_8012E944: person->dc reloaded in the loop by the original; ours hoists it */
-s8 fn_8012E944(Unit* u, void* pid) {
+/* unitSupportIndexOfPerson: person->dc reloaded in the loop by the original; ours hoists it */
+s8 unitSupportIndexOfPerson(Unit* u, void* pid) {
     Person* p = u->person;
     int r = -1;
     int i;
@@ -694,13 +695,13 @@ s8 fn_8012E944(Unit* u, void* pid) {
     return r;
 }
 
-/* fn_8012E9B4: person->dc reloaded in the loop by the original; ours hoists it */
-s8 fn_8012E9B4(Unit* a, Unit* b) {
+/* unitSupportIndexOfUnit: person->dc reloaded in the loop by the original; ours hoists it */
+s8 unitSupportIndexOfUnit(Unit* a, Unit* b) {
     return SupIdx(a->person, b->person);
 }
 
-/* fn_8012EA2C: registers and return layout of the inlined support check */
-BOOL fn_8012EA2C(Unit* u, int i) {
+/* unitSupportAtThreshold: registers and return layout of the inlined support check */
+BOOL unitSupportAtThreshold(Unit* u, int i) {
     SupCfg* c;
     SupData* d;
     SupItem* e;
@@ -724,23 +725,23 @@ BOOL fn_8012EA2C(Unit* u, int i) {
     return 0;
 }
 
-/* fn_8012E854: all words equal; ours has a dead blr after the tail call */
-Unit* fn_8012E854(Unit* u, int i) {
+/* unitSupportPartnerAt: all words equal; ours has a dead blr after the tail call */
+Unit* unitSupportPartnerAt(Unit* u, int i) {
     if (i < 0) {
         return 0;
     }
-    return fn_8012CECC(SupPid(u, i));
+    return unitFindByPersonId(SupPid(u, i));
 }
 
-/* fn_8012F5CC: clrlwi r4,r4 in place */
-void fn_8012F5CC(Cam* c, int m) {
+/* cameraSetZoomTier: clrlwi r4,r4 in place */
+void cameraSetZoomTier(Cam* c, int m) {
     c->mode = m = m & 3;
     c->a.z = c->v4();
 }
 
-/* fn_80120378: second switch comparison order (8 words) */
-int fn_80120378(Unit* u) {
-    switch (*(u32*)fn_80060728(&lbl_803CAB38) & 3) {
+/* unitExpUntilLevelCap: second switch comparison order (8 words) */
+int unitExpUntilLevelCap(Unit* u) {
+    switch (*(u32*)gameDataSettingsPtr(&lbl_803CAB38) & 3) {
     case 1:
         return 0;
     case 2:
@@ -760,7 +761,7 @@ int fn_80120378(Unit* u) {
     case 4:
         break;
     }
-    if (fn_80126B0C(u) == 0xff) {
+    if (unitGetExperience(u) == 0xff) {
         return 0;
     }
     {
@@ -773,7 +774,7 @@ int fn_80120378(Unit* u) {
         {
             int e;
             g = u->gauge;
-            e = fn_80126B0C(u);
+            e = unitGetExperience(u);
             v = m - (e + (g - 1) * 100);
         }
         if (v < 0) {
@@ -783,19 +784,19 @@ int fn_80120378(Unit* u) {
     }
 }
 
-/* fn_80124BC0: abs sum operand order, same as fn_80126F34 */
-int fn_80124BC0(Unit* u, Unit** out) {
+/* unitFindNearbyDaunters: abs sum operand order, same as unitTileDistance */
+int unitFindNearbyDaunters(Unit* u, Unit** out) {
     u8 tbl[0xb];
     Unit* v;
     Unit** w = out;
     int n = 0;
     int i;
-    fn_8010E41C(tbl, 3);
+    armyRelationTableBuild(tbl, 3);
     for (i = 1; i <= 0xfe; i++) {
         v = UnitGet(i);
         if (v->person && tbl[v->team[8]]) {
             u8 d = __abs(u->y - v->y) + __abs(u->x - v->x);
-            if (d <= 3 && d >= 1 && HAS(v, lbl_804CA6B8) && fn_8010E398(u->team, v->team) == 1) {
+            if (d <= 3 && d >= 1 && HAS(v, lbl_804CA6B8) && armyRelation(u->team, v->team) == 1) {
                 if (out) {
                     *w = v;
                 }
@@ -807,15 +808,15 @@ int fn_80124BC0(Unit* u, Unit** out) {
     return n;
 }
 
-/* fn_801246A4: pool r31 / person r30 registers swapped; instructions otherwise equal */
-char* fn_801246A4(Unit* u) {
+/* unitGetFaceId: pool r31 / person r30 registers swapped; instructions otherwise equal */
+char* unitGetFaceId(Unit* u) {
     char* pool;
     char* r;
     Person* p;
     pool = lbl_80369088;
     r = 0;
     p = u->person;
-    if (p == fn_8010B1D8(pool + 0xa)) {
+    if (p == personRecordByName(pool + 0xa)) {
         if (HAS(u, lbl_804CA4E4)) {
             r = pool + 0x12;
         } else if (HAS(u, lbl_804CA4E0)) {
@@ -823,7 +824,7 @@ char* fn_801246A4(Unit* u) {
         }
     } else {
         p = u->person;
-        if (p == fn_8010B1D8(pool + 0x1b)) {
+        if (p == personRecordByName(pool + 0x1b)) {
             if (HAS(u, lbl_804CA4E4)) {
                 r = pool + 0x27;
             } else if (HAS(u, lbl_804CA4E0)) {
@@ -833,7 +834,7 @@ char* fn_801246A4(Unit* u) {
             }
         } else {
             p = u->person;
-            if (p == fn_8010B1D8(pool + 0x41)) {
+            if (p == personRecordByName(pool + 0x41)) {
                 if (HAS(u, lbl_804CA4E4)) {
                     r = pool + 0x4b;
                 } else if (HAS(u, lbl_804CA4E0)) {
@@ -841,7 +842,7 @@ char* fn_801246A4(Unit* u) {
                 }
             } else {
                 p = u->person;
-                if (p == fn_8010B1D8(pool + 0x56)) {
+                if (p == personRecordByName(pool + 0x56)) {
                     if (HAS(u, lbl_804CA5A8)) {
                         r = pool + 0x62;
                     } else {
@@ -849,7 +850,7 @@ char* fn_801246A4(Unit* u) {
                     }
                 } else {
                     p = u->person;
-                    if (p == fn_8010B1D8(pool + 0x6f)) {
+                    if (p == personRecordByName(pool + 0x6f)) {
                         if (HAS(u, lbl_804CA5A8)) {
                             r = pool + 0x77;
                         } else {
@@ -865,8 +866,8 @@ char* fn_801246A4(Unit* u) {
     return r;
 }
 
-/* fn_80113794: add/lhz register swap only (5 places); statement forms tried: 7 */
-void fn_80113794(Map* m, s8 x, s8 y, u32 f) {
+/* mapGridFlagOrWithNeighbours: add/lhz register swap only (5 places); statement forms tried: 7 */
+void mapGridFlagOrWithNeighbours(Map* m, s8 x, s8 y, u32 f) {
     FlagOr(m, x, y, f);
     if (x > 0) {
         FlagOr(m, x - 1, y, f & 0x222);
@@ -882,8 +883,8 @@ void fn_80113794(Map* m, s8 x, s8 y, u32 f) {
     }
 }
 
-/* fn_80113890: add/lhz register swap only (5 places); statement forms tried: 7 */
-void fn_80113890(Map* m, s8 x, s8 y, u32 f) {
+/* mapGridFlagClearWithNeighbours: add/lhz register swap only (5 places); statement forms tried: 7 */
+void mapGridFlagClearWithNeighbours(Map* m, s8 x, s8 y, u32 f) {
     FlagClr(m, x, y, f);
     if (x > 0) {
         FlagClr(m, x - 1, y, f & 0x222);

@@ -1,63 +1,64 @@
+#include "game/names.h"
 #include "game/rT_80026898/types.h"
 #pragma use_lmw_stmw on
 extern "C" {
-void fn_8011EED4(Unit*, Unit*, int, u8*, u8*);
-void fn_80126EB0(Unit*, int, int);
-void fn_800F39DC(Unit*);
-void fn_80109094(void*, int, int);
-int fn_80109174(void*);
-void fn_80026CD8(void*, Unit*, int);
+void unitTilePastTarget(Unit*, Unit*, int, u8*, u8*);
+void unitSetTilePosition(Unit*, int, int);
+void unitMapPositionRefresh(Unit*);
+void unitStatusSetSlotByIndex(void*, int, int);
+int unitStatusCountActiveSlots(void*);
+void battleInitFromTableWithUnit(void*, Unit*, int);
 #if TARGET_PC
-FE10_PROTO void fn_800E995C(void*, p32arg);
+FE10_PROTO void badStatusCancelEffect(void*, p32arg);
 #else
-void fn_800E995C(void*, int);
+void badStatusCancelEffect(void*, int);
 #endif
-void fn_80119A88(Unit*, Unit*, int);
-void fn_8013CB90(int, int, void*);
-void* fn_80108A20(void*, Unit*, int);
-Unit* fn_8002C648(void*);
-Unit* fn_8002C590(void*);
-void fn_80111B64(Item*, Slot*);
-void fn_80111C24(Item*, int);
-void fn_8004AD18(Unit*, Item*, void*);
-void fn_8004AED0(Item*, void*);
-Slot* fn_80030CF4(Unit*);
+void supportPointsAwardPairAlt(Unit*, Unit*, int);
+void procBuildPitFallSpawn(int, int, void*);
+void* unitStatusSetSlotA(void*, Unit*, int);
+Unit* battleSurvivorCombatant(void*);
+Unit* battleDownedCombatant(void*);
+void itemSlotCopyFull(Item*, Slot*);
+void itemSlotDtor(Item*, int);
+void unitItemAddWithFlags(Unit*, Item*, void*);
+void itemListStoreDiscardingCheapestFlagged(Item*, void*);
+Slot* battleUnitSecondSlotPtr(Unit*);
 #if TARGET_PC
-FE10_PROTO char * fn_80110F08(Slot*);
-FE10_PROTO char * fn_801110C4(Slot*, int);
+FE10_PROTO char * itemSlotNameText(Slot*);
+FE10_PROTO char * itemSlotNameArticle(Slot*, int);
 #else
-int fn_80110F08(Slot*);
-int fn_801110C4(Slot*, int);
+int itemSlotNameText(Slot*);
+int itemSlotNameArticle(Slot*, int);
 #endif
 int fn_80290D04(char*, int, const char*, ...);
-void fn_800D0B38(int, const void*);
-int fn_8011B77C(void*, void*);
-void* fn_800D08B4(const char*, int);
+void messageArgSetString(int, const void*);
+int skillTableHasName(void*, void*);
+void* messageTextResolveFormatted(const char*, int);
 #if TARGET_PC
-FE10_PROTO void fn_801ABBA8(void*, ptr32<const void>, void*, int);
+FE10_PROTO void procReportSpawn(void*, ptr32<const void>, void*, int);
 #else
-void fn_801ABBA8(void*, const char*, void*, int);
+void procReportSpawn(void*, const char*, void*, int);
 #endif
 extern void* lbl_804CA4DC;
-void fn_8011EB4C(Unit*, u8*, u8*);
-void fn_801037D4(Unit*, int, int, int, int, void*);
-void fn_8011E300(Unit*, int, int, int);
+void unitFindDropTile(Unit*, u8*, u8*);
+void muThrowSpawn(Unit*, int, int, int, int, void*);
+void unitDropCarriedPartner(Unit*, int, int, int);
 extern u8 lbl_804CB830;
 extern u8 lbl_803EC898[];
-void fn_800319F8(Slot*, void*, void* unit);
-void fn_8012A0F4(Unit*, Slot*);
-int fn_8012BD30(Unit*, void*);
-void fn_8012A80C(Unit*, int);
-void fn_80111A0C(Unit*, void*, void*);
-void fn_80111A98(Unit*, void*, void*);
-void fn_800F491C(Unit*);
-int fn_8012E9B4(Unit*, Unit*);
-u8 fn_8012E8BC(Unit*, int);
+void tradeItemNotice(Slot*, void*, void* unit);
+void unitAddItemAndEquip(Unit*, Slot*);
+int unitFindItemSlotById(Unit*, void*);
+void unitRemoveItemSlot(Unit*, int);
+void itemUseEffectApplyScript(Unit*, void*, void*);
+void itemUseEffectFinishScript(Unit*, void*, void*);
+void unitAnimModeRefresh(Unit*);
+int unitSupportIndexOfUnit(Unit*, Unit*);
+u8 unitSupportRankAt(Unit*, int);
 char* strcpy(char*, const char*);
 void fn_80291110(char*, const char*);
-void* fn_80118C44(void*);
-void fn_8014BED4(char*, void*);
-void fn_8014C2AC(char*);
+void* personDisplayName(void*);
+void talkOpenById(char*, void*);
+void talkWindowResetForMessage(char*);
 extern char lbl_804CCE88[];
 extern char lbl_804CCE8C[];
 extern char lbl_804CCE90[];
@@ -67,33 +68,33 @@ static inline int hpN(Hp* h) { return h->n; }
 static inline int unitN(Unit* u) { return hpN(&u->h); }
 
 
-void fn_80047348(void* a) {
+void getoffPitfallBuildAndEndTurn(void* a) {
     Unit* u = lbl_803CA870.unit2;
-    fn_8013CB90(u->x102, u->y103, a);
-    fn_80108A20(lbl_803CA870.unit2->x110, lbl_803CA870.unit2, 1);
+    procBuildPitFallSpawn(u->x102, u->y103, a);
+    unitStatusSetSlotA(lbl_803CA870.unit2->x110, lbl_803CA870.unit2, 1);
 }
 
-int fn_800473A0(void* a) {
+int battleDroppedItemTake(void* a) {
     Unit* s;
     Slot* it;
     int i;
     if (*(u32*)(lbl_803C8E80 + 0x15ec) & 0x100) return 0;
-    s = fn_8002C648(lbl_803C8E80);
+    s = battleSurvivorCombatant(lbl_803C8E80);
     if (s == 0) return 0;
     if (s->f4[8] == 1) return 0;
-    it = fn_8002C590(lbl_803C8E80)->items;
+    it = battleDownedCombatant(lbl_803C8E80)->items;
     for (i = 0; i < 7; i++, it++) {
         if (it && it->data && it->f40) {
             if (s->f4[8] == 0) {
                 Item t;
-                fn_80111B64(&t, it);
-                fn_8004AD18(s->u3f0, &t, a);
-                fn_80111C24(&t, -1);
+                itemSlotCopyFull(&t, it);
+                unitItemAddWithFlags(s->u3f0, &t, a);
+                itemSlotDtor(&t, -1);
             } else {
                 Item t;
-                fn_80111B64(&t, it);
-                fn_8004AED0(&t, a);
-                fn_80111C24(&t, -1);
+                itemSlotCopyFull(&t, it);
+                itemListStoreDiscardingCheapestFlagged(&t, a);
+                itemSlotDtor(&t, -1);
             }
             return 1;
         }
@@ -109,32 +110,32 @@ static inline bool modeIs(u8 m) { return mode1(m) || mode2(m); }
 static inline Slot* cmdItem() { return &lbl_803CA870.unit2->items[(s8)lbl_803CA870.item]; }
 
 
-void fn_800479FC(void) {
+void itemTakeFromTargetToActor(void) {
     Slot* s = &lbl_803CA870.unit2->items[(s8)lbl_803CA870.item];
     s8 n;
-    fn_8012A0F4(lbl_803CA870.unit, s);
-    n = fn_8012BD30(lbl_803CA870.unit, s->data);
-    fn_8012A80C(lbl_803CA870.unit2, (s8)lbl_803CA870.item);
+    unitAddItemAndEquip(lbl_803CA870.unit, s);
+    n = unitFindItemSlotById(lbl_803CA870.unit, s->data);
+    unitRemoveItemSlot(lbl_803CA870.unit2, (s8)lbl_803CA870.item);
     lbl_803CA870.item = n;
 }
 
-void fn_80047AA8(u8* p) {
+void rodSeqUseItemEffectStart(u8* p) {
     void* d = lbl_803CA870.unit->items[(s8)lbl_803CA870.item].data;
 #if TARGET_PC
     *(u32*)(p + 0x54) = fe10_c32((const void*)(d));
 #else
     *(void**)(p + 0x54) = d;
 #endif
-    fn_80111A0C(lbl_803CA870.unit, d, p);
+    itemUseEffectApplyScript(lbl_803CA870.unit, d, p);
 }
 
-void fn_80047AD8(u8* p) {
+void rodSeqUseItemEffectFinish(u8* p) {
 #if TARGET_PC
-    fn_80111A98(lbl_803CA870.unit, ((void*)fe10_p32(*(u32*)(p + 0x54))), p);
+    itemUseEffectFinishScript(lbl_803CA870.unit, ((void*)fe10_p32(*(u32*)(p + 0x54))), p);
 #else
-    fn_80111A98(lbl_803CA870.unit, *(void**)(p + 0x54), p);
+    itemUseEffectFinishScript(lbl_803CA870.unit, *(void**)(p + 0x54), p);
 #endif
-    fn_800F491C(lbl_803CA870.unit);
+    unitAnimModeRefresh(lbl_803CA870.unit);
 }
 
 struct Seq { u8 pad[0xc]; };

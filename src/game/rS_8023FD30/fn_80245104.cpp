@@ -1,3 +1,4 @@
+#include "game/names.h"
 #pragma use_lmw_stmw on
 #include "game/rS_8023FD30/types.h"
 /* Bit sets kept in the save data. */
@@ -59,11 +60,11 @@ struct SaveNames {
 };
 #endif
 extern "C" {
-s32 fn_80076D18(const char*);
+s32 stringHash(const char*);
 int fn_80291188(const char*, const char*);
 }
 static inline int findName(SaveNames* s, const char* name) {
-    u32 h = fn_80076D18(name);
+    u32 h = stringHash(name);
     SaveNames* q = s;
     for (int i = 0; i < 0x300; i++) {
 #if TARGET_PC
@@ -87,43 +88,43 @@ static inline void bitOff(SaveNames* s, int i) {
     }
 }
 extern "C" {
-void fn_80245104(SaveData* s, SaveItem* it) {
+void saveSystemMarkPersonSeen(SaveData* s, SaveItem* it) {
     int id = it->id;
     if (id >= 0x80) return;
     bitSet(s->bits2C, id);
 }
-void fn_8024542C(SaveData* s, int i) {
+void saveSystemSetUnlockBit(SaveData* s, int i) {
     if (i < 0) return;
     if (i >= 0x80) return;
     bitSet(s->bits18A0, i);
 }
-u32 fn_802454C8(SaveData* s, int i) {
+u32 saveSystemTestUnlockBit(SaveData* s, int i) {
     u32 r = 0;
     if (i >= 0 && i < 0x80) {
         r = bitTest(s->bits18A0, i);
     }
     return r;
 }
-void fn_80245574(SaveData* s) {
+void saveSystemSetAllUnlockBits(SaveData* s) {
     for (int i = 0; i < 0x80; i++) {
         bitSet(s->bits18A0, i);
     }
 }
 
-void fn_8024519C(SaveNames* s, const char* name) {
+void conversationFlagRegister(SaveNames* s, const char* name) {
     int i = findName(s, name);
     if (i < 0) {
         for (i = 0; i < 0x300; i++) {
             if (!isUsed(s, i)) {
                 s->names[i] = name;
-                s->hashes[i] = fn_80076D18(name);
+                s->hashes[i] = stringHash(name);
                 bitOff(s, i);
                 return;
             }
         }
     }
 }
-void fn_802452B4(SaveNames* s, const char* name) {
+void conversationFlagSet(SaveNames* s, const char* name) {
     int i = findName(s, name);
     if (i >= 0) {
         if (i >= 0 && i < 0x300) {
@@ -133,7 +134,7 @@ void fn_802452B4(SaveNames* s, const char* name) {
         }
     }
 }
-u32 fn_80245368(SaveNames* s, const char* name) {
+u32 conversationFlagTest(SaveNames* s, const char* name) {
     int i = findName(s, name);
     if (i < 0) return 0;
     if (i < 0 || i >= 0x300) return 0;
@@ -141,7 +142,7 @@ u32 fn_80245368(SaveNames* s, const char* name) {
 }
 
 void* memmove(void*, const void*, u32);
-void fn_80245614(SaveLog* s, u64 id, int type, int sub, u16 v, u32 a, u64 x) {
+void saveEntryAddRecord(SaveLog* s, u64 id, int type, int sub, u16 v, u32 a, u64 x) {
     SaveLog* q = s;
     int i;
     for (i = 0; i < 30; q = (SaveLog*)((u8*)q + 0x18), i++) {
@@ -174,7 +175,7 @@ void fn_80245614(SaveLog* s, u64 id, int type, int sub, u16 v, u32 a, u64 x) {
         break;
     }
 }
-int fn_802457BC(SaveLog* s) {
+int saveGetRoundCount(SaveLog* s) {
     int i;
     SaveLog* q = s;
     for (i = 0; i < 30; q = (SaveLog*)((u8*)q + 0x18), i++) {

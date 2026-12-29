@@ -1,10 +1,11 @@
-/* fn_801FA9BC (0x288), zero-idiom family, round 20: complete draft, class `other`.
+#include "game/names.h"
+/* convoyStoreSelectedItem (0x288), zero-idiom family, round 20: complete draft, class `other`.
  * Convoy "store item" confirm: if the convoy is full shows message +0x240; else moves the unit's current
- * item into the convoy (fn_801051D8), re-sorts the twelve category lists, selects the stored item's
+ * item into the convoy (itemListAddItem), re-sorts the twelve category lists, selects the stored item's
  * category and row, and repositions the unit's inventory cursor (or leaves with state 0x27 if empty).
  * Differences from the original (tools/equiv/dd.py, registers masked): 161 of 162 instructions;
  *   1. the zero idiom: original `li r25,0; li r27,0; mr r26,r25`, ours `li; li; li r27,0` (same values);
- *   2. the original sign-extends the row index once more (`extsh r4,r4`) before fn_801FE76C; ours omits
+ *   2. the original sign-extends the row index once more (`extsh r4,r4`) before uiPagedListScrollClamp; ours omits
  *      this redundant instruction.
  * NOT only the mr/li instruction: one redundant extsh is also missing. Functionally equal.
  * Self-contained: fn_801FA670.cpp's declarations with its exported functions reduced to prototypes. */
@@ -25,37 +26,37 @@ extern u32 lbl_804CB700;
 extern char lbl_803E7290[];
 extern char lbl_803C8E80[];
 struct C4 { u8 r, g, b, a; };
-int fn_800CB0FC(int, f32);
-void fn_8007E154(void);
-void fn_8007E164(void);
+int textLineHeightScaled(int, f32);
+void gfxStateBegin(void);
+void gfxStateEnd(void);
 #if TARGET_PC
-FE10_PROTO void fn_8007E174(p32arg, int);
+FE10_PROTO void gfxStateLoadTexture(p32arg, int);
 #else
-void fn_8007E174(int, int);
+void gfxStateLoadTexture(int, int);
 #endif
-void fn_8007E720(f32);
+void gfxDepthAdd(f32);
 #if TARGET_PC
-FE10_PROTO void fn_8007E74C(ptr32<const void>, ptr32<const void>);
+FE10_PROTO void gfxSetStateCallback(ptr32<const void>, ptr32<const void>);
 #else
-void fn_8007E74C(void*, void*);
+void gfxSetStateCallback(void*, void*);
 #endif
-void fn_8007E7B4(void);
-void fn_8007E7E8(int);
-void fn_800800D4(int);
-void fn_80080308(void);
-void fn_80080330(f32, f32);
-void fn_80080ABC(int, f32);
-void fn_80080C24(const char*);
-void fn_80176EA8(int, int, int, const char*);
-void fn_801D8ADC(int, int, int, int);
-const char* fn_800D0864(const char*);
-void fn_800CB3A8(int x, int y, int a, int b, int c, f32 s, f32 t, const char* f, ...);
-void fn_800CB278(int, int, int, const char*, ...);
-C4* fn_800CD204(int i);
-void fn_80080508(C4);
-void fn_80176F7C(int, int, int, int, int);
-u32* fn_801E2204(void*, void*, void*);
-void fn_801E2104(void* p, void* arg);
+void gfxClearStateCallback(void);
+void gfxSetRgbScale(int);
+void gfxDrawBegin(int);
+void gfxDrawEnd(void);
+void gfxSetQuadPos(f32, f32);
+void gfxTextSetOffsetX(int, f32);
+void gfxAppendText(const char*);
+void textDrawAligned(int, int, int, const char*);
+void scrollListRowFrameDraw(int, int, int, int);
+const char* messageTextResolve(const char*);
+void textDrawFormattedSized(int x, int y, int a, int b, int c, f32 s, f32 t, const char* f, ...);
+void textDrawFormattedSimple(int, int, int, const char*, ...);
+C4* textColourGet(int i);
+void gfxSetColourPacked(C4);
+void textDrawNumberAligned(int, int, int, int, int);
+u32* uiNodeMapPoint(void*, void*, void*);
+void uiWindowApplyScissor(void* p, void* arg);
 }
 struct DB { u8 pad[0x44]; };
 #if TARGET_PC
@@ -85,35 +86,35 @@ class WV { public: uint32_t fe10_vt; /* MWCC vptr (fe10/vcall.h, tools/port/vcon
 #else
 class WV { public: virtual void v08(); virtual void v0C(); virtual void v10(); virtual void v14(); virtual void v18(); virtual void v1C(); virtual void v20(); virtual void v24(); virtual void v28(); virtual void v2C(); virtual int v30(); virtual int v34(); };
 #endif
-static inline void ALPHA(f32 f) { fn_8007E154(); fn_8007E720(f); fn_8007E164(); }
+static inline void ALPHA(f32 f) { gfxStateBegin(); gfxDepthAdd(f); gfxStateEnd(); }
 
 extern "C" {
 extern char lbl_8036F03C[];
 extern u8 lbl_8041EB20[0x100];
 struct PtS { u16 x, y; };
 struct Fl2 { s16 x, y; };
-void* fn_801E9B28(void*);
-void fn_801E5954(void*);
-void fn_80083B78(void*);
-void* fn_801E9BF4(void*, int);
-void fn_80111C78(void*, void*);
+void* unitItemListSelectedSlot(void*);
+void uiTaskWindowUpdateFirst(void*);
+void nodeUnblock(void*);
+void* unitItemListSlotAt(void*, int);
+void itemSlotAssign(void*, void*);
 void fn_80079210(void*);
-void fn_80110D38(void*);
-void fn_801E9BE0(void*);
-int fn_801E9914(void*, int);
-int fn_801A2224(void*);
-void fn_801A1F64(void*, void*, f32, f32);
-void fn_801A1CFC(void*);
-void fn_801A1BE0(void*, void*, void*, f32, f32);
-u32* fn_801116B8(void*);
-void fn_801E6B64(const char*, void*, f32, f32);
-int fn_801F43E0(void*);
-void fn_80253EE4(const char*, f32);
-void fn_801E5734(void*, void*);
-void fn_80083DC4(void*, int);
-void fn_801FE76C(void*, int);
-int fn_801E9A30(void*);
-int fn_801E999C(void*, int);
+void itemSlotClear(void*);
+void unitItemListCompact(void*);
+int unitItemListPrevSlot(void*, int);
+int helpWindowIsOpen(void*);
+void helpWindowShowItem(void*, void*, f32, f32);
+void helpWindowClose(void*);
+void helpWindowOpenForItem(void*, void*, void*, f32, f32);
+u32* itemSlotAttrsPtr(void*);
+void procBasePopupHelpSpawn(const char*, void*, f32, f32);
+int convoyExchangeSlotApply(void*);
+void soundSfxStart(const char*, f32);
+void uiSlideTaskMoveEntryToEnd(void*, void*);
+void procScriptGotoState(void*, int);
+void uiPagedListScrollClamp(void*, int);
+int unitItemListFirstEmptySlot(void*);
+int unitItemListNextSlot(void*, int);
 }
 #if TARGET_PC
 class VL { public: uint32_t fe10_vt; /* MWCC vptr (fe10/vcall.h, tools/port/vconv.py) */
@@ -153,11 +154,11 @@ static inline BOOL blk(void) {
     return b;
 }
 static inline PtS getP(LL* l) { return ((VL*)l)->v30(); }
-static inline void a1(LL* l, It* it) { PtS p = getP(l); Fl2 q = *(Fl2*)&p; fn_801A1F64(lbl_8041EB20, it, q.x, q.y); }
-static inline void a2(LL* l, OO* o) { PtS p = getP(l); Fl2 q = *(Fl2*)&p; fn_801E6B64(lbl_8036F03C + 0x22e, o, q.x, q.y); }
-static inline void a3(LL* l, OO* o, It* it) { PtS p = getP(l); Fl2 q = *(Fl2*)&p; fn_801A1BE0(lbl_8041EB20, o, it, q.x, q.y); }
+static inline void a1(LL* l, It* it) { PtS p = getP(l); Fl2 q = *(Fl2*)&p; helpWindowShowItem(lbl_8041EB20, it, q.x, q.y); }
+static inline void a2(LL* l, OO* o) { PtS p = getP(l); Fl2 q = *(Fl2*)&p; procBasePopupHelpSpawn(lbl_8036F03C + 0x22e, o, q.x, q.y); }
+static inline void a3(LL* l, OO* o, It* it) { PtS p = getP(l); Fl2 q = *(Fl2*)&p; helpWindowOpenForItem(lbl_8041EB20, o, it, q.x, q.y); }
 static inline void setB(BX* b, void* a, void* c) { b->x40 = a; b->x44 = c; if (!b->x44) b->x40 = 0; }
-extern "C" void fn_801FA670(OO* o);
+extern "C" void convoyStoreListRun(OO* o);
 
 #if TARGET_PC
 struct LN { FE10_P32(LN) prev; FE10_P32(LN) next; FE10_P32(void) val; };
@@ -197,18 +198,18 @@ static inline void** curVal(SS* s) {
 struct Pr { int pad; void* v; Pr(void* x) { v = x; } };
 static inline LN* fnd(LN* b, LN* e, Pr p) { while (b != e && b->val != p.v) b = b->next; return b; }
 static inline PtS getM(SS* s) { return s->v48(); }
-static inline void a4(SS* s, const char* m, OO* o) { PtS p = getM(s); Fl2 q = *(Fl2*)&p; f32 x = q.x; f32 y = q.y; fn_801E6B64(m, o, x, y); }
-extern "C" void fn_801FA160(OO* o);
+static inline void a4(SS* s, const char* m, OO* o) { PtS p = getM(s); Fl2 q = *(Fl2*)&p; f32 x = q.x; f32 y = q.y; procBasePopupHelpSpawn(m, o, x, y); }
+extern "C" void convoyTakeSelectedItem(OO* o);
 
 
 /* ---- from build/tmp/r20i/frag_A9BC.cpp ---- */
 extern "C" {
 extern "C" {
-int* fn_801059B0(void);
-int fn_80105194(int*);
-int fn_801051D8(int*, void*);
-void* fn_80081194(void*, void*);
-void fn_801FDC38(void*, void*);
+int* convoyListForCurrentArmy(void);
+int itemListFirstEmptySlot(int*);
+int itemListAddItem(int*, void*);
+void* spriteCreateActive(void*, void*);
+void rowListMergeSort(void*, void*);
 extern u8 lbl_8038D690[];
 extern u8 lbl_803CA870[];
 }
@@ -221,7 +222,7 @@ class SQ { public: virtual void v08(); virtual void v0C(); virtual void v10(); v
 struct EC { u8 c; EC() { c = 0; } };
 static inline void sortAll(SS* s) {
     int i = 0;
-    while (1) { EC e; fn_801FDC38((u8*)s + i * 0xc + 0x98, &e); if (++i == 12) break; }
+    while (1) { EC e; rowListMergeSort((u8*)s + i * 0xc + 0x98, &e); if (++i == 12) break; }
 }
 #if TARGET_PC
 struct Bk { int n; FE10_P32(u8) items; };
@@ -248,35 +249,35 @@ static inline int indexOf(SS* s, void* it) {
     }
     return r;
 }
-extern "C" void fn_801FA9BC(OO* o) {
+extern "C" void convoyStoreSelectedItem(OO* o) {
     LL* l = o->x4c;
     SS* s = (SS*)o->x54;
-    void* it = fn_801E9B28(l);
-    s16 n = fn_80105194(fn_801059B0());
-    if (fn_801051D8(fn_801059B0(), it) == 0) {
+    void* it = unitItemListSelectedSlot(l);
+    s16 n = itemListFirstEmptySlot(convoyListForCurrentArmy());
+    if (itemListAddItem(convoyListForCurrentArmy(), it) == 0) {
         PtS p = getP(l); Fl2 q = *(Fl2*)&p;
-        fn_801E6B64(lbl_8036F03C + 0x240, o, q.x, q.y);
+        procBasePopupHelpSpawn(lbl_8036F03C + 0x240, o, q.x, q.y);
         return;
     }
-    fn_80253EE4(lbl_8036F03C + 0x2b, 0.0f);
-    void* e = ((Bk*)fn_801059B0())->items + n * 0x28;
+    soundSfxStart(lbl_8036F03C + 0x2b, 0.0f);
+    void* e = ((Bk*)convoyListForCurrentArmy())->items + n * 0x28;
     ((SQ*)s)->v4C(e, 0);
     sortAll(s);
     ((SQ*)s)->v30(((SQ*)s)->v44(e));
-    fn_801FE76C(s, (s16)indexOf(s, e));
-    fn_80110D38(it);
-    fn_801E9BE0(l);
+    uiPagedListScrollClamp(s, (s16)indexOf(s, e));
+    itemSlotClear(it);
+    unitItemListCompact(l);
 #if TARGET_PC   /* stw r0,0x4: one 32-bit slot */
     *(u32*)(lbl_803CA870 + 4) = 0;
 #else
     ((void**)lbl_803CA870)[1] = 0;
 #endif
-    fn_80081194(lbl_8038D690, o);
+    spriteCreateActive(lbl_8038D690, o);
     {
-    int m = fn_801E9914(l, l->x50);
-    if ((s16)m < 0) m = fn_801E999C(l, l->x50);
+    int m = unitItemListPrevSlot(l, l->x50);
+    if ((s16)m < 0) m = unitItemListNextSlot(l, l->x50);
     if ((s16)m >= 0) l->x50 = m;
-    else fn_80083DC4(o, 0x27);
+    else procScriptGotoState(o, 0x27);
     }
 }
 }

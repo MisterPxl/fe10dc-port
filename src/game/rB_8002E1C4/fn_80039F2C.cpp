@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rB_8002E1C4/types.h"
 
 /* Map-range functors. A functor is a stack object {vtable, unit, arg};
@@ -69,27 +70,27 @@ struct MapState {
 extern "C" {
 extern u8 lbl_803E7320[];
 extern MapState lbl_803EC898;
-void fn_800CFB34(void* layer);
+void pairListInit(void* layer);
 #if TARGET_PC
-FE10_PROTO void fn_800CFC50(void* layer, s8 x, s8 y, u8 v, p32arg);
+FE10_PROTO void recordListAppendInit(void* layer, s8 x, s8 y, u8 v, p32arg);
 #else
-void fn_800CFC50(void* layer, s8 x, s8 y, u8 v, int mode);
+void recordListAppendInit(void* layer, s8 x, s8 y, u8 v, int mode);
 #endif
-void fn_800392FC(void* f, s8 x, s8 y);
-int fn_8012BCB0(MapUnit* u);
-int fn_80118098(MapState* m, s8 x, s8 y);
-void fn_801151BC(MapState* m, MapUnit* u);
+void neighbourUnitsOpenVisit(void* f, s8 x, s8 y);
+int unitInventoryIsEmpty(MapUnit* u);
+int mapCellTerrainId(MapState* m, s8 x, s8 y);
+void mapMoveCostGridBuildForUnit(MapState* m, MapUnit* u);
 extern u8 lbl_803796D8[];
 
-void fn_80039F2C(MapUnit* u, int n)
+void smiteShoveTargetsScan(MapUnit* u, int n)
 {
     FObjI f;
     f.vt = lbl_803796D8;
     f.u = u;
     f.x10 = n;
-    fn_800CFB34(lbl_803E7320);
-    if ((u8)fn_80118098(&lbl_803EC898, u->x, u->y) != 0x73)
-        fn_800392FC(&f, u->x, u->y);
+    pairListInit(lbl_803E7320);
+    if ((u8)mapCellTerrainId(&lbl_803EC898, u->x, u->y) != 0x73)
+        neighbourUnitsOpenVisit(&f, u->x, u->y);
 }
 
 #define PLAIN_FN(name, vtbl) \
@@ -99,25 +100,25 @@ void fn_80039F2C(MapUnit* u, int n)
         FObjU f; \
         f.vt = vtbl; \
         f.u = u; \
-        fn_800CFB34(lbl_803E7320); \
-        if ((u8)fn_80118098(&lbl_803EC898, u->x, u->y) != 0x73) \
-            fn_800392FC(&f, f.u->x, f.u->y); \
+        pairListInit(lbl_803E7320); \
+        if ((u8)mapCellTerrainId(&lbl_803EC898, u->x, u->y) != 0x73) \
+            neighbourUnitsOpenVisit(&f, f.u->x, f.u->y); \
     }
 
-PLAIN_FN(fn_80039FB4, lbl_803796C8)
-PLAIN_FN(fn_8003A03C, lbl_803796B8)
+PLAIN_FN(catchTargetsScan, lbl_803796C8)
+PLAIN_FN(rescueTargetsScan, lbl_803796B8)
 
 extern u8 lbl_803796A8[];
 
-void fn_8003A0C4(MapUnit* u)
+void dropOffTilesScan(MapUnit* u)
 {
     FObjU f;
     s8 y, x;
     u16* p;
     f.vt = lbl_803796A8;
     f.u = u;
-    fn_800CFB34(lbl_803E7320);
-    fn_801151BC(&lbl_803EC898, f.u->xf8);
+    pairListInit(lbl_803E7320);
+    mapMoveCostGridBuildForUnit(&lbl_803EC898, f.u->xf8);
     y = f.u->y;
     x = f.u->x;
     p = &lbl_803EC898.x508e[x + (y << 6)];

@@ -1,21 +1,22 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 #if TARGET_PC
-FE10_PROTO void fn_80008F20(void *, unsigned char);
-FE10_PROTO void * fn_800811E4(void *, void *);
+FE10_PROTO void gActorSetAlpha(void *, unsigned char);
+FE10_PROTO void * procChildSpawnByPriority(void *, void *);
 #else
-M2C_UNK fn_80008F20();
-s8 * fn_800811E4();
+M2C_UNK gActorSetAlpha();
+s8 * procChildSpawnByPriority();
 #endif
-M2C_UNK fn_80081A90(void *);
+M2C_UNK nodeDestroy(void *);
 #if TARGET_PC
-FE10_PROTO void * fn_800893E4(void *, void *(*)(void *, void *), void *);
+FE10_PROTO void * nodeTableFirstResultForScript(void *, void *(*)(void *, void *), void *);
 #else
-s8 * fn_800893E4();
+s8 * nodeTableFirstResultForScript();
 #endif
-extern u8 fn_801CA674[0x14];
+extern u8 procBuildNodeMatchTarget[0x14];
 extern u8 lbl_8038AD88[0x20];
 
-void fn_801CB2CC(
+void sceneryEntryHide(
 #if TARGET_PC
 s8 *arg0, void *arg1, s32 arg2
 #else
@@ -25,22 +26,22 @@ s8 *arg0, s32 arg1, s32 arg2
     s8 *var_r3;
 
     if (arg2 == 0) {
-        var_r3 = fn_800893E4(lbl_8038AD88, fn_801CA674, arg0);
+        var_r3 = nodeTableFirstResultForScript(lbl_8038AD88, procBuildNodeMatchTarget, arg0);
         if (var_r3 != NULL) {
-            fn_80081A90(var_r3);
+            nodeDestroy(var_r3);
         }
-        fn_80008F20(arg0 + 0x14, 0);
+        gActorSetAlpha(arg0 + 0x14, 0);
         return;
     }
     if ((s32) M2C_FIELD(arg0, u8 *, 0x1F) != 0) {
-        var_r3 = fn_800893E4(lbl_8038AD88, fn_801CA674, arg0);
+        var_r3 = nodeTableFirstResultForScript(lbl_8038AD88, procBuildNodeMatchTarget, arg0);
         if (var_r3 != NULL) {
             if ((s32) M2C_FIELD(var_r3, u8 *, 0x3D) == 0) {
                 return;
             }
             goto block_9;
         }
-        var_r3 = fn_800811E4(lbl_8038AD88, arg1);
+        var_r3 = procChildSpawnByPriority(lbl_8038AD88, arg1);
 block_9:
         M2C_FIELD(var_r3, u8 *, 0x3C) = (u8) M2C_FIELD(arg0, u8 *, 0x1F);
         M2C_FIELD(var_r3, s8 *, 0x3D) = 0;

@@ -1,24 +1,25 @@
+#include "game/names.h"
 #include "game/rI_801DD7D4/types.h"
 #pragma auto_inline off
 extern "C" {
-void* fn_801E5640(void*, int, int);
+void* uiTaskWindowFindById(void*, int, int);
 #if TARGET_PC
-FE10_PROTO void* fn_8010B22C(ptr32<const void>);
+FE10_PROTO void* skillRecordAt(ptr32<const void>);
 #else
-void* fn_8010B22C(void*);
+void* skillRecordAt(void*);
 #endif
-void fn_80222AD0(void*, void*, void*);
+void skillRemoveAnimSpawn(void*, void*, void*);
 #if TARGET_PC   /* returns the item record: its first word (the IID) is a 32-bit pointer */
-FE10_P32(void)* fn_8011A158(void*);
+FE10_P32(void)* skillGetItem(void*);
 #else
-void** fn_8011A158(void*);
+void** skillGetItem(void*);
 #endif
-int fn_80129A8C(void*);
-void fn_8012A440(void*, void*);
-int fn_80060754(void*);
-void* fn_801059B0(void);
-int fn_80105194(void*);
-void fn_80105260(void*, void*);
+int unitFirstFreeItemSlot(void*);
+void unitAddItemByName(void*, void*);
+int gameDataHasConvoy(void*);
+void* convoyListForCurrentArmy(void);
+int itemListFirstEmptySlot(void*);
+void itemListAddItemByName(void*, void*);
 extern u8 lbl_803CA870[];
 extern u8 lbl_803CAB38[];
 struct B4 { u8 p[0x4c]; u8 a4c; };
@@ -27,7 +28,7 @@ struct S { u8 p[0x4c]; FE10_P32(B4) a4c; };
 #else
 struct S { u8 p[0x4c]; B4* a4c; };
 #endif
-void fn_80228900(S* s) {
+void skillScrollAssign(S* s) {
 /*P*/
 #if TARGET_PC
     FE10_P32(void)* x;
@@ -38,27 +39,27 @@ void fn_80228900(S* s) {
     void* it;
     B4* b;
 /*E*/
-    fn_801E5640(s, 0x86, 0);
+    uiTaskWindowFindById(s, 0x86, 0);
 #if TARGET_PC
-    it = fn_8010B22C(((void*)fe10_p32(*(u32*)(lbl_803CA870 + 0x18))));
+    it = skillRecordAt(((void*)fe10_p32(*(u32*)(lbl_803CA870 + 0x18))));
 #else
-    it = fn_8010B22C(*(void**)(lbl_803CA870 + 0x18));
+    it = skillRecordAt(*(void**)(lbl_803CA870 + 0x18));
 #endif
     x = NULL;
-    { b = s->a4c; b->a4c = 0; fn_80222AD0(b, it, s); }
+    { b = s->a4c; b->a4c = 0; skillRemoveAnimSpawn(b, it, s); }
 #if TARGET_PC
     g = ((void*)fe10_p32(*(u32*)(lbl_803CA870)));
 #else
     g = *(void**)lbl_803CA870;
 #endif
-    if (it != NULL) x = fn_8011A158(it); else x = NULL;
+    if (it != NULL) x = skillGetItem(it); else x = NULL;
     if (x == NULL) return;
-    if (fn_80129A8C(g) >= 0) {
-        fn_8012A440(g, *x);
+    if (unitFirstFreeItemSlot(g) >= 0) {
+        unitAddItemByName(g, *x);
         return;
     }
-    if (fn_80060754(lbl_803CAB38) != 0 && fn_80105194(fn_801059B0()) >= 0) {
-        fn_80105260(fn_801059B0(), *x);
+    if (gameDataHasConvoy(lbl_803CAB38) != 0 && itemListFirstEmptySlot(convoyListForCurrentArmy()) >= 0) {
+        itemListAddItemByName(convoyListForCurrentArmy(), *x);
     }
 }
 }

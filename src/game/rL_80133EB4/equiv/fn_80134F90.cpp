@@ -1,5 +1,6 @@
-/* fn_80134F90: functionally equal (regs level per tools/check_regs.py; registers differ from the original). From wip/near4.cpp. */
-/* ===== fn_80134F90 (0x38C): 6 words, register swap only: the zero for the Vec stores must take r24 and the walker r23 (ours are reversed). Uses non-const statics and nested Hit inlines for slot order. Base must be checked as .rodata. ===== */
+#include "game/names.h"
+/* sceneryUpdateVisibility: functionally equal (regs level per tools/check_regs.py; registers differ from the original). From wip/near4.cpp. */
+/* ===== sceneryUpdateVisibility (0x38C): 6 words, register swap only: the zero for the Vec stores must take r24 and the walker r23 (ours are reversed). Uses non-const statics and nested Hit inlines for slot order. Base must be checked as .rodata. ===== */
 /* Map fade: applies distance fade to meshes flagged 0x4000000 from where they sit on screen. */
 #include "game/rL_80133EB4/map3d.h"
 #pragma use_lmw_stmw off
@@ -13,13 +14,13 @@ static Vec s3 = {1.0f, 1.0f, 0.0f};
 
 static inline void Put(Vec& q, const Vec& v) { q.x = v.x; q.y = v.y; q.z = v.z; }
 extern "C" {
-extern void* fn_8000F470(void);
-extern void* fn_8000FB94(void);
+extern void* gCameraGetActive(void);
+extern void* sharedCameraViewProjMtx(void);
 extern void fn_80312DB4(void*, Vec*, Vec*);
 extern void fn_803133E8(void*, Vec*, Vec*);
-extern void fn_800215D4(Vec*, Vec*, Vec*, Vec*);
-extern void fn_801CB3B4(Mesh*, void*, int);
-extern void fn_801CB2CC(Mesh*, void*, int);
+extern void boxProjectScreenBounds(Vec*, Vec*, Vec*, Vec*);
+extern void sceneryEntryShow(Mesh*, void*, int);
+extern void sceneryEntryHide(Mesh*, void*, int);
 
 static inline int Hit(const Vec& mn, const Vec& mx, const Vec& lo0, const Vec& hi0) {
     Vec lo = lo0; Vec hi = hi0;
@@ -74,14 +75,14 @@ static inline void Scan(MapModel*& w, Vec* box, Vec& v) {
         *(u32*)&v.y = zero;
         *(u32*)&v.z = zero;
         fn_80312DB4(&s->group, &v, &v);
-        fn_803133E8(fn_8000FB94(), &v, &v);
+        fn_803133E8(sharedCameraViewProjMtx(), &v, &v);
         if (!(v.z > 0.0f) && !(v.z < -1.0f)) {
             Put(*(Vec*)((u8*)box + n), v); n = n + sizeof(Vec);
         }
         ww = (MapModel*)((u8*)ww + 4);
     }
 }
-void fn_80134F90(MapModel* mm) {
+void sceneryUpdateVisibility(MapModel* mm) {
     /*P*/
     void* cam;
     Mesh* m;
@@ -94,7 +95,7 @@ void fn_80134F90(MapModel* mm) {
     Vec mn;
     if (mm->x04 == 0) return;
     if (mm->xb1 == 0) return;
-    fn_8000F470();
+    gCameraGetActive();
     cam = mm->x10;
     w = mm;
     Scan(w, box, v);
@@ -112,15 +113,15 @@ void fn_80134F90(MapModel* mm) {
         u32 f = m->group->flags;
         if (f & 0x10) continue;
         if (!(f & 0x4000000)) continue;
-        fn_800215D4((Vec*)&m->minx, (Vec*)&m->maxx, &mn, &mx);
+        boxProjectScreenBounds((Vec*)&m->minx, (Vec*)&m->maxx, &mn, &mx);
         f32 d = mn.z;
         if (d < mone) d = mone;
         if (mx.z > zero) d = -1.0f;
         if (!Hit3(mn, mx, s0, s1) && d < c05) d = c05;
         if (!HitX(mn, mx, s2, s3) && d < c025) d = c025;
-        if (d >= c025) fn_801CB3B4(m, cam, 0);
-        if (d >= c05) fn_801CB3B4(m, cam, 0x10);
-        if (d <= c075) fn_801CB2CC(m, cam, 0x10);
+        if (d >= c025) sceneryEntryShow(m, cam, 0);
+        if (d >= c05) sceneryEntryShow(m, cam, 0x10);
+        if (d <= c075) sceneryEntryHide(m, cam, 0x10);
     }
     }
 }

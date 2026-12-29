@@ -7,7 +7,7 @@
  * lbl_80380B50, lbl_80380C3C, lbl_80380D28. Each virtual is named after its
  * vtable offset; the real names are not known yet. */
 #if TARGET_PC
-/* Host: MWCC layout kept (the pad methods fn_8007A6A8.. are raw-offset code), virtual
+/* Host: MWCC layout kept (the pad methods controllerReset.. are raw-offset code), virtual
    dispatch through the 32-bit vptr word, docs/port/P3_BOOT.md 3 (fe10/vcall.h). */
 #include "fe10/vcall.h"
 class Pad {

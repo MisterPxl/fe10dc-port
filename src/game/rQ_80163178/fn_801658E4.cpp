@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* AI: skill item actions, retreat, phase helpers. */
 #include "game/rQ_80163178/common.h"
 struct WW { u32 v; };
@@ -58,21 +59,21 @@ struct Tm {
 extern "C" {
 extern Pad5B8* lbl_804CB5B8;
 extern u8 lbl_803CB770[];
-int fn_8011EE3C(Unit*, Unit*);
-void fn_801151BC(Map*, Unit*);
-s16 fn_80115CD8(Map*, int, int);
-int fn_80116DB8(Map*, int, int, int, int);
-void* fn_80066130(u8*, int, int, int);
+int unitCanSmiteEnemy(Unit*, Unit*);
+void mapMoveCostGridBuildForUnit(Map*, Unit*);
+s16 mapTileMoveCostForUnit(Map*, int, int);
+int mapTilesAdjacentOpen(Map*, int, int, int, int);
+void* mapObjFindAt(u8*, int, int, int);
 #if TARGET_PC
-FE10_PROTO void fn_800CFC50(ListHdr*, int, int, u8, p32arg);
+FE10_PROTO void recordListAppendInit(ListHdr*, int, int, u8, p32arg);
 #else
-void fn_800CFC50(ListHdr*, int, int, u8, int);
+void recordListAppendInit(ListHdr*, int, int, u8, int);
 #endif
-void fn_80165F94(Unit*, int, int);
+void aiBuildMoveRangeOwnArmy(Unit*, int, int);
 #if TARGET_PC
-FE10_PROTO void fn_8016FEE8(Unit*, int, int, void*, int, int, int, int, u8, int);
+FE10_PROTO void aiDoRouteMoveClearOfBlockers(Unit*, int, int, void*, int, int, int, int, u8, int);
 #else
-void fn_8016FEE8(Unit*, int, int, int, int, int, int, int, u8, int);
+void aiDoRouteMoveClearOfBlockers(Unit*, int, int, int, int, int, int, int, u8, int);
 #endif
 extern ListHdr lbl_803E7320[];
 extern u8 lbl_803CAB38[];
@@ -91,43 +92,43 @@ struct SkA { char* name; u8* item; int (*func)(Unit*, int); };
 #endif
 extern SkA lbl_80387380[];
 extern SkillAct lbl_80387690[];
-int fn_8012BC2C(Unit*, u8*);
-int fn_8012BB48(Unit*, u8*);
-u8 fn_801718FC(u8*);
-int fn_8012C794(Unit*, int);
+int itemIsMenuUsable(Unit*, u8*);
+int unitCanUseStaffItem(Unit*, u8*);
+u8 itemIsKey(u8*);
+int unitFindItemWithFlagByte(Unit*, int);
 #if TARGET_PC
-FE10_PROTO int fn_8011B77C(void*, p32arg);
+FE10_PROTO int skillTableHasName(void*, p32arg);
 #else
-int fn_8011B77C(void*, u32);
+int skillTableHasName(void*, u32);
 #endif
-int fn_80171988(Unit*, int, s16*, s16*);
-int fn_801719A4(Unit*, int, s16*, s16*);
-int fn_8016D11C(Unit*);
-void fn_8016F94C(Unit*, int, int, int, u16, int, int, int);
-s8* fn_800CFD18(ListHdr*, int);
-void fn_80160610(u8, int, int, Unit*, int, int, int, int, int);
-int fn_80165240(Unit*, s8);
-u8* fn_80158C98(void);
-int fn_800A05B0(int, int, int);
-int fn_80170C48(int, int, int, int);
+int aiFindDoorKeyTile(Unit*, int, s16*, s16*);
+int aiFindChestTileRoofsOpen(Unit*, int, s16*, s16*);
+int aiMoveLimitHpOrDefault(Unit*);
+void aiFillAndMoveToward(Unit*, int, int, int, u16, int, int, int);
+s8* recordListAt(ListHdr*, int);
+void aiStartMove(u8, int, int, Unit*, int, int, int, int, int);
+int aiUseItemTreasureKey(Unit*, s8);
+u8* aiActiveSeqRecordGet(void);
+int kind5NodeExists(int, int, int);
+int tileSideOpen(int, int, int, int);
 #if TARGET_PC
 FE10_PROTO void * fn_80079150(int);
 FE10_PROTO void fn_80079210(p32arg);
-FE10_PROTO void fn_8013BE90(p32arg, int);
+FE10_PROTO void mapRoofProcStart(p32arg, int);
 #else
 u32 fn_80079150(int);
 void fn_80079210(u32);
-void fn_8013BE90(int, int);
+void mapRoofProcStart(int, int);
 #endif
-void fn_8013BED8(void);
-u8* fn_80116294(Map*, u32, int, int, int);
-int fn_8016510C(Unit*, u8*, s16*, s16*);
-void fn_80045120(AiAct*, Unit*);
-void fn_80168BC0(void*);
+void procMapRoofKill(void);
+u8* mapPathDownhillWalk(Map*, u32, int, int, int);
+int aiPathFirstDoorTile(Unit*, u8*, s16*, s16*);
+void moveSessionStartForUnit(AiAct*, Unit*);
+void aiPerformStart(void*);
 extern void* lbl_803878F0[][2];
-int fn_801D09F0(void);
-s8 fn_80244CDC(void);
-void fn_800068EC(void*, void*, int);
+int widescreenFlagGet(void);
+s8 languageSlotIndex(void);
+void tplLoadAndBindFlags(void*, void*, int);
 void fn_8033111C(int);
 void fn_8030818C(int, int);
 #if TARGET_PC
@@ -135,19 +136,19 @@ FE10_PROTO void fn_80304C74(fe10_rgba, int); /* Aurora GXSetCopyClear takes the 
 #else
 void fn_80304C74(int*, int);
 #endif
-void* fn_802356B4(void);
+void* displayFrameBufferGet(void);
 void fn_80304EE4(void*, int);
 void fn_80303CB4(void);
 void fn_80330F9C(void);
 void fn_80330018(void);
 
-int fn_801658E4(Unit* u, s8 x, s8 y) {
+int aiTileClosedToArmy2Unit(Unit* u, s8 x, s8 y) {
     u8* s;
     int r;
     if (!u || u->team[8] != 2) {
         return 0;
     }
-    s = fn_80158C98();
+    s = aiActiveSeqRecordGet();
 #if TARGET_PC
     if (s && (fe10_ld32(s + 0x14) & 0x800)) {
 #else
@@ -159,32 +160,32 @@ int fn_801658E4(Unit* u, s8 x, s8 y) {
         return 0;
     }
     r = 0;
-    if (fn_800A05B0(0xD, x, y) || fn_800A05B0(0x2A, x, y) || fn_800A05B0(0xE, x, y) || fn_800A05B0(9, x, y)) {
+    if (kind5NodeExists(0xD, x, y) || kind5NodeExists(0x2A, x, y) || kind5NodeExists(0xE, x, y) || kind5NodeExists(9, x, y)) {
         r = 1;
     }
     return r;
 }
 
-u8 fn_80165528(Unit* u, s8 a) {
+u8 aiUseItemDoorKey(Unit* u, s8 a) {
     s16 x, y;
     if (!(u->w3B4 & 0x10000000)) {
         return 0;
     }
-    if (!fn_80171988(u, 0, &x, &y)) {
+    if (!aiFindDoorKeyTile(u, 0, &x, &y)) {
         return 0;
     }
-    fn_8016F94C(u, x, y, 1, fn_8016D11C(u), 0, 0, -1);
+    aiFillAndMoveToward(u, x, y, 1, aiMoveLimitHpOrDefault(u), 0, 0, -1);
     if (lbl_804183F0.done && x == lbl_803CA870.x && y == lbl_803CA870.y) {
-        s8 p0 = *fn_800CFD18(lbl_803E7320, 0);
-        u8* q = (u8*)fn_800CFD18(lbl_803E7320, 0);
-        fn_80160610(0xB, lbl_803CA870.x, lbl_803CA870.y, lbl_803CA870.unit2, p0, (s8)q[1], a, 0, 0);
+        s8 p0 = *recordListAt(lbl_803E7320, 0);
+        u8* q = (u8*)recordListAt(lbl_803E7320, 0);
+        aiStartMove(0xB, lbl_803CA870.x, lbl_803CA870.y, lbl_803CA870.unit2, p0, (s8)q[1], a, 0, 0);
         lbl_804183F0.res[1] = 0xE;
     }
     return lbl_804183F0.done;
 }
 
 static inline SkA* FindSk(Unit* u, u8* it) {
-    if (fn_8012BC2C(u, it)) {
+    if (itemIsMenuUsable(u, it)) {
         SkA* e;
         for (e = lbl_80387380; e->item; e++) {
             if (it == e->item && e->func) {
@@ -196,12 +197,12 @@ static inline SkA* FindSk(Unit* u, u8* it) {
 }
 
 static inline u8 Sk1(Unit* u) {
-    if (!fn_8011B77C(u->skills, lbl_804CA514)) {
+    if (!skillTableHasName(u->skills, lbl_804CA514)) {
         return 0;
     } else {
         u32 old = *(volatile u32*)&u->w3B4;
         u->w3B4 |= 0x30000000;
-        fn_80165240(u, -1);
+        aiUseItemTreasureKey(u, -1);
         u->w3B4 = old;
         return lbl_804183F0.done;
     }
@@ -212,7 +213,7 @@ static inline void Lp1(Unit* u) {
     u8* it;
     for (i = 0; i < 7; i++, p++) {
         if (!p || !p->item) break;
-        if (fn_8012BC2C(u, p->item) && fn_801718FC(p->item) == 1 && i == fn_8012C794(u, 1)) {
+        if (itemIsMenuUsable(u, p->item) && itemIsKey(p->item) == 1 && i == unitFindItemWithFlagByte(u, 1)) {
             SkA* e;
             it = p->item;
             e = FindSk(u, it);
@@ -220,7 +221,7 @@ static inline void Lp1(Unit* u) {
         }
     }
 }
-u8 fn_80164F90(Unit* u) {
+u8 aiLooterSelectMove(Unit* u) {
     if ((lbl_804183F0.flags & 2) || (u->w3B4 & 0x7000000)) {
         return 0;
     }
@@ -231,17 +232,17 @@ u8 fn_80164F90(Unit* u) {
 }
 static inline u8 Sk0(Unit* u) {
     s16 y, x;
-    if (!fn_8011B77C(u->skills, lbl_804CA514)) {
+    if (!skillTableHasName(u->skills, lbl_804CA514)) {
         return 0;
     } else {
         u32 old = *(volatile u32*)&u->w3B4;
         u->w3B4 |= 0x30000000;
-        if (!fn_80165240(u, -1) && (u->w3B4 & 0x10000000) && fn_80171988(u, 0, &x, &y)) {
-            fn_8016F94C(u, x, y, 1, fn_8016D11C(u), 0, 0, -1);
+        if (!aiUseItemTreasureKey(u, -1) && (u->w3B4 & 0x10000000) && aiFindDoorKeyTile(u, 0, &x, &y)) {
+            aiFillAndMoveToward(u, x, y, 1, aiMoveLimitHpOrDefault(u), 0, 0, -1);
             if (lbl_804183F0.done && x == lbl_803CA870.x && y == lbl_803CA870.y) {
-                s8 p0 = *fn_800CFD18(lbl_803E7320, 0);
-                u8* q = (u8*)fn_800CFD18(lbl_803E7320, 0);
-                fn_80160610(0xB, lbl_803CA870.x, lbl_803CA870.y, lbl_803CA870.unit2, p0, (s8)q[1], -1, 0, 0);
+                s8 p0 = *recordListAt(lbl_803E7320, 0);
+                u8* q = (u8*)recordListAt(lbl_803E7320, 0);
+                aiStartMove(0xB, lbl_803CA870.x, lbl_803CA870.y, lbl_803CA870.unit2, p0, (s8)q[1], -1, 0, 0);
                 lbl_804183F0.res[1] = 0xE;
             }
         }
@@ -249,7 +250,7 @@ static inline u8 Sk0(Unit* u) {
         return lbl_804183F0.done;
     }
 }
-u8 fn_80164D18(Unit* u) {
+u8 aiUseTreasureOrKeyMove(Unit* u) {
     if ((lbl_804183F0.flags & 2) || (u->w3B4 & 0x7000000)) {
         return 0;
     }
@@ -259,7 +260,7 @@ u8 fn_80164D18(Unit* u) {
         for (i = 0; i < 7; i++, p++) {
             if (!p || !p->item) break;
             u8 k;
-            if (fn_8012BC2C(u, p->item) && ((k = fn_801718FC(p->item)) == 0 || i == fn_8012C794(u, k))) {
+            if (itemIsMenuUsable(u, p->item) && ((k = itemIsKey(p->item)) == 0 || i == unitFindItemWithFlagByte(u, k))) {
                 SkA* e = FindSk(u, p->item);
                 if (e && e->func(u, i)) break;
             }
@@ -267,41 +268,41 @@ u8 fn_80164D18(Unit* u) {
     }
     return lbl_804183F0.done;
 }
-void fn_801729C0(FF* f, Unit* v);
-void fn_80175C3C(Tm* t);
-void fn_80175D38(Tm* t) {
+void aiSmiteTargetCallback(FF* f, Unit* v);
+void openingLogoFirstLogosStep(Tm* t);
+void openingLogoLastLogoStep(Tm* t) {
     if (840.00006f <= (f32)++t->a || (lbl_804CB5B8->v48() & 0xFFF0)) {
         t->a = 0;
-        fn_80083B78(t);
+        nodeUnblock(t);
     }
 }
-void fn_801705A8(
+void aiDoDetachUnitMove(
 #if TARGET_PC
 Unit* u, int a, int b, void* c, int d, int e, int f, int g, u8 h, int r
 #else
 Unit* u, int a, int b, int c, int d, int e, int f, int g, u8 h, int r
 #endif
 ) {
-    fn_80165F94(u, 6, r);
-    fn_8016FEE8(u, a, b, c, d, e, f, g, h, r);
+    aiBuildMoveRangeOwnArmy(u, 6, r);
+    aiDoRouteMoveClearOfBlockers(u, a, b, c, d, e, f, g, h, r);
 }
 
-int fn_8017517C(void* a, Cl4* c) {
+int menuNodeRowCount(void* a, Cl4* c) {
     return ((s8*)c)[0xA4];
 }
-void fn_80174F90(void* p) {
+void aiPerformStartIfEnabledAlt(void* p) {
     if (lbl_804183F0.done) {
-        fn_80168BC0(p);
+        aiPerformStart(p);
     }
 }
-void fn_801751C0(Cl4* c) {
+void askWindowRowHeight(Cl4* c) {
     c->vcc();
 }
 
-void fn_8017534C(u8* p) {
+void openingLogoLoadTexture(u8* p) {
     int c;
     *(int*)(p + 0x30) = 0;
-    fn_800068EC(p + 0x30, lbl_803878F0[fn_80244CDC()][fn_801D09F0()], 0xA0);
+    tplLoadAndBindFlags(p + 0x30, lbl_803878F0[languageSlotIndex()][widescreenFlagGet()], 0xA0);
     *(int*)(p + 0x34) = 0;
     *(int*)(p + 0x44) = 0xF;
     *(int*)(p + 0x38) = 0;
@@ -315,7 +316,7 @@ void fn_8017534C(u8* p) {
 #else
     fn_80304C74(&c, 0xFFFFFF);
 #endif
-    fn_80304EE4(fn_802356B4(), 1);
+    fn_80304EE4(displayFrameBufferGet(), 1);
     fn_80303CB4();
     fn_80330F9C();
     fn_80330018();

@@ -1,5 +1,6 @@
+#include "game/names.h"
 /*
- * fn_80116DB8 (round 22 draft, `other`: size 0xC0, want 0xCC).
+ * mapTilesAdjacentOpen (round 22 draft, `other`: size 0xC0, want 0xCC).
  * Can a unit step from (x0,y0) to the orthogonally adjacent (x1,y1)? Returns 0 unless the two tiles
  * are exactly one step apart; otherwise tests the wall-flag word of the source tile
  * (m->flags[x0 + y0*64], at Map+0x508E) against the direction bit (2 = +x, 1 = -x, 4 = +y, 8 = -y,
@@ -42,7 +43,7 @@ static inline bool Pass(Map* m, s8 x, s8 y, u8 d)
     return Test(m->flags[x + y * 0x40], d);
 }
 
-BOOL fn_80116DB8(Map* m, s8 x0, s8 y0, s8 x1, s8 y1)
+BOOL mapTilesAdjacentOpen(Map* m, s8 x0, s8 y0, s8 x1, s8 y1)
 {
     if (ABS(x0 - x1) + ABS(y0 - y1) != 1) {
         return 0;

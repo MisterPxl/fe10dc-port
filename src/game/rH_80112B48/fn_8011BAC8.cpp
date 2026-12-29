@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Skill list save and load, 8011BAC8, 8011BC50. */
 #include "game/rH_80112B48/types.h"
 #pragma auto_inline off
@@ -25,11 +26,11 @@ struct SlFn {
     SlFn(SlMF x) : f(x) {}
 };
 extern SlMF lbl_80385CD4;
-extern void fn_8008A5AC(void*, u8);
-extern void fn_8008A5C0(void*, u16);
-extern u8 fn_8008A1A0(void*);
-extern void fn_8011A298(Sl*, void*);
-extern void fn_8011A36C(Sl*);
+extern void streamWriteU8(void*, u8);
+extern void streamWriteU16(void*, u16);
+extern u8 streamReadU8(void*);
+extern void skillSlotReadStream(Sl*, void*);
+extern void skillTableCompact(Sl*);
 
 static inline SlFn SlEach(Sl* a, Sl* e, SlFn f) {
     while (a != e) {
@@ -54,18 +55,18 @@ static inline u8 SlCount(Sl* p) {
 
 static inline void SlSave(Sl* p, void* s) {
     if (p->item == 0) {
-        fn_8008A5C0(s, (int)0xffff);
-        fn_8008A5C0(s, 0);
+        streamWriteU16(s, (int)0xffff);
+        streamWriteU16(s, 0);
     } else {
-        fn_8008A5C0(s, p->item[0x1c]);
-        fn_8008A5AC(s, p->uses);
-        fn_8008A5AC(s, p->flags);
+        streamWriteU16(s, p->item[0x1c]);
+        streamWriteU8(s, p->uses);
+        streamWriteU8(s, p->flags);
     }
 }
 
-void fn_8011BAC8(Sl* list, void* s) {
+void skillTableWriteStream(Sl* list, void* s) {
     int i;
-    fn_8008A5AC(s, SlCount(list));
+    streamWriteU8(s, SlCount(list));
     for (i = 0; i < 18; i++) {
         if (list && list->item) {
             SlSave(list, s);
@@ -74,18 +75,18 @@ void fn_8011BAC8(Sl* list, void* s) {
     }
 }
 
-void fn_8011BC50(Sl* list, void* s) {
+void skillTableReadStream(Sl* list, void* s) {
     {
         SlFn g(lbl_80385CD4);
         SlEach(list, list + 18, g);
     }
     {
         int i;
-        u32 n = fn_8008A1A0(s);
+        u32 n = streamReadU8(s);
         for (i = 0; (u8)i < n; i++) {
-            fn_8011A298(&list[(u8)i], s);
+            skillSlotReadStream(&list[(u8)i], s);
         }
     }
-    fn_8011A36C(list);
+    skillTableCompact(list);
 }
 }

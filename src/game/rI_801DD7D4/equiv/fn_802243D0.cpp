@@ -1,14 +1,15 @@
-/* fn_802243D0: draws the selection cursor of a scrolling grid when the selected cell is visible. */
+#include "game/names.h"
+/* eduSkillListHighlightDraw: draws the selection cursor of a scrolling grid when the selected cell is visible. */
 #include "game/rI_801DD7D4/types.h"
 #pragma auto_inline off
 extern "C" {
-void fn_8007E154(void);
-void fn_8007E164(void);
-void fn_8007E720(f32);
-void fn_8007E7B4(void);
-void fn_8007E7E8(int);
-int fn_800CB0FC(f32, int);
-void fn_800712E8(int, int, int);
+void gfxStateBegin(void);
+void gfxStateEnd(void);
+void gfxDepthAdd(f32);
+void gfxClearStateCallback(void);
+void gfxSetRgbScale(int);
+int textLineHeightScaled(f32, int);
+void cursorArrowBounceDraw(int, int, int);
 }
 #if TARGET_PC
 class Grid { public:
@@ -28,15 +29,15 @@ class Grid { public:
     f32 sx, sy, sz; u32 flags; void* parent; u8 p40[0x15]; u8 a55; u8 p56[2]; s16 cur; u8 p5a[4]; s16 top; s16 cols; s16 rowH; u8 p64[4]; s16 scroll;
 };
 #endif
-extern "C" void fn_802243D0(Grid* o, void* c) {
+extern "C" void eduSkillListHighlightDraw(Grid* o, void* c) {
     if (o->a55) {
         int colW;
         s16 rowH, col, row, x, y;
         int d, yy, cy;
         o->v18(c);
-        fn_8007E154();
-        fn_8007E720(-0.5f);
-        fn_8007E164();
+        gfxStateBegin();
+        gfxDepthAdd(-0.5f);
+        gfxStateEnd();
         colW = o->v44();
         {
             int q = o->cur / o->cols;
@@ -46,22 +47,22 @@ extern "C" void fn_802243D0(Grid* o, void* c) {
         rowH = o->rowH;
         x = colW * col + o->tx;
         y = rowH * row + o->ty;
-        d = (rowH - fn_800CB0FC(1.0f, -1)) >> 1;
+        d = (rowH - textLineHeightScaled(1.0f, -1)) >> 1;
         yy = o->scroll + y;
         cy = d + yy;
         if (cy >= o->ty && (s16)(o->iy1 - o->iy0) - o->ty >= rowH + yy - d) {
-            fn_8007E154();
-            fn_8007E7E8(0x40);
-            fn_8007E164();
-            fn_800712E8(x, cy, 0);
-            fn_8007E154();
-            fn_8007E720(2.0f);
-            fn_8007E164();
+            gfxStateBegin();
+            gfxSetRgbScale(0x40);
+            gfxStateEnd();
+            cursorArrowBounceDraw(x, cy, 0);
+            gfxStateBegin();
+            gfxDepthAdd(2.0f);
+            gfxStateEnd();
             o->v58((s16)(x - o->tx), (s16)yy, (s16)colW, rowH, 0);
         }
     }
-    fn_8007E154();
-    fn_8007E7B4();
-    fn_8007E7E8(0x80);
-    fn_8007E164();
+    gfxStateBegin();
+    gfxClearStateCallback();
+    gfxSetRgbScale(0x80);
+    gfxStateEnd();
 }

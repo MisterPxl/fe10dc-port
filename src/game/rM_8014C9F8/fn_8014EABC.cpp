@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Fog layer process and message-log text ring, 8014EABC..8014FC6C. */
 #include "game/rM_8014C9F8/types.h"
 
@@ -118,43 +119,43 @@ extern Msg lbl_80413F10;
 extern u8 lbl_80386DB8[];
 extern char lbl_804CA798[8];
 extern void fn_803080DC(int, int, int, int);
-extern void* fn_80078CCC(int, char*, int);
-extern void* fn_80179660(void*);
-extern void fn_8017980C(void*, int, int, int);
-extern void fn_80179854(void*, f32);
-extern void fn_8017985C(void*, int);
-extern void fn_80179864(void*, int);
-extern void fn_8014F288(Msg*, void*);
-extern void fn_8007E7DC(u8);
-extern void fn_8007E174(void*, int);
-extern void fn_800803F0(f32, f32, f32, f32);
-extern void fn_800804D4(int, int, int, int);
+extern void* heapAllocActive(int, char*, int);
+extern void* scrollbarCtor(void*);
+extern void scrollbarSetRect(void*, int, int, int);
+extern void scrollbarSetDepth(void*, f32);
+extern void scrollbarSetTotalRows(void*, int);
+extern void scrollbarSetPageRows(void*, int);
+extern void messageLogBuildFromText(Msg*, void*);
+extern void gfxSetAlphaScale(u8);
+extern void gfxStateLoadTexture(void*, int);
+extern void gfxSetQuadCorners(f32, f32, f32, f32);
+extern void gfxSetColour(int, int, int, int);
 #if TARGET_PC
-extern FE10_PROTO void fn_8007E74C(ptr32<const void>, ptr32<const void>);
+extern FE10_PROTO void gfxSetStateCallback(ptr32<const void>, ptr32<const void>);
 #else
-extern void fn_8007E74C(void (*)(void), void*);
+extern void gfxSetStateCallback(void (*)(void), void*);
 #endif
-extern void fn_80080330(f32, f32);
-extern Color* fn_800CD204(int);
-extern void fn_80080508(Color);
+extern void gfxSetQuadPos(f32, f32);
+extern Color* textColourGet(int);
+extern void gfxSetColourPacked(Color);
 extern char* fn_80291314(const char*, int);
 extern int fn_80290DDC(char*, const char*, ...);
-extern void fn_80080C24(const char*);
-extern void fn_8007E7B4(void);
-extern void fn_80179A7C(void*, int);
-extern void fn_80179888(void*, int);
-extern void fn_80179A84(void*);
-extern char* fn_80148728(u8**);
+extern void gfxAppendText(const char*);
+extern void gfxClearStateCallback(void);
+extern void scrollbarSetAlpha(void*, int);
+extern void scrollbarSetScrollRow(void*, int);
+extern void scrollGaugeDraw(void*);
+extern char* messageReadToken(u8**);
 extern char* strcpy(char*, const char*);
 extern char* fn_80291110(char*, const char*);
-extern void fn_8006074C(void*);
+extern void gameDataCurrentChapterRecord(void*);
 #if TARGET_PC
-extern FE10_PROTO char * fn_8009283C(void*);
+extern FE10_PROTO char * nameStringOrBlank(void*);
 #else
-extern int fn_8009283C(void*);
+extern int nameStringOrBlank(void*);
 #endif
 extern u8 lbl_803CAB38[];
-extern void fn_8014FF44(Msg*);
+extern void messageLogWindowDraw(Msg*);
 extern u32 lbl_804CB700;
 extern u8* lbl_804CB888;
 extern char lbl_80369C30[];
@@ -165,25 +166,25 @@ extern Color lbl_804CE220;
 extern Color lbl_804CE224;
 extern char lbl_80369FE8[];
 
-extern void fn_8007E154(void);
-extern void fn_8007E164(void);
-extern void fn_8007E4E4(f32, f32, f32, f32);
+extern void gfxStateBegin(void);
+extern void gfxStateEnd(void);
+extern void transformSetTranslateScale(f32, f32, f32, f32);
 #if TARGET_PC
-extern FE10_PROTO void fn_8007E374(u8*, p32arg, int);
+extern FE10_PROTO void gfxStateLoadSheetTexture(u8*, p32arg, int);
 #else
-extern void fn_8007E374(u8*, int, int);
+extern void gfxStateLoadSheetTexture(u8*, int, int);
 #endif
-extern void fn_800800D4(int);
-extern void fn_80080388(f32, f32, f32, f32);
-extern void fn_800803C8(f32, f32, f32, f32);
-extern void fn_80080308(void);
-extern void fn_80080578(int);
-extern void fn_80080940(Color, Color, Color, Color);
-extern void fn_800068A0(void*, char*);
-extern void fn_80006A2C(void*);
+extern void gfxDrawBegin(int);
+extern void gfxSetQuadRect(f32, f32, f32, f32);
+extern void gfxSetQuadUvRect(f32, f32, f32, f32);
+extern void gfxDrawEnd(void);
+extern void drawStateQuadFinish(int);
+extern void gfxSetVertexColours(Color, Color, Color, Color);
+extern void tplLoadAndBind(void*, char*);
+extern void tplRelease(void*);
 extern int fn_80291188(const char*, const char*);
 extern char* fn_802910CC(char*, const char*, u32);
-extern char* fn_800C4058(const char*);
+extern char* portraitNameForKey(const char*);
 
 static inline Color WithA(u8 a) {
     Color c = {0xFF, 0xFF, 0xFF, a};
@@ -192,15 +193,15 @@ static inline Color WithA(u8 a) {
 
 static inline int Min(int a, int b) { return a < b ? a : b; }
 
-void fn_8014EABC(void) { fn_80006A2C(&lbl_804CB888); }
+void procSandDtor(void) { tplRelease(&lbl_804CB888); }
 
 
 
-void fn_8014ECD4(f32 z, void* parent) {
+void fxSandStrongCreate(f32 z, void* parent) {
     if (parent == NULL) {
         parent = (void*)3;
     }
-    Fog* p = (Fog*)fn_80081050(lbl_80386D20, parent);
+    Fog* p = (Fog*)procCreate(lbl_80386D20, parent);
     if (z <= 0.0f) {
         z = 898.0f;
     }
@@ -213,14 +214,14 @@ void fn_8014ECD4(f32 z, void* parent) {
     p->l[1].vy = 0;
     p->l[1].a0 = 0x20;
     p->l[1].a1 = 0x60;
-    fn_800068A0(&lbl_804CB888, lbl_80369C30);
+    tplLoadAndBind(&lbl_804CB888, lbl_80369C30);
 }
 
-void fn_8014ED80(f32 z, void* parent) {
+void procSandSpawn(f32 z, void* parent) {
     if (parent == NULL) {
         parent = (void*)3;
     }
-    Fog* p = (Fog*)fn_80081050(lbl_80386D20, parent);
+    Fog* p = (Fog*)procCreate(lbl_80386D20, parent);
     if (z <= 0.0f) {
         z = 898.0f;
     }
@@ -233,7 +234,7 @@ void fn_8014ED80(f32 z, void* parent) {
     p->l[1].vy = 0;
     p->l[1].a0 = 0;
     p->l[1].a1 = 0x80;
-    fn_800068A0(&lbl_804CB888, lbl_80369C30);
+    tplLoadAndBind(&lbl_804CB888, lbl_80369C30);
 }
 
 #define LINE(m, n) ((m)->lines[((n) + 0x100) & 0xFF])
@@ -268,7 +269,7 @@ static inline void MsgPuts(Msg* m, const char* s) {
     }
 }
 
-void fn_8014EE28(Msg* m, char c) {
+void messageLogPushChar(Msg* m, char c) {
     if (lbl_804CB700 & 0x800) {
         return;
     }
@@ -280,21 +281,21 @@ void fn_8014EE28(Msg* m, char c) {
     }
 }
 
-void fn_8014EE88(Msg* m) {
+void messageLogCloseLine(Msg* m) {
     MsgEol(m);
 }
 
-void fn_8014EEEC(Msg* m) {
+void messageLogResetAndCloseLine(Msg* m) {
     m->cur[0] = 0;
     m->b4248 = 0;
     MsgEol(m);
 }
 
-void fn_8014EF58(Msg* m) {
+void messageLogCloseLineAlt(Msg* m) {
     MsgEol(m);
 }
 
-void fn_8014EFBC(Msg* m, const char* s) {
+void messageLogSetSpeaker(Msg* m, const char* s) {
     if (s != NULL && fn_80291188(s, m->cur) != 0) {
         fn_802910CC(m->cur, s, 0x18);
         if (*s == 'G') {
@@ -302,7 +303,7 @@ void fn_8014EFBC(Msg* m, const char* s) {
             MsgEol(m);
         } else {
             MsgPuts(m, lbl_80369FE8 + 6);
-            MsgPuts(m, fn_800C4058(s));
+            MsgPuts(m, portraitNameForKey(s));
             MsgEol(m);
         }
     }
@@ -311,7 +312,7 @@ void fn_8014EFBC(Msg* m, const char* s) {
 
 #pragma push
 #pragma use_lmw_stmw on
-int fn_8014FA18(Msg* m, u8** pp) {
+int messageLogParseControlCode(Msg* m, u8** pp) {
     u8* s = *pp;
     switch ((s8)*s) {
     case 0:
@@ -328,17 +329,17 @@ int fn_8014FA18(Msg* m, u8** pp) {
         return 1;
     case 4:
         *pp = s + 1;
-        fn_80148728(pp);
+        messageReadToken(pp);
         return 1;
     case 5: {
         char buf[0x40];
         *pp = s + 1;
-        char* t = fn_80148728(pp);
+        char* t = messageReadToken(pp);
         if (t[0] == 'F' || t[1] == 'L') {
             char* n;
             int i;
             for (i = 0; i < 0x10; i++) {
-                n = fn_80148728(pp);
+                n = messageReadToken(pp);
                 if (n == NULL) {
                     break;
                 }
@@ -375,9 +376,9 @@ int fn_8014FA18(Msg* m, u8** pp) {
 }
 #pragma pop
 
-void fn_8014FC58(void);
+void messageLogSetScissor(void);
 
-void fn_8014FC6C(Msg* m) {
+void messageLogDrawLines(Msg* m) {
     int i;
     m->alpha += m->dalpha;
     if (m->alpha > 0xFF) {
@@ -386,20 +387,20 @@ void fn_8014FC6C(Msg* m) {
     if (m->alpha < 0) {
         m->alpha = 0;
     }
-    fn_8007E154();
-    fn_8007E4E4(0.0f, 0.0f, 17.0f, 1.0f);
-    fn_8007E174(NULL, 0x10);
-    fn_8007E7DC(m->alpha);
-    fn_8007E164();
-    fn_800800D4(1);
-    fn_800803F0(16.0f, 43.0f, 592.0f, 434.0f);
-    fn_800804D4(0, 0, 0, 0xE0);
-    fn_80080308();
-    fn_8007E154();
-    fn_8007E4E4(0.0f, 0.0f, 16.0f, 1.0f);
-    fn_8007E174(NULL, 0x13);
-    fn_8007E74C(fn_8014FC58, NULL);
-    fn_8007E164();
+    gfxStateBegin();
+    transformSetTranslateScale(0.0f, 0.0f, 17.0f, 1.0f);
+    gfxStateLoadTexture(NULL, 0x10);
+    gfxSetAlphaScale(m->alpha);
+    gfxStateEnd();
+    gfxDrawBegin(1);
+    gfxSetQuadCorners(16.0f, 43.0f, 592.0f, 434.0f);
+    gfxSetColour(0, 0, 0, 0xE0);
+    gfxDrawEnd();
+    gfxStateBegin();
+    transformSetTranslateScale(0.0f, 0.0f, 16.0f, 1.0f);
+    gfxStateLoadTexture(NULL, 0x13);
+    gfxSetStateCallback(messageLogSetScissor, NULL);
+    gfxStateEnd();
     for (i = 0; i < 0x10; i++) {
         int n = m->line - i - m->scroll / 25;
         char* s;
@@ -417,12 +418,12 @@ void fn_8014FC6C(Msg* m) {
 #else
                 char buf[0x20];
 #endif
-                fn_800800D4(5);
-                fn_80080330(48.0f, y + 6);
-                fn_80080508(*fn_800CD204(0xD));
+                gfxDrawBegin(5);
+                gfxSetQuadPos(48.0f, y + 6);
+                gfxSetColourPacked(*textColourGet(0xD));
                 fn_80290DDC(buf, lbl_80369FE8 + 0x11, fn_80291314(s, '*') + 1);
-                fn_80080C24(buf);
-                fn_80080308();
+                gfxAppendText(buf);
+                gfxDrawEnd();
             }
         } else {
             int d = 0;
@@ -434,28 +435,28 @@ void fn_8014FC6C(Msg* m) {
             {
                 d = -4;
             }
-            fn_800800D4(6);
-            fn_80080330(72.0f, y + d);
-            fn_80080C24(s);
-            fn_80080308();
+            gfxDrawBegin(6);
+            gfxSetQuadPos(72.0f, y + d);
+            gfxAppendText(s);
+            gfxDrawEnd();
         }
     }
-    fn_8007E154();
-    fn_8007E7B4();
-    fn_8007E164();
+    gfxStateBegin();
+    gfxClearStateCallback();
+    gfxStateEnd();
     if (m->obj != NULL) {
-        fn_80179A7C(m->obj, (u8)m->alpha);
-        fn_80179888(m->obj, m->h423A - m->scroll);
-        fn_80179A84(m->obj);
+        scrollbarSetAlpha(m->obj, (u8)m->alpha);
+        scrollbarSetScrollRow(m->obj, m->h423A - m->scroll);
+        scrollGaugeDraw(m->obj);
     }
-    fn_8007E154();
-    fn_8007E7DC(0xFF);
-    fn_8007E164();
+    gfxStateBegin();
+    gfxSetAlphaScale(0xFF);
+    gfxStateEnd();
 }
 
-void fn_8014FC58(void) { fn_803080DC(0, 0x33, 0x260, 0x177); }
+void messageLogSetScissor(void) { fn_803080DC(0, 0x33, 0x260, 0x177); }
 
-void fn_801503AC(Msg* m) {
+void messageLogScrollInput(Msg* m) {
     int moved = 0;
     int v;
     if (lbl_804CB5B8->v34() & 8) {
@@ -498,7 +499,7 @@ void fn_801503AC(Msg* m) {
     }
 }
 
-void fn_8015055C(Msg* m) {
+void messageLogWindowSetup(Msg* m) {
     m->alpha = 0;
     m->dalpha = 0x20;
     m->speed = 0;
@@ -509,48 +510,48 @@ void fn_8015055C(Msg* m) {
         m->h423A = 0;
     }
     if (m->b4248 != 0) {
-        fn_800068A0(m->pad4220 + 8, lbl_80369FE8 + 0x14);
+        tplLoadAndBind(m->pad4220 + 8, lbl_80369FE8 + 0x14);
         m->scroll = m->h423A;
     }
     if (m->h423A != 0) {
-        void* o = fn_80078CCC(0x2C, lbl_804CA798, 0);
+        void* o = heapAllocActive(0x2C, lbl_804CA798, 0);
         if (o != NULL) {
-            o = fn_80179660(o);
+            o = scrollbarCtor(o);
         }
         m->obj = o;
-        fn_8017980C(o, 0x240, 0x36, 0x174);
-        fn_80179854(m->obj, 10.0f);
-        fn_8017985C(m->obj, m->h423A + 0x177);
-        fn_80179864(m->obj, 0x177);
+        scrollbarSetRect(o, 0x240, 0x36, 0x174);
+        scrollbarSetDepth(m->obj, 10.0f);
+        scrollbarSetTotalRows(m->obj, m->h423A + 0x177);
+        scrollbarSetPageRows(m->obj, 0x177);
     } else {
         m->obj = NULL;
     }
 }
 
-void fn_80150668(void) {
+void procLogVDraw(void) {
     if (lbl_80413F10.b4248 != 0) {
-        fn_8014FF44(&lbl_80413F10);
+        messageLogWindowDraw(&lbl_80413F10);
     } else {
-        fn_8014FC6C(&lbl_80413F10);
+        messageLogDrawLines(&lbl_80413F10);
     }
 }
 
-void fn_80150684(Proc* p) {
-    fn_801503AC(&lbl_80413F10);
+void procLogVUpdate(Proc* p) {
+    messageLogScrollInput(&lbl_80413F10);
     if (lbl_804CB5B8->v48() & 0x810) {
         lbl_80413F10.dalpha = -0x20;
         p->sleep = 8;
-        fn_80083B78(p);
+        nodeUnblock(p);
     } else if (lbl_804CB700 & 3) {
-        fn_80081A90(p);
+        nodeDestroy(p);
     }
 }
 
-void fn_80150710(void) { fn_8015055C(&lbl_80413F10); }
+void procLogVStep(void) { messageLogWindowSetup(&lbl_80413F10); }
 
-void fn_8015071C(void) {
+void procLogVDtor(void) {
     if (lbl_80413F10.b4248 != 0) {
-        fn_80006A2C(lbl_80413F10.pad4220 + 8);
+        tplRelease(lbl_80413F10.pad4220 + 8);
     }
     if (lbl_80413F10.obj != NULL) {
 #if TARGET_PC   /* virtual deleting destructor, MWCC slot 0x14 (this, 1); a host delete would free() game heap memory */
@@ -562,16 +563,16 @@ void fn_8015071C(void) {
     lbl_80413F10.obj = NULL;
 }
 
-void fn_80150790(void* parent) { fn_80081194(lbl_80386DB8, parent); }
+void messageLogWindowSpawn(void* parent) { spriteCreateActive(lbl_80386DB8, parent); }
 
-void fn_801507A0(void* a, void* parent) {
-    fn_8014F288(&lbl_80413F10, a);
-    fn_80081194(lbl_80386DB8, parent);
+void messageLogOpen(void* a, void* parent) {
+    messageLogBuildFromText(&lbl_80413F10, a);
+    spriteCreateActive(lbl_80386DB8, parent);
 }
 
 
 
-void fn_80150990(void) {
+void messageLogClear(void) {
     int i;
     lbl_80413F10.line = 0;
     lbl_80413F10.col = 0;

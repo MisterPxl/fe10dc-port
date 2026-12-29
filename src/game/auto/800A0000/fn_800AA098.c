@@ -1,26 +1,27 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 #pragma use_lmw_stmw on
 #if TARGET_PC
-FE10_PROTO void fn_80083B78(void *);
-FE10_PROTO void fn_800AABEC(void *);
-FE10_PROTO void fn_800AAC14(void *);
-FE10_PROTO void fn_800AEBD4(void *);
-FE10_PROTO void fn_800AEC54(void *);
-FE10_PROTO void fn_800AEC70(void *);
-FE10_PROTO int fn_800BD280(void *);
-FE10_PROTO s8 * fn_8017C2B0(short);
+FE10_PROTO void nodeUnblock(void *);
+FE10_PROTO void battleMapActorShow(void *);
+FE10_PROTO void battleMapActorHide(void *);
+FE10_PROTO void battleSkyRelease(void *);
+FE10_PROTO void battleSkyShow(void *);
+FE10_PROTO void battleSkyHide(void *);
+FE10_PROTO int fxEntityHasModel(void *);
+FE10_PROTO s8 * postEffectFindByTagNumber(short);
 #else
-M2C_UNK fn_80083B78();
-M2C_UNK fn_800AABEC();
-M2C_UNK fn_800AAC14();
-M2C_UNK fn_800AEBD4();
-M2C_UNK fn_800AEC54();
-M2C_UNK fn_800AEC70();
-s32 fn_800BD280();
-s8 * fn_8017C2B0();
+M2C_UNK nodeUnblock();
+M2C_UNK battleMapActorShow();
+M2C_UNK battleMapActorHide();
+M2C_UNK battleSkyRelease();
+M2C_UNK battleSkyShow();
+M2C_UNK battleSkyHide();
+s32 fxEntityHasModel();
+s8 * postEffectFindByTagNumber();
 #endif
 
-void fn_800AA098(s8 *arg0) {
+void battleScenePostEffectUpdate(s8 *arg0) {
     s32 var_r31;
     s32 temp_r0;
     s32 var_r31_2;
@@ -34,7 +35,7 @@ void fn_800AA098(s8 *arg0) {
 #else
     var_r29 = M2C_FIELD(arg0, s8 **, 0x18);
 #endif
-    temp_r3 = fn_8017C2B0(M2C_FIELD(arg0, u16 *, 0x34));
+    temp_r3 = postEffectFindByTagNumber(M2C_FIELD(arg0, u16 *, 0x34));
     if (temp_r3 != NULL) {
 #if TARGET_PC
         if ((s32) M2C_FIELD(((s8 *)fe10_p32(M2C_FIELD(temp_r3, u32 *, 0x30))), u8 *, 0x2A) == 0)
@@ -46,19 +47,19 @@ void fn_800AA098(s8 *arg0) {
             switch (temp_r0) {                      /* irregular */
             case 0:
 #if TARGET_PC
-                fn_800AAC14(fe10_p32((u32)M2C_FIELD(var_r29, s32 *, 0x30)));
+                battleMapActorHide(fe10_p32((u32)M2C_FIELD(var_r29, s32 *, 0x30)));
 #else
-                fn_800AAC14(M2C_FIELD(var_r29, s32 *, 0x30));
+                battleMapActorHide(M2C_FIELD(var_r29, s32 *, 0x30));
 #endif
 #if TARGET_PC
-                fn_800AEC70(fe10_p32((u32)M2C_FIELD(var_r29, s32 *, 0x34)));
+                battleSkyHide(fe10_p32((u32)M2C_FIELD(var_r29, s32 *, 0x34)));
 #else
-                fn_800AEC70(M2C_FIELD(var_r29, s32 *, 0x34));
+                battleSkyHide(M2C_FIELD(var_r29, s32 *, 0x34));
 #endif
 #if TARGET_PC
-                fn_800AEC54(fe10_p32((u32)M2C_FIELD(var_r29, s32 *, 0x38)));
+                battleSkyShow(fe10_p32((u32)M2C_FIELD(var_r29, s32 *, 0x38)));
 #else
-                fn_800AEC54(M2C_FIELD(var_r29, s32 *, 0x38));
+                battleSkyShow(M2C_FIELD(var_r29, s32 *, 0x38));
 #endif
                 var_r31 = 0;
                 do {
@@ -71,7 +72,7 @@ void fn_800AA098(s8 *arg0) {
                         var_r30 = M2C_FIELD(var_r29, s8 **, 0x3C);
 #endif
                     }
-                    if (fn_800BD280(var_r30) != 0) {
+                    if (fxEntityHasModel(var_r30) != 0) {
                         M2C_FIELD(var_r30, s32 *, 0x50) = (s32) (M2C_FIELD(var_r30, s32 *, 0x50) | 0x8000);
                     }
                     var_r31 += 1;
@@ -80,24 +81,24 @@ void fn_800AA098(s8 *arg0) {
                 break;
             case 1:
 #if TARGET_PC
-                fn_800AABEC(fe10_p32((u32)M2C_FIELD(var_r29, s32 *, 0x30)));
+                battleMapActorShow(fe10_p32((u32)M2C_FIELD(var_r29, s32 *, 0x30)));
 #else
-                fn_800AABEC(M2C_FIELD(var_r29, s32 *, 0x30));
+                battleMapActorShow(M2C_FIELD(var_r29, s32 *, 0x30));
 #endif
 #if TARGET_PC
-                fn_800AEC54(fe10_p32((u32)M2C_FIELD(var_r29, s32 *, 0x34)));
+                battleSkyShow(fe10_p32((u32)M2C_FIELD(var_r29, s32 *, 0x34)));
 #else
-                fn_800AEC54(M2C_FIELD(var_r29, s32 *, 0x34));
+                battleSkyShow(M2C_FIELD(var_r29, s32 *, 0x34));
 #endif
 #if TARGET_PC
-                fn_800AEC70(fe10_p32((u32)M2C_FIELD(var_r29, s32 *, 0x38)));
+                battleSkyHide(fe10_p32((u32)M2C_FIELD(var_r29, s32 *, 0x38)));
 #else
-                fn_800AEC70(M2C_FIELD(var_r29, s32 *, 0x38));
+                battleSkyHide(M2C_FIELD(var_r29, s32 *, 0x38));
 #endif
 #if TARGET_PC
-                fn_800AEBD4(fe10_p32((u32)M2C_FIELD(var_r29, s32 *, 0x38)));
+                battleSkyRelease(fe10_p32((u32)M2C_FIELD(var_r29, s32 *, 0x38)));
 #else
-                fn_800AEBD4(M2C_FIELD(var_r29, s32 *, 0x38));
+                battleSkyRelease(M2C_FIELD(var_r29, s32 *, 0x38));
 #endif
                 var_r31_2 = 0;
                 do {
@@ -110,7 +111,7 @@ void fn_800AA098(s8 *arg0) {
                         var_r30_2 = M2C_FIELD(var_r29, s8 **, 0x3C);
 #endif
                     }
-                    if (fn_800BD280(var_r30_2) != 0) {
+                    if (fxEntityHasModel(var_r30_2) != 0) {
                         M2C_FIELD(var_r30_2, s32 *, 0x50) = (s32) (M2C_FIELD(var_r30_2, s32 *, 0x50) & 0xFFFF7FFF);
                     }
                     var_r31_2 += 1;
@@ -122,6 +123,6 @@ void fn_800AA098(s8 *arg0) {
         }
     } else {
 block_21:
-        fn_80083B78(arg0);
+        nodeUnblock(arg0);
     }
 }

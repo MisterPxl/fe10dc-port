@@ -1,6 +1,7 @@
-/* fn_8025F068: 4 words, lfd scheduled too early. fn_8025F0E8: 11 words, dur should be r4 and 0x4330 r5. */
+#include "game/names.h"
+/* soundObjGetPriorityOverride: 4 words, lfd scheduled too early. soundObjStepFade: 11 words, dur should be r4 and 0x4330 r5. */
 static inline int get48(u8* p) { return *(s8*)(p + 0x48); }
-f32 fn_8025F068(u8* p) { return get48(p); }
+f32 soundObjGetPriorityOverride(u8* p) { return get48(p); }
 struct Fader {
     u8 pad[0x10];
     int t;     /* 0x10 */
@@ -10,7 +11,7 @@ struct Fader {
     f32 to;    /* 0x20 */
 };
 
-f32 fn_8025F0E8(Fader* f) {
+f32 soundObjStepFade(Fader* f) {
     int dur = f->dur;
     int t = f->t;
     if (t < dur) {

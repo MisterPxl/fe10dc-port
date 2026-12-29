@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rI_801DD7D4/types.h"
 #include "game/rI_801DD7D4/vobj.h"
 #include "game/rI_801DD7D4/rlist.h"
@@ -22,59 +23,59 @@ FE10_PROTO extern void *lbl_804CA4EC;
 #else
 extern u32 lbl_804CA4EC;
 #endif
-int fn_800CB0FC(int, f32);
-int fn_800CA3DC(const char*, f32, int);
-void fn_8007E154(void);
-void fn_8007E164(void);
-void fn_8007E720(f32);
+int textLineHeightScaled(int, f32);
+int textWidthEscaped(const char*, f32, int);
+void gfxStateBegin(void);
+void gfxStateEnd(void);
+void gfxDepthAdd(f32);
 #if TARGET_PC
-FE10_PROTO void fn_8007E174(p32arg, int);
+FE10_PROTO void gfxStateLoadTexture(p32arg, int);
 #else
-void fn_8007E174(int, int);
+void gfxStateLoadTexture(int, int);
 #endif
-void fn_801E6DA0(int, int, int, const char*, ...);
+void uiTextDrawColour(int, int, int, const char*, ...);
 void* fn_80079150(int);
-void fn_802167C8(void*, int, int, int, int, int, int);
-void fn_801E5448(void*, void*);
-void* fn_801E5640(void*, int, int);
-void fn_801E5734(void*, void*);
-void fn_801E459C(void*, void*, void*, int);
-void fn_801E495C(void*, void*, void*, int);
-int fn_801A2224(void*);
-void fn_8020291C(void*);
-void fn_80083DC4(void*, int);
-void fn_80083B78(void*);
-void fn_80253EE4(const char*, f32);
+void shopListWindowCtor(void*, int, int, int, int, int, int);
+void uiSlideTaskInsertEntry(void*, void*);
+void* uiTaskWindowFindById(void*, int, int);
+void uiSlideTaskMoveEntryToEnd(void*, void*);
+void uiSlideTaskCreateModeB(void*, void*, void*, int);
+void uiSlideTaskCreateModeC(void*, void*, void*, int);
+int helpWindowIsOpen(void*);
+void sellShopListSlideIn(void*);
+void procScriptGotoState(void*, int);
+void nodeUnblock(void*);
+void soundSfxStart(const char*, f32);
 #if TARGET_PC
-FE10_PROTO void fn_8014C2AC(p32arg);
+FE10_PROTO void talkWindowResetForMessage(p32arg);
 #else
-void fn_8014C2AC(int);
+void talkWindowResetForMessage(int);
 #endif
-void fn_801E40B0(void*, int);
+void uiWindowTaskDestroy(void*, int);
 #if TARGET_PC
-FE10_PROTO int fn_8011B77C(void*, p32arg);
+FE10_PROTO int skillTableHasName(void*, p32arg);
 #else
-int fn_8011B77C(void*, u32);
+int skillTableHasName(void*, u32);
 #endif
-int fn_8012CA88(void*);
-void fn_80128460(void*);
-void fn_801038D0(void*, void*);
-void* fn_80081194(void*, void*);
-void* fn_80081050(void*, void*);
-void fn_801E4094(void*);
-u8 fn_801E7164(void);
+int unitHoldsTransformItem(void*);
+void unitResetTransformGauge(void*);
+void muTransformSpawn(void*, void*);
+void* spriteCreateActive(void*, void*);
+void* procCreate(void*, void*);
+void uiWindowTaskInit(void*);
+u8 shopPersonLookupSell(void);
 #if TARGET_PC
-FE10_PROTO void fn_801E7218(ptr32<const void>);
+FE10_PROTO void shopItemOwnedCheck(ptr32<const void>);
 #else
-void fn_801E7218(void* p);
+void shopItemOwnedCheck(void* p);
 #endif
-int fn_80060754(void*);
-int* fn_801059B0(void);
-int fn_80105158(void*);
-int fn_8012BDFC(void*);
+int gameDataHasConvoy(void*);
+int* convoyListForCurrentArmy(void);
+int itemListOccupiedCount(void*);
+int unitCountItems(void*);
 typedef struct K { u8 pad[8]; s16 x8, xa; u8 pad_c[0x24 - 0xc]; u8 x24; } K;
-K* fn_801E041C(const char*, const char*);
-void fn_800D5448(void*, void*, int);
+K* messageWindowBuildYesNo(const char*, const char*);
+void menuNodeCreate(void*, void*, int);
 typedef struct Pt { s16 x, y; } Pt;
 #if TARGET_PC
 typedef struct LMH { u8 pad[0x64]; FE10_P32(const char) x64; } LMH;
@@ -83,7 +84,7 @@ typedef struct LMH { u8 pad[0x64]; const char* x64; } LMH;
 #endif
 #define setHelp(o, e) { \
     const char* s = e; \
-    LMH* p = (LMH*)fn_801E5640(o, -0x1000, 0); \
+    LMH* p = (LMH*)uiTaskWindowFindById(o, -0x1000, 0); \
     if (p != NULL) { \
         p->x64 = s; \
     } \
@@ -104,28 +105,28 @@ typedef struct WL { u8 pad[0x1e]; s16 x1e, x20; u8 pad22[0x38 - 0x22]; u32 x38; 
 #else
 typedef struct WL { u8 pad[0x1e]; s16 x1e, x20; u8 pad22[0x38 - 0x22]; u32 x38; u8 pad3c[4]; const char* x40; const char* x44; } WL;
 #endif
-void fn_80201B64(WL* o) {
+void shopTextPanelDrawContent(WL* o) {
     const char* s;
     int x;
     int y;
     ((VO0N*)o)->v18();
     {
-        int h = fn_800CB0FC(-1, 1.0f);
+        int h = textLineHeightScaled(-1, 1.0f);
         h = 0x1c - h;
         y = ((h + 0x12) >> 1) + o->x20;
         x = o->x1e + 0x67;
     }
-    fn_8007E154();
-    fn_8007E720(-1.0f);
-    fn_8007E174(0, (u16)(o->x38 | 3));
-    fn_8007E164();
+    gfxStateBegin();
+    gfxDepthAdd(-1.0f);
+    gfxStateLoadTexture(0, (u16)(o->x38 | 3));
+    gfxStateEnd();
     s = o->x40;
     if (s != NULL) {
-        fn_801E6DA0((s16)(x - ((s16)fn_800CA3DC(s, 1.0f, -1) >> 1)), (s16)y, 0x1f, s);
+        uiTextDrawColour((s16)(x - ((s16)textWidthEscaped(s, 1.0f, -1) >> 1)), (s16)y, 0x1f, s);
     }
     s = o->x44;
     if (s != NULL) {
-        fn_801E6DA0((s16)(x - ((s16)fn_800CA3DC(s, 1.0f, -1) >> 1)), (s16)(y + 0x1c), 0x1f, s);
+        uiTextDrawColour((s16)(x - ((s16)textWidthEscaped(s, 1.0f, -1) >> 1)), (s16)(y + 0x1c), 0x1f, s);
     }
 }
 
@@ -149,7 +150,7 @@ static inline void listFree2(RList* l) {
         }
     }
 }
-void* fn_801FDAF8(RList* l, int del) {
+void* outfitScrollListNodesFreeDtor(RList* l, int del) {
     if (l != NULL) {
         listFree2(l);
         if (del > 0) {
@@ -158,7 +159,7 @@ void* fn_801FDAF8(RList* l, int del) {
     }
     return l;
 }
-void fn_801FDBB0(RList* l) {
+void outfitScrollListClear(RList* l) {
     LNode* e = (LNode*)&l->prev;
     LNode* p = l->next;
     if (p != e) {
@@ -173,7 +174,7 @@ void fn_801FDBB0(RList* l) {
         }
     }
 }
-void fn_8020446C(RList* l) {
+void sellShopRowListClear(RList* l) {
     LNode* e = (LNode*)&l->prev;
     LNode* p = l->next;
     if (p != e) {
@@ -194,13 +195,13 @@ static inline s16 wW(WH* w) { return w->xe - w->xa; }
 static inline s16 wH(WH* w) { return w->x10 - w->xc; }
 static inline void setI(WH* w, s16 a, s16 b, s16 c, s16 d) { w->x12 = a; w->x14 = b; w->x16 = c; w->x18 = d; }
 static inline void setI3(WH* w, int a, int b, int c, s16 d) { w->x12 = a; w->x14 = b; w->x16 = c; w->x18 = d; }
-void fn_80201F38(WH* o) {
+void shopItemSlotPanelLayout(WH* o) {
     setI3(o, 0, 4, wW(o), wH(o) - 4);
     o->x1e = 0;
     o->x20 = 0;
 }
 
-void fn_802049A0(WH* o) {
+void shopRowsWindowLayout(WH* o) {
     setI(o, 4, 4, wW(o) - 4, wH(o) - 4);
     o->x1e = 0x12;
     o->x20 = 9;
@@ -209,21 +210,21 @@ void fn_802049A0(WH* o) {
 }
 
 static inline void setI2(WH* w, int a, int b, int c, int d) { w->x12 = a; w->x14 = b; w->x16 = c; w->x18 = d; }
-void fn_80201CE0(WH* o) {
+void shopTextPanelLayout(WH* o) {
     setI2(o, 0, 0, wW(o), wH(o));
     o->x1e = 0;
     o->x20 = 0;
 }
 #define RINIT(fn) void fn(WH* o) { setI2(o, 0, 0, wW(o), wH(o)); o->x1e = 0; o->x20 = 0; }
-RINIT(fn_80201D58)
-RINIT(fn_80201FBC)
-RINIT(fn_80202034)
-void fn_801E1BB0(WH* o) {
+RINIT(convoyCaptionPanelLayout)
+RINIT(shopCostPanelLayout)
+RINIT(shopHavePanelLayout)
+void uiLabelWindowLayout(WH* o) {
     setI2(o, 0x20, 0, wW(o), wH(o));
     o->x1e = 0;
     o->x20 = 0;
 }
-void fn_801E1BEC(WH* o) {
+void uiTextLineWindowLayout(WH* o) {
     setI2(o, 0, 0, wW(o), wH(o));
     o->x1e = 0x18;
     o->x20 = 4;
@@ -234,7 +235,7 @@ typedef struct WD { u8 pad[0xa]; s16 xa, xc, xe, x10, x12, x14, x16, x18; u8 pad
 #else
 typedef struct WD { u8 pad[0xa]; s16 xa, xc, xe, x10, x12, x14, x16, x18; u8 pad1a[4]; s16 x1e, x20; u8 pad22[0x50 - 0x22]; VO0N* x50vt; u8 p54[0x5e - 0x54]; s16 x5e, x60, x62; u8 p64[0x86 - 0x64]; s16 x86, x88, x8a; } WD;
 #endif
-void fn_80201DD0(WD* o) {
+void shopCountPanelLayout(WD* o) {
     s16 w;
     int z = 0;
     setI((WH*)o, z, 4, wW((WH*)o), wH((WH*)o) - 4);
@@ -252,13 +253,13 @@ void fn_80201DD0(WD* o) {
     }
 }
 
-void fn_80203838(Sc* o) {
+void sellShopSellChoiceOpen(Sc* o) {
     const char* base = lbl_8036FBC0;
-    K* w = fn_801E041C(base + 0x44, base + 0x4d);
+    K* w = messageWindowBuildYesNo(base + 0x44, base + 0x4d);
     w->x8 = 0x180;
     w->xa = 0x1b;
     w->x24 = 1;
-    fn_800D5448(w, o, 0);
+    menuNodeCreate(w, o, 0);
     setHelp(o, o->x48->x2c);
 }
 
@@ -283,10 +284,10 @@ public:
     virtual int v38(int);
 };
 #endif
-void fn_80203DD8(Sc* o) {
+void sellShopDetailWindowOpen(Sc* o) {
     LW* w = (LW*)fn_80079150(0x74);
     if (w != NULL) {
-        fn_802167C8(w, 0x12c, 0x66, 0x158, 0xda, 0x1c2, 0);
+        shopListWindowCtor(w, 0x12c, 0x66, 0x158, 0xda, 0x1c2, 0);
         w->vt = lbl_8038FA38;
         w->x70 = 0;
         ((VO0N*)w)->v2C();
@@ -295,12 +296,12 @@ void fn_80203DD8(Sc* o) {
     w->x28 = 8;
     ((VW*)w)->v38(0);
     w->x70 = 1;
-    fn_801E5448(o, w);
+    uiSlideTaskInsertEntry(o, w);
     setHelp(o, o->x48->x3c);
 }
 
-void fn_80203EC4(Sc* o) {
-    LW* w = (LW*)fn_801E5640(o, 1, 0);
+void sellShopDetailWindowSlideIn(Sc* o) {
+    LW* w = (LW*)uiTaskWindowFindById(o, 1, 0);
     ((VW*)w)->v38(0);
     w->x70 = 1;
     if (w->xa != 0xd8) {
@@ -308,39 +309,39 @@ void fn_80203EC4(Sc* o) {
         Pt p;
         p.x = 0xd8;
         p.y = y;
-        fn_801E459C(o, w, &p, 1);
+        uiSlideTaskCreateModeB(o, w, &p, 1);
     }
-    fn_801E5734(o, w);
+    uiSlideTaskMoveEntryToEnd(o, w);
     setHelp(o, o->x48->x3c);
 }
 
-void fn_80203F80(Sc* o) {
-    LW* w = (LW*)fn_801E5640(o, 1, 0);
+void sellShopDetailWindowWait(Sc* o) {
+    LW* w = (LW*)uiTaskWindowFindById(o, 1, 0);
     if (inputBlocked()) {
         return;
     }
-    if ((lbl_804CB5B8->v48() & 0x1c00) && !fn_801A2224(lbl_8041EB20)) {
+    if ((lbl_804CB5B8->v48() & 0x1c00) && !helpWindowIsOpen(lbl_8041EB20)) {
         s16 y = w->xc;
         Pt p;
         p.x = 0x12c;
         p.y = y;
-        fn_801E495C(o, w, &p, 0);
-        fn_8020291C(o);
-        fn_80083DC4(o, 5);
-        fn_80253EE4(lbl_8036FBC0 + 0x34, 0.0f);
+        uiSlideTaskCreateModeC(o, w, &p, 0);
+        sellShopListSlideIn(o);
+        procScriptGotoState(o, 5);
+        soundSfxStart(lbl_8036FBC0 + 0x34, 0.0f);
     }
 }
 
-void fn_80204064(Sc* o) {
-    fn_801E5734(o, fn_801E5640(o, -0x1000, 0));
+void sellShopRefusalAck(Sc* o) {
+    uiSlideTaskMoveEntryToEnd(o, uiTaskWindowFindById(o, -0x1000, 0));
     if (inputBlocked()) {
         return;
     }
     if (lbl_804CB5B8->v48() & 0xc00) {
-        fn_801E5734(o, o->x40);
-        fn_8014C2AC(o->x48->x18);
-        fn_80253EE4(lbl_8036FBC0 + 0x58, 0.0f);
-        fn_80083B78(o);
+        uiSlideTaskMoveEntryToEnd(o, o->x40);
+        talkWindowResetForMessage(o->x48->x18);
+        soundSfxStart(lbl_8036FBC0 + 0x58, 0.0f);
+        nodeUnblock(o);
     }
 }
 
@@ -363,7 +364,7 @@ typedef struct PR { u8 pad[0x40]; FE10_P32(RO) x40; } PR;
 #else
 typedef struct PR { u8 pad[0x40]; RO* x40; } PR;
 #endif
-void fn_802041FC(PR* o) {
+void procBaseSecondhandShopDtor(PR* o) {
     lbl_804CB878 &= ~0x10;
     if (o != NULL) {
         if (o->x40 != NULL) {
@@ -375,11 +376,11 @@ void fn_802041FC(PR* o) {
             }
             o->x40 = NULL;
         }
-        fn_801E40B0(o, 0);
+        uiWindowTaskDestroy(o, 0);
     }
 }
 
-void fn_80204284(void* o) {
+void transformItemSellCheckAdvance(void* o) {
     void* st;
     u8 f = 0;
 #if TARGET_PC
@@ -387,25 +388,25 @@ void fn_80204284(void* o) {
 #else
     st = (void*)lbl_803CA870[1];
 #endif
-    if (fn_8011B77C((u8*)st + 0x12c, lbl_804CA4EC)) {
+    if (skillTableHasName((u8*)st + 0x12c, lbl_804CA4EC)) {
         f |= 1;
     }
-    if (fn_8012CA88(st)) {
+    if (unitHoldsTransformItem(st)) {
         f |= 2;
     }
     switch (f) {
     case 3:
-        fn_80128460(st);
-        fn_80083DC4(o, 0xb);
+        unitResetTransformGauge(st);
+        procScriptGotoState(o, 0xb);
         break;
     case 0: case 1: case 2:
     default:
-        fn_801038D0(st, o);
+        muTransformSpawn(st, o);
         break;
     }
 }
 
-void fn_80204454(RList* l) {
+void sellShopRowListInit(RList* l) {
     LNode* e = (LNode*)&l->prev;
     l->size = 0;
     l->next = e;
@@ -426,19 +427,19 @@ public:
     virtual int v20(); virtual int v24(void*);
 };
 #endif
-int fn_802053FC(V18* o, void* a) { return o->v18(a); }
-int fn_80205584(V18* o, void* a) { return o->v24(a); }
+int iconButtonsDrawCursor(V18* o, void* a) { return o->v18(a); }
+int iconButtonsUpdate(V18* o, void* a) { return o->v24(a); }
 
-u8 fn_802056E4(void* u, int n) {
-    if (fn_80060754(lbl_803CAB38)) {
-        int* g = fn_801059B0();
-        n -= *g - fn_80105158(g);
+u8 shopRecipientCanReceiveItem(void* u, int n) {
+    if (gameDataHasConvoy(lbl_803CAB38)) {
+        int* g = convoyListForCurrentArmy();
+        n -= *g - itemListOccupiedCount(g);
         if (n < 0) {
             n = 0;
         }
     }
     {
-        u8 k = 7 - fn_8012BDFC(u);
+        u8 k = 7 - unitCountItems(u);
         u8 r = 0;
         if (k != 0 && n <= k) {
             r = 1;
@@ -465,7 +466,7 @@ typedef struct M50 { FE10_P32(void) vt; u8 pad[0x28 - 4]; } M50;
 typedef struct M50 { void* vt; u8 pad[0x28 - 4]; } M50;
 #endif
 typedef struct W50 { u8 pad[0x50]; M50 x50; M50 x78; } W50;
-void* fn_80201E94(W50* o, int del) {
+void* shopCountPanelDtor(W50* o, int del) {
     if (o != NULL) {
         {
             M50* m = &o->x78;
@@ -496,17 +497,17 @@ void* fn_80201E94(W50* o, int del) {
 extern char lbl_803E7290[];
 extern char lbl_8036F328[];
 #if TARGET_PC
-FE10_PROTO char * fn_80110F08(void*);
+FE10_PROTO char * itemSlotNameText(void*);
 #else
-int fn_80110F08(void*);
+int itemSlotNameText(void*);
 #endif
 #if TARGET_PC   /* Wii-order words (fe10/endian.h fe10_wii_u64) */
-fe10_wii_u64* fn_801116B8(void*);
+fe10_wii_u64* itemSlotAttrsPtr(void*);
 #else
-u64* fn_801116B8(void*);
+u64* itemSlotAttrsPtr(void*);
 #endif
-void fn_8007E7B4(void);
-void fn_8007E7E8(int);
+void gfxClearStateCallback(void);
+void gfxSetRgbScale(int);
 struct DB { u8 pad[0x44]; };
 #if TARGET_PC
 class DV : public DB {
@@ -541,10 +542,10 @@ typedef struct WU { u8 pad[0x1e]; s16 x1e, x20; u8 p22[0x38 - 0x22]; u32 x38; u8
 #endif
 static inline void dr2(WU* o, int x, int y2) {
     const char* base = lbl_8036F328;
-    fn_801E6DA0((s16)(x + 0xa8), (s16)y2, 0x31, base + 0x66, o->x40->x4);
-    fn_801E6DA0((s16)(x + 0xcb), (s16)y2, 0x28, base + 0x6b, o->x40->x0 ? o->x40->x0->x1b : 0);
+    uiTextDrawColour((s16)(x + 0xa8), (s16)y2, 0x31, base + 0x66, o->x40->x4);
+    uiTextDrawColour((s16)(x + 0xcb), (s16)y2, 0x28, base + 0x6b, o->x40->x0 ? o->x40->x0->x1b : 0);
 }
-void fn_80200E50(WU* o) {
+void shopItemSlotPanelDrawContent(WU* o) {
     ((VO0N*)o)->v18();
     if (o->x40 != NULL) {
         s16 x = o->x1e;
@@ -553,19 +554,19 @@ void fn_80200E50(WU* o) {
         int col;
         int y2;
         s16 w;
-        fn_8007E154();
-        fn_8007E720(-1.0f);
-        fn_8007E174(0, (u16)(o->x38 | 3));
-        fn_8007E164();
+        gfxStateBegin();
+        gfxDepthAdd(-1.0f);
+        gfxStateLoadTexture(0, (u16)(o->x38 | 3));
+        gfxStateEnd();
         col = 0x31;
         if (o->x40->c) {
             col = 0x32;
         }
         w = ((DV*)lbl_803E7290)->v4C();
-        dy = (0x20 - fn_800CB0FC(-1, 1.0f)) >> 1;
-        fn_801E6DA0((s16)(x + w), (s16)(y + dy), col, (const char*)fn_80110F08(o->x40));
-        if ((*fn_801116B8(o->x40) & 0x1000000000040ULL) == 0 && o->x40->b == 0) {
-            y2 = y + ((0x20 - fn_800CB0FC(-1, 1.0f)) >> 1);
+        dy = (0x20 - textLineHeightScaled(-1, 1.0f)) >> 1;
+        uiTextDrawColour((s16)(x + w), (s16)(y + dy), col, (const char*)itemSlotNameText(o->x40));
+        if ((*itemSlotAttrsPtr(o->x40) & 0x1000000000040ULL) == 0 && o->x40->b == 0) {
+            y2 = y + ((0x20 - textLineHeightScaled(-1, 1.0f)) >> 1);
             dr2(o, x, y2);
         }
         {
@@ -615,7 +616,7 @@ public:
     u8 p86[6];
     s16 x8c;
 };
-void fn_80201388(WS* o, KB2* a) {
+void shopCountPanelDrawCursor(WS* o, KB2* a) {
     ((VO0N*)o)->v18();
     if (o->x40 == 1 && o->x4c != 0 && o->x44 != 0) {
         int sel = 0;
@@ -625,9 +626,9 @@ void fn_80201388(WS* o, KB2* a) {
             }
         }
         if (sel != 0) {
-            fn_8007E154();
-            fn_8007E720(1.0f);
-            fn_8007E164();
+            gfxStateBegin();
+            gfxDepthAdd(1.0f);
+            gfxStateEnd();
             o->v34(0xbc, 0, 0xc, 0x20, sel);
             o->x5c = o->x48 < o->x4a;
             o->x84 = o->x48 > 1;
@@ -635,13 +636,13 @@ void fn_80201388(WS* o, KB2* a) {
             o->m78.v2C(0x10);
         }
     }
-    fn_8007E154();
-    fn_8007E7B4();
-    fn_8007E7E8(0x80);
-    fn_8007E164();
+    gfxStateBegin();
+    gfxClearStateCallback();
+    gfxSetRgbScale(0x80);
+    gfxStateEnd();
 }
 
-void fn_80201508(WS* o) {
+void shopCountPanelMoveCursor(WS* o) {
     int k, k2;
     s16 old;
     if (inputBlocked()) {
@@ -676,7 +677,7 @@ void fn_80201508(WS* o) {
         }
     }
     if (old != o->x48) {
-        fn_80253EE4(lbl_8036F328 + 0x6f, 0.0f);
+        soundSfxStart(lbl_8036F328 + 0x6f, 0.0f);
     }
 }
 

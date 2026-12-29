@@ -1,4 +1,5 @@
-/* NOT MATCHING, not compiled. fn_80112CD4: logic complete, 64-69 words of saved-register ranks (u and k want the lowest registers, map and zero swap between the loops). */
+#include "game/names.h"
+/* NOT MATCHING, not compiled. bondCritBonusSumNearby: logic complete, 64-69 words of saved-register ranks (u and k want the lowest registers, map and zero swap between the loops). */
 /* Support-pair bonus: sum over adjacent active pairs, 80112CD4. */
 #include "game/rH_80112B48/unit.h"
 #include "game/rH_80112B48/map.h"
@@ -14,22 +15,22 @@ extern PairEnt lbl_803EC418[];
 extern int lbl_804CB800;
 extern u32 lbl_804CB700;
 extern Map lbl_803EC898;
-extern Unit* fn_8012CECC(void*);
-extern u8 fn_80126F34(Unit*, Unit*);
-extern int fn_80116DB8(Map*, int, int, int, int);
+extern Unit* unitFindByPersonId(void*);
+extern u8 unitTileDistance(Unit*, Unit*);
+extern int mapTilesAdjacentOpen(Map*, int, int, int, int);
 #define OK(R, m, z, a, b, s) \
     if (a == 0 || b == 0) { R = 0; } \
-    else if (fn_80126F34(a, b) != 1) { R = 0; } \
+    else if (unitTileDistance(a, b) != 1) { R = 0; } \
     else { \
     s = m->unk2623D != 0; \
     m->unk2623D = z; \
-    if (!fn_80116DB8(m, a->x, a->y, b->x, b->y)) { R = 0; } \
+    if (!mapTilesAdjacentOpen(m, a->x, a->y, b->x, b->y)) { R = 0; } \
     else { \
     m->unk2623D = s; \
     R = a->team == b->team; } }
 #pragma push
 #pragma use_lmw_stmw on
-s8 fn_80112CD4(Unit* u, int k) {
+s8 bondCritBonusSumNearby(Unit* u, int k) {
     /*P*/
     Map* m1;
     int z2;
@@ -54,8 +55,8 @@ s8 fn_80112CD4(Unit* u, int k) {
     z1 = 0;
     for (e = lbl_804CB7E4; e->a; e++) {
         if (e->c == 1 && (u->person == e->a || u->person == e->b) && k == 0) {
-            b = fn_8012CECC(e->b);
-            a = fn_8012CECC(e->a);
+            b = unitFindByPersonId(e->b);
+            a = unitFindByPersonId(e->a);
             {
             BOOL R;
             OK(R, m1, z1, a, b, s)
@@ -70,8 +71,8 @@ s8 fn_80112CD4(Unit* u, int k) {
     z2 = 0;
     for (i = 0; i < lbl_804CB800; i++, e2++) {
         if (e2->c == 1 && (u->person == e2->a || u->person == e2->b) && k == 0) {
-            b2 = fn_8012CECC(e2->b);
-            a2 = fn_8012CECC(e2->a);
+            b2 = unitFindByPersonId(e2->b);
+            a2 = unitFindByPersonId(e2->a);
             {
             BOOL R;
             OK(R, m2, z2, a2, b2, s2)

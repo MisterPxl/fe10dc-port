@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rB_8002E1C4/types.h"
 
 /* Map-range highlight functor callbacks: visit(self, target) marks the
@@ -30,38 +31,38 @@ typedef struct Functor {
 } Functor;
 
 extern u8 lbl_803E7320[];
-void fn_800CFB34(void* map);
+void pairListInit(void* map);
 #if TARGET_PC
-FE10_PROTO void fn_800CFC50(void* layer, s8 x, s8 y, u8 v, void *);
-#define fn_800CFC50(l, x, y, v, m) fn_800CFC50(l, x, y, v, (void*)(uintptr_t)(m))   /* C++: int argument in a pointer slot */
+FE10_PROTO void recordListAppendInit(void* layer, s8 x, s8 y, u8 v, void *);
+#define fn_800CFC50(l, x, y, v, m) recordListAppendInit(l, x, y, v, (void*)(uintptr_t)(m))   /* C++: int argument in a pointer slot */
 #else
-void fn_800CFC50(void* layer, s8 x, s8 y, u8 v, int mode);
+void recordListAppendInit(void* layer, s8 x, s8 y, u8 v, int mode);
 #endif
-MapUnit* fn_8012CF28(s8 x, s8 y);
-int fn_8010E398(void* a, void* b);
-s16 fn_801237EC(MapUnit* u);
-int fn_80108F68(void* p);
+MapUnit* unitFindAtTile(s8 x, s8 y);
+int armyRelation(void* a, void* b);
+s16 unitEffectiveMaxHp(MapUnit* u);
+int unitStatusAnyActive(void* p);
 
-void fn_8003B6D0(Functor* self, MapUnit* t)
+void hostileUnitUnflaggedDispatch(Functor* self, MapUnit* t)
 {
-    if ((u8)fn_8010E398(self->u->xf4, t->xf4) == 1 && !(t->x110 & 1))
-        fn_800CFC50(lbl_803E7320, t->x, t->y, t->xfc, 0);
+    if ((u8)armyRelation(self->u->xf4, t->xf4) == 1 && !(t->x110 & 1))
+        recordListAppendInit(lbl_803E7320, t->x, t->y, t->xfc, 0);
 }
 
-void fn_8003B744(Functor* self, MapUnit* t)
+void friendlyHpOrStatusDispatch(Functor* self, MapUnit* t)
 {
-    if ((u8)fn_8010E398(self->u->xf4, t->xf4) == 1) return;
+    if ((u8)armyRelation(self->u->xf4, t->xf4) == 1) return;
     {
         int hp = t->x114;
-        if (hp == fn_801237EC(t) && fn_80108F68(&t->x110) == 0) return;
+        if (hp == unitEffectiveMaxHp(t) && unitStatusAnyActive(&t->x110) == 0) return;
     }
-    fn_800CFC50(lbl_803E7320, t->x, t->y, t->xfc, 0);
+    recordListAppendInit(lbl_803E7320, t->x, t->y, t->xfc, 0);
 }
 
 extern u8 lbl_803EC898[];
 extern u8 lbl_803CB770[];
-s16 fn_80115CD8(void* map, s8 x, s8 y);
-void* fn_80066130(void* p, s8 x, s8 y, u8 n);
+s16 mapTileMoveCostForUnit(void* map, s8 x, s8 y);
+void* mapObjFindAt(void* p, s8 x, s8 y, u8 n);
 
 typedef struct Functor8 {
     void* vt;
@@ -70,15 +71,15 @@ typedef struct Functor8 {
 } Functor8;
 
 #pragma use_lmw_stmw on
-void fn_8003B7E0(Functor8* self, s8 x, s8 y)
+void emptyCellRangeDispatch(Functor8* self, s8 x, s8 y)
 {
     u8* m = lbl_803EC898;
     int idx = x + (y << 6);
     if ((m + idx)[0xd] != 0) return;
     if ((m + idx)[0x300d] & 1) return;
-    if (fn_80115CD8(m, x, y) > 30000) return;
-    if (fn_80066130(lbl_803CB770, x, y, self->x8) != 0) return;
+    if (mapTileMoveCostForUnit(m, x, y) > 30000) return;
+    if (mapObjFindAt(lbl_803CB770, x, y, self->x8) != 0) return;
     if ((s8)(m + idx)[0xf18e] != 0) return;
-    fn_800CFC50(lbl_803E7320, x, y, 0, self->x8);
+    recordListAppendInit(lbl_803E7320, x, y, 0, self->x8);
 }
 #pragma use_lmw_stmw reset

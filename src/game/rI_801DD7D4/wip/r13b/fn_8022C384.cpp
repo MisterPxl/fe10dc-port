@@ -1,10 +1,11 @@
+#include "game/names.h"
 #include "game/rI_801DD7D4/fn_wf.h"
 #pragma auto_inline off
 #pragma inline_max_size(20000)
 #pragma inline_depth(16)
 extern "C" {
 extern u8 lbl_8038CD98[], lbl_8038CD64[], lbl_8038CA88[], lbl_80390468[];
-void* fn_8022A5F8(void*, int, s16, s16, s16);
+void* baseCharGridCtor(void*, int, s16, s16, s16);
 struct Col { u8 r, g, b, a; Col() {} Col(u8 x, u8 y, u8 z, u8 w) { r = x; g = y; b = z; a = w; } Col& operator=(const Col& o) { if (this != &o) { r = o.r; g = o.g; b = o.b; a = o.a; } return *this; } };
 #if TARGET_PC   /* WF-family window: Wii layout (32-bit vptr word and pointer slots) */
 struct Ea { FE10_P32(void) vt; int a4; int a8; u8 ac, ad; s16 ax, ay, az; s16 a14; u8 p16[2]; f32 a18, a1c; Col c; f32 a24; };
@@ -109,7 +110,7 @@ static inline void at(WF* w, int x, int y) {
 static inline void addT(Sc2* s, int id, int a28, int sel, f32 f) {
     {
         WF* r = (WF*)fn_80079150(0x60);
-        if (r != NULL) r = (WF*)fn_8022A5F8(r, 0, 0, 0, s->w.a26 - 4);
+        if (r != NULL) r = (WF*)baseCharGridCtor(r, 0, 0, 0, s->w.a26 - 4);
         s->a7c = r;
         if (r != NULL) r->rc++;
     }
@@ -119,10 +120,10 @@ static inline void addT(Sc2* s, int id, int a28, int sel, f32 f) {
         WF* w = s->a7c;
         at(w, ((s16)(s->w.ix1 - s->w.ix0) - (s16)(w->x1 - w->x0)) >> 1, ((s16)(s->w.iy1 - s->w.iy0) - (s16)(w->y1 - w->y0)) >> 1);
     }
-    if (sel == (s16)((VS*)s)->v34()) fn_801E2F40(s, s->a7c);
+    if (sel == (s16)((VS*)s)->v34()) uiWindowAddChild(s, s->a7c);
     else s->a7c->sy = f;
 }
-void fn_8022C384(Sc2* s) {
+void nameEntryCommandListLayout(Sc2* s) {
     setR(&s->w, 4, 4, (s16)(s->w.x1 - s->w.x0) - 4, (s16)(s->w.y1 - s->w.y0) - 4);
     s->w.tx = 0;
     s->w.ty = 0;
@@ -131,14 +132,14 @@ void fn_8022C384(Sc2* s) {
     {
         WF* o = (WF*)newSB(s);
         s->a74 = o;
-        fn_801E2F40(s, o);
+        uiWindowAddChild(s, o);
     }
     if (s->a78 != NULL) ((VS*)s)->v0C(s->a78, 0);
     {
         WF* t = (WF*)newT(s);
         s->a78 = t;
         t->id = 0x80;
-        fn_801E2F40(s, s->a78);
+        uiWindowAddChild(s, s->a78);
     }
     {
         f32 f = 0.0f;

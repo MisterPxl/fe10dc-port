@@ -1,8 +1,9 @@
-/* AI: pick a tile to move to from a list, fn_8015DE48 and fn_8015E238. */
+#include "game/names.h"
+/* AI: pick a tile to move to from a list, aiCmdRandomRewarpMove and aiCmdSafetyRewarpMove. */
 #define fn_8012A088 fn_8012A088_u16
 #include "game/rM_8014C9F8/ai.h"
 #undef fn_8012A088
-extern "C" void fn_8012A088(Unit*, int);
+extern "C" void unitEquipItem(Unit*, int);
 #define ABS(a) ((a) < 0 ? -(a) : (a))
 #if TARGET_PC
 /* AI script command and its tile list: big-endian data like AiCmd (equiv/fn_80158CA0.cpp) */
@@ -18,26 +19,26 @@ extern Cmd* lbl_804CB8B8;
 extern void* lbl_804CB8B4;
 extern u8 lbl_803E7320[];
 extern char lbl_8036AB58[];
-extern int fn_80089C88(int);
-extern void* fn_8010B228(const char*);
-extern s8 fn_8012C9BC(Unit*, void*);
-extern int fn_8012BB48(Unit*, void*);
-extern u8 fn_80110940(Unit*);
-extern void fn_801213D0(Unit*, int);
-extern void fn_800CFB34(void*);
-extern int fn_801658E4(Unit*, int, int);
-extern u16 fn_801676D8(int, int);
-extern int fn_8016D11C(Unit*);
+extern int scriptGetRnd(int);
+extern void* itemRecordByName(const char*);
+extern s8 unitIndexOfItem(Unit*, void*);
+extern int unitCanUseStaffItem(Unit*, void*);
+extern u8 magicRangeClampedWide(Unit*);
+extern void unitWarpRangeMark(Unit*, int);
+extern void pairListInit(void*);
+extern int aiTileClosedToArmy2Unit(Unit*, int, int);
+extern u16 aiThreatValueAtTile(int, int);
+extern int aiMoveLimitHpOrDefault(Unit*);
 #if TARGET_PC
-extern FE10_PROTO void fn_800CFC50(void*, int, int, int, p32arg);
+extern FE10_PROTO void recordListAppendInit(void*, int, int, int, p32arg);
 #else
-extern void fn_800CFC50(void*, int, int, int, int);
+extern void recordListAppendInit(void*, int, int, int, int);
 #endif
-extern Pt* fn_800CFD18(void*, int);
+extern Pt* recordListAt(void*, int);
 #if TARGET_PC
-extern FE10_PROTO void fn_80129550(Unit*, ptr32<const void>);
+extern FE10_PROTO void unitAiSeqAdvance(Unit*, ptr32<const void>);
 #else
-extern void fn_80129550(Unit*, void*);
+extern void unitAiSeqAdvance(Unit*, void*);
 #endif
 
 static inline BOOL InList(ListT* p, s16 y, s16 x) {
@@ -51,7 +52,7 @@ static inline BOOL InList(ListT* p, s16 y, s16 x) {
     return r;
 }
 #pragma use_lmw_stmw on
-void fn_8015DE48(Unit* u) {
+void aiCmdRandomRewarpMove(Unit* u) {
     
     ListT* list;
     int rng;
@@ -72,21 +73,21 @@ void fn_8015DE48(Unit* u) {
     cfg = &lbl_804183F0;
     c = lbl_804CB8B8;
     cfg->res[c->a] = 0;
-    if (c->a > fn_80089C88(100)) {
-        it = fn_8010B228(lbl_8036AB58);
-        sl = fn_8012C9BC(u, it);
-        if (sl >= 0 && fn_8012BB48(u, it)) {
+    if (c->a > scriptGetRnd(100)) {
+        it = itemRecordByName(lbl_8036AB58);
+        sl = unitIndexOfItem(u, it);
+        if (sl >= 0 && unitCanUseStaffItem(u, it)) {
             rng = 0;
             list = c->x;
             if ((lbl_804183F0.flags & 2) || (u->w3B4 & 0x7000000)) {
-                fn_80114B44(m, 6, -1);
-                fn_80114888(m, 6);
+                mapPlaneFill(m, 6, -1);
+                mapPlaneSelect(m, 6);
                 m->cur[u->x + u->y * 0x40] = 0;
             } else {
-                rng = (u8)fn_80110940(u);
-                fn_801213D0(u, rng);
+                rng = (u8)magicRangeClampedWide(u);
+                unitWarpRangeMark(u, rng);
             }
-            fn_800CFB34(lbl_803E7320);
+            pairListInit(lbl_803E7320);
             ux = u->x;
             uy = u->y;
             x0 = ux - rng;
@@ -108,14 +109,14 @@ void fn_8015DE48(Unit* u) {
             for (; y <= y1; y++) {
                 for (x = x0; x <= x1; x++) {
                     if (rng >= ABS(ux - x) + ABS(uy - y)) {
-                        if (((Map*)&lbl_803EC898)->costS[(s8)x + (s8)y * 0x40] >= 0 && ((Map*)&lbl_803EC898)->b5S[(s8)x + (s8)y * 0x40] == 0 && !fn_801658E4(u, (s8)x, (s8)y)) {
+                        if (((Map*)&lbl_803EC898)->costS[(s8)x + (s8)y * 0x40] >= 0 && ((Map*)&lbl_803EC898)->b5S[(s8)x + (s8)y * 0x40] == 0 && !aiTileClosedToArmy2Unit(u, (s8)x, (s8)y)) {
                             u32 t = m->ter[0][(s8)x + (s8)y * 0x40];
                             if (t == 0 || t == u->padFC[0]) {
                                 if (list == 0 || InList(list, y, x)) {
                                     if (ux != x || uy != y) {
-                                        int mv = fn_8016D11C(u);
-                                        if (fn_801676D8((s8)x, (s8)y) < mv) {
-                                            fn_800CFC50(lbl_803E7320, (s8)x, (s8)y, 0, ((Map*)&lbl_803EC898)->costS[(s8)x + (s8)y * 0x40]);
+                                        int mv = aiMoveLimitHpOrDefault(u);
+                                        if (aiThreatValueAtTile((s8)x, (s8)y) < mv) {
+                                            recordListAppendInit(lbl_803E7320, (s8)x, (s8)y, 0, ((Map*)&lbl_803EC898)->costS[(s8)x + (s8)y * 0x40]);
                                         }
                                     }
                                 }
@@ -125,22 +126,22 @@ void fn_8015DE48(Unit* u) {
                 }
             }
             if (*(int*)lbl_803E7320 != 0) {
-                Pt* q = fn_800CFD18(lbl_803E7320, fn_80089C88(*(int*)lbl_803E7320));
+                Pt* q = recordListAt(lbl_803E7320, scriptGetRnd(*(int*)lbl_803E7320));
                 int tx = q->x;
                 int ty = q->y;
                 if (ux != tx || uy != ty) {
                     if (sl >= 0 && sl < 7) {
-                        fn_8012A088(u, sl);
+                        unitEquipItem(u, sl);
                         sl = 0;
                     }
-                    fn_80160610(0x10, ux, uy, u, tx, ty, sl, 0, 0);
+                    aiStartMove(0x10, ux, uy, u, tx, ty, sl, 0, 0);
                 }
             }
         }
     }
-    fn_80129550(u, lbl_804CB8B4);
+    unitAiSeqAdvance(u, lbl_804CB8B4);
 }
-void fn_8015E238(Unit* u) {
+void aiCmdSafetyRewarpMove(Unit* u) {
     
     int mvv;
     int dummy;
@@ -166,19 +167,19 @@ void fn_8015E238(Unit* u) {
     cfg = &lbl_804183F0;
     c = lbl_804CB8B8;
     cfg->res[c->a] = 0;
-    if (c->a > fn_80089C88(100)) {
-        it = fn_8010B228(lbl_8036AB58);
-        sl = fn_8012C9BC(u, it);
-        if (sl >= 0 && fn_8012BB48(u, it)) {
+    if (c->a > scriptGetRnd(100)) {
+        it = itemRecordByName(lbl_8036AB58);
+        sl = unitIndexOfItem(u, it);
+        if (sl >= 0 && unitCanUseStaffItem(u, it)) {
             rng = 0;
             list = c->x;
             if ((lbl_804183F0.flags & 2) || (u->w3B4 & 0x7000000)) {
-                fn_80114B44(m, 6, -1);
-                fn_80114888(m, 6);
+                mapPlaneFill(m, 6, -1);
+                mapPlaneSelect(m, 6);
                 m->cur[u->x + u->y * 0x40] = 0;
             } else {
-                rng = (u8)fn_80110940(u);
-                fn_801213D0(u, rng);
+                rng = (u8)magicRangeClampedWide(u);
+                unitWarpRangeMark(u, rng);
             }
             bc = 0xFFFF;
             uy = u->y;
@@ -202,12 +203,12 @@ void fn_8015E238(Unit* u) {
             for (; y <= y1; y++) {
                 for (x = x0; x <= x1; x++) {
                     if (rng >= ABS(ux - x) + ABS(uy - y)) {
-                        if (((Map*)&lbl_803EC898)->costS[(s8)x + (s8)y * 0x40] >= 0 && ((Map*)&lbl_803EC898)->b5S[(s8)x + (s8)y * 0x40] == 0 && !fn_801658E4(u, (s8)x, (s8)y)) {
+                        if (((Map*)&lbl_803EC898)->costS[(s8)x + (s8)y * 0x40] >= 0 && ((Map*)&lbl_803EC898)->b5S[(s8)x + (s8)y * 0x40] == 0 && !aiTileClosedToArmy2Unit(u, (s8)x, (s8)y)) {
                             u32 t = m->ter[0][(s8)x + (s8)y * 0x40];
                             if (t == 0 || t == u->padFC[0]) {
                                 if (list == 0 || InList(list, y, x)) {
-                                    int mv = fn_8016D11C(u);
-                                    if (fn_801676D8((s8)x, (s8)y) < mv) {
+                                    int mv = aiMoveLimitHpOrDefault(u);
+                                    if (aiThreatValueAtTile((s8)x, (s8)y) < mv) {
                                         int k = ((Map*)&lbl_803EC898)->costS[(s8)x + (s8)y * 0x40];
                                         if (k < bc) {
                                             bx = x;
@@ -224,14 +225,14 @@ void fn_8015E238(Unit* u) {
             if (bc != 0xFFFF) {
                 if (ux != bx || uy != by) {
                     if (sl >= 0 && sl < 7) {
-                        fn_8012A088(u, sl);
+                        unitEquipItem(u, sl);
                         sl = 0;
                     }
-                    fn_80160610(0x10, ux, uy, u, (s8)bx, (s8)by, sl, 0, 0);
+                    aiStartMove(0x10, ux, uy, u, (s8)bx, (s8)by, sl, 0, 0);
                 }
             }
         }
     }
-    fn_80129550(u, lbl_804CB8B4);
+    unitAiSeqAdvance(u, lbl_804CB8B4);
 }
 }

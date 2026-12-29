@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rF_8017F400/types.h"
 
 #pragma auto_inline off
@@ -28,13 +29,13 @@ typedef struct Save {
 extern Names1 lbl_8036DA88;
 extern Names2 lbl_8036DC60;
 extern u8 lbl_803CAB38[];
-extern Lang* fn_8024BC94(void);
-extern Save* fn_80060728(void* p);
-extern void fn_8023F1A0(const char* path, int a);
-extern int fn_801D09F0(void);
+extern Lang* saveSystemBlockAddress(void);
+extern Save* gameDataSettingsPtr(void* p);
+extern void filePreloadByName(const char* path, int a);
+extern int widescreenFlagGet(void);
 
 /* picture list and shared state */
-#if TARGET_PC   /* the sorts (fn_801B3B3C..) take Cmp, which has a copy ctor: passed by address on arm64 */
+#if TARGET_PC   /* the sorts (listSortBySignedId..) take Cmp, which has a copy ctor: passed by address on arm64 */
 struct E { E() {} E(const E& o) : c(o.c) {} char c; };
 #else
 struct E { E() {} char c; };
@@ -100,33 +101,33 @@ extern void* lbl_804CB9B8;
 extern int lbl_804CB9C0;
 extern int lbl_804CB9C4;
 extern int lbl_804CB9C8;
-extern void fn_801B3B3C(void* p, E e);
-extern void fn_801B3E68(void* p, E e);
-extern void fn_801B4280(void* p, E e);
-extern void fn_801B05F8(void);
+extern void listSortBySignedId(void* p, E e);
+extern void listSortBySlotThenByte3(void* p, E e);
+extern void listSortByByteAt3(void* p, E e);
+extern void tutorialMenuInit(void);
 
 static inline const char* Name1(void) {
     Names1 t = lbl_8036DA88;
-    int lang = (s8)fn_8024BC94()->lang;
-    return t.a[fn_80060728(lbl_803CAB38)->x11][lang];
+    int lang = (s8)saveSystemBlockAddress()->lang;
+    return t.a[gameDataSettingsPtr(lbl_803CAB38)->x11][lang];
 }
 
 static inline const char* Name2(void) {
     Names2 t = lbl_8036DC60;
-    int w = fn_801D09F0();
-    return t.a[(s8)fn_8024BC94()->lang][w];
+    int w = widescreenFlagGet();
+    return t.a[(s8)saveSystemBlockAddress()->lang][w];
 }
 
-void fn_801B00C0(void) {
-    fn_8023F1A0(Name1(), 0);
-    fn_8023F1A0(Name2(), 0);
+void tutorialMenuPreloadFileForPhase(void) {
+    filePreloadByName(Name1(), 0);
+    filePreloadByName(Name2(), 0);
 }
 
-static inline void Draw0(void* x) { fn_801B3B3C(x, E()); }
-static inline void Draw1(void* x) { fn_801B3E68(x, E()); }
-static inline void Draw2(void* x) { fn_801B4280(x, E()); }
+static inline void Draw0(void* x) { listSortBySignedId(x, E()); }
+static inline void Draw1(void* x) { listSortBySlotThenByte3(x, E()); }
+static inline void Draw2(void* x) { listSortByByteAt3(x, E()); }
 
-void fn_801B0418(void) {
+void tutorialMenuSortEntries(void) {
     switch (lbl_804CB9BC->x24) {
     case 0:
         Draw0(lbl_804CB9BC->x18);
@@ -148,7 +149,7 @@ static inline void Move(int y, int x) {
     lbl_804CB9BC->x48 = 0;
 }
 
-void fn_801B04A4(void) {
+void tutorialMenuLayoutInit(void) {
     lbl_804CB9BC->x1C = 0x18;
     lbl_804CB9BC->x20 = 0x48;
     lbl_804CB9BC->x24 = 0;
@@ -157,10 +158,10 @@ void fn_801B04A4(void) {
     lbl_804CB9BC->x3C = 0;
     lbl_804CB9BC->x38 = 0;
     { int x = lbl_804CB9BC->x1C + 0xF5; int y = lbl_804CB9BC->x20 + 0x22; Move(y, x); }
-    fn_801B05F8();
+    tutorialMenuInit();
 }
 
-void fn_801B0530(void) {
+void tutorialMenuLayoutReset(void) {
     lbl_804CB9BC->x1C = 0x18;
     lbl_804CB9BC->x20 = 0x48;
     lbl_804CB9BC->x24 = lbl_804CB9C0;
@@ -174,14 +175,14 @@ void fn_801B0530(void) {
         lbl_804CB9BC->x3C = v;
     }
     { int x = lbl_804CB9BC->x1C + 0xF5; int y = lbl_804CB9BC->x20 + 0x22 + (lbl_804CB9BC->x2C - lbl_804CB9BC->x38 / 32) * 32; Move(y, x); }
-    fn_801B05F8();
+    tutorialMenuInit();
 }
 
 
 extern char lbl_8036DCE0[];
-extern const char* fn_800D0864(const char* s);
+extern const char* messageTextResolve(const char* s);
 
-const char* fn_801B092C(void) {
+const char* tutorialMenuTabCaption(void) {
     const char* s;
     switch (lbl_804CB9BC->x28) {
     case 0:
@@ -204,10 +205,10 @@ const char* fn_801B092C(void) {
         s = lbl_8036DCE0 + 0x73;
         break;
     }
-    return fn_800D0864(s);
+    return messageTextResolve(s);
 }
 
-void fn_801B0DD8(void) {
+void tutorialMenuCursorUp(void) {
     lbl_804CB9BC->x2C--;
     if (lbl_804CB9BC->x2C - lbl_804CB9BC->x38 / 32 <= 0) {
         lbl_804CB9BC->x38 -= 32;
@@ -217,7 +218,7 @@ void fn_801B0DD8(void) {
     }
 }
 
-void fn_801B0E28(void) {
+void tutorialMenuCursorDown(void) {
     int max = (*(int*)lbl_804CB9BC->x18 - 8) * 32;
     lbl_804CB9BC->x2C++;
     if (lbl_804CB9BC->x2C - lbl_804CB9BC->x38 / 32 >= 7) {
@@ -229,25 +230,25 @@ void fn_801B0E28(void) {
 }
 
 
-extern void* fn_800C3558(void);
-extern void fn_801D0C88(void* a, const char* s);
-extern void fn_80062598(void* a, void* b);
+extern void* scriptVmGetCurrent(void);
+extern void scriptVmLoadByName(void* a, const char* s);
+extern void sceneryRootReleaseOrSpawn(void* a, void* b);
 
-void fn_801B1DC8(void) {
-    fn_801D0C88(fn_800C3558(), lbl_8036DCE0 + 0xC9);
+void tutorialMenuLoadScript(void) {
+    scriptVmLoadByName(scriptVmGetCurrent(), lbl_8036DCE0 + 0xC9);
 }
 
-void fn_801B1ED4(void) {
-    fn_80062598(lbl_803CAB38, lbl_804CB9B8);
+void tutorialMenuSceneryRelease(void) {
+    sceneryRootReleaseOrSpawn(lbl_803CAB38, lbl_804CB9B8);
 }
 
 
-extern void fn_801BCA5C(f32 v);
-extern void fn_80072ACC(int a, int b, int c, int d, int e, int f, int g);
-extern void fn_800712E8(int a, int b, int c);
+extern void gfxDepthAddInState(f32 v);
+extern void captionLabelDraw(int a, int b, int c, int d, int e, int f, int g);
+extern void cursorArrowBounceDraw(int a, int b, int c);
 
-void fn_801B3688(void) {
-    fn_801BCA5C(-5.0f);
+void tutorialMenuArrowDraw(void) {
+    gfxDepthAddInState(-5.0f);
     if (lbl_804CB9BC->x28 == 2) {
         lbl_804CB9BC->x64 = lbl_804CB9BC->x50 + 0xD;
         lbl_804CB9BC->x68 += 0.2f;
@@ -261,21 +262,21 @@ void fn_801B3688(void) {
         lbl_804CB9BC->x68 = 0.0f;
     }
     if (lbl_804CB9BC->x68 > 0.0f) {
-        fn_80072ACC(lbl_804CB9BC->x1C + 0x187, lbl_804CB9BC->x64, 290.0f * lbl_804CB9BC->x68, 0x18, 0x19, 0x4B, 1);
+        captionLabelDraw(lbl_804CB9BC->x1C + 0x187, lbl_804CB9BC->x64, 290.0f * lbl_804CB9BC->x68, 0x18, 0x19, 0x4B, 1);
     }
-    fn_801BCA5C(-5.0f);
-    fn_800712E8(lbl_804CB9BC->x4C, lbl_804CB9BC->x50, 1);
-    fn_801BCA5C(10.0f);
+    gfxDepthAddInState(-5.0f);
+    cursorArrowBounceDraw(lbl_804CB9BC->x4C, lbl_804CB9BC->x50, 1);
+    gfxDepthAddInState(10.0f);
 }
 
 extern u8 lbl_80389328[];
-extern void* fn_80081194(void* cls, void* parent);
-extern void* fn_80078CCC(u32 size, const char* tag, int arg);
+extern void* spriteCreateActive(void* cls, void* parent);
+extern void* heapAllocActive(u32 size, const char* tag, int arg);
 extern void memset(void* p, int v, u32 n);
-extern void fn_8009E694(int a);
-extern void fn_800C835C(int a, int b);
-extern void* fn_800A2918(void);
-extern void fn_80083DC4(void* p, int r);
+extern void eventRunnerStop(int a);
+extern void fadeOverlayStartMapped(int a, int b);
+extern void* eventParentFind(void);
+extern void procScriptGotoState(void* p, int r);
 
 #if TARGET_PC
 typedef struct LProc {
@@ -290,28 +291,28 @@ typedef struct LProc {
 #endif
 
 static inline void NewProc(void* parent) {
-    lbl_804CB9B8 = fn_80081194(lbl_80389328, parent);
-    ((LProc*)lbl_804CB9B8)->d = (LData*)fn_80078CCC(0x6C, lbl_8036DCE0 + 0x147, 0);
+    lbl_804CB9B8 = spriteCreateActive(lbl_80389328, parent);
+    ((LProc*)lbl_804CB9B8)->d = (LData*)heapAllocActive(0x6C, lbl_8036DCE0 + 0x147, 0);
     lbl_804CB9BC = ((LProc*)lbl_804CB9B8)->d;
     memset(lbl_804CB9BC, 0, 0x6C);
 }
 
-void* fn_801B39C4(void* parent) {
+void* tutorialMenuSpawn(void* parent) {
     NewProc(parent);
     return lbl_804CB9B8;
 }
 
-void fn_801B3A30(void) {
-    fn_8009E694(1);
-    fn_800C835C(1, 0);
-    NewProc(fn_800A2918());
-    fn_80083DC4(lbl_804CB9B8, 3);
+void scriptTutorialResume(void) {
+    eventRunnerStop(1);
+    fadeOverlayStartMapped(1, 0);
+    NewProc(eventParentFind());
+    procScriptGotoState(lbl_804CB9B8, 3);
 }
 
-const char* fn_801B3ABC(void) {
+const char* tutorialFilenameForPhase(void) {
     Names1 t = lbl_8036DA88;
-    int lang = (s8)fn_8024BC94()->lang;
-    return t.a[fn_80060728(lbl_803CAB38)->x11][lang];
+    int lang = (s8)saveSystemBlockAddress()->lang;
+    return t.a[gameDataSettingsPtr(lbl_803CAB38)->x11][lang];
 }
 
 }

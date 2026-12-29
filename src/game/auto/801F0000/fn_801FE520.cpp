@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 #pragma use_lmw_stmw on
 #if TARGET_PC
@@ -12,21 +13,21 @@ class V { public:
 #endif
 extern "C" {
 #if TARGET_PC
-FE10_PROTO s8 * fn_80081194(void *, p32arg);
+FE10_PROTO s8 * spriteCreateActive(void *, p32arg);
 #else
-s8 * fn_80081194(void *, s32);
+s8 * spriteCreateActive(void *, s32);
 #endif
-void fn_801E4094(s8 *);
-void fn_801E5448(s8 *, V *);
+void uiWindowTaskInit(s8 *);
+void uiSlideTaskInsertEntry(s8 *, V *);
 extern u8 lbl_8038DDC0[0x38];
-void fn_801FE520(V *arg0, s32 arg1, s32 arg2, s32 arg3) {
+void outfitScrollListPageFlipSpawn(V *arg0, s32 arg1, s32 arg2, s32 arg3) {
     s8 *temp_r3;
     if (arg2 != arg0->s11()) {
-        temp_r3 = fn_80081194(lbl_8038DDC0, arg1);
+        temp_r3 = spriteCreateActive(lbl_8038DDC0, arg1);
         if (temp_r3 != NULL) {
-            fn_801E4094(temp_r3);
+            uiWindowTaskInit(temp_r3);
         }
-        fn_801E5448(temp_r3, arg0);
+        uiSlideTaskInsertEntry(temp_r3, arg0);
         M2C_FIELD(arg0, s8 *, 0x50) = 1;
         M2C_FIELD(temp_r3, s16 *, 0x42) = 4;
         M2C_FIELD(temp_r3, s32 *, 0x44) = arg2;

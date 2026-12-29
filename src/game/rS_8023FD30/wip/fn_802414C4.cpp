@@ -1,4 +1,5 @@
-/* WIP r16: fn_802414C4, 17 of 314 words; only volatile registers of the scroll bar constructor constants (0x18, 8, a26-5) differ. */
+#include "game/names.h"
+/* WIP r16: conversationListLayout, 17 of 314 words; only volatile registers of the scroll bar constructor constants (0x18, 8, a26-5) differ. */
 #include "game/rI_801DD7D4/fn_wf.h"
 /* Talk list window: sets its inner rectangle, then rebuilds the title strip (+0x4C) and the
    scroll bar (+0x50) with its two arrow effects. */
@@ -95,7 +96,7 @@ static inline void wfRect(WF* w, s16 x, s16 y, s16 cw, s16 ch, s16 a26, int fl) 
 }
 static inline void setPos(Ea* e, s16 x, s16 y, s16 z) { e->ax = x; e->ay = y; e->az = z; }
 extern "C" {
-void fn_802414C4(TL* t) {
+void conversationListLayout(TL* t) {
     setInner(&t->w, 6, 3, wW(&t->w) - 6, wH(&t->w) - 3);
     t->w.tx = 0x10;
     t->w.ty = 0x18;
@@ -111,7 +112,7 @@ void fn_802414C4(TL* t) {
             ((Lst*)o)->v2C();
         }
         t->a4c = o;
-        fn_801E2F40(t, o);
+        uiWindowAddChild(t, o);
     }
     if (t->a50) {
         ((WCh*)t)->remove(t->a50, 0);
@@ -142,7 +143,7 @@ void fn_802414C4(TL* t) {
             setPos(&o->e[1], cx, hh + iH(&o->w) + (s16)(wH(&o->w) - o->w.iy1), 0);
         }
         t->a50 = o;
-        fn_801E2F40(t, o);
+        uiWindowAddChild(t, o);
     }
 }
 }

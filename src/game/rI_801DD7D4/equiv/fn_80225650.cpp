@@ -1,6 +1,7 @@
-/* fn_80225650 (0x620): builds the four widgets of a unit-list screen: the unit list (0x84, id 0x81, filled
+#include "game/names.h"
+/* eduSkillScreenBuild (0x620): builds the four widgets of a unit-list screen: the unit list (0x84, id 0x81, filled
  * from both unit chains of lbl_804CB814), an info panel (0x80, id 0x82), a small label (0x54, id 0x83) and
- * a 0x50 panel (id 0x84), each bound to the list's current entry. Sibling of fn_8021FA30.
+ * a 0x50 panel (id 0x84), each bound to the list's current entry. Sibling of eduExpScreenBuild.
  * Class `regs` (round 20): same instructions, order and references; registers differ.
  * Caveat: the constructors are inlines over plain structs with vtable stores by label (see fn_wf.h); the
  * real code is a class hierarchy with `new`. Field names are guesses. */
@@ -8,8 +9,8 @@
 #include "game/rI_801DD7D4/fn_wf.h"
 #pragma auto_inline off
 extern "C" {
-void fn_801EA538(void*, void*);
-void fn_80225C70(void* p);
+void unitPanelModelAttach(void*, void*);
+void eduSkillUnitCanEdit(void* p);
 extern u8 lbl_8038FE60[], lbl_8038FB10[], lbl_8038CEA8[];
 }
 /* 0x80 list info panel */
@@ -108,7 +109,7 @@ static inline P50* new50(void) {
     }
     return o;
 }
-extern "C" void fn_80225650(Sc* s) {
+extern "C" void eduSkillScreenBuild(Sc* s) {
     {
         L84* o = newL();
         s->a44 = o;
@@ -121,10 +122,10 @@ extern "C" void fn_80225650(Sc* s) {
     addAll((Lst*)s->a44, (u8*)lbl_804CB814[0xf]);
     {
         L84* l = s->a44;
-        l->a7c = fn_80225C70;
+        l->a7c = eduSkillUnitCanEdit;
         l->a80 = 0;
     }
-    fn_801E5448(s, s->a44);
+    uiSlideTaskInsertEntry(s, s->a44);
     {
         P80* r = new80();
         s->a4c = r;
@@ -133,8 +134,8 @@ extern "C" void fn_80225650(Sc* s) {
     s->a4c->w.id = 0x82;
     s->a4c->w.a28 = 8;
     s->a4c->a60 = 0;
-    ((L34*)s->a4c)->v34(fn_801E7A28(s->a44));
-    fn_801E5448(s, s->a4c);
+    ((L34*)s->a4c)->v34(unitListWindowEntryAtCursor(s->a44));
+    uiSlideTaskInsertEntry(s, s->a4c);
     {
         P54* r = new54();
         s->a48 = r;
@@ -142,8 +143,8 @@ extern "C" void fn_80225650(Sc* s) {
     }
     s->a48->w.id = 0x83;
     s->a48->w.a28 = 8;
-    s->a48->a50 = fn_801E7A28(s->a44);
-    fn_801E5448(s, s->a48);
+    s->a48->a50 = unitListWindowEntryAtCursor(s->a44);
+    uiSlideTaskInsertEntry(s, s->a48);
     {
         P50* r = new50();
         s->a50 = r;
@@ -151,6 +152,6 @@ extern "C" void fn_80225650(Sc* s) {
     }
     s->a50->w.id = 0x84;
     s->a50->w.a28 = 8;
-    fn_801EA538(s->a50, fn_801E7A28(s->a44));
-    fn_801E5448(s, s->a50);
+    unitPanelModelAttach(s->a50, unitListWindowEntryAtCursor(s->a44));
+    uiSlideTaskInsertEntry(s, s->a50);
 }

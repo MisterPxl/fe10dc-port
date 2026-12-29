@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rE_800E5DE4/types.h"
 #pragma use_lmw_stmw on
 extern const char lbl_80361390[0x200];
@@ -11,21 +12,21 @@ struct Sk { SkD* d; };
 #endif
 struct BU { u8 pad[0x12c]; u8 x12c[4]; };
 extern "C" {
-SysInfo* fn_8024BC94(void);
-const char* fn_8011A054(SkD*);
+SysInfo* saveSystemBlockAddress(void);
+const char* skillGetName(SkD*);
 #if TARGET_PC
-FE10_PROTO const char* fn_8011A174(Sk*, p32arg);
+FE10_PROTO const char* skillGetNameArticle(Sk*, p32arg);
 #else
-const char* fn_8011A174(Sk*, int);
+const char* skillGetNameArticle(Sk*, int);
 #endif
 int fn_80290D04(char* buf, int n, const char* fmt, ...);
-void fn_800D0B38(int idx, const char* s);
-int fn_8011B77C(void* skills, void* sid);
-const char* fn_800D08B4(const char* key, int a);
+void messageArgSetString(int idx, const char* s);
+int skillTableHasName(void* skills, void* sid);
+const char* messageTextResolveFormatted(const char* key, int a);
 #if TARGET_PC
-FE10_PROTO void fn_801ABBA8(const char* msg, ptr32<const void>, void* a, int b);
+FE10_PROTO void procReportSpawn(const char* msg, ptr32<const void>, void* a, int b);
 #else
-void fn_801ABBA8(const char* msg, const char* sfx, void* a, int b);
+void procReportSpawn(const char* msg, const char* sfx, void* a, int b);
 #endif
 static inline int Ix(SkD* d) { return d->x1f ? d->x1f - 1 : 0; }
 #pragma inline_max_size(4000)
@@ -38,21 +39,21 @@ static inline void body(Sk* s, void* a, BU* u, const char*& nm) {
     char buf[0x80];
         pool = lbl_80361390;
     key = pool + 0x8c;
-    switch (fn_8024BC94()->lang) {
+    switch (saveSystemBlockAddress()->lang) {
     case 1:
         ix = Ix(s->d);
-        nm = fn_8011A054(s->d);
-        fn_80290D04(buf, 0x80, pool + 0x98, fn_8011A174(s, 0), nm, ix);
+        nm = skillGetName(s->d);
+        fn_80290D04(buf, 0x80, pool + 0x98, skillGetNameArticle(s, 0), nm, ix);
         break;
     default:
         {
-        const char* n2 = fn_8011A054(s->d);
+        const char* n2 = skillGetName(s->d);
         fn_80290D04(buf, 0x80, pool + 0xa7, Ix(s->d), n2);
         }
         break;
     }
-    fn_800D0B38(0, buf);
-    fn_801ABBA8(fn_800D08B4(key, fn_8011B77C(u->x12c, lbl_804CA4DC)), pool, a, 0);
+    messageArgSetString(0, buf);
+    procReportSpawn(messageTextResolveFormatted(key, skillTableHasName(u->x12c, lbl_804CA4DC)), pool, a, 0);
 }
-void fn_80031B24(Sk* s, void* a, BU* u) { const char* nm; body(s, a, u, nm); }
+void getSkillNotice(Sk* s, void* a, BU* u) { const char* nm; body(s, a, u, nm); }
 }

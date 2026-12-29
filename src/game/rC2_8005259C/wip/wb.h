@@ -1,16 +1,17 @@
+#include "game/names.h"
 #ifndef RC2_WB_H
 #define RC2_WB_H
-/* Widget base (see rI_801DD7D4/fn_wf.h) and the 0x68-byte derived object made by the fn_8005B508 family.
- * Standalone from decls.h, whose fn_801E5448 prototype has only two parameters. */
+/* Widget base (see rI_801DD7D4/fn_wf.h) and the 0x68-byte derived object made by the prepOutfitBackdropWindowBuild family.
+ * Standalone from decls.h, whose uiSlideTaskInsertEntry prototype has only two parameters. */
 #include "game/rC2_8005259C/types.h"
 extern "C" {
 extern char lbl_8038CB1C[];
 extern char lbl_8038C1C0[];
 extern char lbl_80361F9C[];
 void* fn_80079150(u32);
-void fn_801E5448(void*, void*, int);
-void* fn_801E5640(void*, int, int);
-void fn_80083B78(void*);
+void uiSlideTaskInsertEntry(void*, void*, int);
+void* uiTaskWindowFindById(void*, int, int);
+void nodeUnblock(void*);
 }
 struct WF {
     void* vt; int rc; s16 id; s16 x0, y0, x1, y1; s16 ix0, iy0, ix1, iy1;
@@ -51,8 +52,8 @@ static inline void wbAdd(void* p) {
     b->w.flags |= 0x10;
     b->a60 = 0;
     b->w.a28 = 8;
-    fn_801E5448(p, b, b->a60);
-    x = (WB*)fn_801E5640(p, -0x1000, 0);
+    uiSlideTaskInsertEntry(p, b, b->a60);
+    x = (WB*)uiTaskWindowFindById(p, -0x1000, 0);
     if (x != 0) {
         x->a60 = 1;
     }

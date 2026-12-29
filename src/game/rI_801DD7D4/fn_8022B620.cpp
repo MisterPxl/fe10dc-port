@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rI_801DD7D4/types.h"
 #pragma auto_inline off
 extern "C" {
@@ -5,16 +6,16 @@ extern char lbl_8041EB20[];
 extern char* lbl_803902B0[];
 extern char lbl_80371F98[];
 #if TARGET_PC
-FE10_PROTO void fn_801A1AC4(void*, void*, f32, f32, p32arg);
+FE10_PROTO void helpWindowOpenFromList(void*, void*, f32, f32, p32arg);
 #else
-void fn_801A1AC4(void*, void*, f32, f32, int);
+void helpWindowOpenFromList(void*, void*, f32, f32, int);
 #endif
-f32 fn_8017F68C(int, f32, f32, f32, f32);
+f32 easeValue(int, f32, f32, f32, f32);
 double fn_80295A9C(double, double);
 struct Snd { u32 flags; u8 p[0xd4]; s16 xd8; };
 struct E6 { u8 p[0x30]; f32 x30, x34; u8 p38[0x1c]; int x54; };
-void fn_801E6A88(E6* o) {
-    fn_801A1AC4(lbl_8041EB20, o, o->x30, o->x34, o->x54);
+void procBasePopupHelpStep(E6* o) {
+    helpWindowOpenFromList(lbl_8041EB20, o, o->x30, o->x34, o->x54);
     ((Snd*)lbl_8041EB20)->flags |= 2;
     ((Snd*)lbl_8041EB20)->xd8 = 1;
 }
@@ -44,7 +45,7 @@ static inline int cols(int k) {
     }
     return (s16)(i + 1);
 }
-int fn_8022B620(int k) {
+int nameEntryRowCountForKind(int k) {
     int c = 0;
     int n = cols(k);
     char** q = tb(k);
@@ -54,7 +55,7 @@ int fn_8022B620(int k) {
     }
     return c;
 }
-char* fn_8022B6DC(int k, int a, int b) {
+char* nameEntryRowKeyAt(int k, int a, int b) {
     int n = cols(k);
     char* s = tb(k)[a + n * b];
     if (s == NULL) return lbl_80371F98;
@@ -66,8 +67,8 @@ struct K2 { u8 p[0x28]; s16 x28; u8 p2a[6]; s8 x30; u8 p31[3]; int x34; f32 x38,
 #else
 struct K2 { u8 p[0x28]; s16 x28; u8 p2a[6]; s8 x30; u8 p31[3]; int x34; f32 x38, x3c; K3* x40; };
 #endif
-void fn_8021C1EC(K2* p) {
-    f32 v = fn_8017F68C(p->x30, p->x38, p->x3c, p->x34 - p->x28, p->x34);
+void procFlipForgeCardDraw(K2* p) {
+    f32 v = easeValue(p->x30, p->x38, p->x3c, p->x34 - p->x28, p->x34);
     K3* k = p->x40;
     k->x44 = fn_80295A9C(v, 360.0);
 }

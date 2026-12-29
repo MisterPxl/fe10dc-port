@@ -1,14 +1,15 @@
+#include "game/names.h"
 #include "game/rI_801DD7D4/types.h"
 #pragma auto_inline off
 extern "C" {
 struct C4 { u8 r, g, b, a; };
-void fn_8007E154(void);
-void fn_8007E164(void);
-void fn_8007E720(f32);
+void gfxStateBegin(void);
+void gfxStateEnd(void);
+void gfxDepthAdd(f32);
 int fn_8028DB44(int);
-int fn_8017F990(int, int);
+int timeCycleMs(int, int);
 double fn_80295940(double);
-void fn_801D6F1C(s16, s16, s16, s16, u32, const C4&);
+void panelBorderCornersDraw(s16, s16, s16, s16, u32, const C4&);
 #if TARGET_PC   /* Wii layout: 32-bit pointer slots */
 struct Ctx { u8 p[0x34]; int a34; struct Ctx_a38_t { u8 p[8]; FE10_P32(void) a8; }; FE10_P32(Ctx_a38_t) a38; };
 #else
@@ -26,7 +27,7 @@ class MV { public:
     int rc; s16 id; s16 x0, y0, x1, y1; s16 ix0, iy0, ix1, iy1; s16 a1a, a1c, tx, ty; u8 c[4]; s16 a26, a28; u8 p2a[2]; f32 sx, sy, sz; u32 flags; void* a3c; u8 p40[0x34]; s16 a74, a76, a78;
 };
 #endif
-void fn_8022BE9C(MV* o, Ctx* c) {
+void nameEntryTextWindowDrawCursor(MV* o, Ctx* c) {
 /*P*/
     s16 cur;
     s16 v78;
@@ -40,9 +41,9 @@ void fn_8022BE9C(MV* o, Ctx* c) {
     f32 f;
 /*E*/
     o->v18(c);
-    fn_8007E154();
-    fn_8007E720(-0.2f);
-    fn_8007E164();
+    gfxStateBegin();
+    gfxDepthAdd(-0.2f);
+    gfxStateEnd();
     t = o->a74 * 0xe;
     cur = o->a76;
     if (cur == -0x8000 || (v78 = o->a78) == -0x8000 || (fn_8028DB44(cur - t) <= 1 && fn_8028DB44(v78) <= 1)) {
@@ -54,13 +55,13 @@ void fn_8022BE9C(MV* o, Ctx* c) {
     }
     x = o->a76;
     y = o->a78;
-    fn_8007E154();
-    fn_8007E720(0.1f);
-    fn_8007E164();
+    gfxStateBegin();
+    gfxDepthAdd(0.1f);
+    gfxStateEnd();
     me = o->a3c;
     if (c->a34 != 0) cu = c->a38->a8;
     else cu = NULL;
-    f = fn_8017F990(0, 0x1f4) / 500.0f;
+    f = timeCycleMs(0, 0x1f4) / 500.0f;
     if (cu == me) f = 0.5f * (f32)fn_80295940(6.2831855f * f) + 0.5f;
     else f = 1.0f;
     {
@@ -71,8 +72,8 @@ void fn_8022BE9C(MV* o, Ctx* c) {
         k.a = 255.9f * f;
         x2 = x + o->tx;
         y2 = (s16)(y + o->ty) + 0x19;
-        fn_801D6F1C(x2, y2 - 1, x2 + 0xe, y2 - 1, o->flags, k);
-        fn_801D6F1C(x2, y2, x2 + 0xe, y2, o->flags, k);
+        panelBorderCornersDraw(x2, y2 - 1, x2 + 0xe, y2 - 1, o->flags, k);
+        panelBorderCornersDraw(x2, y2, x2 + 0xe, y2, o->flags, k);
     }
 }
 }

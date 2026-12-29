@@ -1,7 +1,8 @@
+#include "game/names.h"
 #include "game/rB_8002E1C4/actwin.h"
 
 extern "C" {
-void fn_80034390(MapUnit* u);
+void unitInfoCardItemListFlagsPanelDraw(MapUnit* u);
 
-DRAW_FN(fn_800417C8, fn_80034390)
+DRAW_FN(previewDispatchItemFlags, unitInfoCardItemListFlagsPanelDraw)
 }

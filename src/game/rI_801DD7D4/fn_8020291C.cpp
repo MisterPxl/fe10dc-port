@@ -1,7 +1,8 @@
+#include "game/names.h"
 #include "game/rI_801DD7D4/fn_wf.h"
 extern "C" {
-void* fn_801E5640(void*, int, int);
-void fn_801E5734(void*, void*);
+void* uiTaskWindowFindById(void*, int, int);
+void uiSlideTaskMoveEntryToEnd(void*, void*);
 extern u8 lbl_8038E0A8[];
 }
 struct XY { s16 x, y; };
@@ -45,16 +46,16 @@ static inline int* curVal(W* b) {
     if (r->size == 0) return 0;
     return adv(r->next, *c)->val;
 }
-static inline void setXb(void* o, void* w, s16 x, int f) { s16 yy = ((WF*)w)->y0; XY t; t.x = x; t.y = yy; fn_801E459C(o, w, &t, f); }
-extern "C" void fn_8020291C(Sc* o) {
+static inline void setXb(void* o, void* w, s16 x, int f) { s16 yy = ((WF*)w)->y0; XY t; t.x = x; t.y = yy; uiSlideTaskCreateModeB(o, w, &t, f); }
+extern "C" void sellShopListSlideIn(Sc* o) {
     G48* g;
-    W* b = (W*)fn_801E5640(o, 0, 0);
+    W* b = (W*)uiTaskWindowFindById(o, 0, 0);
     if (b == 0) {
         b = o->x40;
-        fn_801E5448(o, b);
+        uiSlideTaskInsertEntry(o, b);
     }
     if (((WF*)b)->x0 != 0xe0) setXb(o, b, 0xe0, 0);
-    if (fn_801E5640(o, 2, 0) == 0) {
+    if (uiTaskWindowFindById(o, 2, 0) == 0) {
         g = (G48*)fn_80079150(0x48);
         if (g) {
             wfInit(&g->w, 0x144, 0x130, 0x284, 0x190, 0x140, 0x60, 0x1f4, 0x10);
@@ -69,13 +70,13 @@ extern "C" void fn_8020291C(Sc* o) {
             g->a40 = curVal(b)[1];
             g->a44 = curVal(b)[0];
         }
-        fn_801E5448(o, g);
+        uiSlideTaskInsertEntry(o, g);
         setXb(o, g, 0xf0, 0);
     }
-    fn_801E5734(o, b);
+    uiSlideTaskMoveEntryToEnd(o, b);
     {
     int s = o->x48->x28;
-    void* w = fn_801E5640(o, -0x1000, 0);
+    void* w = uiTaskWindowFindById(o, -0x1000, 0);
     if (w) *(int*)((u8*)w + 0x64) = s;
     }
 }

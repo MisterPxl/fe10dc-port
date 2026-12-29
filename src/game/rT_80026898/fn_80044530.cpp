@@ -1,3 +1,4 @@
+#include "game/names.h"
 // Process scripts from 0x80379F58 through 0x8037A1AF. Keeping them as
 // separate file statics preserves the original pooled address calculations.
 extern "C" {
@@ -6,69 +7,69 @@ extern char lbl_80361638[];
 extern char lbl_80361650[];
 extern char lbl_8036165C[];
 extern char lbl_80361668[];
-void fn_80042AE8();
-void fn_80042C84();
-void fn_80042D38();
-void fn_80043048(void* p);
-void fn_80043078(void* p);
-void fn_80043208();
-void fn_80043214(void* p);
-void fn_800432A4();
-void fn_8004333C();
+void mapMainStartSetup();
+void unitsRefreshTeamForCurrentArmy();
+void unitsStartPhaseReset();
+void turnStateSpriteCreate(void* p);
+void aiPhaseMainStartForTurn(void* p);
+void phaseEndAdvanceToNextArmy();
+void phaseCheckAnyUnitOnMap(void* p);
+void cursorMoveToArmyHero();
+void cursorMoveToLordAtPhaseStart();
 #if TARGET_PC
-FE10_PROTO void fn_80043418(ptr32<const void>);
+FE10_PROTO void turnHookRun(ptr32<const void>);
 #else
-void fn_80043418(void* p);
+void turnHookRun(void* p);
 #endif
-void fn_8004357C();
-void fn_8004361C();
-void fn_800437D0();
-void fn_80043BAC();
-void fn_80043D3C();
-void fn_80043D6C();
-void fn_80043E50();
+void chapterConvoyItemsCarryOver();
+void chapterChangeUnitFlagsReset();
+void chapterAdvance();
+void unitsRestoreAllForRestart();
+void gameOverReinitArmies();
+void soundFadeOutMapAudio();
+void mapMusicStep();
 #if TARGET_PC
-FE10_PROTO void fn_80044180(ptr32<const void>);
-FE10_PROTO void fn_800441F0(ptr32<const void>);
+FE10_PROTO void bgmWaitStartUnblock(ptr32<const void>);
+FE10_PROTO void bgmWaitEndUnblock(ptr32<const void>);
 #else
-void fn_80044180(void* p);
-void fn_800441F0(void* p);
+void bgmWaitStartUnblock(void* p);
+void bgmWaitEndUnblock(void* p);
 #endif
-void fn_8004425C();
-void fn_80044284();
+void cueClear();
+void soundFadeOutUnlessFlagSet();
 #if TARGET_PC
-FE10_PROTO void fn_800443F0(ptr32<const void>);
+FE10_PROTO void mapRangeHighlightRefresh(ptr32<const void>);
 #else
-void fn_800443F0(void* p);
+void mapRangeHighlightRefresh(void* p);
 #endif
-void fn_8004442C(void* p);
-void fn_80044480(void* p);
-void fn_80044850();
-void fn_80044914(void* p);
-void fn_80054194(void* p);
-void fn_800542D8();
-void fn_80054378(void* p);
-void fn_80054EB4(void* p);
-void fn_80054EBC(void* p);
-void fn_80055350(void* p);
-void fn_800556C0(void* p);
-void fn_8005583C(void* p);
-void fn_800787E4();
-void fn_8009EBC4(void* p);
-void fn_8009ECD8(void* p);
-void fn_8009EEEC(void* p);
-void fn_8009F1A8(void* p);
-void fn_800A1D40();
-void fn_800F3874();
-void fn_80113370();
-void fn_8012DE54();
-void fn_8012FCB0();
-void fn_8013E77C();
-void fn_801855E0(void* p);
-void fn_8019FEFC(void* p);
-void* fn_80081194(void*,void*);
-void* fn_80081050(void*,void*);
-void fn_800CD4A4(int);
+void cameraStateSave(void* p);
+void cameraStateRestore(void* p);
+void displayClose();
+void mapSceneryRelease(void* p);
+void beastTurnTargetsCollect(void* p);
+void supportPointsAdjacencyAward();
+void turnStartHpChangesCollect(void* p);
+void roundStatusCountdownStart(void* p);
+void roundStatusCheckNoTick(void* p);
+void blessSlotsRegister(void* p);
+void equipStaffCureTargetsCollect(void* p);
+void mapObjTurnTickStep(void* p);
+void heapDestroyCurrent();
+void kind3NodeMatchSpawn(void* p);
+void kind6NodeMatchSpawn(void* p);
+void kind1NodeFlagSpawn(void* p);
+void kind2NodeMatchSpawn(void* p);
+void gameEndFlagsDispatch();
+void unitAnimSystemTeardown();
+void scriptMapStep();
+void unitsRefreshAnimIfChanged();
+void cameraLock();
+void mapGroundScrollAdvance();
+void procArchieveDispSpawn(void* p);
+void procGameOverSpawn(void* p);
+void* spriteCreateActive(void*,void*);
+void* procCreate(void*,void*);
+void gameControllerSetWord60(int);
 // 0x80379F58: main process script.
 #if TARGET_PC
 static FE10_SW mainScript[] =
@@ -79,13 +80,13 @@ static void* mainScript[] =
     (void*)0x2003,
     (void*)lbl_80361628,
     (void*)0x2004,
-    (void*)fn_80044284,
+    (void*)soundFadeOutUnlessFlagSet,
     (void*)0x200F,
-    (void*)fn_8004425C,
+    (void*)cueClear,
     (void*)0x5100A,
     (void*)0x1001,
     (void*)0x200F,
-    (void*)fn_80043E50,
+    (void*)mapMusicStep,
     (void*)0x1100A,
     (void*)0x100C,
     (void*)0x0
@@ -100,9 +101,9 @@ static void* childScript[] =
     (void*)0x2003,
     (void*)lbl_80361638,
     (void*)0x201A,
-    (void*)fn_80044180,
+    (void*)bgmWaitStartUnblock,
     (void*)0x201A,
-    (void*)fn_800441F0,
+    (void*)bgmWaitEndUnblock,
     (void*)0x0
 };
 // 0x80379FA8: parent process script.
@@ -117,145 +118,145 @@ static void* parentScript[] =
     (void*)0x54911001,
     (void*)0x100A,
     (void*)0x200F,
-    (void*)fn_80042AE8,
+    (void*)mapMainStartSetup,
     (void*)0x200F,
-    (void*)fn_80113370,
+    (void*)scriptMapStep,
     (void*)0x200F,
-    (void*)fn_8012DE54,
+    (void*)unitsRefreshAnimIfChanged,
     (void*)0x200F,
-    (void*)fn_800432A4,
+    (void*)cursorMoveToArmyHero,
     (void*)0x1001,
     (void*)0x2025,
     (void*)lbl_8036165C,
     (void*)0x2012,
-    (void*)fn_8009EBC4,
+    (void*)kind3NodeMatchSpawn,
     (void*)0x2012,
-    (void*)fn_8009F1A8,
+    (void*)kind2NodeMatchSpawn,
     (void*)0x2012,
-    (void*)fn_8009EEEC,
+    (void*)kind1NodeFlagSpawn,
     (void*)0x2012,
-    (void*)fn_800A1D40,
+    (void*)gameEndFlagsDispatch,
     (void*)0x200F,
-    (void*)fn_80043214,
+    (void*)phaseCheckAnyUnitOnMap,
     (void*)0x200F,
-    (void*)fn_8013E77C,
+    (void*)mapGroundScrollAdvance,
     (void*)0x200F,
-    (void*)fn_8004333C,
+    (void*)cursorMoveToLordAtPhaseStart,
     (void*)0x200F,
-    (void*)fn_80043418,
+    (void*)turnHookRun,
     (void*)0x100A,
     (void*)0x1206,
     (void*)0x200F,
-    (void*)fn_80042C84,
+    (void*)unitsRefreshTeamForCurrentArmy,
     (void*)0x200F,
-    (void*)fn_8004442C,
+    (void*)cameraStateSave,
     (void*)0x2012,
-    (void*)fn_80055350,
+    (void*)blessSlotsRegister,
     (void*)0x2012,
-    (void*)fn_800556C0,
+    (void*)equipStaffCureTargetsCollect,
     (void*)0x2012,
-    (void*)fn_80054EB4,
+    (void*)roundStatusCountdownStart,
     (void*)0x2012,
-    (void*)fn_80054194,
+    (void*)beastTurnTargetsCollect,
     (void*)0x2012,
-    (void*)fn_80054378,
+    (void*)turnStartHpChangesCollect,
     (void*)0x2012,
-    (void*)fn_800542D8,
+    (void*)supportPointsAdjacencyAward,
     (void*)0x2012,
-    (void*)fn_8005583C,
+    (void*)mapObjTurnTickStep,
     (void*)0x200F,
-    (void*)fn_80044480,
+    (void*)cameraStateRestore,
     (void*)0x100A,
     (void*)0x200F,
-    (void*)fn_800443F0,
+    (void*)mapRangeHighlightRefresh,
     (void*)0x200F,
-    (void*)fn_8004333C,
+    (void*)cursorMoveToLordAtPhaseStart,
     (void*)0x1206,
     (void*)0x2025,
     (void*)lbl_80361668,
     (void*)0x2012,
-    (void*)fn_8009ECD8,
+    (void*)kind6NodeMatchSpawn,
     (void*)0x41001,
     (void*)0x200F,
-    (void*)fn_80043048,
+    (void*)turnStateSpriteCreate,
     (void*)0x100A,
     (void*)0x200F,
-    (void*)fn_80043078,
+    (void*)aiPhaseMainStartForTurn,
     (void*)0x100A,
     (void*)0x2012,
-    (void*)fn_80054EBC,
+    (void*)roundStatusCheckNoTick,
     (void*)0x200F,
-    (void*)fn_80042D38,
+    (void*)unitsStartPhaseReset,
     (void*)0x51001,
     (void*)0x200F,
-    (void*)fn_80043208,
+    (void*)phaseEndAdvanceToNextArmy,
     (void*)0x100C,
     (void*)0x11001,
     (void*)0x2025,
     (void*)lbl_80361628,
     (void*)0x200F,
-    (void*)fn_801855E0,
+    (void*)procArchieveDispSpawn,
     (void*)0x100A,
     (void*)0x16120B,
     (void*)0x200F,
-    (void*)fn_8004357C,
+    (void*)chapterConvoyItemsCarryOver,
     (void*)0x200F,
-    (void*)fn_800437D0,
+    (void*)chapterAdvance,
     (void*)0x200F,
-    (void*)fn_8004361C,
+    (void*)chapterChangeUnitFlagsReset,
     (void*)0x200F,
-    (void*)fn_80043D6C,
+    (void*)soundFadeOutMapAudio,
     (void*)0x6100C,
     (void*)0x21001,
     (void*)0x2025,
     (void*)lbl_80361628,
     (void*)0x200F,
-    (void*)fn_80043BAC,
+    (void*)unitsRestoreAllForRestart,
     (void*)0x200F,
-    (void*)fn_80043D6C,
+    (void*)soundFadeOutMapAudio,
     (void*)0x17120B,
     (void*)0x6100C,
     (void*)0x31001,
     (void*)0x200F,
-    (void*)fn_8012FCB0,
+    (void*)cameraLock,
     (void*)0x28100A,
     (void*)0x2025,
     (void*)lbl_80361628,
     (void*)0x200F,
-    (void*)fn_8019FEFC,
+    (void*)procGameOverSpawn,
     (void*)0x200F,
-    (void*)fn_80043D3C,
+    (void*)gameOverReinitArmies,
     (void*)0x100A,
     (void*)0x1C120B,
     (void*)0x61001,
     (void*)0x200F,
-    (void*)fn_80044914,
+    (void*)mapSceneryRelease,
     (void*)0x100A,
     (void*)0x200F,
-    (void*)fn_800F3874,
+    (void*)unitAnimSystemTeardown,
     (void*)0x200F,
-    (void*)fn_80044850,
+    (void*)displayClose,
     (void*)0x100A,
     (void*)0x110F,
     (void*)0x200F,
-    (void*)fn_800787E4,
+    (void*)heapDestroyCurrent,
     (void*)0x200F,
-    (void*)fn_800787E4,
+    (void*)heapDestroyCurrent,
     (void*)0x0
 };
 #if TARGET_PC
 extern char lbl_80379F58[];
 extern char lbl_80379FA8[];
 #endif
-void fn_80044530(void* parent) {
+void mapMainSpawn(void* parent) {
 #if TARGET_PC
     /* Start from the window objects: other code looks the parent up with
        Proc_Find(lbl_80379FA8), which never matches a host copy. */
     (void)mainScript; (void)childScript; (void)parentScript;
-    fn_80081194(lbl_80379F58 + 0x34, fn_80081050(lbl_80379F58, fn_80081194(lbl_80379FA8, parent)));
+    spriteCreateActive(lbl_80379F58 + 0x34, procCreate(lbl_80379F58, spriteCreateActive(lbl_80379FA8, parent)));
 #else
-    fn_80081194(childScript, fn_80081050(mainScript, fn_80081194(parentScript, parent)));
+    spriteCreateActive(childScript, procCreate(mainScript, spriteCreateActive(parentScript, parent)));
 #endif
-    fn_800CD4A4(0x13);
+    gameControllerSetWord60(0x13);
 }
 }

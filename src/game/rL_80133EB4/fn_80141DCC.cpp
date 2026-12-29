@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rL_80133EB4/types.h"
 struct Mtx { f32 m[12]; };
 struct Tex { u8 p[0x20]; };
@@ -20,26 +21,26 @@ struct MM {
     u8 xe4[0x30];
 };
 extern "C" {
-extern MM* fn_8013B9A8(void);
-extern void fn_8001E6D0(void*, void*);
+extern MM* sceneryRootGet(void);
+extern void matrixCopyWithoutTranslation(void*, void*);
 extern void fn_80312DB4(void*, Vec*, Vec*);
 extern void fn_80312378(void*, void*, void*);
 extern void fn_80312AC0(void*, Vec*, Vec*, Vec*);
 extern void fn_80312D2C(void*, f32, f32, f32, f32, f32, f32, f32, f32);
-extern void fn_80019D9C(void*);
+extern void gModelBoneMatrixBuild(void*);
 #if TARGET_PC
-extern FE10_PROTO ptr32<void> fn_80011E28(void);
-extern FE10_PROTO ptr32<void> fn_80011F38(void);
-extern FE10_PROTO ptr32<void> fn_80011EB4(void);
+extern FE10_PROTO ptr32<void> gMaterialTevStageAlloc(void);
+extern FE10_PROTO ptr32<void> gMaterialTexCoordAlloc(void);
+extern FE10_PROTO ptr32<void> gMaterialTexMapAlloc(void);
 #else
-extern void* fn_80011E28(void);
-extern void* fn_80011F38(void);
-extern void* fn_80011EB4(void);
+extern void* gMaterialTevStageAlloc(void);
+extern void* gMaterialTexCoordAlloc(void);
+extern void* gMaterialTexMapAlloc(void);
 #endif
 #if TARGET_PC
-extern FE10_PROTO ptr32<void> fn_80011FC4(void);
+extern FE10_PROTO ptr32<void> gMaterialTexMatrixAlloc(void);
 #else
-extern void* fn_80011FC4(void);
+extern void* gMaterialTexMatrixAlloc(void);
 #endif
 #if TARGET_PC
 extern FE10_PROTO void fn_80307F10(void*, ptr32<const void>, int);
@@ -47,29 +48,29 @@ extern FE10_PROTO void fn_80307F10(void*, ptr32<const void>, int);
 extern void fn_80307F10(void*, void*, int);
 #endif
 #if TARGET_PC
-extern FE10_PROTO void fn_80021F7C(ptr32<const void>, int, int, ptr32<const void>);
-extern FE10_PROTO void fn_80022254(void*, ptr32<const void>);
+extern FE10_PROTO void gfxSetTextureCoordGenCached(ptr32<const void>, int, int, ptr32<const void>);
+extern FE10_PROTO void gfxLoadTextureObjectCached(void*, ptr32<const void>);
 #else
-extern void fn_80021F7C(void*, int, int, void*);
-extern void fn_80022254(void*, void*);
+extern void gfxSetTextureCoordGenCached(void*, int, int, void*);
+extern void gfxLoadTextureObjectCached(void*, void*);
 #endif
-extern void fn_80006A64(void*, void*, int);
+extern void tplGetTextureObject(void*, void*, int);
 #if TARGET_PC
-extern FE10_PROTO void fn_80021CB4(ptr32<const void>, ptr32<const void>, ptr32<const void>, int);
-extern FE10_PROTO void fn_80021D18(ptr32<const void>, int, int, int, int, int);
-extern FE10_PROTO void fn_80021E20(ptr32<const void>, int, int, int, int);
-extern FE10_PROTO void fn_80021D9C(ptr32<const void>, int, int, int, int, int);
-extern FE10_PROTO void fn_80021E8C(ptr32<const void>, int, int, int, int);
+extern FE10_PROTO void gfxSetCombinerOrderCached(ptr32<const void>, ptr32<const void>, ptr32<const void>, int);
+extern FE10_PROTO void gfxSetCombinerColorOpCached(ptr32<const void>, int, int, int, int, int);
+extern FE10_PROTO void gfxSetCombinerColorInputCached(ptr32<const void>, int, int, int, int);
+extern FE10_PROTO void gfxSetCombinerAlphaOpCached(ptr32<const void>, int, int, int, int, int);
+extern FE10_PROTO void gfxSetCombinerAlphaInputCached(ptr32<const void>, int, int, int, int);
 #else
-extern void fn_80021CB4(void*, void*, void*, int);
-extern void fn_80021D18(void*, int, int, int, int, int);
-extern void fn_80021E20(void*, int, int, int, int);
-extern void fn_80021D9C(void*, int, int, int, int, int);
-extern void fn_80021E8C(void*, int, int, int, int);
+extern void gfxSetCombinerOrderCached(void*, void*, void*, int);
+extern void gfxSetCombinerColorOpCached(void*, int, int, int, int, int);
+extern void gfxSetCombinerColorInputCached(void*, int, int, int, int);
+extern void gfxSetCombinerAlphaOpCached(void*, int, int, int, int, int);
+extern void gfxSetCombinerAlphaInputCached(void*, int, int, int, int);
 #endif
 
 static inline void View(MM* mm, F* f, Vec u, Vec t, Vec e) {
-    fn_8001E6D0(mm->xe4, &f->mv);
+    matrixCopyWithoutTranslation(mm->xe4, &f->mv);
     fn_80312DB4(mm->xe4, &e, &e);
     fn_80312DB4(mm->xe4, &t, &t);
     fn_80312DB4(&f->mv, &u, &u);
@@ -78,18 +79,18 @@ static inline void View(MM* mm, F* f, Vec u, Vec t, Vec e) {
 static inline const Vec& T(Vec& t, f32 x, f32 z) { *(int*)&t.x = 0; *(int*)&t.y = 0; *(int*)&t.z = 0; t.x = x; t.z = z; return t; }
 static inline Vec Up1() { Vec u = {0.0f, 0.0f, -1.0f}; return u; }
 
-void fn_80141DCC(void* a, void* b, Tbl* c, void* d) {
+void mapOverheadTextureStageSetup(void* a, void* b, Tbl* c, void* d) {
     F f;
     Tex tex;
-    fn_80019D9C(&f.ml);
+    gModelBoneMatrixBuild(&f.ml);
     void* g;
     void* i;
     void* h;
-    g = fn_80011E28();
-    h = fn_80011EB4();
-    i = fn_80011F38();
+    g = gMaterialTevStageAlloc();
+    h = gMaterialTexMapAlloc();
+    i = gMaterialTexCoordAlloc();
     int n = c->x14[c->x6 - 1].x4;
-    MM* mm = fn_8013B9A8();
+    MM* mm = sceneryRootGet();
     f32 y;
     f32 s;
     s = mm->xaf / 2;
@@ -105,31 +106,31 @@ void fn_80141DCC(void* a, void* b, Tbl* c, void* d) {
     fn_80312D2C(&f.mq, -s, s, -y, y, 0.5f, 0.5f, 0.5f, 0.5f);
     fn_80312378(&f.mo, &f.ml, &f.mo);
     fn_80312378(&f.mq, &f.mo, &f.mp);
-    void* q = fn_80011FC4();
+    void* q = gMaterialTexMatrixAlloc();
     fn_80307F10(&f.mp, q, 0);
-    fn_80021F7C(i, 0, 0, q);
-    fn_80006A64(d, &tex, n);
-    fn_80022254(&tex, h);
-    fn_80021CB4(g, i, h, 4);
-    fn_80021D18(g, 0, 0, 0, 1, 0);
-    fn_80021E20(g, 0xF, 0, 8, 0xF);
-    fn_80021D9C(g, 0, 0, 0, 1, 0);
-    fn_80021E8C(g, 7, 7, 7, 0);
+    gfxSetTextureCoordGenCached(i, 0, 0, q);
+    tplGetTextureObject(d, &tex, n);
+    gfxLoadTextureObjectCached(&tex, h);
+    gfxSetCombinerOrderCached(g, i, h, 4);
+    gfxSetCombinerColorOpCached(g, 0, 0, 0, 1, 0);
+    gfxSetCombinerColorInputCached(g, 0xF, 0, 8, 0xF);
+    gfxSetCombinerAlphaOpCached(g, 0, 0, 0, 1, 0);
+    gfxSetCombinerAlphaInputCached(g, 7, 7, 7, 0);
 }
 
 static inline Vec Up3() { Vec u = {0.0f, 0.0f, -1.0f}; return u; }
-void fn_80142D90(void* a, void* b, Tbl* c, void* d) {
+void mapFieldProjectedTextureSetup(void* a, void* b, Tbl* c, void* d) {
     F f;
     Tex tex;
-    fn_80019D9C(&f.ml);
+    gModelBoneMatrixBuild(&f.ml);
     void* g;
     void* i;
     void* h;
-    g = fn_80011E28();
-    h = fn_80011EB4();
-    i = fn_80011F38();
+    g = gMaterialTevStageAlloc();
+    h = gMaterialTexMapAlloc();
+    i = gMaterialTexCoordAlloc();
     int n = c->x14[c->x6 - 1].x4;
-    MM* mm = fn_8013B9A8();
+    MM* mm = sceneryRootGet();
     f32 y;
     f32 s;
     f32 k5 = 5.0f * mm->scale;
@@ -144,16 +145,16 @@ void fn_80142D90(void* a, void* b, Tbl* c, void* d) {
     fn_80312D2C(&f.mq, -s, s, -y, y, 0.5f, 0.5f, 0.5f, 0.5f);
     fn_80312378(&f.mo, &f.ml, &f.mo);
     fn_80312378(&f.mq, &f.mo, &f.mp);
-    void* q = fn_80011FC4();
+    void* q = gMaterialTexMatrixAlloc();
     fn_80307F10(&f.mp, q, 0);
-    fn_80021F7C(i, 0, 0, q);
-    fn_80006A64(d, &tex, n);
-    fn_80022254(&tex, h);
-    fn_80021CB4(g, i, h, 4);
-    fn_80021D18(g, 0, 0, 0, 1, 0);
-    fn_80021E20(g, 0xF, 0, 8, 0xF);
-    fn_80021D9C(g, 0, 0, 0, 1, 0);
-    fn_80021E8C(g, 7, 7, 7, 0);
+    gfxSetTextureCoordGenCached(i, 0, 0, q);
+    tplGetTextureObject(d, &tex, n);
+    gfxLoadTextureObjectCached(&tex, h);
+    gfxSetCombinerOrderCached(g, i, h, 4);
+    gfxSetCombinerColorOpCached(g, 0, 0, 0, 1, 0);
+    gfxSetCombinerColorInputCached(g, 0xF, 0, 8, 0xF);
+    gfxSetCombinerAlphaOpCached(g, 0, 0, 0, 1, 0);
+    gfxSetCombinerAlphaInputCached(g, 7, 7, 7, 0);
 }
 
 }

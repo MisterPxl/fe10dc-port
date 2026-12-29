@@ -1,3 +1,4 @@
+#include "game/names.h"
 // Register the event-process classes in their original order.
 // Initialized descriptor words and pointers reproduce the data pool at
 // 0x80384300; separate statics retain the original base-relative addressing.
@@ -20,86 +21,86 @@ extern char lbl_80367058[];
 extern char lbl_80367064[];
 extern char lbl_80367070[];
 extern char lbl_804CD990[];
-void fn_8009F3F0(void* p);
+void battleTalkSpawn(void* p);
 #if TARGET_PC
-FE10_PROTO void fn_800A026C(ptr32<const void>);
+FE10_PROTO void kind9NodeSpawn(ptr32<const void>);
 #else
-void fn_800A026C(void* p);
+void kind9NodeSpawn(void* p);
 #endif
-void fn_800D6A44(void* p);
-void fn_800D6A64();
-void fn_800D6C28(void* p);
-void fn_800D6C38();
-void fn_800E5F60(void* p);
-void fn_800E5FE0(void* p);
-void fn_800E607C(void* p);
-void fn_800E6198(void* p);
-void fn_800E61BC(void* p);
-void fn_800E628C(void* p);
-void fn_800E6334(void* p);
-void fn_800E63E8(void* p);
-void fn_800E64D0(void* p);
-void fn_800E6594(void* p);
-void fn_800E6D04(void* p);
-void fn_800E6E1C(void* p);
-void fn_800E7174(void* p);
-void fn_800E72A8(void* p);
-void fn_800E7440(void* p);
-void fn_800E7558(void* p);
-void fn_800E7790(void* p);
-void fn_800E7AD8(void* p);
-void fn_800E7BD0(void* p);
-void fn_800E7CC4(void* p);
-void fn_800E7E70(void* p);
-void fn_800E7FC0(void* p);
-void fn_800E801C(void* p);
-void fn_800E8304(void* p);
+void procOnBtCameraSpawn(void* p);
+void procOnBtCameraKill();
+void procOnBtLightSpawn(void* p);
+void procOnBtLightKill();
+void sceneFirstUnitAnimPreload(void* p);
+void useSceneEventInit(void* p);
+void useSceneEventUpdate(void* p);
+void useSceneFirstUnitModelFlagClear(void* p);
+void useSceneEventEnd(void* p);
+void useSceneEventDeadStart(void* p);
+void useSceneEventAnimInit(void* p);
+void useSceneFaceUnitsInit(void* p);
+void useSceneFaceFirstUnitInit(void* p);
+void useSceneNamePlatesShow(void* p);
+void useSceneEffectSpawnZoomSecondary(void* p);
+void useSceneEffectSpawnZoomPrimary(void* p);
+void useSceneHealCallbackStep(void* p);
+void useSceneEffectSpawnSight(void* p);
+void useSceneEffectSpawnZoomPrimaryAlt(void* p);
+void useSceneEffectSpawnZoomSecondaryAlt(void* p);
+void useSceneEffectSpawnBetween(void* p);
+void useSceneNamePlatesShowIfEither(void* p);
+void useSceneEventUpdateWithBone(void* p);
+void useSceneEffectSpawnBothNumbers(void* p);
+void sceneTurnToTargetListCentre(void* p);
+void useSceneEffectSpawnFromName(void* p);
+void procRunCallbackOnce(void* p);
+void rosterGiveSceneObjects(void* p);
 #if TARGET_PC
-FE10_PROTO void fn_800E83BC(struct EvProc *);
+FE10_PROTO void unitAnimsStopForTargets(struct EvProc *);
 #else
-void fn_800E83BC();
+void unitAnimsStopForTargets();
 #endif
-void fn_800E8658(void* p);
-void fn_800E871C(void* p);
+void useSceneCallbackOnceStep(void* p);
+void useSceneEffectSpawnLightRestore(void* p);
 #if TARGET_PC
-FE10_PROTO void fn_800E8834(struct EvProc *);
+FE10_PROTO void useSceneLightRestoreDefault(struct EvProc *);
 #else
-void fn_800E8834();
+void useSceneLightRestoreDefault();
 #endif
-void fn_800E89F0(void* p);
-void fn_800E8B70(void* p);
-void fn_800E8D84(void* p);
-void fn_800E92C8(void* p);
-void fn_800E99AC(void* p);
-void fn_800E9B28(void* p);
-void fn_800E9CAC(void* p);
-void fn_800E9D38(void* p);
-void fn_800EA224(void* p);
-void fn_800EA3DC(void* p);
-void fn_800EA3F8(void* p);
-void fn_800EA408(void* p);
-void fn_800EAD10(void* p);
-void fn_800EAEA4(void* p);
-void fn_800EAF9C(void* p);
-void fn_800EAFDC(void* p);
-void fn_800EB048(void* p);
-void fn_800EB274(void* p);
-void fn_800EB3C8(void* p);
-void fn_800EE77C();
-void fn_800EFBCC();
-void fn_800EFC04();
-void fn_800EFFE8();
-void fn_800F001C();
-void fn_80104F18();
+void evilEyeEffectSpawnHandler(void* p);
+void unitWarpEffectStart(void* p);
+void recoveryEffectSpawnHandler(void* p);
+void attackEffectSpawnHandler(void* p);
+void ballistaSceneStart(void* p);
+void ballistaHeadingAndTurnUnits(void* p);
+void ballistaHideAndRestoreCursor(void* p);
+void ballistaScriptUpdate(void* p);
+void ballistaMeasureAndStart(void* p);
+void ballistaArrowNearEndCheck(void* p);
+void ballistaStep2(void* p);
+void ballistaHitReact(void* p);
+void onagerSceneStart(void* p);
+void onagerAimAndTurnUser(void* p);
+void stoneStep(void* p);
+void stoneSceneUpdate(void* p);
+void stoneMeasureAndStart(void* p);
+void stoneSceneEffectUpdate(void* p);
+void stoneSceneEntryApply(void* p);
+void effectIconFilesPreload();
+void namePlatesFadeOut();
+void namePlatesActive();
+void onBtVaryNodeExists();
+void onBtVaryFilesPreload();
+void unitProcsAnyActive();
 #if TARGET_PC
-FE10_PROTO void fn_801774DC(ptr32<const void>, int a);
+FE10_PROTO void procFrameWaitAnyKeySpawn(ptr32<const void>, int a);
 #else
-void fn_801774DC(void* p, int a);
+void procFrameWaitAnyKeySpawn(void* p, int a);
 #endif
-void fn_80194524(void* p);
-void fn_800846BC(void*);
+void procGrowSeqSpawn(void* p);
+void nodeTableDestroyByScript(void*);
 #if TARGET_PC
-/* host: fn_800846BC ends the processes whose script has this address: use the scripts of the
+/* host: nodeTableDestroyByScript ends the processes whose script has this address: use the scripts of the
    game data (fn_800E5DE4.c and fn_800E7E70.c start them there), not copies of them */
 extern unsigned char lbl_80384300[];
 #define descriptor000 lbl_80384300
@@ -136,13 +137,13 @@ static void* descriptor000[] =
     (void*)0x2003,
     (void*)lbl_80366F90,
     (void*)0x2004,
-    (void*)fn_800E61BC,
+    (void*)useSceneEventEnd,
     (void*)0x100A,
     (void*)0x200F,
-    (void*)fn_800E6334,
+    (void*)useSceneEventAnimInit,
     (void*)0x1110,
     (void*)0x200F,
-    (void*)fn_800E6D04,
+    (void*)useSceneEffectSpawnZoomSecondary,
     (void*)0x0,
     (void*)0x0
 };
@@ -152,51 +153,51 @@ static void* descriptor030[] =
     (void*)0x2003,
     (void*)lbl_80366FA0,
     (void*)0x2004,
-    (void*)fn_800E61BC,
+    (void*)useSceneEventEnd,
     (void*)0x100A,
     (void*)0x200F,
-    (void*)fn_800E6334,
+    (void*)useSceneEventAnimInit,
     (void*)0x200F,
-    (void*)fn_800F001C,
+    (void*)onBtVaryFilesPreload,
     (void*)0x200F,
-    (void*)fn_800EE77C,
+    (void*)effectIconFilesPreload,
     (void*)0x1110,
     (void*)0x200F,
-    (void*)fn_800E6594,
+    (void*)useSceneNamePlatesShow,
     (void*)0x200F,
-    (void*)fn_800E6E1C,
+    (void*)useSceneEffectSpawnZoomPrimary,
     (void*)0x2014,
-    (void*)fn_800EFFE8,
+    (void*)onBtVaryNodeExists,
     (void*)0x1E2016,
-    (void*)fn_801774DC,
+    (void*)procFrameWaitAnyKeySpawn,
     (void*)0x200F,
-    (void*)fn_800EFBCC,
+    (void*)namePlatesFadeOut,
     (void*)0x2014,
-    (void*)fn_800EFC04,
+    (void*)namePlatesActive,
     (void*)0x631001,
     (void*)0x0,
     (void*)0x2003,
     (void*)lbl_80366FB0,
     (void*)0x2004,
-    (void*)fn_800E61BC,
+    (void*)useSceneEventEnd,
     (void*)0x100A,
     (void*)0x200F,
-    (void*)fn_800F001C,
+    (void*)onBtVaryFilesPreload,
     (void*)0x200F,
-    (void*)fn_800EE77C,
+    (void*)effectIconFilesPreload,
     (void*)0x1110,
     (void*)0x200F,
-    (void*)fn_800E6594,
+    (void*)useSceneNamePlatesShow,
     (void*)0x200F,
-    (void*)fn_800E7174,
+    (void*)useSceneHealCallbackStep,
     (void*)0x2014,
-    (void*)fn_800EFFE8,
+    (void*)onBtVaryNodeExists,
     (void*)0x1E2016,
-    (void*)fn_801774DC,
+    (void*)procFrameWaitAnyKeySpawn,
     (void*)0x200F,
-    (void*)fn_800EFBCC,
+    (void*)namePlatesFadeOut,
     (void*)0x2014,
-    (void*)fn_800EFC04,
+    (void*)namePlatesActive,
     (void*)0x631001,
     (void*)0x0
 };
@@ -206,13 +207,13 @@ static void* descriptor0F8[] =
     (void*)0x2003,
     (void*)lbl_80366FBC,
     (void*)0x2004,
-    (void*)fn_800E61BC,
+    (void*)useSceneEventEnd,
     (void*)0x100A,
     (void*)0x200F,
-    (void*)fn_800E6334,
+    (void*)useSceneEventAnimInit,
     (void*)0x1110,
     (void*)0x200F,
-    (void*)fn_800E72A8,
+    (void*)useSceneEffectSpawnSight,
     (void*)0x631001,
     (void*)0x0
 };
@@ -222,25 +223,25 @@ static void* descriptor128[] =
     (void*)0x2003,
     (void*)lbl_80366FCC,
     (void*)0x2004,
-    (void*)fn_800E61BC,
+    (void*)useSceneEventEnd,
     (void*)0x100A,
     (void*)0x200F,
-    (void*)fn_800E6334,
+    (void*)useSceneEventAnimInit,
     (void*)0x200F,
-    (void*)fn_800E5F60,
+    (void*)sceneFirstUnitAnimPreload,
     (void*)0x1110,
     (void*)0x200F,
-    (void*)fn_800E5FE0,
+    (void*)useSceneEventInit,
     (void*)0x201A,
-    (void*)fn_800E607C,
+    (void*)useSceneEventUpdate,
     (void*)0x200F,
-    (void*)fn_800E72A8,
+    (void*)useSceneEffectSpawnSight,
     (void*)0x200F,
-    (void*)fn_800E6198,
+    (void*)useSceneFirstUnitModelFlagClear,
     (void*)0x200F,
-    (void*)fn_80194524,
+    (void*)procGrowSeqSpawn,
     (void*)0x2014,
-    (void*)fn_80104F18,
+    (void*)unitProcsAnyActive,
     (void*)0x631001,
     (void*)0x0
 };
@@ -250,43 +251,43 @@ static void* descriptor188[] =
     (void*)0x2003,
     (void*)lbl_80366FD8,
     (void*)0x2004,
-    (void*)fn_800E61BC,
+    (void*)useSceneEventEnd,
     (void*)0x100A,
     (void*)0x200F,
-    (void*)fn_800F001C,
+    (void*)onBtVaryFilesPreload,
     (void*)0x200F,
-    (void*)fn_800EE77C,
+    (void*)effectIconFilesPreload,
     (void*)0x200F,
-    (void*)fn_800E6334,
+    (void*)useSceneEventAnimInit,
     (void*)0x200F,
-    (void*)fn_800E5F60,
+    (void*)sceneFirstUnitAnimPreload,
     (void*)0x200F,
-    (void*)fn_800E63E8,
+    (void*)useSceneFaceUnitsInit,
     (void*)0xA2016,
-    (void*)fn_801774DC,
+    (void*)procFrameWaitAnyKeySpawn,
     (void*)0x1110,
     (void*)0x200F,
-    (void*)fn_800E6594,
+    (void*)useSceneNamePlatesShow,
     (void*)0x200F,
-    (void*)fn_800E5FE0,
+    (void*)useSceneEventInit,
     (void*)0x201A,
-    (void*)fn_800E607C,
+    (void*)useSceneEventUpdate,
     (void*)0x200F,
-    (void*)fn_800E7440,
+    (void*)useSceneEffectSpawnZoomPrimaryAlt,
     (void*)0x200F,
-    (void*)fn_800E6198,
+    (void*)useSceneFirstUnitModelFlagClear,
     (void*)0x2014,
-    (void*)fn_800EFFE8,
+    (void*)onBtVaryNodeExists,
     (void*)0x1E2016,
-    (void*)fn_801774DC,
+    (void*)procFrameWaitAnyKeySpawn,
     (void*)0x200F,
-    (void*)fn_800EFBCC,
+    (void*)namePlatesFadeOut,
     (void*)0x2014,
-    (void*)fn_800EFC04,
+    (void*)namePlatesActive,
     (void*)0x200F,
-    (void*)fn_80194524,
+    (void*)procGrowSeqSpawn,
     (void*)0x2014,
-    (void*)fn_80104F18,
+    (void*)unitProcsAnyActive,
     (void*)0x631001,
     (void*)0x0
 };
@@ -296,33 +297,33 @@ static void* descriptor230[] =
     (void*)0x2003,
     (void*)lbl_80366FE8,
     (void*)0x2004,
-    (void*)fn_800E61BC,
+    (void*)useSceneEventEnd,
     (void*)0x100A,
     (void*)0x200F,
-    (void*)fn_800F001C,
+    (void*)onBtVaryFilesPreload,
     (void*)0x200F,
-    (void*)fn_800EE77C,
+    (void*)effectIconFilesPreload,
     (void*)0x200F,
-    (void*)fn_800E6334,
+    (void*)useSceneEventAnimInit,
     (void*)0x200F,
-    (void*)fn_800E5F60,
+    (void*)sceneFirstUnitAnimPreload,
     (void*)0x200F,
-    (void*)fn_800E63E8,
+    (void*)useSceneFaceUnitsInit,
     (void*)0xA2016,
-    (void*)fn_801774DC,
+    (void*)procFrameWaitAnyKeySpawn,
     (void*)0x1110,
     (void*)0x200F,
-    (void*)fn_800E5FE0,
+    (void*)useSceneEventInit,
     (void*)0x201A,
-    (void*)fn_800E607C,
+    (void*)useSceneEventUpdate,
     (void*)0x200F,
-    (void*)fn_800E7558,
+    (void*)useSceneEffectSpawnZoomSecondaryAlt,
     (void*)0x200F,
-    (void*)fn_800E6198,
+    (void*)useSceneFirstUnitModelFlagClear,
     (void*)0x200F,
-    (void*)fn_80194524,
+    (void*)procGrowSeqSpawn,
     (void*)0x2014,
-    (void*)fn_80104F18,
+    (void*)unitProcsAnyActive,
     (void*)0x631001,
     (void*)0x0
 };
@@ -332,69 +333,69 @@ static void* descriptor2B0[] =
     (void*)0x2003,
     (void*)lbl_80366FF8,
     (void*)0x2004,
-    (void*)fn_800E61BC,
+    (void*)useSceneEventEnd,
     (void*)0x100A,
     (void*)0x200F,
-    (void*)fn_800E6334,
+    (void*)useSceneEventAnimInit,
     (void*)0x200F,
-    (void*)fn_800E5F60,
+    (void*)sceneFirstUnitAnimPreload,
     (void*)0x1110,
     (void*)0xA2016,
-    (void*)fn_801774DC,
+    (void*)procFrameWaitAnyKeySpawn,
     (void*)0x200F,
-    (void*)fn_800E5FE0,
+    (void*)useSceneEventInit,
     (void*)0x201A,
-    (void*)fn_800E607C,
+    (void*)useSceneEventUpdate,
     (void*)0x200F,
-    (void*)fn_800E7790,
+    (void*)useSceneEffectSpawnBetween,
     (void*)0x200F,
-    (void*)fn_800E6198,
+    (void*)useSceneFirstUnitModelFlagClear,
     (void*)0x200F,
-    (void*)fn_80194524,
+    (void*)procGrowSeqSpawn,
     (void*)0x2014,
-    (void*)fn_80104F18,
+    (void*)unitProcsAnyActive,
     (void*)0x631001,
     (void*)0x0,
     (void*)0x2003,
     (void*)lbl_80367004,
     (void*)0x2004,
-    (void*)fn_800E61BC,
+    (void*)useSceneEventEnd,
     (void*)0x100A,
     (void*)0x200F,
-    (void*)fn_800F001C,
+    (void*)onBtVaryFilesPreload,
     (void*)0x200F,
-    (void*)fn_800EE77C,
+    (void*)effectIconFilesPreload,
     (void*)0x200F,
-    (void*)fn_800E6334,
+    (void*)useSceneEventAnimInit,
     (void*)0x200F,
-    (void*)fn_800E5F60,
+    (void*)sceneFirstUnitAnimPreload,
     (void*)0x200F,
-    (void*)fn_800E63E8,
+    (void*)useSceneFaceUnitsInit,
     (void*)0xA2016,
-    (void*)fn_801774DC,
+    (void*)procFrameWaitAnyKeySpawn,
     (void*)0x1110,
     (void*)0x200F,
-    (void*)fn_800E7AD8,
+    (void*)useSceneNamePlatesShowIfEither,
     (void*)0x200F,
-    (void*)fn_800E5FE0,
+    (void*)useSceneEventInit,
     (void*)0x201A,
-    (void*)fn_800E7BD0,
+    (void*)useSceneEventUpdateWithBone,
     (void*)0x200F,
-    (void*)fn_800E7CC4,
+    (void*)useSceneEffectSpawnBothNumbers,
     (void*)0x200F,
-    (void*)fn_800E6198,
+    (void*)useSceneFirstUnitModelFlagClear,
     (void*)0x2014,
-    (void*)fn_800EFFE8,
+    (void*)onBtVaryNodeExists,
     (void*)0x1E2016,
-    (void*)fn_801774DC,
+    (void*)procFrameWaitAnyKeySpawn,
     (void*)0x200F,
-    (void*)fn_800EFBCC,
+    (void*)namePlatesFadeOut,
     (void*)0x2014,
-    (void*)fn_800EFC04,
+    (void*)namePlatesActive,
     (void*)0x200F,
-    (void*)fn_80194524,
+    (void*)procGrowSeqSpawn,
     (void*)0x2014,
-    (void*)fn_80104F18,
+    (void*)unitProcsAnyActive,
     (void*)0x631001,
     (void*)0x0
 };
@@ -404,47 +405,47 @@ static void* descriptor3C0[] =
     (void*)0x2003,
     (void*)lbl_80367014,
     (void*)0x2004,
-    (void*)fn_800E61BC,
+    (void*)useSceneEventEnd,
     (void*)0x200F,
-    (void*)fn_800D6A44,
+    (void*)procOnBtCameraSpawn,
     (void*)0x100A,
     (void*)0x200F,
-    (void*)fn_800E7E70,
+    (void*)sceneTurnToTargetListCentre,
     (void*)0x200F,
-    (void*)fn_800E5F60,
+    (void*)sceneFirstUnitAnimPreload,
     (void*)0x1110,
     (void*)0xA2016,
-    (void*)fn_801774DC,
+    (void*)procFrameWaitAnyKeySpawn,
     (void*)0x200F,
-    (void*)fn_800E5FE0,
+    (void*)useSceneEventInit,
     (void*)0x201A,
-    (void*)fn_800E607C,
+    (void*)useSceneEventUpdate,
     (void*)0x200F,
-    (void*)fn_800E7FC0,
+    (void*)useSceneEffectSpawnFromName,
     (void*)0x200F,
-    (void*)fn_800E6198,
+    (void*)useSceneFirstUnitModelFlagClear,
     (void*)0x200F,
-    (void*)fn_800E801C,
+    (void*)procRunCallbackOnce,
     (void*)0x200F,
-    (void*)fn_80194524,
+    (void*)procGrowSeqSpawn,
     (void*)0x2014,
-    (void*)fn_80104F18,
+    (void*)unitProcsAnyActive,
     (void*)0x631001,
     (void*)0x200F,
-    (void*)fn_800D6A64,
+    (void*)procOnBtCameraKill,
     (void*)0x0,
     (void*)0x2003,
     (void*)lbl_80367020,
     (void*)0x2004,
-    (void*)fn_800E61BC,
+    (void*)useSceneEventEnd,
     (void*)0x100A,
     (void*)0x200F,
-    (void*)fn_800E6334,
+    (void*)useSceneEventAnimInit,
     (void*)0x1110,
     (void*)0x200F,
-    (void*)fn_800E8304,
+    (void*)rosterGiveSceneObjects,
     (void*)0x200F,
-    (void*)fn_800E83BC,
+    (void*)unitAnimsStopForTargets,
     (void*)0x0,
     (void*)0x0
 };
@@ -454,23 +455,23 @@ static void* descriptor478[] =
     (void*)0x2003,
     (void*)lbl_80367030,
     (void*)0x2004,
-    (void*)fn_800E61BC,
+    (void*)useSceneEventEnd,
     (void*)0x100A,
     (void*)0x200F,
-    (void*)fn_800E5F60,
+    (void*)sceneFirstUnitAnimPreload,
     (void*)0x200F,
-    (void*)fn_800E63E8,
+    (void*)useSceneFaceUnitsInit,
     (void*)0x1110,
     (void*)0x200F,
-    (void*)fn_800E5FE0,
+    (void*)useSceneEventInit,
     (void*)0x201A,
-    (void*)fn_800E607C,
+    (void*)useSceneEventUpdate,
     (void*)0x200F,
-    (void*)fn_800E8658,
+    (void*)useSceneCallbackOnceStep,
     (void*)0x200F,
-    (void*)fn_800E6198,
+    (void*)useSceneFirstUnitModelFlagClear,
     (void*)0x2014,
-    (void*)fn_80104F18,
+    (void*)unitProcsAnyActive,
     (void*)0x631001,
     (void*)0x0
 };
@@ -480,52 +481,52 @@ static void* descriptor4D0[] =
     (void*)0x2003,
     (void*)lbl_8036703C,
     (void*)0x2004,
-    (void*)fn_800E61BC,
+    (void*)useSceneEventEnd,
     (void*)0x100A,
     (void*)0x200F,
-    (void*)fn_800A026C,
+    (void*)kind9NodeSpawn,
     (void*)0x200F,
-    (void*)fn_800E6334,
+    (void*)useSceneEventAnimInit,
     (void*)0x200F,
-    (void*)fn_800E5F60,
+    (void*)sceneFirstUnitAnimPreload,
     (void*)0x1110,
     (void*)0x200F,
-    (void*)fn_800D6C28,
+    (void*)procOnBtLightSpawn,
     (void*)0x200F,
-    (void*)fn_800D6A44,
+    (void*)procOnBtCameraSpawn,
     (void*)0x200F,
-    (void*)fn_800E5FE0,
+    (void*)useSceneEventInit,
     (void*)0x201A,
-    (void*)fn_800E607C,
+    (void*)useSceneEventUpdate,
     (void*)0x200F,
-    (void*)fn_800E871C,
+    (void*)useSceneEffectSpawnLightRestore,
     (void*)0x200F,
-    (void*)fn_800E6198,
+    (void*)useSceneFirstUnitModelFlagClear,
     (void*)0x2014,
-    (void*)fn_80104F18,
+    (void*)unitProcsAnyActive,
     (void*)0x200F,
-    (void*)fn_800E8834,
+    (void*)useSceneLightRestoreDefault,
     (void*)0x200F,
-    (void*)fn_800D6A64,
+    (void*)procOnBtCameraKill,
     (void*)0x200F,
-    (void*)fn_800D6C38,
+    (void*)procOnBtLightKill,
     (void*)0x0,
     (void*)0x2003,
     (void*)lbl_8036704C,
     (void*)0x2004,
-    (void*)fn_800E61BC,
+    (void*)useSceneEventEnd,
     (void*)0x100A,
     (void*)0x200F,
-    (void*)fn_800E6334,
+    (void*)useSceneEventAnimInit,
     (void*)0x200F,
-    (void*)fn_800E64D0,
+    (void*)useSceneFaceFirstUnitInit,
     (void*)0x1110,
     (void*)0x200F,
-    (void*)fn_800E89F0,
+    (void*)evilEyeEffectSpawnHandler,
     (void*)0x200F,
-    (void*)fn_80194524,
+    (void*)procGrowSeqSpawn,
     (void*)0x2014,
-    (void*)fn_80104F18,
+    (void*)unitProcsAnyActive,
     (void*)0x0
 };
 // Original address: 0x80384898.
@@ -534,59 +535,59 @@ static void* descriptor598[] =
     (void*)0x2003,
     (void*)lbl_80367058,
     (void*)0x2004,
-    (void*)fn_800E61BC,
+    (void*)useSceneEventEnd,
     (void*)0x100A,
     (void*)0x200F,
-    (void*)fn_800E63E8,
+    (void*)useSceneFaceUnitsInit,
     (void*)0x200F,
-    (void*)fn_800E5F60,
+    (void*)sceneFirstUnitAnimPreload,
     (void*)0xA2016,
-    (void*)fn_801774DC,
+    (void*)procFrameWaitAnyKeySpawn,
     (void*)0x1110,
     (void*)0x200F,
-    (void*)fn_800E5FE0,
+    (void*)useSceneEventInit,
     (void*)0x201A,
-    (void*)fn_800E607C,
+    (void*)useSceneEventUpdate,
     (void*)0x200F,
-    (void*)fn_800E8B70,
+    (void*)unitWarpEffectStart,
     (void*)0x200F,
-    (void*)fn_800E6198,
+    (void*)useSceneFirstUnitModelFlagClear,
     (void*)0x200F,
-    (void*)fn_80194524,
+    (void*)procGrowSeqSpawn,
     (void*)0x2014,
-    (void*)fn_80104F18,
+    (void*)unitProcsAnyActive,
     (void*)0x631001,
     (void*)0x0,
     (void*)0x2003,
     (void*)lbl_80366FE8,
     (void*)0x2004,
-    (void*)fn_800E61BC,
+    (void*)useSceneEventEnd,
     (void*)0x100A,
     (void*)0x200F,
-    (void*)fn_800F001C,
+    (void*)onBtVaryFilesPreload,
     (void*)0x200F,
-    (void*)fn_800EE77C,
+    (void*)effectIconFilesPreload,
     (void*)0x200F,
-    (void*)fn_800E6334,
+    (void*)useSceneEventAnimInit,
     (void*)0x200F,
-    (void*)fn_800E5F60,
+    (void*)sceneFirstUnitAnimPreload,
     (void*)0x200F,
-    (void*)fn_800E63E8,
+    (void*)useSceneFaceUnitsInit,
     (void*)0xA2016,
-    (void*)fn_801774DC,
+    (void*)procFrameWaitAnyKeySpawn,
     (void*)0x1110,
     (void*)0x200F,
-    (void*)fn_800E5FE0,
+    (void*)useSceneEventInit,
     (void*)0x201A,
-    (void*)fn_800E607C,
+    (void*)useSceneEventUpdate,
     (void*)0x200F,
-    (void*)fn_800E8D84,
+    (void*)recoveryEffectSpawnHandler,
     (void*)0x200F,
-    (void*)fn_800E6198,
+    (void*)useSceneFirstUnitModelFlagClear,
     (void*)0x200F,
-    (void*)fn_80194524,
+    (void*)procGrowSeqSpawn,
     (void*)0x2014,
-    (void*)fn_80104F18,
+    (void*)unitProcsAnyActive,
     (void*)0x631001,
     (void*)0x0
 };
@@ -596,34 +597,34 @@ static void* descriptor680[] =
     (void*)0x2003,
     (void*)lbl_80367064,
     (void*)0x2004,
-    (void*)fn_800E61BC,
+    (void*)useSceneEventEnd,
     (void*)0x100A,
     (void*)0x200F,
-    (void*)fn_800F001C,
+    (void*)onBtVaryFilesPreload,
     (void*)0x200F,
-    (void*)fn_800EE77C,
+    (void*)effectIconFilesPreload,
     (void*)0x200F,
-    (void*)fn_800E6334,
+    (void*)useSceneEventAnimInit,
     (void*)0x1110,
     (void*)0x1206,
     (void*)0x200F,
-    (void*)fn_800E6594,
+    (void*)useSceneNamePlatesShow,
     (void*)0x200F,
-    (void*)fn_800E92C8,
+    (void*)attackEffectSpawnHandler,
     (void*)0x2014,
-    (void*)fn_800EFFE8,
+    (void*)onBtVaryNodeExists,
     (void*)0x1E2016,
-    (void*)fn_801774DC,
+    (void*)procFrameWaitAnyKeySpawn,
     (void*)0x200F,
-    (void*)fn_800EFBCC,
+    (void*)namePlatesFadeOut,
     (void*)0x2014,
-    (void*)fn_800EFC04,
+    (void*)namePlatesActive,
     (void*)0x2014,
-    (void*)fn_80104F18,
+    (void*)unitProcsAnyActive,
     (void*)0x200F,
-    (void*)fn_8009F3F0,
+    (void*)battleTalkSpawn,
     (void*)0x200F,
-    (void*)fn_800E628C,
+    (void*)useSceneEventDeadStart,
     (void*)0x631001,
     (void*)0x0
 };
@@ -633,47 +634,47 @@ static void* descriptor704[] =
     (void*)0x2003,
     (void*)lbl_80367070,
     (void*)0x2004,
-    (void*)fn_800E61BC,
+    (void*)useSceneEventEnd,
     (void*)0x100A,
     (void*)0x200F,
-    (void*)fn_800E99AC,
+    (void*)ballistaSceneStart,
     (void*)0x200F,
-    (void*)fn_800F001C,
+    (void*)onBtVaryFilesPreload,
     (void*)0x200F,
-    (void*)fn_800EE77C,
+    (void*)effectIconFilesPreload,
     (void*)0x1110,
     (void*)0x1206,
     (void*)0x200F,
-    (void*)fn_800D6A44,
+    (void*)procOnBtCameraSpawn,
     (void*)0x200F,
-    (void*)fn_800E6594,
+    (void*)useSceneNamePlatesShow,
     (void*)0x200F,
-    (void*)fn_800E9B28,
+    (void*)ballistaHeadingAndTurnUnits,
     (void*)0x1E100A,
     (void*)0x200F,
-    (void*)fn_800E9CAC,
+    (void*)ballistaHideAndRestoreCursor,
     (void*)0x201A,
-    (void*)fn_800E9D38,
+    (void*)ballistaScriptUpdate,
     (void*)0x200F,
-    (void*)fn_800EA224,
+    (void*)ballistaMeasureAndStart,
     (void*)0x201A,
-    (void*)fn_800EA3DC,
+    (void*)ballistaArrowNearEndCheck,
     (void*)0x200F,
-    (void*)fn_800EA408,
+    (void*)ballistaHitReact,
     (void*)0x1E2016,
-    (void*)fn_801774DC,
+    (void*)procFrameWaitAnyKeySpawn,
     (void*)0x2014,
-    (void*)fn_800EFFE8,
+    (void*)onBtVaryNodeExists,
     (void*)0x1206,
     (void*)0x200F,
-    (void*)fn_800EA3F8,
+    (void*)ballistaStep2,
     (void*)0x200F,
-    (void*)fn_800EFBCC,
+    (void*)namePlatesFadeOut,
     (void*)0x2014,
-    (void*)fn_800EFC04,
+    (void*)namePlatesActive,
     (void*)0x631001,
     (void*)0x200F,
-    (void*)fn_800D6A64,
+    (void*)procOnBtCameraKill,
     (void*)0x0
 };
 // Original address: 0x80384AB8.
@@ -682,51 +683,51 @@ static void* descriptor7B8[] =
     (void*)0x2003,
     (void*)lbl_804CD990,
     (void*)0x2004,
-    (void*)fn_800E61BC,
+    (void*)useSceneEventEnd,
     (void*)0x100A,
     (void*)0x200F,
-    (void*)fn_800EAD10,
+    (void*)onagerSceneStart,
     (void*)0x1110,
     (void*)0x1206,
     (void*)0x200F,
-    (void*)fn_800D6A44,
+    (void*)procOnBtCameraSpawn,
     (void*)0x200F,
-    (void*)fn_800EAEA4,
+    (void*)onagerAimAndTurnUser,
     (void*)0x1E100A,
     (void*)0x200F,
-    (void*)fn_800EAF9C,
+    (void*)stoneStep,
     (void*)0x201A,
-    (void*)fn_800EAFDC,
+    (void*)stoneSceneUpdate,
     (void*)0x200F,
-    (void*)fn_800EB048,
+    (void*)stoneMeasureAndStart,
     (void*)0x201A,
-    (void*)fn_800EB274,
+    (void*)stoneSceneEffectUpdate,
     (void*)0x200F,
-    (void*)fn_800EB3C8,
+    (void*)stoneSceneEntryApply,
     (void*)0x1E2016,
-    (void*)fn_801774DC,
+    (void*)procFrameWaitAnyKeySpawn,
     (void*)0x1206,
     (void*)0x631001,
     (void*)0x200F,
-    (void*)fn_800D6A64,
+    (void*)procOnBtCameraKill,
     (void*)0x0,
     (void*)0x0
 };
 #endif
-void fn_800EB410() {
-    fn_800846BC(descriptor000);
-    fn_800846BC(descriptor030);
-    fn_800846BC(descriptor0F8);
-    fn_800846BC(descriptor128);
-    fn_800846BC(descriptor188);
-    fn_800846BC(descriptor230);
-    fn_800846BC(descriptor2B0);
-    fn_800846BC(descriptor3C0);
-    fn_800846BC(descriptor478);
-    fn_800846BC(descriptor4D0);
-    fn_800846BC(descriptor598);
-    fn_800846BC(descriptor680);
-    fn_800846BC(descriptor704);
-    fn_800846BC(descriptor7B8);
+void battleEffectTasksDestroyAll() {
+    nodeTableDestroyByScript(descriptor000);
+    nodeTableDestroyByScript(descriptor030);
+    nodeTableDestroyByScript(descriptor0F8);
+    nodeTableDestroyByScript(descriptor128);
+    nodeTableDestroyByScript(descriptor188);
+    nodeTableDestroyByScript(descriptor230);
+    nodeTableDestroyByScript(descriptor2B0);
+    nodeTableDestroyByScript(descriptor3C0);
+    nodeTableDestroyByScript(descriptor478);
+    nodeTableDestroyByScript(descriptor4D0);
+    nodeTableDestroyByScript(descriptor598);
+    nodeTableDestroyByScript(descriptor680);
+    nodeTableDestroyByScript(descriptor704);
+    nodeTableDestroyByScript(descriptor7B8);
 }
 }

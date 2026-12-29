@@ -1,21 +1,22 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 #if TARGET_PC
-FE10_PROTO void fn_800444F4(int);
-FE10_PROTO void fn_80084F0C(char *);
-FE10_PROTO void fn_800CD4A4(int);
+FE10_PROTO void mapMainGoto(int);
+FE10_PROTO void nodeTableDestroyByName(char *);
+FE10_PROTO void gameControllerSetWord60(int);
 #else
-M2C_UNK fn_800444F4();
-M2C_UNK fn_80084F0C();
-M2C_UNK fn_800CD4A4();
+M2C_UNK mapMainGoto();
+M2C_UNK nodeTableDestroyByName();
+M2C_UNK gameControllerSetWord60();
 #endif
-M2C_UNK fn_800CDE60();
-M2C_UNK fn_80283A58();
+M2C_UNK soundSilenceAll();
+M2C_UNK sysMessWinRequestClose();
 extern u8 lbl_80361260[0xa8];
 
-void fn_800258D4(void) {
-    fn_800CDE60();
-    fn_800CD4A4(5);
-    fn_800444F4(6);
-    fn_80084F0C(lbl_80361260 + 0x86);
-    fn_80283A58();
+void cardStatusQuitMap(void) {
+    soundSilenceAll();
+    gameControllerSetWord60(5);
+    mapMainGoto(6);
+    nodeTableDestroyByName(lbl_80361260 + 0x86);
+    sysMessWinRequestClose();
 }

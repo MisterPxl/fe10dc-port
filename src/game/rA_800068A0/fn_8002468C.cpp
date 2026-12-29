@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rA_800068A0/types.h"
 
 /* Help/sally screen widgets: virtual dispatch through the UI class hierarchy.
@@ -90,40 +91,40 @@ struct WinB {
 
 extern "C" {
 
-extern s32 fn_800CB0FC(int, f32);
+extern s32 textLineHeightScaled(int, f32);
 #if TARGET_PC
-extern FE10_PROTO s32 fn_800CA3DC(p32arg, int, f32);
+extern FE10_PROTO s32 textWidthEscaped(p32arg, int, f32);
 #else
-extern s32 fn_800CA3DC(int, int, f32);
+extern s32 textWidthEscaped(int, int, f32);
 #endif
-extern void fn_8006F1B4(int, int, int);
-extern void fn_800800D4(int);
-extern void fn_80080330(f32, f32);
-extern void fn_80080ABC(int, f32);
+extern void menuLineHighlightIconsDraw(int, int, int);
+extern void gfxDrawBegin(int);
+extern void gfxSetQuadPos(f32, f32);
+extern void gfxTextSetOffsetX(int, f32);
 #if TARGET_PC
-extern FE10_PROTO void fn_80080C24(p32arg);
+extern FE10_PROTO void gfxAppendText(p32arg);
 #else
-extern void fn_80080C24(int);
+extern void gfxAppendText(int);
 #endif
-extern void fn_80080308(void);
+extern void gfxDrawEnd(void);
 
 
 /* Draws a window title centred over its frame (names guessed). */
-void fn_8002468C(VP0* self, WinA* a, WinB* b) {
+void reinforceMenuRowDraw(VP0* self, WinA* a, WinB* b) {
     s32 tw;
     s32 w;
     s16 h;
     w = a->p3C->v50();
-    h = (0x1F - fn_800CB0FC(-1, 1.0f)) >> 1;
-    tw = fn_800CA3DC(b->p34->v18(b), -1, 1.0f);
-    fn_8006F1B4(0, b->s32, b->b38);
+    h = (0x1F - textLineHeightScaled(-1, 1.0f)) >> 1;
+    tw = textWidthEscaped(b->p34->v18(b), -1, 1.0f);
+    menuLineHighlightIconsDraw(0, b->s32, b->b38);
     self->v50(a);
-    fn_800800D4(5);
-    fn_80080330(((s16)w - tw) >> 1, h + b->s32);
+    gfxDrawBegin(5);
+    gfxSetQuadPos(((s16)w - tw) >> 1, h + b->s32);
     self->v54(b);
-    fn_80080ABC(1, 2.0f);
-    fn_80080C24(b->p34->v18(b));
-    fn_80080308();
+    gfxTextSetOffsetX(1, 2.0f);
+    gfxAppendText(b->p34->v18(b));
+    gfxDrawEnd();
 }
 
 } /* extern "C" */

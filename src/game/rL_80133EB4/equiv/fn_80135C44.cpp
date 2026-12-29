@@ -1,4 +1,5 @@
-/* fn_80135C44 (0x344): functionally equal at `sched` level (tools/check_regs.py, round 20). Flood-collects a
+#include "game/names.h"
+/* sceneryCollectAdjacent (0x344): functionally equal at `sched` level (tools/check_regs.py, round 20). Flood-collects a
  * mesh and the meshes of the same group that touch its four edge midpoints into `list` (recursive; returns the new
  * count; names guessed). From wip/near3.cpp. The old draft wrapped the body in an inline (`Body`), which lost the
  * copy of `n` into a saved register at entry (one instruction short); the plain function has it.
@@ -9,11 +10,11 @@
 #include "game/rL_80133EB4/map3d.h"
 #pragma use_lmw_stmw on
 extern "C" {
-extern int fn_801CA274(Mesh*, int, int);
+extern int sceneryEntryRectContains(Mesh*, int, int);
 #if TARGET_PC
-int fn_80135C44(MapModel* mm, Mesh* m, ptr32<Mesh>* list, int n);
+int sceneryCollectAdjacent(MapModel* mm, Mesh* m, ptr32<Mesh>* list, int n);
 #else
-int fn_80135C44(MapModel* mm, Mesh* m, Mesh** list, int n);
+int sceneryCollectAdjacent(MapModel* mm, Mesh* m, Mesh** list, int n);
 #endif
 static inline Mesh* Find(MapModel* mm, u32 need, int a, int b) {
     int i;
@@ -21,16 +22,16 @@ static inline Mesh* Find(MapModel* mm, u32 need, int a, int b) {
     for (i = mm->nMesh - 1; i >= 0; i--) {
         e = &mm->mesh[i];
         u32 g = e->group->flags;
-        if (!(g & 0x10) && (need == 0 || need == (need & g)) && fn_801CA274(e, a, b)) return e;
+        if (!(g & 0x10) && (need == 0 || need == (need & g)) && sceneryEntryRectContains(e, a, b)) return e;
     }
     return 0;
 }
 #pragma push
 #pragma auto_inline off
 #if TARGET_PC
-int fn_80135C44(MapModel* mm, Mesh* m, ptr32<Mesh>* list, int n)
+int sceneryCollectAdjacent(MapModel* mm, Mesh* m, ptr32<Mesh>* list, int n)
 #else
-int fn_80135C44(MapModel* mm, Mesh* m, Mesh** list, int n)
+int sceneryCollectAdjacent(MapModel* mm, Mesh* m, Mesh** list, int n)
 #endif
 {
     u32 need;
@@ -48,10 +49,10 @@ int fn_80135C44(MapModel* mm, Mesh* m, Mesh** list, int n)
     }
     list[n++] = m;
     need = m->group->flags | 0x200000;
-    n = fn_80135C44(mm, Find(mm, need, m->x0 - 1, (m->y0 + m->y1) / 2), list, n);
-    n = fn_80135C44(mm, Find(mm, need, m->x1 + 1, (m->y0 + m->y1) / 2), list, n);
-    n = fn_80135C44(mm, Find(mm, need, (m->x0 + m->x1) / 2, m->y0 - 1), list, n);
-    n = fn_80135C44(mm, Find(mm, need, (m->x0 + m->x1) / 2, m->y1 + 1), list, n);
+    n = sceneryCollectAdjacent(mm, Find(mm, need, m->x0 - 1, (m->y0 + m->y1) / 2), list, n);
+    n = sceneryCollectAdjacent(mm, Find(mm, need, m->x1 + 1, (m->y0 + m->y1) / 2), list, n);
+    n = sceneryCollectAdjacent(mm, Find(mm, need, (m->x0 + m->x1) / 2, m->y0 - 1), list, n);
+    n = sceneryCollectAdjacent(mm, Find(mm, need, (m->x0 + m->x1) / 2, m->y1 + 1), list, n);
     return n;
 }
 #pragma pop

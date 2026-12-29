@@ -1,6 +1,7 @@
+#include "game/names.h"
 #include "game/rG_800A3D88/chr.h"
 
-// Battle character functions that inline the fn_800B5784 effect lookup.
+// Battle character functions that inline the modelChildSlotGet effect lookup.
 
 extern "C" {
 #if TARGET_PC   /* Wii layout: 32-bit pointer slots */
@@ -58,35 +59,35 @@ struct ChrE {
     void* m98;
 };
 #endif
-int fn_800C09E0(Eff*, int);
-Eff* fn_800B5784(ChrE* c, int i);
+int fxWeaponKindForMode(Eff*, int);
+Eff* modelChildSlotGet(ChrE* c, int i);
 #if TARGET_PC
-FE10_PROTO void* fn_800A6F34(p32arg, int);
-FE10_PROTO unsigned char * fn_800A6D7C(void*, int, int);
+FE10_PROTO void* battleCamListAt(p32arg, int);
+FE10_PROTO unsigned char * battleCamGroupFromList(void*, int, int);
 #else
-void* fn_800A6F34(int, int);
-int fn_800A6D7C(void*, int, int);
+void* battleCamListAt(int, int);
+int battleCamGroupFromList(void*, int, int);
 #endif
-int fn_80008C98(Mdl*, int);
-u16 fn_80008CF0(Mdl*, int);
-void* fn_800E45B0(int);
-int fn_800E46C4(void*, int);
-int fn_800A8208(const char*);
+int gActorHasEventId(Mdl*, int);
+u16 gActorEventSlotValue(Mdl*, int);
+void* effectTaskFindById(int);
+int effectNodeChainMatchesId(void*, int);
+int battleMotionIndexByName(const char*);
 #if TARGET_PC
-FE10_PROTO ptr32<void> fn_800A7324(p32arg, int, int);
+FE10_PROTO ptr32<void> fxEntryFlagBitTest(p32arg, int, int);
 #else
-void* fn_800A7324(int, int, int);
+void* fxEntryFlagBitTest(int, int, int);
 #endif
-/* Stand-in for fn_800B5784 inlined four levels deep at a call site. The compiler
+/* Stand-in for modelChildSlotGet inlined four levels deep at a call site. The compiler
    would only inline one level here, so the levels are written out by hand and
    their counters and pointers are caller locals, because that declaration
    order is what fixes the register order. Almost certainly not the original source. */
-#define LIVE(x) ((x) != NULL && (x)->m38 != NULL && fn_800C09E0((x), -1) != 0xF)
+#define LIVE(x) ((x) != NULL && (x)->m38 != NULL && fxWeaponKindForMode((x), -1) != 0xF)
 #define ADV(q) (q = (ChrE*)((u8*)q + 4))
 static inline Eff* E1(ChrE* c, int i, ChrE* q, int& j0, Eff*& x) {
     if (i < 0) {
         for (j0 = 0; j0 < 2; j0++) {
-            x = fn_800B5784(c, j0);
+            x = modelChildSlotGet(c, j0);
             if (LIVE(x)) return x;
         }
         return NULL;
@@ -132,7 +133,7 @@ static inline Eff* E4(ChrE* c, int i, ChrE* q, int& j3, ChrE*& q3, int& j2, ChrE
     }
     return q->e[0];
 }
-#define STATE_F(x) ((x) != NULL && (x)->m38 != NULL && fn_800C09E0((x), -1) == 0xF)
+#define STATE_F(x) ((x) != NULL && (x)->m38 != NULL && fxWeaponKindForMode((x), -1) == 0xF)
 #define LOCALS2 int a0; int a1; int a2; int a3; int a4; ChrE* qa4; ChrE* qa3; ChrE* qa2; ChrE* qa1; Eff* x; int j3; int j2; int j1; int j0; ChrE* q3; ChrE* q2; ChrE* q1;
 /* Prefers an effect in state 0xF, otherwise the current one. */
 static inline Eff* CurF(ChrE* c, int& a4, ChrE*& qa4, int& a3, ChrE*& qa3, int& a2, ChrE*& qa2, int& a1, ChrE*& qa1, int& a0,
@@ -158,10 +159,10 @@ struct OwnZ { u8 p[0x30]; MdlZ* mdl; };
 #endif
 struct ChZ { u8 p[0x44]; Vec m44; u8 p50[4]; u32 m50x; };
 
-void fn_80008F10(Mdl*, u8, u8, u8);
-void fn_80008F20(Mdl*, u8);
-void fn_800C11B8(Eff*, C4*);
-void fn_800B33F4(ChrE*, int);
+void gActorSetRgb(Mdl*, u8, u8, u8);
+void gActorSetAlpha(Mdl*, u8);
+void fxWeaponSetRgb(Eff*, C4*);
+void fxEntityPoseRefresh(ChrE*, int);
 #if TARGET_PC
 struct ChrY { u8 p[0x44]; Vec m44; u32 m50; u8 p54[2]; u8 m56; u8 p57; s16 m58, m5a, m5c; s8 m5e; u8 m5f; u8 p60; u8 m61; u8 p62[6]; Q4 m68; u8 p78[0x8C-0x78]; FE10_P32(Arc) m8c; FE10_P32(Arc) m90; FE10_P32(Arc) m94; FE10_P32(OwnZ) m98; };
 #else
@@ -170,7 +171,7 @@ struct ChrY { u8 p[0x44]; Vec m44; u32 m50; u8 p54[2]; u8 m56; u8 p57; s16 m58, 
 static inline void Cl(Arc* a) { a->m4 = 0.0f; a->m8 = 0.0f; a->mC = 0.0f; a->m10 = 0.0f; a->m14 = 0.0f; }
 #define LB lbl_804CD41C
 #define LC (*(C4*)lbl_804CD41C)
-void fn_800B29D0(ChrE* c0) {
+void effectStateReset(ChrE* c0) {
     ChrY* cy = (ChrY*)c0;
     ChrE* c = c0;
     Vec z;
@@ -224,14 +225,14 @@ ChrE* qd1;
     Cl(cy->m94);
     C4 k = { 0x80, 0x80, 0x80, 0xFF };
     if (c->mdl != NULL) {
-        fn_80008F10(c->mdl, k.r, k.g, k.b);
-        fn_80008F20(c->mdl, k.a);
+        gActorSetRgb(c->mdl, k.r, k.g, k.b);
+        gActorSetAlpha(c->mdl, k.a);
         for (q = c, i = 0; i < 2; i++, ADV(q)) {
             x = E4(c, i, q, a3, qa3, a2, qa2, a1, qa1, a0, x);
             if (x != NULL) {
                 y = E4(c, i, q, b3, qb3, b2, qb2, b1, qb1, b0, y);
                 C4 t = k;
-                fn_800C11B8(y, &t);
+                fxWeaponSetRgb(y, &t);
             }
         }
     }
@@ -244,6 +245,6 @@ ChrE* qd1;
         }
     }
     if (cy->m98 != NULL) cy->m98->mdl->m18 &= ~0x10;
-    fn_800B33F4(c, 1);
+    fxEntityPoseRefresh(c, 1);
 }
 }

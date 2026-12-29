@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rF_8017F400/drawinl.h"
 #pragma auto_inline off
 extern "C" {
@@ -36,10 +37,10 @@ struct Pn2 { u8 p0[0x2C]; Slot* s; };
 extern u8 lbl_803E7290[];
 extern u8 lbl_803E72D8[];
 extern char lbl_8036E118[];
-extern const char* fn_80127A90(u8*);
-extern int fn_8011B8A4(u8*);
-extern void fn_801C3AB4(const char*, f32, f32, f32);
-extern const char* fn_8011A054(Item*);
+extern const char* unitSkillCapacityMax(u8*);
+extern int skillTableCapacityUsed(u8*);
+extern void capacityRingGaugeDraw(const char*, f32, f32, f32);
+extern const char* skillGetName(Item*);
 
 static inline void T1(int col, u8 a, int tile, u32 fl, f32 x, f32 y, f32 sc) { TileF(col, a, tile, fl, x, y, sc); }
 static inline void T2(int col, u8 a, int tile, u32 fl, f32 x, f32 y, f32 sc) { T1(col, a, tile, fl, x, y, sc); }
@@ -49,7 +50,7 @@ static inline void Row(f32 x0, f32 x1, f32 x2, f32 ry) {
     S1(1, 0xA0, 0xA, 0, 3.0f + x1, 19.0f + ry, 171.0f, 8.0f);
     TileF(1, 0xA0, 0xB, 0, x2 + 171.0f, 19.0f + ry, 1.0f);
 }
-void fn_801C336C(Pn* p) {
+void unitInfoCapacityPanelDraw(Pn* p) {
 /*P*/
     Slot* v;
     Pn* q;
@@ -74,16 +75,16 @@ void fn_801C336C(Pn* p) {
     u = p->x44;
     SetScale(-1.0f);
     {
-    TexH** t = (TexH**)fn_80006A0C(lbl_804CB588, 0x1C);
+    TexH** t = (TexH**)tplGetEntry(lbl_804CB588, 0x1C);
     u16 w = (*t)->x2;
     u16 h = (*t)->x0;
-    if (fn_801D09F0()) sw = 0.764f * w; else sw = w;
+    if (widescreenFlagGet()) sw = 0.764f * w; else sw = w;
     h0 = h;
     }
     Sprite(1, 0xFF, 0x1C, 0, (182.0f + x) - 0.5f * sw, 12.0f + y, sw, h0);
     {
-    const char* s = fn_80127A90(u);
-    fn_801C3AB4(s, 20.0f + x, 32.0f + y, fn_8011B8A4(u + 0x12C));
+    const char* s = unitSkillCapacityMax(u);
+    capacityRingGaugeDraw(s, 20.0f + x, 32.0f + y, skillTableCapacityUsed(u + 0x12C));
     }
     {
     x0 = 152.0f + x;
@@ -108,16 +109,16 @@ void fn_801C336C(Pn* p) {
         if (v) {
             if (*((u8*)v + 5) & 1) {
                 f32 ix;
-                if (fn_801D09F0()) ix = 3.0f + xa; else ix = xa;
+                if (widescreenFlagGet()) ix = 3.0f + xa; else ix = xa;
                 ((IconFont*)lbl_803E7290)->draw((int)ix, (int)(2.0f + ry2), 0x59);
             }
             ((IconFont*)lbl_803E72D8)->draw((int)(25.0f + xa), (int)ry2, v->x0->x1F);
             FontReset();
-            fn_800CB3A8(1.0f, 0.0f, 60.0f + xa, 2.0f + ry2, 1, 1, 0, fn_8011A054(v->x0));
+            textDrawFormattedSized(1.0f, 0.0f, 60.0f + xa, 2.0f + ry2, 1, 1, 0, skillGetName(v->x0));
             {
             int b = v->b1;
             if (b ? 0 : v->x0->x1E) {
-                fn_800CB3A8(1.0f, 0.0f, 166.0f + xa, 2.0f + ry2, 1, 1, 0, lbl_8036E118 + 0x175, b ? 0 : v->x0->x1E);
+                textDrawFormattedSized(1.0f, 0.0f, 166.0f + xa, 2.0f + ry2, 1, 1, 0, lbl_8036E118 + 0x175, b ? 0 : v->x0->x1E);
             }
             }
             ofs += 0x20;

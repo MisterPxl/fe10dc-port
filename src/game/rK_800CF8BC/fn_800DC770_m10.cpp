@@ -1,4 +1,5 @@
-/* fn_800DC770: exact (round m10). Saves the camera state and the cursor position into lbl_803E8F78.
+#include "game/names.h"
+/* scriptCopyMapCamera: exact (round m10). Saves the camera state and the cursor position into lbl_803E8F78.
  * Lever: the two cursor floats are named locals read first (f32 x = cur.x; f32 y = cur.y;) and converted at
  * the stores; that gives lfs f0 (x8) / lfs f2 (y) / fctiwz f0,f2. Kept apart from fn_800DC770.cpp, which holds
  * the following functions. */
@@ -27,9 +28,9 @@ struct CurData {
 extern SavedCam lbl_803E8F78;
 extern CurData lbl_803CAB38;
 extern "C" {
-Cam* fn_8012FCD0();
-int fn_800DC770() {
-    Cam* c = fn_8012FCD0();
+Cam* cameraGetActive();
+int scriptCopyMapCamera() {
+    Cam* c = cameraGetActive();
     if (c) {
         SavedCam* s = &lbl_803E8F78;
         s->x4 = c->x4;

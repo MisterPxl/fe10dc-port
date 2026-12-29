@@ -1,5 +1,6 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
-u8 fn_801CE620(s8 **arg0) {
+u8 battleFighterArmyKind(s8 **arg0) {
     s8 *var_r3;
     s8 *temp_r4;
     s8 *var_r5;

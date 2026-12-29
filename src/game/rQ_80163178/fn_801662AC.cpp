@@ -1,4 +1,5 @@
-/* fn_801662AC: mark the tiles along a direction-digit path in the current grid. Standalone copy of the declarations of fn_80165B48.cpp (bodies stripped) plus this function. */
+#include "game/names.h"
+/* overlayStampAlongPath: mark the tiles along a direction-digit path in the current grid. Standalone copy of the declarations of fn_80165B48.cpp (bodies stripped) plus this function. */
 /* AI: move range setup, turn order. */
 #include "game/rQ_80163178/types.h"
 #pragma use_lmw_stmw on
@@ -39,9 +40,9 @@ static inline Unit* UnitGet(int id) {
     }
     return 0;
 }
-extern "C" int fn_8010E398(void*, void*);
+extern "C" int armyRelation(void*, void*);
 static inline BOOL SameT(Unit* a, Unit* b, int w) {
-    return (u8)fn_8010E398(a->team, b->team) == w;
+    return (u8)armyRelation(a->team, b->team) == w;
 }
 
 #if TARGET_PC
@@ -82,17 +83,17 @@ extern Side* lbl_804CB814;
 extern Pad5B8* lbl_804CB5B8;
 extern Tb lbl_80387768[];
 extern u8 lbl_80387338[];
-void fn_80133034(void);
-void fn_8004564C(AiAct*, void*);
-int fn_8011B680(void*, u8* skill);
-void* fn_8010B23C(void*);
-void fn_80152C20(Unit*, void*, int);
-int fn_8010931C(void*);
-int fn_8016D0B0(Unit*);
-u8 fn_80106E30(void*);
-void fn_80167704(Side*);
-int fn_801681C4(Unit*, Unit*);
-void fn_801681E0(Unit**, Unit**, int (*)(Unit*, Unit*));
+void mapCursorAnimateAndPlace(void);
+void actionExecuteMain(AiAct*, void*);
+int skillTableHasKey(void*, u8* skill);
+void* skillRecordByName(void*);
+void aiSearchAttack(Unit*, void*, int);
+int unitStatusBlocksAttack(void*);
+int aiTeamIsAutomatic(Unit*);
+u8 unitControlMode(void*);
+void aiBuildThreatMap(Side*);
+int turnOrderLess(Unit*, Unit*);
+void sortWordRangeByFunction(Unit**, Unit**, int (*)(Unit*, Unit*));
 extern u8 lbl_803CAB38[];
 extern u8 lbl_804CB830;
 #if TARGET_PC
@@ -106,41 +107,41 @@ extern int lbl_804CA7B0;
 extern SkillAct lbl_80387690[];
 extern u8 lbl_80387468[];
 extern s16 lbl_8036B218[];
-void* fn_8010B228(char*);
-u8* fn_8010B240(u8);
-void fn_80114888(Map*, int);
-void fn_801151BC(Map*, Unit*);
-void fn_8011567C(Map*, void*);
-void fn_80115658(Map*, int, int);
-void fn_80115764(Map*, int, int, u16);
-void fn_80114B44(Map*, int, int);
-void fn_80115DEC(Map*, int, int, u8, u8);
+void* itemRecordByName(char*);
+u8* terrainRecordById(u8);
+void mapPlaneSelect(Map*, int);
+void mapMoveCostGridBuildForUnit(Map*, Unit*);
+void mapMoveCostArmyFlagsSet(Map*, void*);
+void mapMoveCostSetEntry(Map*, int, int);
+void mapMoveRangeFloodFill(Map*, int, int, u16);
+void mapPlaneFill(Map*, int, int);
+void mapRangeFillFrom(Map*, int, int, u8, u8);
 #if TARGET_PC
-FE10_PROTO void fn_80116098(Map*, int, int, p32arg, p32arg);
+FE10_PROTO void mapRangeFillThroughObjects(Map*, int, int, p32arg, p32arg);
 #else
-void fn_80116098(Map*, int, int, u8, u8);
+void mapRangeFillThroughObjects(Map*, int, int, u8, u8);
 #endif
-s8 fn_8012408C(Unit*);
-int fn_8012B868(Unit*, u8*);
-u8 fn_801107C0(u8*, Unit*);
-u16 fn_801676D8(int, int);
+s8 unitEffectiveMovement(Unit*);
+int unitCanUseWeaponFlagItem(Unit*, u8*);
+u8 itemMaxRangeWithSkill(u8*, Unit*);
+u16 aiThreatValueAtTile(int, int);
 #if TARGET_PC
-FE10_PROTO int fn_8011B77C(void*, p32arg);
+FE10_PROTO int skillTableHasName(void*, p32arg);
 #else
-int fn_8011B77C(void*, u32);
+int skillTableHasName(void*, u32);
 #endif
-Unit* fn_80127CA0(Unit*);
-int fn_8012BB48(Unit*, void*);
+Unit* unitFindTeamCommander(Unit*);
+int unitCanUseStaffItem(Unit*, void*);
 void fn_80081194_(void);
-void fn_80053A7C(void);
-int fn_8015804C(Unit*, int, int);
-int fn_801658E4(Unit*, s8, s8);
-void fn_80083DC4(void*, int);
-void fn_800620A8(u8*, f32, f32);
+void bgmMuteFlagClearThunk(void);
+int aiTileScoreWithSurroundings(Unit*, int, int);
+int aiTileClosedToArmy2Unit(Unit*, s8, s8);
+void procScriptGotoState(void*, int);
+void mapCursorSetTilePos(u8*, f32, f32);
 #if TARGET_PC
-FE10_PROTO void fn_801030B8(Unit*, int, int, int, int, p32arg);
+FE10_PROTO void unitTurnTowardTile(Unit*, int, int, int, int, p32arg);
 #else
-void fn_801030B8(Unit*, int, int, int, int, void*);
+void unitTurnTowardTile(Unit*, int, int, int, int, void*);
 #endif
 
 }
@@ -153,16 +154,16 @@ static inline BOOL MapOutU(Map* m, Unit* v) {
     }
     return r;
 }
-extern "C" int fn_801681C4(Unit*, Unit*);
-extern "C" void fn_801681E0(Unit**, Unit**, int (*)(Unit*, Unit*));
+extern "C" int turnOrderLess(Unit*, Unit*);
+extern "C" void sortWordRangeByFunction(Unit**, Unit**, int (*)(Unit*, Unit*));
 static inline void Sort(Unit** const& b, int n) {
-    fn_801681E0(b, b + n, fn_801681C4);
+    sortWordRangeByFunction(b, b + n, turnOrderLess);
 }
 static inline Tb* FindTb(Unit* u, u8* s, int k) {
-    if (fn_8011B680(u->skills, s)) {
+    if (skillTableHasKey(u->skills, s)) {
         Tb* t;
         for (t = lbl_80387768; t->f; t++) {
-            if (k == ((u8*)fn_8010B23C(t->n))[0x1C] && t->f) {
+            if (k == ((u8*)skillRecordByName(t->n))[0x1C] && t->f) {
                 return t;
             }
         }
@@ -170,7 +171,7 @@ static inline Tb* FindTb(Unit* u, u8* s, int k) {
     return 0;
 }
 static inline SkillAct* FindAct(Unit* u, u8* it) {
-    if (fn_8012BB48(u, it)) {
+    if (unitCanUseStaffItem(u, it)) {
         SkillAct* e;
         for (e = lbl_80387690; e->name; e++) {
             if (it == e->item && e->func) {
@@ -182,54 +183,54 @@ static inline SkillAct* FindAct(Unit* u, u8* it) {
 }
 extern "C" {
 
-void fn_80165B48(s8 x, s8 y, Unit* u, int k, int range);
+void aiBuildMoveRangeFromTileAnyArmy(s8 x, s8 y, Unit* u, int k, int range);
 
-void fn_80165CB0(s8 x, s8 y, Unit* u, int k, int range);
+void aiBuildMoveRangeFromTileOwnArmy(s8 x, s8 y, Unit* u, int k, int range);
 
-void fn_80165E18(Unit* u, int k, int range);
+void aiBuildMoveRangeAnyArmy(Unit* u, int k, int range);
 
-void fn_80165F94(Unit* u, int k, int range);
+void aiBuildMoveRangeOwnArmy(Unit* u, int k, int range);
 
-void fn_80166110(Unit* u, int k, int range);
+void aiBuildMoveRangeBlockedTerrain(Unit* u, int k, int range);
 
-void fn_801662AC(int x, int y, u8* s, int k, u16 v);
+void overlayStampAlongPath(int x, int y, u8* s, int k, u16 v);
 
-void fn_801663E0(int x, int y, int a, int r, int k);
+void aiMarkAttackDiamond(int x, int y, int a, int r, int k);
 
-void fn_80166580(int x, int y, int a, int r, int k);
+void aiMarkAttackDiamondBounds(int x, int y, int a, int r, int k);
 
-u32 fn_80167E94(Unit* u);
+u32 aiUnitOrderBase(Unit* u);
 
-int fn_80167F5C(Unit* u);
+int aiUnitOrderKey(Unit* u);
 
-void fn_80169510(void);
+void aiItemIdTableResolveNames(void);
 
-void fn_80168BC0(void* parent);
+void aiPerformStart(void* parent);
 
 void fn_80168A90_unused(void);
-void fn_801689C8(f32* p);
+void procCpPutCursorStart(f32* p);
 
-void fn_80168A90(f32* p);
+void procCpPutCursorStep(f32* p);
 
-int fn_8016A8D0(Unit* u);
+int aiCountHurtAlliesOnMap(Unit* u);
 
-BOOL fn_80169B20(Unit* u, u16 lim, s16 x, s16 y, Filter* f, s16* ox, s16* oy);
+BOOL aiPickFreeNeighbourTile(Unit* u, u16 lim, s16 x, s16 y, Filter* f, s16* ox, s16* oy);
 
-void fn_80169C70(Unit* u, Filter* f);
+void moveTableClearRejectedTiles(Unit* u, Filter* f);
 
-void fn_80168B54(u8* p);
-void fn_80169254(u8* p);
-u8 fn_80169718(Unit* u, int a, int b);
-u8 fn_80169870(Unit* u, int a, int b);
-u8 fn_801699C8(Unit* u, int a, int b);
+void procCpPutCorsorUpdate(u8* p);
+void procCpPerformEnd(u8* p);
+u8 aiRunStaffHandlerKind81(Unit* u, int a, int b);
+u8 aiRunStaffHandlerKind84(Unit* u, int a, int b);
+u8 aiRunStaffHandlerOtherKinds(Unit* u, int a, int b);
 #pragma use_lmw_stmw off
-int fn_8016C9C8(Unit* u, u8* s, int a);
+int aiRunSkillHandler(Unit* u, u8* s, int a);
 #pragma use_lmw_stmw on
 #pragma auto_inline off
-void fn_8016CA94(Unit* a, Unit* u);
-void fn_801688D0(u32* a, u32* b, u32* c, Cmp* f);
-int fn_80168098(void);
-void fn_80167E08(void);
+void aiSkillGambleSearch(Unit* a, Unit* u);
+void sortWordMedianOfThree(u32* a, u32* b, u32* c, Cmp* f);
+int aiBuildUnitOrder(void);
+void procCpSetupOrderStep(void);
 }
 
 
@@ -240,11 +241,11 @@ static inline BOOL MapOutXY(Map* m, int x, int y) {
     }
     return r;
 }
-/* ---- fn_801662AC ---- */
+/* ---- overlayStampAlongPath ---- */
 /* from fn_80165B48.cpp */
-void fn_801662AC(int x, int y, u8* s, int k, u16 v) {
+void overlayStampAlongPath(int x, int y, u8* s, int k, u16 v) {
     Map* m = &lbl_803EC898;
-    fn_80114888(m, k);
+    mapPlaneSelect(m, k);
     m->cur[(s8)x + (s8)y * 0x40] = v;
     for (; *s; s++) {
         BOOL out;

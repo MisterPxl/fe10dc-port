@@ -1,11 +1,12 @@
-/* fn_800785FC: functionally equal (regs level per tools/check_regs.py; registers differ from the original). Heap create. From wip/fn_800785FC.cpp. */
+#include "game/names.h"
+/* heapCreate: functionally equal (regs level per tools/check_regs.py; registers differ from the original). Heap create. From wip/fn_800785FC.cpp. */
 /* Game heaps: a table of 16 named heaps, each a sorted free list of 32-byte-aligned blocks. */
 #include "game/rJ_800799AC/types.h"
 
 struct Heap;
 
 #if TARGET_PC
-/* Host: the heap keeps the Wii layout (32-byte block header, fn_80078484 walks it by
+/* Host: the heap keeps the Wii layout (32-byte block header, heapBlockListsWalk walks it by
    raw offset), so the links are 32-bit window offsets. */
 struct Block {
     u32 v0;
@@ -67,18 +68,18 @@ void fn_8031DD44(void* m);
 void fn_8031DE20(void* m);
 void* OSGetArenaLo(void);
 void* OSGetArenaHi(void);
-void fn_8023FC18(int i);
-void fn_8023F19C(void);
-void fn_8023FBEC(int i);
-void fn_8023F7B0(int i);
-int fn_8023FBF4(void);
-void fn_800C7B14(void* p, u32 n);
-void fn_80078484(Heap* h);
+void fileCachePurgeGroup(int i);
+void fileTableDebugDumpThunk(void);
+void fileGroupSet(int i);
+void fileTableReleaseGroupThunk(int i);
+int fileGroupGet(void);
+void heapReleaseHookNop(void* p, u32 n);
+void heapBlockListsWalk(Heap* h);
 char* fn_802910CC(char* d, const char* s, int n);
 int fn_80291188(const char* a, const char* b);
 void fn_8030E344(u32 h, u32 size, int align);
 void fn_8030E3F4(u32 h, void* p);
-Block* fn_80078218(Heap* h, int size);
+Block* heapAllocFromTail(Heap* h, int size);
 
 static inline int heapIndex(Heap* h) {
     Heap** p = lbl_803CD868;
@@ -119,53 +120,53 @@ static inline Block* unlink(Block* head, Block* b) {
 #define UNLINK(list, b) list = unlink(list, b);
 
 /* Allocate from the bottom */
-Block* fn_80077F98(Heap* h, int n);
+Block* heapAllocBestFit(Heap* h, int n);
 
 /* Allocate from the top */
-Block* fn_80078218(Heap* h, int n);
+Block* heapAllocFromTail(Heap* h, int n);
 
-void fn_800784E0(void);
+void heapSystemInit(void);
 
-u32 fn_8007857C(void);
+u32 heapArenaFreeSize(void);
 
-void fn_80078C2C(const char* name);
+void heapSelectByName(const char* name);
 
 #define h ((Heap*)p)
-void fn_80078E24(void* p);
+void gameHeapFree(void* p);
 #undef h
 
 void* fn_80079150(u32 n);
 
-void* fn_800791B0(u32 n);
+void* heapAllocMain(u32 n);
 
 void fn_80079210(void* p);
 
-void fn_80079474(void* p);
+void heapFreeMainTwin(void* p);
 
 #define h ((Heap*)p)
 void fn_800796D8(void* p);
 #undef h
 
-void fn_80079958(u32 size, u32 align);
+void heapAllocAlignedTail(u32 size, u32 align);
 
-void fn_80079978(void* p);
+void heapFreeAligned(void* p);
 
 }
 
 
-/* ---- fn_800785FC ---- */
+/* ---- heapCreate ---- */
 extern "C" {
 /* Near misses from fn_80077F98.cpp (fragments, need its declarations).
- * fn_800785FC: 8 of 122 words: only the 0 (should be r7) and h+0x20 (should be r6) swap.
+ * heapCreate: 8 of 122 words: only the 0 (should be r7) and h+0x20 (should be r6) swap.
  * Must write the first block through (u8*)h + 0x20: a member forwards the h->free read.
- * fn_800787E4: 84 of 274 with every heapIndex macro-expanded (scratch search stalled):
+ * heapDestroyCurrent: 84 of 274 with every heapIndex macro-expanded (scratch search stalled):
  * the first key should be r8 and its counter r3.
  */
 #if TARGET_PC
 extern "C" void fe10_heap_overflow_drop(void* heap);
 extern "C" void fe10_bm_heap_reset(void* heap);
 #endif
-int fn_800785FC(const char* name, u32 size) {
+int heapCreate(const char* name, u32 size) {
     int i;
     Heap* h;
     fn_8031DD44(lbl_803CD8A8 + 4);
@@ -188,7 +189,7 @@ int fn_800785FC(const char* name, u32 size) {
     h->free->size = h->size - 0x20;
     lbl_803CD868[i] = h;
     lbl_804CB5B0 = h;
-    fn_8023FBEC(i);
+    fileGroupSet(i);
     h->below = lbl_804CB5A8;
     lbl_804CB5A8 = h;
     fn_8031DE20(lbl_803CD8A8 + 4);

@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Apply camera script keys at time t, 80130BB4. */
 #include "game/rH_80112B48/types.h"
 #pragma auto_inline off
@@ -93,14 +94,14 @@ struct Evs {
     Ev* first[5];
 };
 #endif
-extern Vec fn_8012FFD0(Ev*, int, f32);
+extern Vec eventCameraTrackAt(Ev*, int, f32);
 #if TARGET_PC
-extern Vec fn_8012F3A8(const Vec*, const Vec*);  /* by value on the host (tools/port/sretfix.py) */
-#define fn_8012F3A8(o, ...) ((void)(*(o) = fn_8012F3A8(__VA_ARGS__)))
+extern Vec cameraOrbitFromPositions(const Vec*, const Vec*);  /* by value on the host (tools/port/sretfix.py) */
+#define fn_8012F3A8(o, ...) ((void)(*(o) = cameraOrbitFromPositions(__VA_ARGS__)))
 #else
-extern void fn_8012F3A8(Vec*, const Vec*, const Vec*);
+extern void cameraOrbitFromPositions(Vec*, const Vec*, const Vec*);
 #endif
-extern f32 fn_8001EF30(f32, f32, f32, f32);
+extern f32 lerpFloat(f32, f32, f32, f32);
 struct W3 { u32 a, b, c; };
 #define WC(d,s) *(W3*)&(d) = *(W3*)&(s)
 static inline void SetT(Cam* c, Vec v) { c->cur = c->tgt = v; }
@@ -119,12 +120,12 @@ static inline Keyf* Seek(Evs* s, f32 t) {
     }
     return r;
 }
-static inline Vec E(Evs* s, int k, f32 t) { Vec r = fn_8012FFD0(s->first[k], s->cnt[k], t); Vec w = r; return w; }
+static inline Vec E(Evs* s, int k, f32 t) { Vec r = eventCameraTrackAt(s->first[k], s->cnt[k], t); Vec w = r; return w; }
 static inline Vec F0(Evs* s, int k, f32 t) { return E(s, k, t); }
 static inline Vec F(Evs* s, int k, f32 t) { return F0(s, k, t); }
-static inline void L5(Vec* r, const Vec& a, Evs* s, f32 t) { Vec bb = E(s, 1, t); Vec aa = a; fn_8012F3A8(r, &aa, &bb); }
+static inline void L5(Vec* r, const Vec& a, Evs* s, f32 t) { Vec bb = E(s, 1, t); Vec aa = a; cameraOrbitFromPositions(r, &aa, &bb); }
 static inline Vec Look(Cam* c, Evs* s, f32 t) { Vec r; Vec a = c->cur; L5(&r, a, s, t); return r; }
-void fn_80130BB4(Evs* s, f32 t) {
+void eventCameraStep(Evs* s, f32 t) {
     Cam* c = lbl_804CB81C;
     if (s->cnt[0]) {
         SetT(c, F(s, 0, t));
@@ -135,9 +136,9 @@ void fn_80130BB4(Evs* s, f32 t) {
             Vec b = k->v;
             Vec a = c->cur;
             f32 kk = 0.1f;
-            b.x = fn_8001EF30(a.x, b.x, lbl_804CDD88, kk);
-            b.y = fn_8001EF30(a.y, b.y, lbl_804CDD88, kk);
-            b.z = fn_8001EF30(a.z, b.z, lbl_804CDD88, kk);
+            b.x = lerpFloat(a.x, b.x, lbl_804CDD88, kk);
+            b.y = lerpFloat(a.y, b.y, lbl_804CDD88, kk);
+            b.z = lerpFloat(a.z, b.z, lbl_804CDD88, kk);
             SetT(c, b);
         }
     }

@@ -5,8 +5,8 @@
    Only this shape reproduces the inlined constructor's register colours in its ~30 callers:
    - HbWidget is the polymorphic widget base (vtable lbl_8038CB1C, 0x40 bytes, same layout as WF in
      rI_801DD7D4/fn_wf.h); the vptr sits at 0 because the root HbObj is an empty polymorphic class.
-   - HbTextWidget adds a 16-byte string with short-string storage at 0x40 (destructor fn_801D5D54 tests
-     bit 31 of 0x40 and frees 0x48; fn_801D5BB0 reads the short length from the byte at 0x40). Its
+   - HbTextWidget adds a 16-byte string with short-string storage at 0x40 (destructor windowTextBufferDtor tests
+     bit 31 of 0x40 and frees 0x48; basesBuildHelpString reads the short length from the byte at 0x40). Its
      constructor zeroes the four words in a loop. Its own vtable is dead (stored and overwritten).
    - HbHelpBar stores its vptr after HbTextWidget's members, which is what the original does.
    Callers must map the compiler vtables to the original labels with a .symbols.json:

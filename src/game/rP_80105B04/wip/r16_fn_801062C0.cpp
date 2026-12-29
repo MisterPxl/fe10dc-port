@@ -1,4 +1,5 @@
-/* NOT MATCHING, not compiled. fn_801062C0: 23 of 474 words, all in the first slot loop: h wants r28 (ours r26), the tm array base r26 (ours r28), the newest base r22 and 0x100000 r21 (swapped), lis 0x2005 r31 and the lbl_80367E9C base r30 (swapped). Everything else matches, including SysInit (shared with fn_80106B84). */
+#include "game/names.h"
+/* NOT MATCHING, not compiled. saveCardImageValidate: 23 of 474 words, all in the first slot loop: h wants r28 (ours r26), the tm array base r26 (ours r28), the newest base r22 and 0x100000 r21 (swapped), lis 0x2005 r31 and the lbl_80367E9C base r30 (swapped). Everything else matches, including SysInit (shared with saveDataHeaderStaticInit). */
 #include "game/rP_80105B04/rp.h"
 #pragma use_lmw_stmw on
 extern "C" {
@@ -34,7 +35,7 @@ extern u8 lbl_8037F7E0[];
 void fn_802F56CC(int, u64*);
 s64 OSGetTime(void);
 u32 fn_80331194(void);
-u8 fn_80105E98(void);
+u8 systemDataLanguageFromOS(void);
 void* memset(void* p, int v, u32 n);
 static inline void SysInit(SysF* h) {
     u64 t;
@@ -50,7 +51,7 @@ static inline void SysInit(SysF* h) {
     h->x45 = 0;
     h->x46 = 0x40;
     h->x47 = 0;
-    h->x48 = fn_80105E98();
+    h->x48 = systemDataLanguageFromOS();
     h->x4b = 0;
     memset(h->s12, 0, 0x1e);
     memset(h->x49, 0, 2);
@@ -85,13 +86,13 @@ struct Bank { FE10_P32(u8) base; };
 struct Bank { u8* base; };
 #endif
 extern char lbl_80367E9C[];
-int fn_80079E84(u8*);
-void fn_80079E70(int);
-void* fn_80078CCC(int, const char*, int);
-void fn_800799AC(u32* table);
-u32 fn_80079A6C(void*, void*, u32);
-void fn_80078E24(void*);
-void fn_80105EB0(SysF*, SysF*);
+int cardImageNotPlaceholder(u8*);
+void cardWorkSetResult(int);
+void* heapAllocActive(int, const char*, int);
+void crc32BuildTable(u32* table);
+u32 crc32Buffer(void*, void*, u32);
+void gameHeapFree(void*);
+void saveHeaderCopy(SysF*, SysF*);
 static inline BOOL Valid(FHdr* h) {
     if (h->magic != 0x4645384A) return 0;
     return h->ver == 0x20050201;
@@ -110,17 +111,17 @@ static inline BOOL CrcOk(FHdr* h) {
     u32 c;
     if (h->crc == 0x12345678) return 1;
     if (h->x60 == 1) return 1;
-    w = fn_80078CCC(0x400, lbl_80367E9C, 0);
-    fn_800799AC((u32*)w);
-    c = fn_80079A6C(w, &h->sys, h->size - 0x70);
-    fn_80078E24(w);
+    w = heapAllocActive(0x400, lbl_80367E9C, 0);
+    crc32BuildTable((u32*)w);
+    c = crc32Buffer(w, &h->sys, h->size - 0x70);
+    gameHeapFree(w);
     return h->crc == c;
 }
 static inline u32 Time(FHdr* h) {
     u32 n = h->time;
     return n > 0x100000 ? 0 : n;
 }
-void fn_801062C0(Bank* b, int mode) {
+void saveCardImageValidate(Bank* b, int mode) {
     s8 newest[5];
     u32 tm[5];
     u8 cnt[6];
@@ -147,8 +148,8 @@ void fn_801062C0(Bank* b, int mode) {
     u32 best;
     int i6;
 /*E*/
-    if (!fn_80079E84(b->base)) {
-        fn_80079E70(-4);
+    if (!cardImageNotPlaceholder(b->base)) {
+        cardWorkSetResult(-4);
         return;
     }
     for (i1 = 0; i1 < 5; i1++) {
@@ -159,7 +160,7 @@ void fn_801062C0(Bank* b, int mode) {
         h1 = (FHdr*)(b->base + o1);
         if (Valid(h1) && !CrcOk(h1)) {
             h1->magic = 0;
-            fn_80079E70(-0x42);
+            cardWorkSetResult(-0x42);
         } else {
             u8 k = h1->x62;
             if (tm[k] < Time(h1)) {
@@ -185,7 +186,7 @@ void fn_801062C0(Bank* b, int mode) {
         p[i5] = h5;
         if (Valid(h5) && !CrcOk(h5)) {
             p[i5]->magic = 0;
-            fn_80079E70(-0x42);
+            cardWorkSetResult(-0x42);
             goto done;
         }
     }
@@ -227,15 +228,15 @@ done:
             if (lbl_803EC180.seed == f->sys.seed) return;
             if (lbl_803EC180.seed == 0x0123456789ABCDEFULL) return;
         }
-        fn_80079E70(-0x40);
+        cardWorkSetResult(-0x40);
     } else if (f) {
-        fn_80105EB0(&lbl_803EC180, &f->sys);
+        saveHeaderCopy(&lbl_803EC180, &f->sys);
     } else {
         SysInit(&lbl_803EC180);
-        fn_80079E70(-0x42);
+        cardWorkSetResult(-0x42);
     }
 }
-void fn_80106B84(void) {
+void saveDataHeaderStaticInit(void) {
     lbl_803EC180.p30 = lbl_8037F7E0;
     SysInit(&lbl_803EC180);
     lbl_803EC180.magic = 0xFFFFFFFF;

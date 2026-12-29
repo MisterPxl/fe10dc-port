@@ -1,8 +1,9 @@
-/* EQUIVALENT (sched, round 19b): the fn_8005B508 family, fifteen identical functions (392 bytes each) that add one
+#include "game/names.h"
+/* EQUIVALENT (sched, round 19b): the prepOutfitBackdropWindowBuild family, fifteen identical functions (392 bytes each) that add one
  * screen object to a proc and then end the proc. Same instructions per basic block as the original; three constant
  * loads (li 0x190, li -1, the second vtable addi) are scheduled a slot apart because the temporaries get other
  * registers (checked with dd.py: only li/addi of constants move relative to independent stores).
- * Note: fn_801E5448 may take a third argument (see wip/wb.h); here the `li r5,0` of `p->f60 = 0` doubles as it. */
+ * Note: uiSlideTaskInsertEntry may take a third argument (see wip/wb.h); here the `li r5,0` of `p->f60 = 0` doubles as it. */
 #include "game/rC2_8005259C/decls.h"
 #pragma use_lmw_stmw on
 
@@ -67,8 +68,8 @@ static inline void sprAdd(void* proc) {
     p->f38 |= 0x10;
     p->f60 = 0;
     p->f28 = 8;
-    fn_801E5448(proc, p);
-    q = fn_801E5640(proc, -0x1000, 0);
+    uiSlideTaskInsertEntry(proc, p);
+    q = uiTaskWindowFindById(proc, -0x1000, 0);
     if (q) {
         q->f60 = 1;
     }
@@ -77,21 +78,21 @@ static inline void sprAdd(void* proc) {
 #define ADD_ITEM_FN(name) \
     extern "C" void name(void* proc) { \
         sprAdd(proc); \
-        fn_80083B78(proc); \
+        nodeUnblock(proc); \
     }
 
-ADD_ITEM_FN(fn_8005B508)
-ADD_ITEM_FN(fn_8005B6E4)
-ADD_ITEM_FN(fn_8005B8C0)
-ADD_ITEM_FN(fn_8005BACC)
-ADD_ITEM_FN(fn_8005BCD8)
-ADD_ITEM_FN(fn_8005BEB4)
-ADD_ITEM_FN(fn_8005C090)
-ADD_ITEM_FN(fn_8005C26C)
-ADD_ITEM_FN(fn_8005C448)
-ADD_ITEM_FN(fn_8005C624)
-ADD_ITEM_FN(fn_8005C800)
-ADD_ITEM_FN(fn_8005C9DC)
-ADD_ITEM_FN(fn_8005CBB0)
-ADD_ITEM_FN(fn_8005CD8C)
-ADD_ITEM_FN(fn_8005CF68)
+ADD_ITEM_FN(prepOutfitBackdropWindowBuild)
+ADD_ITEM_FN(prepConversationBackdropWindowBuild)
+ADD_ITEM_FN(prepOutfitBackdropWindowBuildAlt)
+ADD_ITEM_FN(prepWeaponShopBackdropWindowBuild)
+ADD_ITEM_FN(prepItemShopBackdropWindowBuild)
+ADD_ITEM_FN(prepSellShopBackdropWindowBuild)
+ADD_ITEM_FN(prepForgeShopBackdropWindowBuild)
+ADD_ITEM_FN(prepEduExpBackdropWindowBuild)
+ADD_ITEM_FN(prepAssignSkillBackdropWindowBuild)
+ADD_ITEM_FN(prepSupportBackdropWindowBuild)
+ADD_ITEM_FN(prepConversationBackdropWindowBuildAlt)
+ADD_ITEM_FN(prepResultReportBackdropWindowBuild)
+ADD_ITEM_FN(prepSlideRemoveOnlyBackdropWindowBuild)
+ADD_ITEM_FN(prepExtraSpawnFirstBackdropWindowBuild)
+ADD_ITEM_FN(prepExtraSpawnSecondBackdropWindowBuild)

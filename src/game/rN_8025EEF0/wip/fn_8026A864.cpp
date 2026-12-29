@@ -1,11 +1,12 @@
-/* fn_8026A864: 13 words, r30/r31 swap between the switch result and the proc lookup */
-void fn_8026A864(void*, void*, UnitAnimCmd* c) {
+#include "game/names.h"
+/* introMultiLanguageMaterialTextureBind: 13 words, r30/r31 swap between the switch result and the proc lookup */
+void introMultiLanguageMaterialTextureBind(void*, void*, UnitAnimCmd* c) {
     u16 v;
     void* obj;
     u16 old;
     void* m;
     u8* u;
-    switch ((s8)fn_80244D88()) {
+    switch ((s8)languageSlotFromSystemConfig()) {
     case 0: v = 0; break;
     case 1: v = 2; break;
     case 2: v = 3; break;
@@ -18,10 +19,10 @@ void fn_8026A864(void*, void*, UnitAnimCmd* c) {
     obj = unitOf();
     u = c->u;
     if (obj != 0 && u != 0) {
-        m = fn_80011F0C();
+        m = gMaterialTexMapLastTaken();
         old = *(u16*)(u + 4);
         *(u16*)(u + 4) = v;
-        fn_80022254(fn_80012308(obj, u), m);
+        gfxLoadTextureObjectCached(gMaterialTextureObjectLoad(obj, u), m);
         *(u16*)(u + 4) = old;
     }
 }

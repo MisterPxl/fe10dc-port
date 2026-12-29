@@ -1,10 +1,11 @@
+#include "game/names.h"
 /* Round 11 near misses, not compiled. Helpers: Spr3 in fn_8006E278.cpp; GrowOf, PICK, GetD, SetD in fn_8006C2D0.cpp. */
 
 /* 4 to 6 of 88 words differ: in cases 1 and 3 the original has addi x; addi y; li id. The compiler always
    emits li id; addi y; addi x, whatever the statement order, parameter types or inline form. */
-void fn_80075714(int x, int y, int k) {
+void biorhythmIconDraw(int x, int y, int k) {
     int id;
-    int v = fn_801076D0(k);
+    int v = unitBiorhythmCategory(k);
     if (v == 2) {
         return;
     }
@@ -34,9 +35,9 @@ void fn_80075714(int x, int y, int k) {
 }
 
 /* Control flow right, 264 position differences from the GrowOf block at the start (one word extra). Same
-   unsolved schedule as fn_8006D380: the original delays the sums of 0x123, 0x126, 0x127 and 0x128. */
-void fn_8006D790(BU* u, u8* d) {
-    fn_8006D380(u, d);
+   unsolved schedule as levelUpGainsRoll: the original delays the sums of 0x123, 0x126, 0x127 and 0x128. */
+void levelUpGainsApply(BU* u, u8* d) {
+    levelUpGainsRoll(u, d);
     Grow t = GrowOf(u);
     u8 a0 = t.v[0];
     u8 a1 = t.v[1];
@@ -75,7 +76,7 @@ void fn_8006D790(BU* u, u8* d) {
             for (int j = 0; j < 8; j++) {
                 if (!(s8)GetD(d, j)) {
                     int i = j;
-                    if (best < PICK && (s16)fn_80122E8C(u, j) < (s16)fn_80122F14(u, j)) {
+                    if (best < PICK && (s16)unitStatBonusByIndex(u, j) < (s16)unitStatRoomToCap(u, j)) {
                         best = PICK;
                         idx = j;
                     }

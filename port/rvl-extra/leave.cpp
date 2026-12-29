@@ -22,6 +22,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <vector>
+#include "fe10/names.h"
 
 extern "C" {
 extern uintptr_t fe10_win;
@@ -64,28 +65,28 @@ extern int lbl_804CB818;          /* cursor windows hidden, counted */
 extern char lbl_80379FA8[], lbl_803832E0[], lbl_80391FD8[], lbl_803887F8[];
 extern uint8_t* lbl_804CB934;     /* file menu: +4 state, +0x14 which list */
 
-Proc* fn_80083B84(void* script);              /* find */
-void fn_80081A90(Proc* p);                    /* end */
-Proc* fn_80081194(void* script, Proc* parent);/* new, the parent waits */
-void fn_80083DC4(Proc* p, int label);
-void fn_80083B78(Proc* p);                    /* end its loop */
-void fn_800CD4A4(int label);                  /* next label of the main process */
-void fn_800787E4(void);                       /* pop a heap */
-void fn_80079978(void* p);                    /* free */
-int fn_800C3974(void);                        /* CmFreeScript: drop the last event script */
-void fn_800C3B1C(void);                       /* CmWakeupScripts */
-int fn_800A2C44(const char* name);            /* CmbMessUnload */
-void fn_800C835C(int kind, int ms);           /* fade: 0 clear, 1 black, 2 from black, 3 to black */
-int fn_800C7F90(void);                        /* a fade runs */
-int fn_800C7FA0(void);                        /* black */
-void fn_800C900C(int kind, int ms);           /* the event scripts' own fader */
-void fn_800C3560(void* vm);
-void fn_800C3584(void* state);
-void fn_800450A4(void* tutorial);
+Proc* procFindByScript(void* script);              /* find */
+void nodeDestroy(Proc* p);                    /* end */
+Proc* spriteCreateActive(void* script, Proc* parent);/* new, the parent waits */
+void procScriptGotoState(Proc* p, int label);
+void nodeUnblock(Proc* p);                    /* end its loop */
+void gameControllerSetWord60(int label);                  /* next label of the main process */
+void heapDestroyCurrent(void);                       /* pop a heap */
+void heapFreeAligned(void* p);                    /* free */
+int scriptCmFreeScript(void);                        /* CmFreeScript: drop the last event script */
+void scriptCmWakeupScripts(void);                       /* CmWakeupScripts */
+int scriptCmbMessUnload(const char* name);            /* CmbMessUnload */
+void fadeOverlayStartMapped(int kind, int ms);           /* fade: 0 clear, 1 black, 2 from black, 3 to black */
+int fadeOverlayIsRunning(void);                        /* a fade runs */
+int scriptFadeIsBlackHolding(void);                        /* black */
+void forceFadeStart(int kind, int ms);           /* the event scripts' own fader */
+void scriptVmSetCurrent(void* vm);
+void scriptVmSetStatus(void* state);
+void moveSessionInit(void* tutorial);
 extern uint8_t lbl_803CA870[];
-void fn_800CDE60(void);                       /* reset the sound channels */
-void fn_800C4348(void);                       /* drop the face loaders */
-void fn_80252984(float ms);                   /* fade the music out */
+void soundSilenceAll(void);                       /* reset the sound channels */
+void facesReleaseAll(void);                       /* drop the face loaders */
+void soundBgmStopAll(float ms);                   /* fade the music out */
 int fe10_nand_busy(void);
 int fe10_restart_leaving(void);
 }
@@ -102,7 +103,7 @@ bool trace() {
     static const bool t = getenv("FE10_TRACE_CHECKPOINTS") != nullptr;
     return t;
 }
-Proc* find(uint32_t script) { return fn_80083B84(at<void>(script)); }
+Proc* find(uint32_t script) { return procFindByScript(at<void>(script)); }
 bool skippable() {
     for (uint32_t s : kSkip)
         if (find(s)) return true;
@@ -117,7 +118,7 @@ bool chapterHeaps() {
 bool inChapter() {
     return chapterHeaps() || (skippable() && lbl_803CD868[1] && !strncmp((const char*)lbl_803CD868[1] + 4, "BMAP_ME", 7));
 }
-void resetVm(uint8_t* vm) {   /* as rF fn_801D0B20 leaves it: no call waits */
+void resetVm(uint8_t* vm) {   /* as rF scriptVmStackAlloc leaves it: no call waits */
     memset(vm + 8, 0, 0x10);
     memcpy(vm + 0x18, vm, 4);
     memset(vm + 0x1C, 0, 8);
@@ -129,11 +130,11 @@ void resetVm(uint8_t* vm) {   /* as rF fn_801D0B20 leaves it: no call waits */
 void endTutorial() {
     for (const uint8_t* f = lbl_804CB6A0; f; f = at<const uint8_t>(*(const uint32_t*)(f + 0x1C)))
         if (f[3] == 'S') {
-            if (*(const uint32_t*)(f + 0x1C)) fn_800C3974();
-            fn_800C3B1C();
+            if (*(const uint32_t*)(f + 0x1C)) scriptCmFreeScript();
+            scriptCmWakeupScripts();
             break;
         }
-    if (lbl_804CB62C) fn_800A2C44("tut");
+    if (lbl_804CB62C) scriptCmbMessUnload("tut");
 }
 void endProcesses(Proc* gc) {
     for (int i = 0; i < 0x100; i++) {
@@ -145,32 +146,32 @@ void endProcesses(Proc* gc) {
         }
         if (p->parent >= 10 && at<Proc>(p->parent) != gc) continue;   /* goes with its parent */
         if (p->script == kFace || p->script == kVisualize || p->script == kMapDisp) continue;
-        fn_80081A90(p);
+        nodeDestroy(p);
     }
     for (int i = 0; i < 0x100; i++)   /* the pause of the menus over the map is counted per process */
         if (pool(i)->script) pool(i)->pause = 0;
     resetVm(lbl_803E5040), resetVm(lbl_803E5064), resetVm(lbl_803E5088);
-    fn_800C3560(lbl_803E5040);
-    fn_800C3584(nullptr);
-    fn_800450A4(lbl_803CA870);
+    scriptVmSetCurrent(lbl_803E5040);
+    scriptVmSetStatus(nullptr);
+    moveSessionInit(lbl_803CA870);
     lbl_803C8DA0[0xA1] = 0;
     lbl_804CB700 = 0;
     lbl_804CB818 = 0;
-    fn_800C900C(0, 0);
-    fn_800CDE60();
-    fn_800C4348();
+    forceFadeStart(0, 0);
+    soundSilenceAll();
+    facesReleaseAll();
     endTutorial();
     if (lbl_804CB618) {   /* the way back to the chapter's map is gone with its script; set, no cursor counts as free */
-        fn_80079978(lbl_804CB618);
+        heapFreeAligned(lbl_804CB618);
         lbl_804CB618 = nullptr;
     }
-    while (lbl_803CD868[3]) fn_800787E4();
+    while (lbl_803CD868[3]) heapDestroyCurrent();
 }
 void giveUp(const char* why) {
     fprintf(stderr, "fe10-checkpoint: could not leave: %s\n", why);
     gImage.clear();
     gRounds = gSkip = gTitle = 0;
-    if (gFromTitle) fn_800C835C(0, 0);
+    if (gFromTitle) fadeOverlayStartMapped(0, 0);
     gFromTitle = false;
     fe10_checkpoint_failed();
 }
@@ -184,19 +185,19 @@ Proc* titleScreen() {
     return p && p->cur - p->script >= 0x40 && p->cur - p->script <= 0x48 && !((uint8_t*)p)[0x55] ? p : nullptr;
 }
 void titleTick() {
-    if (gFromTitle && find(0x803887F8) && (fn_800C7F90() || !fn_800C7FA0())) fn_800C835C(1, 0);   /* instead of its fade in */
-    if (Proc* p = titleScreen()) {   /* as + does (rN fn_8026B96C) */
+    if (gFromTitle && find(0x803887F8) && (fadeOverlayIsRunning() || !scriptFadeIsBlackHolding())) fadeOverlayStartMapped(1, 0);   /* instead of its fade in */
+    if (Proc* p = titleScreen()) {   /* as + does (rN titleScreenDraw) */
         ((uint8_t*)p)[0x55] = 1;
-        fn_800CD4A4(7);
+        gameControllerSetWord60(7);
         ((uint8_t*)p)[0x54] = 1;
-        fn_80083DC4(p, 0);
+        procScriptGotoState(p, 0);
         gFromTitle = true;
-    } else if (fileMenuList() && !fn_800C7F90()) {   /* as a loaded save does (rF fn_8019AEA8, state 0x1022) */
-        if (!gFromTitle) fn_800C835C(3, kFadeMs);
+    } else if (fileMenuList() && !fadeOverlayIsRunning()) {   /* as a loaded save does (rF fileMenuUpdate, state 0x1022) */
+        if (!gFromTitle) fadeOverlayStartMapped(3, kFadeMs);
         gFromTitle = false;
-        fn_80252984(kFadeMs);
-        fn_800CD4A4(0x1F);
-        fn_80083B78(find(0x803887F8));
+        soundBgmStopAll(kFadeMs);
+        gameControllerSetWord60(0x1F);
+        nodeUnblock(find(0x803887F8));
         gTitle = 0;
         fe10_restart_checkpoint(std::move(gImage));
         gImage.clear();
@@ -222,15 +223,15 @@ void fe10_leave_tick(void) {
     if (!gRounds) {
         for (int i = 0; i < 0x100; i++)
             if (pool(i)->script && pool(i)->parent == 8) pool(i)->pause = 0;
-        fn_80252984(kFadeMs);
-        fn_800C835C(3, kFadeMs);
+        soundBgmStopAll(kFadeMs);
+        fadeOverlayStartMapped(3, kFadeMs);
     }
     gSkip = skippable() ? gSkip + 1 : 0;
-    if (++gRounds < kFadeRounds || (fn_800C7F90() && gRounds < 6 * kFadeRounds)) return;
-    if (fn_800C7F90() || !fn_800C7FA0()) fn_800C835C(1, 0);   /* black, whatever the game fades */
+    if (++gRounds < kFadeRounds || (fadeOverlayIsRunning() && gRounds < 6 * kFadeRounds)) return;
+    if (fadeOverlayIsRunning() || !scriptFadeIsBlackHolding()) fadeOverlayStartMapped(1, 0);   /* black, whatever the game fades */
     if (gSkip || !chapterHeaps() || lbl_804CB08C || fe10_nand_busy()) {
         if (gRounds < kGiveUp) return;
-        fn_800C835C(0, 0);
+        fadeOverlayStartMapped(0, 0);
         return giveUp(gSkip ? "a battle or movie does not end" : "the game is still loading");
     }
     if (trace()) fe10_leave_dump("leaving");
@@ -238,8 +239,8 @@ void fe10_leave_tick(void) {
     gc->lock = 0;
     gc->loop = 0;
     gc->cur = gc->script + kAfterMap;
-    fn_80083DC4(fn_80081194(lbl_80379FA8, gc), 6);
-    fn_800CD4A4(0x1F);
+    procScriptGotoState(spriteCreateActive(lbl_80379FA8, gc), 6);
+    gameControllerSetWord60(0x1F);
     if (trace()) fprintf(stderr, "fe10-checkpoint: processes ended after %d rounds\n", gRounds);
     gRounds = 0;
     fe10_restart_checkpoint(std::move(gImage));

@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rT_80026898/types.h"
 #pragma use_lmw_stmw on
 extern "C" {
@@ -19,81 +20,81 @@ extern char* lbl_8037AB10[];
 extern u8 lbl_803E9000[];
 void* memset(void*, int, int);
 char* strcpy(char*, const char*);
-void fn_80126EB0(Unit*, s8, s8);
-void fn_8010354C(Unit*, Unit*, int, int, void*);
-void fn_800F39DC(Unit*);
+void unitSetTilePosition(Unit*, s8, s8);
+void muTackleSpawn(Unit*, Unit*, int, int, void*);
+void unitMapPositionRefresh(Unit*);
 #if TARGET_PC
-FE10_PROTO void fn_80108A20(void*, Unit*, int);
+FE10_PROTO void unitStatusSetSlotA(void*, Unit*, int);
 #else
-void* fn_80108A20(void*, Unit*, int);
+void* unitStatusSetSlotA(void*, Unit*, int);
 #endif
-int fn_8011B77C(void*, void*);
-void fn_8011EED4(Unit*, Unit*, int, void*, void*);
-void* fn_80066130(void*, int, int, int);
-void* fn_80081194(void*, void*);
-int* fn_80077064(const char*);
-int fn_8012E9B4(Unit*, Unit*);
+int skillTableHasName(void*, void*);
+void unitTilePastTarget(Unit*, Unit*, int, void*, void*);
+void* mapObjFindAt(void*, int, int, int);
+void* spriteCreateActive(void*, void*);
+int* residentDataFindByName(const char*);
+int unitSupportIndexOfUnit(Unit*, Unit*);
 char* fn_80291314(const char*, int);
-u8* fn_8024BC94(void);
-u8* fn_8024BCA0(void);
+u8* saveSystemBlockAddress(void);
+u8* saveGameBlockAddress(void);
 int fn_80290D04(char*, int, const char*, ...);
-void fn_8023F1A0(char*, int);
-void fn_80250D64(int, f32, f32);
-int fn_8023F880(char*);
-void* fn_80075FB4(const char*, int);
-void fn_80083B78(void*);
+void filePreloadByName(char*, int);
+void soundBgmVolumeRamp(int, f32, f32);
+int fileTableIsReady(char*);
+void* residentFileLoadLinkedFlags(const char*, int);
+void nodeUnblock(void*);
 #if TARGET_PC
-FE10_PROTO void fn_801030B8(Unit*, int, int, int, int, p32arg);
+FE10_PROTO void unitTurnTowardTile(Unit*, int, int, int, int, p32arg);
 #else
-void fn_801030B8(Unit*, int, int, int, int, int);
+void unitTurnTowardTile(Unit*, int, int, int, int, int);
 #endif
-Unit* fn_800CFB0C(void*);
+Unit* armyUnitRecordFromIndex(void*);
 #if TARGET_PC
-FE10_PROTO void fn_8010301C(Unit*, Unit*, int, int, p32arg);
+FE10_PROTO void unitTurnTowardUnit(Unit*, Unit*, int, int, p32arg);
 #else
-void fn_8010301C(Unit*, Unit*, int, int, int);
+void unitTurnTowardUnit(Unit*, Unit*, int, int, int);
 #endif
-void fn_80026C44(void*, Unit*, Unit*);
-void fn_8002C53C(void*, int);
-void fn_8002742C(void*, int);
-int fn_80060914(void*);
-void fn_8010E770(Unit**);
-void fn_800610A4(void*);
-void fn_8011B430(void*, void*);
-void fn_8011A36C(void*);
-void fn_8012D620(void);
-void fn_80068A58(void);
-void fn_8010E41C(char*, int);
-void fn_80122460(Unit*);
-void* fn_80062A9C(void*, u8);
-u32* fn_80060728(void*);
-void fn_801657DC(void*);
-void fn_80165764(void*);
-void fn_801657A0(void*);
-void fn_80083DC4(void*, int);
-int fn_8011799C(void*, int, int);
-Unit* fn_8012D2B0(int k);
-Unit* fn_8012D280(u8);
-void fn_800620A8(f32, f32, void*);
-int fn_8006041C(void*);
-void fn_80060528(void*, int, u8*, u16*, u32*);
-void* fn_80287358(void);
-void fn_80245614(u8*, u8*, u32, u32, int, u8, u16, int, s64);
-void* fn_801059B0(void);
-int fn_80105158(void*);
-void fn_801053EC(void*, u8*);
-void fn_80105704(void*);
-void fn_8011E300(Unit*, int, int, int);
-void fn_80109078(void*);
-s16 fn_801237EC(Unit*);
-void fn_80126D9C(Unit*, int);
-void fn_80128E14(Unit*, int);
-void fn_801283F8(Unit*);
-void fn_80060580(void*, u8);
-void fn_802512C4(f32);
-void fn_80250E38(int, f32, f32);
-void fn_8025095C(f32, f32);
-void fn_80250A08(f32, f32);
+void battleInitDuelFromTemplates(void*, Unit*, Unit*);
+void battleUnitWeaponSlotSetAndClear(void*, int);
+void battleSequenceRunWithVantageRoll(void*, int);
+int gameDataAnyFlagBit3To5(void*);
+void armyAwardSupportPointsAllPairs(Unit**);
+void gameDataPhaseFieldsReset(void*);
+void skillTableRemoveByName(void*, void*);
+void skillTableCompact(void*);
+void unitsStartModelsActiveArmies(void);
+void bgmMuteFlagClear(void);
+void armyRelationTableBuild(char*, int);
+void unitTeamRefreshFromBlock(Unit*);
+void* gameDataArmyOrders(void*, u8);
+u32* gameDataSettingsPtr(void*);
+void aiPhaseMainStartMode8(void*);
+void aiPhaseMainStartMode1(void*);
+void aiPhaseMainStartMode10(void*);
+void procScriptGotoState(void*, int);
+int mapSquareInBounds(void*, int, int);
+Unit* armyFindHeroUnit(int k);
+Unit* armyGetFirstUnit(u8);
+void mapCursorSetTilePos(f32, f32, void*);
+int warRecordFirstFreeSlot(void*);
+void warRecordEntryGet(void*, int, u8*, u16*, u32*);
+void* unitMostWinsPersonGet(void);
+void saveEntryAddRecord(u8*, u8*, u32, u32, int, u8, u16, int, s64);
+void* convoyListForCurrentArmy(void);
+int itemListOccupiedCount(void*);
+void itemListStoreDiscardingCheapest(void*, u8*);
+void itemListClear(void*);
+void unitDropCarriedPartner(Unit*, int, int, int);
+void unitStatusTimersClearAll(void*);
+s16 unitEffectiveMaxHp(Unit*);
+void unitSetHp(Unit*, int);
+void unitTransformUpdate(Unit*, int);
+void unitInitTransformGauge(Unit*);
+void warRecordAppend(void*, u8);
+void soundFinishAllVoices(f32);
+void soundEnvVolumeRamp(int, f32, f32);
+void soundPlayerRampSet0(f32, f32);
+void soundPlayerRampSet1(f32, f32);
 
 
 #if TARGET_PC
@@ -116,7 +117,7 @@ struct Yell {
 
 static inline void yellPath(Yell* p, Unit* u, char* out) {
     char* c;
-    int k = (s8)fn_8012E9B4(u, u) * 0xc;
+    int k = (s8)unitSupportIndexOfUnit(u, u) * 0xc;
 #if TARGET_PC
     strcpy(lbl_803CA9A0, ((char*)fe10_p32(*(u32*)(p->base + k * (p->n + 1) + 8))));
 #else
@@ -125,12 +126,12 @@ static inline void yellPath(Yell* p, Unit* u, char* out) {
     c = fn_80291314(lbl_803CA9A0, 0x2f);
     if (c == 0) c = fn_80291314(lbl_803CA9A0, 0x5c);
     if (c == 0) {
-        s8 l = fn_8024BC94()[0x1bc8];
+        s8 l = saveSystemBlockAddress()[0x1bc8];
         fn_80290D04(out, 0x7f, lbl_804CA0B8, l >= 0 ? lbl_8037AB10[l] : lbl_804CA0C0, lbl_803CA9A0);
     } else {
         s8 l;
         *c++ = 0;
-        l = fn_8024BC94()[0x1bc8];
+        l = saveSystemBlockAddress()[0x1bc8];
         fn_80290D04(out, 0x7f, lbl_804CA0B0, lbl_803CA9A0, l >= 0 ? lbl_8037AB10[l] : lbl_804CA0C0, c);
     }
     out[0x7f] = 0;
@@ -181,58 +182,58 @@ public:
     virtual void get(int*, int*, u32*);
 };
 #endif
-void fn_8007E154(void);
-void fn_8007E164(void);
-void fn_8007E4E4(f32, f32, f32, f32);
-void fn_8007E7DC(u8);
-void fn_80032FA8(Unit*);
+void gfxStateBegin(void);
+void gfxStateEnd(void);
+void transformSetTranslateScale(f32, f32, f32, f32);
+void gfxSetAlphaScale(u8);
+void unitInfoCardHpPanelDraw(Unit*);
 
 
-void fn_80046E9C(u8* p) {
-    fn_80126EB0(lbl_803CA870.unit2, *(f32*)(p + 0x30), *(f32*)(p + 0x34));
-    fn_8010354C(lbl_803CA870.unit, lbl_803CA870.unit2, *(f32*)(p + 0x30), *(f32*)(p + 0x34), p);
+void tackleAttackStartSpawn(u8* p) {
+    unitSetTilePosition(lbl_803CA870.unit2, *(f32*)(p + 0x30), *(f32*)(p + 0x34));
+    muTackleSpawn(lbl_803CA870.unit, lbl_803CA870.unit2, *(f32*)(p + 0x30), *(f32*)(p + 0x34), p);
 }
 
-void fn_80043078(void* a) {
+void aiPhaseMainStartForTurn(void* a) {
     GameState* t = &lbl_803CAB38;
     if (t->sideOn[t->side]) {
-        u8* c = (u8*)fn_80062A9C(t, t->side);
-        switch (*fn_80060728(t) & 3) {
+        u8* c = (u8*)gameDataArmyOrders(t, t->side);
+        switch (*gameDataSettingsPtr(t) & 3) {
         case 0:
         case 1:
             switch (t->side) {
             case 0:
-                fn_801657DC(a);
+                aiPhaseMainStartMode8(a);
                 break;
             case 3:
                 if (c) {
-                    if (c[4] == 1) fn_80165764(a);
-                    else fn_801657DC(a);
+                    if (c[4] == 1) aiPhaseMainStartMode1(a);
+                    else aiPhaseMainStartMode8(a);
                 }
                 break;
             case 1:
             case 2:
-                if (t->sideOn[t->side] == 2) fn_80165764(a);
+                if (t->sideOn[t->side] == 2) aiPhaseMainStartMode1(a);
                 break;
             }
             break;
         case 2:
-            if (((fn_80060728(t)[1] >> 28) & 3) == 0) {
+            if (((gameDataSettingsPtr(t)[1] >> 28) & 3) == 0) {
                 switch (t->sideOn[t->side]) {
                 case 1:
                     if (c) {
-                        if (c[4] == 1) fn_80165764(a);
-                        else fn_801657DC(a);
+                        if (c[4] == 1) aiPhaseMainStartMode1(a);
+                        else aiPhaseMainStartMode8(a);
                     }
                     break;
                 case 2:
-                    fn_80165764(a);
+                    aiPhaseMainStartMode1(a);
                     break;
                 }
             } else {
                 switch (t->sideOn[t->side]) {
                 case 2:
-                    fn_801657A0(a);
+                    aiPhaseMainStartMode10(a);
                     break;
                 case 0:
                 case 1:

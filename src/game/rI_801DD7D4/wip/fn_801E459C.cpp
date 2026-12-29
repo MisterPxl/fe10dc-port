@@ -1,3 +1,4 @@
+#include "game/names.h"
 // Round 8 attempt: 88 of 240 words, float block unfinished. See NOTES_round8_a.md.
 #include "game/rI_801DD7D4/types.h"
 #include "game/rI_801DD7D4/vobj.h"
@@ -5,9 +6,9 @@
 #pragma auto_inline off
 extern "C" {
 extern char lbl_8038CB48[];
-void* fn_80081194(void*, void*);
-void* fn_80081050(void*, void*);
-f32 fn_8017F68C(int, f32, f32, f32, f32);
+void* spriteCreateActive(void*, void*);
+void* procCreate(void*, void*);
+f32 easeValue(int, f32, f32, f32, f32);
 template <class L, class N> class Gd {
 public:
     L* list;
@@ -95,13 +96,13 @@ static inline void setP(WT* b, PtS n) {
     b->x10 = ny + (s16)(b->x10 - b->xc);
     b->xc = ny;
 }
-Tw* fn_801E459C(void* parent, RObj* w, const PtS* to, int block) {
+Tw* uiSlideTaskCreateModeB(void* parent, RObj* w, const PtS* to, int block) {
     Tw* p;
     f32 r;
     if (block) {
-        p = (Tw*)fn_80081194(lbl_8038CB48, parent);
+        p = (Tw*)spriteCreateActive(lbl_8038CB48, parent);
     } else {
-        p = (Tw*)fn_80081050(lbl_8038CB48, parent);
+        p = (Tw*)procCreate(lbl_8038CB48, parent);
     }
     twInit(p);
     rAdd(&p->list, w);
@@ -142,7 +143,7 @@ Tw* fn_801E459C(void* parent, RObj* w, const PtS* to, int block) {
             }
         }
         {
-            f32 e = fn_8017F68C(5, 0.0f, 1.0f, t, 1.0f);
+            f32 e = easeValue(5, 0.0f, 1.0f, t, 1.0f);
             u16 tx = p->x44;
             u16 ty = p->x46;
             s16 ox = p->x40;

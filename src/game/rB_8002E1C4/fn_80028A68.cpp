@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rE_800E5DE4/types.h"
 struct Rec7 { u8 a, b, c, d, e; s8 f; u8 g; };
 struct Roll {
@@ -78,50 +79,50 @@ extern void* lbl_804CA644;
 extern void* lbl_804CA648;
 extern void* lbl_804CA64C;
 extern "C" {
-f32 fn_80127868(BU* p);
-Rec7 fn_801278B8(BU* p, f32 bio);
-s16 fn_80123AC4(BU* p);
-s16 fn_80123D1C(BU* p);
-s16 fn_8012386C(BU* p);
-s16 fn_80123BF0(BU* p);
-void fn_8002600C(void* log, int code, int v);
-int fn_8011B77C(void* list, void* key);
-int fn_80089D68(int n);
-Slot* fn_80030CBC(BU* p);
-Slot* fn_80030CF4(BU* p);
-ItemD* fn_801116B8(Slot* s);
-u8 fn_80120AC0(BU* a, BU* d);
-u8 fn_80120BB0(BU* a, BU* d);
-int fn_80110758(int t);
-void fn_801088DC(void* s, BU* d, int n);
-void fn_80108BA8(void* s, BU* d, int n);
-void fn_80108A20(void* s, BU* d, int n);
-void fn_801089B4(void* s, BU* d, int n);
-void fn_80108AD0(void* s, BU* d, int n);
-void fn_80108B3C(void* s, BU* d, int n);
-void fn_80108830(void* s, BU* d, int n);
-int fn_80126BA4(BU* a);
-void fn_80030B58(BU* d, void* log, u8 k, int z);
-void fn_80030C78(BU* d, void* log, int z);
-int fn_8011F2F0(BU* a, BU* d);
-int fn_80121DEC(BU* d);
+f32 unitBiorhythmValue(BU* p);
+Rec7 unitBiorhythmBonus(BU* p, f32 bio);
+s16 unitEffectiveSkill(BU* p);
+s16 unitEffectiveLuck(BU* p);
+s16 unitEffectiveStrength(BU* p);
+s16 unitEffectiveSpeed(BU* p);
+void eventPushValue(void* log, int code, int v);
+int skillTableHasName(void* list, void* key);
+int randPercentCheck(int n);
+Slot* battleUnitUsableWeaponSlotOrDefault(BU* p);
+Slot* battleUnitSecondSlotPtr(BU* p);
+ItemD* itemSlotAttrsPtr(Slot* s);
+u8 unitLethalityRate(BU* a, BU* d);
+u8 unitBaneRate(BU* a, BU* d);
+int weaponKindIsTome(int t);
+void unitStatusSetSlotC(void* s, BU* d, int n);
+void unitStatusSetSlotG1(void* s, BU* d, int n);
+void unitStatusSetSlotA(void* s, BU* d, int n);
+void unitStatusSetSlotD(void* s, BU* d, int n);
+void unitStatusSetSlotG3(void* s, BU* d, int n);
+void unitStatusSetSlotG2(void* s, BU* d, int n);
+void unitStatusSetSlotE(void* s, BU* d, int n);
+int unitEffectiveLevel(BU* a);
+void battleWeaponUseDecrementRepeat(BU* d, void* log, u8 k, int z);
+void battleWeaponDisable(BU* d, void* log, int z);
+int unitPairBattleAllowed(BU* a, BU* d);
+int unitIsBoss(BU* d);
 static inline int rollP(int n) {
     if (BT->f15ec & 0x4000) {
         if (lbl_803C8DA0.xa3) return 1;
         return 0;
     }
-    return fn_80089D68(n);
+    return randPercentCheck(n);
 }
 #define R(m) (lbl_803C8DA0.x20[lbl_803C8DA0.xa0] & (m))
-#define HAS(u, k) fn_8011B77C((u)->x12c, lbl_804CA##k)
-#define LOG(c) fn_8002600C(b->log, c, 0)
+#define HAS(u, k) skillTableHasName((u)->x12c, lbl_804CA##k)
+#define LOG(c) eventPushValue(b->log, c, 0)
 #define G (!(b->f15ec & 0x100) && !a->x48a)
 #define CRIT3 if (a->x445 == 0x6f) { a->x445 = 0x6e; a->x45a = a->x45a / 3; }
 #define RA(fn) rollP(ax + fn(a) / 2)
 static inline int wtype(Slot* s) { return s->data ? s->data->x13 : 0x13; }
 #define NZ(v) if (a->x45a < 0) a->x45a = 0
 #pragma use_lmw_stmw on
-void fn_80028A68(Battle* b, BU* a, BU* d, int f) {
+void skillsResolveAndAmendDamage(Battle* b, BU* a, BU* d, int f) {
     /*P*/
     int fail;
     int a2;
@@ -145,11 +146,11 @@ void fn_80028A68(Battle* b, BU* a, BU* d, int f) {
 /*E*/
     Rec7 sa;
     Rec7 sd;
-    f32 bioA = fn_80127868(a);
-    sa = fn_801278B8(a, bioA);
+    f32 bioA = unitBiorhythmValue(a);
+    sa = unitBiorhythmBonus(a, bioA);
     ax = sa.f;
-    f32 bioB = fn_80127868(d);
-    sd = fn_801278B8(d, bioB);
+    f32 bioB = unitBiorhythmValue(d);
+    sd = unitBiorhythmBonus(d, bioB);
     dx = sd.f;
     if (f == 0 && R(8)) LOG(0x45);
     if (R(0x4000)) LOG(0x44);
@@ -157,7 +158,7 @@ void fn_80028A68(Battle* b, BU* a, BU* d, int f) {
     if (a->x445 == 0x70) return;
     fail = 0;
     if (HAS(d, 63C)) {
-        if (!fn_80030CBC(a)->data || !((fn_80030CBC(a)->x5 >> 4) & 1)) {
+        if (!battleUnitUsableWeaponSlotOrDefault(a)->data || !((battleUnitUsableWeaponSlotOrDefault(a)->x5 >> 4) & 1)) {
             LOG(0x6a);
             LOG(0x6d);
             a->x445 = 0x6e;
@@ -165,7 +166,7 @@ void fn_80028A68(Battle* b, BU* a, BU* d, int f) {
             a->x45a = 0;
         }
     }
-    if (R(0x100) || (HAS(d, 6E0) && rollP(dx + fn_80123AC4(d)))) {
+    if (R(0x100) || (HAS(d, 6E0) && rollP(dx + unitEffectiveSkill(d)))) {
         LOG(0x5e);
         LOG(0x6d);
         a->x445 = 0x6e;
@@ -182,7 +183,7 @@ void fn_80028A68(Battle* b, BU* a, BU* d, int f) {
         }
         cap = 0x61;
     }
-    if (HAS(a, 6A0) && !(fn_801116B8(fn_80030CBC(a))->flags & 0x4000)) {
+    if (HAS(a, 6A0) && !(itemSlotAttrsPtr(battleUnitUsableWeaponSlotOrDefault(a))->flags & 0x4000)) {
         if ((int)d->x114 == 1) {
             LOG(0x60);
             a->x445 = 0x70;
@@ -191,7 +192,7 @@ void fn_80028A68(Battle* b, BU* a, BU* d, int f) {
         }
         cap = 0x60;
     }
-    if (R(0x200) || (HAS(d, 680) && rollP(dx + fn_80123D1C(d)))) {
+    if (R(0x200) || (HAS(d, 680) && rollP(dx + unitEffectiveLuck(d)))) {
         if ((int)d->x114 == 1) {
             LOG(0x5f);
             a->x445 = 0x70;
@@ -201,74 +202,74 @@ void fn_80028A68(Battle* b, BU* a, BU* d, int f) {
         cap = 0x5f;
     }
     flag = 0;
-    if (HAS(a, 5EC) && G && RA(fn_80123AC4)) {
+    if (HAS(a, 5EC) && G && RA(unitEffectiveSkill)) {
         CRIT3;
         LOG(0x4a);
         a->x45a = a->x45a * 4;
     }
-    if (R(0x20) || (HAS(a, 5F0) && G && RA(fn_80123AC4))) {
+    if (R(0x20) || (HAS(a, 5F0) && G && RA(unitEffectiveSkill))) {
         CRIT3;
         a1 = d->x44a;
-        heal = (s16)(fn_8012386C(a) - a1);
+        heal = (s16)(unitEffectiveStrength(a) - a1);
         if (heal < 0) heal = 0;
         a2 = a->x448;
         a3 = d->x44a;
-        a->x45a = heal + (a2 + fn_8012386C(a) * 2 - a3);
+        a->x45a = heal + (a2 + unitEffectiveStrength(a) * 2 - a3);
         NZ();
-        fn_8002600C(b->log, 0x51, heal);
+        eventPushValue(b->log, 0x51, heal);
     }
-    if (HAS(a, 5F4) && G && RA(fn_80123AC4)) {
+    if (HAS(a, 5F4) && G && RA(unitEffectiveSkill)) {
         CRIT3;
         LOG(0x48);
         a->x45a = a->x45a * 3;
         LOG(0x7f);
-        fn_801088DC(d->x110, d, 5);
+        unitStatusSetSlotC(d->x110, d, 5);
     }
-    if (R(4) || (HAS(a, 5F8) && G && RA(fn_80123AC4))) {
+    if (R(4) || (HAS(a, 5F8) && G && RA(unitEffectiveSkill))) {
         CRIT3;
         if (R(0x4000)) {
             a->x45a = a->x448;
             NZ();
         } else {
             u1 = a->x448;
-            a->x45a = u1 + fn_8012386C(a) * 2;
+            a->x45a = u1 + unitEffectiveStrength(a) * 2;
             NZ();
             LOG(0x4b);
         }
     }
-    if (HAS(a, 5FC) && G && RA(fn_80123AC4)) {
+    if (HAS(a, 5FC) && G && RA(unitEffectiveSkill)) {
         CRIT3;
         LOG(0x4c);
         u2 = a->x448;
-        a->x45a = u2 + fn_8012386C(a) * 4;
+        a->x45a = u2 + unitEffectiveStrength(a) * 4;
         NZ();
     }
-    if (HAS(a, 600) && G && a->x45a < (s8)d->x114 && rollP(fn_80120AC0(a, d))) {
+    if (HAS(a, 600) && G && a->x45a < (s8)d->x114 && rollP(unitLethalityRate(a, d))) {
         CRIT3;
         LOG(0x4f);
         a->x45a = (s8)d->x114 - 1;
     }
-    if (R(0x10) || (HAS(a, 604) && G && rollP(fn_80120BB0(a, d)))) {
+    if (R(0x10) || (HAS(a, 604) && G && rollP(unitBaneRate(a, d)))) {
         CRIT3;
         LOG(0x50);
         a->x45a = (s8)d->x114;
     }
-    if (HAS(a, 608) && G && RA(fn_80123AC4) && fn_80110758(wtype(fn_80030CBC(a)))) {
+    if (HAS(a, 608) && G && RA(unitEffectiveSkill) && weaponKindIsTome(wtype(battleUnitUsableWeaponSlotOrDefault(a)))) {
         CRIT3;
         LOG(0x4d);
         a->x45a = a->x448;
         NZ();
         flag = 1;
     }
-    if (HAS(a, 60C) && G && RA(fn_80123AC4) && fn_80110758(wtype(fn_80030CBC(a)))) {
+    if (HAS(a, 60C) && G && RA(unitEffectiveSkill) && weaponKindIsTome(wtype(battleUnitUsableWeaponSlotOrDefault(a)))) {
         CRIT3;
         LOG(0x4e);
         a->x45a = a->x448;
         NZ();
         LOG(0x86);
-        fn_80108BA8(d->x110, d, 1);
+        unitStatusSetSlotG1(d->x110, d, 1);
     }
-    if (R(2) || (HAS(a, 610) && G && RA(fn_80123AC4))) {
+    if (R(2) || (HAS(a, 610) && G && RA(unitEffectiveSkill))) {
         CRIT3;
         if (!R(0x4000)) {
             a->x45a = a->x45a * 3;
@@ -276,12 +277,12 @@ void fn_80028A68(Battle* b, BU* a, BU* d, int f) {
         }
         flag = 1;
     }
-    if (R(0x800) || (HAS(a, 614) && G && RA(fn_80123AC4))) {
+    if (R(0x800) || (HAS(a, 614) && G && RA(unitEffectiveSkill))) {
         CRIT3;
         LOG(0x63);
         a->x45a = a->x45a * 3;
         LOG(0x82);
-        fn_80108A20(d->x110, d, 1);
+        unitStatusSetSlotA(d->x110, d, 1);
     }
 #define AETHER(k, rf, lg, mul, lg2, fx, t23, t31) \
     if (HAS(a, k) && HAS(a, 4EC) && G && RA(rf)) { \
@@ -289,51 +290,51 @@ void fn_80028A68(Battle* b, BU* a, BU* d, int f) {
         LOG(lg); \
         t23 = a->x448; \
         t31 = d->x44a; \
-        a->x45a = t23 + fn_8012386C(a) * mul - t31; \
+        a->x45a = t23 + unitEffectiveStrength(a) * mul - t31; \
         NZ(); \
         LOG(lg2); \
         fx(d->x110, d, 1); \
     }
-    AETHER(618, fn_8012386C, 0x52, 2, 0x81, fn_801089B4, v1, w1)
-    AETHER(61C, fn_80123BF0, 0x53, 4, 0x81, fn_801089B4, v2, w2)
-    AETHER(620, fn_80123AC4, 0x54, 2, 0x84, fn_80108AD0, v3, w3)
-    AETHER(624, fn_80123BF0, 0x55, 2, 0x85, fn_80108B3C, v4, w4)
-    if (HAS(a, 628) && HAS(a, 4EC) && G && RA(fn_80123AC4)) {
+    AETHER(618, unitEffectiveStrength, 0x52, 2, 0x81, unitStatusSetSlotD, v1, w1)
+    AETHER(61C, unitEffectiveSpeed, 0x53, 4, 0x81, unitStatusSetSlotD, v2, w2)
+    AETHER(620, unitEffectiveSkill, 0x54, 2, 0x84, unitStatusSetSlotG3, v3, w3)
+    AETHER(624, unitEffectiveSpeed, 0x55, 2, 0x85, unitStatusSetSlotG2, v4, w4)
+    if (HAS(a, 628) && HAS(a, 4EC) && G && RA(unitEffectiveSkill)) {
         CRIT3;
         LOG(0x56);
         a->x45a = a->x45a * 3;
     }
-    if (R(0x2000) || (HAS(a, 670) && !(b->f15ec & 0x100) && !HAS(d, 4E8) && fn_80030CF4(d)->data && !d->x47d && RA(fn_80123AC4))) {
+    if (R(0x2000) || (HAS(a, 670) && !(b->f15ec & 0x100) && !HAS(d, 4E8) && battleUnitSecondSlotPtr(d)->data && !d->x47d && RA(unitEffectiveSkill))) {
         LOG(0x5b);
-        fn_80030B58(d, b->log, fn_80126BA4(a), 0);
+        battleWeaponUseDecrementRepeat(d, b->log, unitEffectiveLevel(a), 0);
     }
-    if (HAS(a, 674) && !(b->f15ec & 0x100) && !HAS(d, 4E8) && fn_80030CF4(d)->data && !d->x47d && RA(fn_80123AC4)) {
+    if (HAS(a, 674) && !(b->f15ec & 0x100) && !HAS(d, 4E8) && battleUnitSecondSlotPtr(d)->data && !d->x47d && RA(unitEffectiveSkill)) {
         LOG(0x5c);
-        fn_80030C78(d, b->log, 0);
+        battleWeaponDisable(d, b->log, 0);
     }
-    if (R(0x80) || (HAS(a, 68C) && a == &b->a && rollP(ax + fn_80123AC4(a)))) {
+    if (R(0x80) || (HAS(a, 68C) && a == &b->a && rollP(ax + unitEffectiveSkill(a)))) {
         LOG(0x5d);
         a->x482 = 1;
     }
-    if (R(0x1000) || (HAS(d, 694) && fn_8011F2F0(a, d) && !a->x48a && rollP(dx + fn_80123AC4(d)))) {
+    if (R(0x1000) || (HAS(d, 694) && unitPairBattleAllowed(a, d) && !a->x48a && rollP(dx + unitEffectiveSkill(d)))) {
         a->x486 = 0x64;
     }
-    if (HAS(d, 5DC) && fn_8011F2F0(a, d) && !a->x48a && rollP(0x64)) {
+    if (HAS(d, 5DC) && unitPairBattleAllowed(a, d) && !a->x48a && rollP(0x64)) {
         a->x486 = 0x69;
     }
 #define PAVISE(k, rf, v) \
-    if (HAS(d, k) && !(b->f15ec & 0x100) && fn_8011F2F0(a, d) && !a->x48a && b->f15e8 == 2 && rollP(dx + rf(d))) { \
+    if (HAS(d, k) && !(b->f15ec & 0x100) && unitPairBattleAllowed(a, d) && !a->x48a && b->f15e8 == 2 && rollP(dx + rf(d))) { \
         a->x486 = v; \
     }
-    PAVISE(640, fn_8012386C, 0x57)
-    PAVISE(644, fn_80123BF0, 0x58)
-    PAVISE(648, fn_80123D1C, 0x59)
-    PAVISE(64C, fn_80123AC4, 0x5a)
-    if ((fn_801116B8(fn_80030CBC(a))->flags & 0x2000) && !a->x48a && !fn_80121DEC(d)) {
+    PAVISE(640, unitEffectiveStrength, 0x57)
+    PAVISE(644, unitEffectiveSpeed, 0x58)
+    PAVISE(648, unitEffectiveLuck, 0x59)
+    PAVISE(64C, unitEffectiveSkill, 0x5a)
+    if ((itemSlotAttrsPtr(battleUnitUsableWeaponSlotOrDefault(a))->flags & 0x2000) && !a->x48a && !unitIsBoss(d)) {
         LOG(0x7e);
-        fn_80108830(d->x110, d, 5);
+        unitStatusSetSlotE(d->x110, d, 5);
     }
-    if (fn_801116B8(fn_80030CBC(a))->x0 & 0x1000) {
+    if (itemSlotAttrsPtr(battleUnitUsableWeaponSlotOrDefault(a))->x0 & 0x1000) {
         LOG(0x67);
         flag = 1;
     }

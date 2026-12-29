@@ -1,3 +1,4 @@
+#include "game/names.h"
 typedef unsigned char u8;
 typedef signed char s8;
 typedef unsigned short u16;
@@ -15,36 +16,36 @@ extern u32 lbl_804CB700;
 extern char lbl_803E7290[];
 extern char lbl_803C8E80[];
 struct C4 { u8 r, g, b, a; };
-int fn_800CB0FC(int, f32);
-void fn_8007E154(void);
-void fn_8007E164(void);
+int textLineHeightScaled(int, f32);
+void gfxStateBegin(void);
+void gfxStateEnd(void);
 #if TARGET_PC
-FE10_PROTO void fn_8007E174(p32arg, int);
+FE10_PROTO void gfxStateLoadTexture(p32arg, int);
 #else
-void fn_8007E174(int, int);
+void gfxStateLoadTexture(int, int);
 #endif
-void fn_8007E720(f32);
+void gfxDepthAdd(f32);
 #if TARGET_PC
-FE10_PROTO void fn_8007E74C(ptr32<const void>, ptr32<const void>);
+FE10_PROTO void gfxSetStateCallback(ptr32<const void>, ptr32<const void>);
 #else
-void fn_8007E74C(void*, void*);
+void gfxSetStateCallback(void*, void*);
 #endif
-void fn_8007E7B4(void);
-void fn_800800D4(int);
-void fn_80080308(void);
-void fn_80080330(f32, f32);
-void fn_80080ABC(int, f32);
-void fn_80080C24(const char*);
-void fn_80176EA8(int, int, int, const char*);
-void fn_801D8ADC(int, int, int, int);
-const char* fn_800D0864(const char*);
-void fn_800CB3A8(int x, int y, int a, int b, int c, f32 s, f32 t, const char* f, ...);
-void fn_800CB278(int, int, int, const char*, ...);
-C4* fn_800CD204(int i);
-void fn_80080508(C4);
-void fn_80176F7C(int, int, int, int, int);
-u32* fn_801E2204(void*, void*, void*);
-void fn_801E2104(void* p, void* arg);
+void gfxClearStateCallback(void);
+void gfxDrawBegin(int);
+void gfxDrawEnd(void);
+void gfxSetQuadPos(f32, f32);
+void gfxTextSetOffsetX(int, f32);
+void gfxAppendText(const char*);
+void textDrawAligned(int, int, int, const char*);
+void scrollListRowFrameDraw(int, int, int, int);
+const char* messageTextResolve(const char*);
+void textDrawFormattedSized(int x, int y, int a, int b, int c, f32 s, f32 t, const char* f, ...);
+void textDrawFormattedSimple(int, int, int, const char*, ...);
+C4* textColourGet(int i);
+void gfxSetColourPacked(C4);
+void textDrawNumberAligned(int, int, int, int, int);
+u32* uiNodeMapPoint(void*, void*, void*);
+void uiWindowApplyScissor(void* p, void* arg);
 }
 struct DB { u8 pad[0x44]; };
 #if TARGET_PC
@@ -74,16 +75,16 @@ class WV { public: uint32_t fe10_vt; /* MWCC vptr (fe10/vcall.h, tools/port/vcon
 #else
 class WV { public: virtual void v08(); virtual void v0C(); virtual void v10(); virtual void v14(); virtual void v18(); virtual void v1C(); virtual void v20(); virtual void v24(); virtual void v28(); virtual void v2C(); virtual int v30(); virtual int v34(); };
 #endif
-static inline void ALPHA(f32 f) { fn_8007E154(); fn_8007E720(f); fn_8007E164(); }
+static inline void ALPHA(f32 f) { gfxStateBegin(); gfxDepthAdd(f); gfxStateEnd(); }
 
 extern "C" {
 extern char lbl_8036EEE0[];
-void* fn_8012E390(void*);
-const char* fn_80118C44(void*);
-int fn_801196F0(int);
-int fn_8012E9B4(void*, void*);
-u8 fn_8012E8BC(void*, int);
-int fn_800CA3DC(const char*, f32, int);
+void* unitGetSupportTarget(void*);
+const char* personDisplayName(void*);
+int affinityIconIndex(int);
+int unitSupportIndexOfUnit(void*, void*);
+u8 unitSupportRankAt(void*, int);
+int textWidthEscaped(const char*, f32, int);
 }
 #if TARGET_PC
 struct C7 { u8 p[0xec]; FE10_P32(void) xec; u8 pf0[0x118 - 0xf0]; u8 x118; };
@@ -108,11 +109,11 @@ static inline void grade2(u8 i, const char*& s) {
     const char* t[] = {"\201|", "\202b", "\202a", "\202`"};
     s = t[i];
 }
-#if TARGET_PC   /* list entry draw (fn_801E7E1C v54): the entry comes as a 32-bit Wii address in an int */
-extern "C" void fn_801E8A84(WK* o, int x, int y, void* a, int t_, int e) {
+#if TARGET_PC   /* list entry draw (uiItemGridDraw v54): the entry comes as a 32-bit Wii address in an int */
+extern "C" void partnerListWindowRowDraw(WK* o, int x, int y, void* a, int t_, int e) {
     C7* t = (C7*)fe10_p32((u32)t_);
 #else
-extern "C" void fn_801E8A84(WK* o, int x, int y, void* a, C7* t, int e) {
+extern "C" void partnerListWindowRowDraw(WK* o, int x, int y, void* a, C7* t, int e) {
 #endif
     /*P*/
     int dy2;
@@ -134,29 +135,29 @@ extern "C" void fn_801E8A84(WK* o, int x, int y, void* a, C7* t, int e) {
     v = e != 0;
     if (v) {
         q = t->xec;
-        if (fn_8012E390(o->x84) == q) v = 4;
+        if (unitGetSupportTarget(o->x84) == q) v = 4;
     }
-    nm = fn_80118C44(t->xec);
+    nm = personDisplayName(t->xec);
     pad = o->x1e;
     w = o->v44() - pad * 2;
     h1 = o->x5e;
     dy = (h1 - FONT->v50()) >> 1;
     h2 = o->x5e;
-    dy2 = (h2 - fn_800CB0FC(-1, 1.0f)) >> 1;
-    FONT->v18(x, y + dy, fn_801196F0(clsOf(t)));
-    fn_8007E154();
-    fn_8007E174(0, (u16)(o->x38 | 3));
-    fn_8007E164();
+    dy2 = (h2 - textLineHeightScaled(-1, 1.0f)) >> 1;
+    FONT->v18(x, y + dy, affinityIconIndex(clsOf(t)));
+    gfxStateBegin();
+    gfxStateLoadTexture(0, (u16)(o->x38 | 3));
+    gfxStateEnd();
     yy = y + dy2;
-    fn_800CB278((s16)(x + FONT->v4C() + 2), (s16)yy, (u8)v, lbl_8036EEE0 + 5, nm);
+    textDrawFormattedSimple((s16)(x + FONT->v4C() + 2), (s16)yy, (u8)v, lbl_8036EEE0 + 5, nm);
     c = e != 0;
-    kk = fn_8012E9B4(o->x84, t);
+    kk = unitSupportIndexOfUnit(o->x84, t);
     if (c) {
-        if (fn_8012E8BC(o->x84, (s8)kk) >= 3) c = 0x27;
+        if (unitSupportRankAt(o->x84, (s8)kk) >= 3) c = 0x27;
     }
-    grade2(fn_8012E8BC(o->x84, (s8)kk), s);
-    fn_800CB278((s16)(x + w - fn_800CA3DC(s, 1.0f, -1) - 8), (s16)yy, (u8)c, lbl_8036EEE0 + 5, s);
+    grade2(unitSupportRankAt(o->x84, (s8)kk), s);
+    textDrawFormattedSimple((s16)(x + w - textWidthEscaped(s, 1.0f, -1) - 8), (s16)yy, (u8)c, lbl_8036EEE0 + 5, s);
     ALPHA(1.8f);
-    fn_801D8ADC(x, (s16)(y + o->x5e - 8), w, 0x10);
+    scrollListRowFrameDraw(x, (s16)(y + o->x5e - 8), w, 0x10);
     ALPHA(-1.8f);
 }

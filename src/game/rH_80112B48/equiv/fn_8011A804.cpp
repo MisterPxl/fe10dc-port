@@ -1,4 +1,5 @@
-/* EQUIVALENT (regs, round 19b): fn_8011A804, skill slot ordering predicate. The last comparison reads the two slots' flags through the slot pointers (b first, then a), which puts the a-flags load where the original has it. */
+#include "game/names.h"
+/* EQUIVALENT (regs, round 19b): skillEntryLess, skill slot ordering predicate. The last comparison reads the two slots' flags through the slot pointers (b first, then a), which puts the a-flags load where the original has it. */
 #include "game/rH_80112B48/types.h"
 #pragma auto_inline off
 extern "C" {
@@ -26,7 +27,7 @@ static inline BOOL SlotCmpP(SkillSlot* a, SkillSlot* b, u8* ia, u8* ib) {
     BOOL hb;BOOL ha;u8 kb;u8 ka;hb = b->f.hide; kb = KB(hb, ib); ha = a->f.hide; ka = KB(ha, ia); if (ka != kb) {u8 k2 = KB(hb, ib); u8 k3 = KB(ha, ia); return k3 < k2;}
     return ia[0x1c] < ib[0x1c];
 }
-BOOL fn_8011A804(SlotLess* c, SkillSlot* a, SkillSlot* b) {
+BOOL skillEntryLess(SlotLess* c, SkillSlot* a, SkillSlot* b) {
     u8* ib = b->item; u8* ia;
     if (ib == 0) { return 1; }
     ia = a->item;

@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rA_800068A0/types.h"
 extern "C" {
 typedef struct GMat { u8 x0[4]; u16 x4; u8 x6; u8 x7; u8 x8[0x18]; } GMat;
@@ -37,36 +38,36 @@ typedef struct GNd { u8 x0[8]; FE10_P32(void) x8; u32 xC; } GNd;
 typedef struct GNd { u8 x0[8]; void* x8; u32 xC; } GNd;
 #endif
 extern char lbl_80360EEC[];
-extern GMdl* fn_80007F3C(u32* a);
-extern void* fn_80007F10(u32* a);
-extern void* fn_80007F94(u32* a);
-extern void* fn_800080B8(u32* a);
-extern u32* fn_80007EE4(u32* a);
-extern void* fn_80007F68(u32* a);
-extern void* fn_80007FC0(u32* a);
-extern void* fn_80008060(u32* a);
-extern void* fn_8000808C(u32* a);
-extern void fn_8000F478(void);
+extern GMdl* gActorOwnerMeshData(u32* a);
+extern void* gActorOwnerClip(u32* a);
+extern void* gActorOwnerMorphData(u32* a);
+extern void* gActorInheritedPoseMatrices(u32* a);
+extern u32* gActorOwnerSkeleton(u32* a);
+extern void* gActorOwnerTexturePack(u32* a);
+extern void* gActorSkinVertexBuffer(u32* a);
+extern void* gActorInheritedVertexBuffer(u32* a);
+extern void* gActorInheritedNormalBuffer(u32* a);
+extern void gfxDisplayModeGet(void);
 extern void fn_803035E4(int, void*, int);
-extern void fn_8001E008(const char* file, int line, const char* msg);
-extern void fn_8001D44C(u32* m, void* out);
-extern void fn_800184BC(u32* a, int k);
-extern void fn_80011838(int);
-extern GNd* fn_8000F3D4(u32* m, s32 idx);
-extern BOOL fn_8001444C(u32* a, void* b, GPrim* c, GMat* m, void* e);
-extern void fn_800186C8(GMat* m);
-extern void fn_8001B284(u32* a, GNd* n);
-extern void fn_80018F74(u32* a, GPrim* p, u32* m, void* s, void* n);
-extern void fn_80019504(u32* a, GPrim* p, u32* m, void* s, void* n);
-extern void fn_80021784(int);
-extern void fn_80019AB0(u32 fl, u8 a, u8 b, u8 c, int d);
+extern void gAssertStub(const char* file, int line, const char* msg);
+extern void objectLocalMatrixBuild(u32* m, void* out);
+extern void gModelPassStateBegin(u32* a, int k);
+extern void gSceneDrawPassSet(int);
+extern GNd* gAnimSkeletonNodeAt(u32* m, s32 idx);
+extern BOOL gMaterialDrawSetup(u32* a, void* b, GPrim* c, GMat* m, void* e);
+extern void gModelBlendStateSet(GMat* m);
+extern void gShapeRibbonBuild(u32* a, GNd* n);
+extern void gModelSkinnedPartMatricesLoad(u32* a, GPrim* p, u32* m, void* s, void* n);
+extern void gModelNodeSlotsAssign(u32* a, GPrim* p, u32* m, void* s, void* n);
+extern void gfxSetCurrentMatrixCached(int);
+extern void gModelVertexFormatSet(u32 fl, u8 a, u8 b, u8 c, int d);
 #if TARGET_PC
 extern FE10_PROTO void fn_80307B58(p32arg, u32);
 #else
 extern void fn_80307B58(u32, u32);
 #endif
-extern BOOL fn_80014818(u32* a, GPrim* p, GMat* m, void* d);
-extern void fn_80012268(void);
+extern BOOL gMaterialPostHooksRun(u32* a, GPrim* p, GMat* m, void* d);
+extern void gMaterialResourcesReset(void);
 extern u32* lbl_804CB0A0;
 extern GPrim* lbl_804CB0A4;
 #if TARGET_PC
@@ -97,11 +98,11 @@ static inline BOOL endMat(GMat* m) {
     if (!(m->x4 & 0xE038)) {
         return FALSE;
     }
-    fn_80011838(-1);
+    gSceneDrawPassSet(-1);
     return TRUE;
 }
 #pragma use_lmw_stmw on
-void fn_80018888(u32* a, int k) {
+void gModelLayerDraw(u32* a, int k) {
     u32 v;
     void* res;
     void* x94;
@@ -119,13 +120,13 @@ void fn_80018888(u32* a, int k) {
     void* yy;
     int z;
     u8 buf[0x30];
-    md = fn_80007F3C(a);
-    res = fn_80007F10(a);
-    x94 = fn_80007F94(a);
-    xb8 = fn_800080B8(a);
-    mdl = fn_80007EE4(a);
-    x68 = fn_80007F68(a);
-    fn_8000F478();
+    md = gActorOwnerMeshData(a);
+    res = gActorOwnerClip(a);
+    x94 = gActorOwnerMorphData(a);
+    xb8 = gActorInheritedPoseMatrices(a);
+    mdl = gActorOwnerSkeleton(a);
+    x68 = gActorOwnerTexturePack(a);
+    gfxDisplayModeGet();
     last = 0;
     fmt = -1;
     ok = 1;
@@ -147,7 +148,7 @@ void fn_80018888(u32* a, int k) {
         p = md->x44;
         break;
     default:
-        fn_8001E008(lbl_80360EEC, 0x1E5, lbl_80360EEC + 9);
+        gAssertStub(lbl_80360EEC, 0x1E5, lbl_80360EEC + 9);
         break;
     }
     {
@@ -156,31 +157,31 @@ void fn_80018888(u32* a, int k) {
             q->xE = -1;
         }
     }
-    fn_8001D44C(a + 3, buf);
-    fn_800184BC(a, k);
+    objectLocalMatrixBuild(a + 3, buf);
+    gModelPassStateBegin(a, k);
     for (; p != 0; p = p->next) {
         m = &md->mats[p->mat];
         if ((m->x7 & 0x10) || (p->x8 & 0x30)) {
             if (endMat(last)) {
-                fn_800184BC(a, k);
+                gModelPassStateBegin(a, k);
             }
             last = 0;
             continue;
         }
         if (last != 0 && last->x4 != m->x4) {
             if (endMat(last)) {
-                fn_800184BC(a, k);
+                gModelPassStateBegin(a, k);
             }
         }
         lbl_804CB0A0 = a;
         lbl_804CB0A4 = p;
         if ((*mdl & 0x20000000)) {
-            n = fn_8000F3D4(mdl, p->node);
+            n = gAnimSkeletonNodeAt(mdl, p->node);
             if ((n->xC & 0xC00000) && n->x8 != 0) {
                 p->x10 |= 0x401000;
-                if (fn_8001444C(a, res, p, m, x68)) {
-                    fn_800186C8(m);
-                    fn_8001B284(a, n);
+                if (gMaterialDrawSetup(a, res, p, m, x68)) {
+                    gModelBlendStateSet(m);
+                    gShapeRibbonBuild(a, n);
                     last = m;
                 }
                 fmt = -1;
@@ -189,26 +190,26 @@ void fn_80018888(u32* a, int k) {
             }
         }
         if (p->x8 & 2) {
-            fn_80018F74(a, p, mdl, buf, xb8);
+            gModelSkinnedPartMatricesLoad(a, p, mdl, buf, xb8);
         } else {
             if (p->xE < 0) {
-                fn_80019504(a, p, mdl, buf, xb8);
+                gModelNodeSlotsAssign(a, p, mdl, buf, xb8);
             }
-            fn_80021784(p->xE);
+            gfxSetCurrentMatrixCached(p->xE);
         }
         v = p->x10 & 0xFFFFFFF;
         if (fmt != v) {
             fmt = v;
             if (p->x8 & 1) {
-                fn_80019AB0(v, md->x48[0xC], 0, md->x5E, 1);
-                fn_803035E4(9, fn_80007FC0(a), 0x10);
+                gModelVertexFormatSet(v, md->x48[0xC], 0, md->x5E, 1);
+                fn_803035E4(9, gActorSkinVertexBuffer(a), 0x10);
                 if (v & 0x800) {
-                    fn_803035E4(0x19, (u8*)fn_80007FC0(a) + 0xC, 0x10);
+                    fn_803035E4(0x19, (u8*)gActorSkinVertexBuffer(a) + 0xC, 0x10);
                 } else {
-                    fn_803035E4(0xA, (u8*)fn_80007FC0(a) + 0xC, 0x10);
+                    fn_803035E4(0xA, (u8*)gActorSkinVertexBuffer(a) + 0xC, 0x10);
                 }
             } else {
-                fn_80019AB0(v, md->x5C, md->x5D, md->x5E, 0);
+                gModelVertexFormatSet(v, md->x5C, md->x5D, md->x5E, 0);
                 if (x94 == 0) {
                     fn_803035E4(9, md->x24, 6);
                     if (v & 0x800) {
@@ -217,8 +218,8 @@ void fn_80018888(u32* a, int k) {
                         fn_803035E4(0xA, md->x28, 3);
                     }
                 } else {
-                    xx = fn_80008060(a);
-                    yy = fn_8000808C(a);
+                    xx = gActorInheritedVertexBuffer(a);
+                    yy = gActorInheritedNormalBuffer(a);
                     fn_803035E4(9, xx, 6);
                     if (v & 0x800) {
                         fn_803035E4(0x19, yy, 3);
@@ -232,39 +233,39 @@ void fn_80018888(u32* a, int k) {
             if (last == 0) {
                 m->x7 |= 8;
             }
-            ok = fn_8001444C(a, res, p, m, x68);
+            ok = gMaterialDrawSetup(a, res, p, m, x68);
             m->x7 &= ~8;
-            fn_800186C8(m);
+            gModelBlendStateSet(m);
             last = m;
         }
         if (ok) {
             fn_80307B58(p->x14, p->x18);
         }
-        if (fn_80014818(a, p, m, x68)) {
+        if (gMaterialPostHooksRun(a, p, m, x68)) {
             if (endMat(last)) {
-                fn_800184BC(a, k);
+                gModelPassStateBegin(a, k);
             }
             last = 0;
         }
     }
     if (last != 0 && (last->x4 & 0xE038)) {
-        fn_80011838(-1);
+        gSceneDrawPassSet(-1);
     }
     if (*a & 0xE00273C0) {
-        fn_80011838(-1);
+        gSceneDrawPassSet(-1);
     }
-    fn_80012268();
+    gMaterialResourcesReset();
 }
 #pragma use_lmw_stmw off
 
 typedef struct VD { u32 attr; u32 type; } VD;
 typedef struct VF { u32 attr; u32 cnt; u32 comp; u8 frac; } VF;
-extern void fn_80021B2C(int);
+extern void gfxSetNumChansCached(int);
 extern void fn_803031CC(void);
 extern void fn_80302DE4(VD*);
 extern void fn_803033A0(int, VF*);
 #pragma use_lmw_stmw on
-void fn_80019AB0(u32 fl, u8 a, u8 b, u8 c, int d) {
+void gModelVertexFormatSet(u32 fl, u8 a, u8 b, u8 c, int d) {
     u32 tbl[8] = {0xD, 0xE, 0xF, 0x10, 0x11, 0x12, 0x13, 0x14};
     VD vd[27];
     VF vf[27];
@@ -331,7 +332,7 @@ void fn_80019AB0(u32 fl, u8 a, u8 b, u8 c, int d) {
         pd++;
         pf->frac = 0;
         pf++;
-        fn_80021B2C(1);
+        gfxSetNumChansCached(1);
     }
     for (i = 0; i < 8; i++) {
         if (fl & (0x4000 << i)) {

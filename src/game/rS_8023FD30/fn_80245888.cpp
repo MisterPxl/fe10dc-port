@@ -1,18 +1,19 @@
+#include "game/names.h"
 #include "game/rS_8023FD30/types.h"
 /* Save block serializers: fields to and from a byte stream. */
 extern "C" {
-void fn_8008A5AC(void*, u8);
-void fn_8008A5C0(void*, u16);
-void fn_8008A5E4(void*, u32);
-void fn_8008A628(void*, u64);
-void fn_8008A780(void*, u32, void*);
-u8 fn_8008A1A0(void*);
-u16 fn_8008A1B4(void*);
-u32 fn_8008A1DC(void*);
-u64 fn_8008A22C(void*);
-void fn_8008A43C(void*, u32, void*);
-void fn_8010940C(void*, void*);
-void fn_801094F8(void*, void*);
+void streamWriteU8(void*, u8);
+void streamWriteU16(void*, u16);
+void streamWriteU32Be(void*, u32);
+void streamWriteU64Be(void*, u64);
+void streamWriteBytes(void*, u32, void*);
+u8 streamReadU8(void*);
+u16 streamReadU16Be(void*);
+u32 streamReadU32Be(void*);
+u64 streamReadU64(void*);
+void streamReadBytes(void*, u32, void*);
+void settingsWriteToStream(void*, void*);
+void settingsReadFromStream(void*, void*);
 void* memset(void*, int, u32);
 }
 #if TARGET_PC
@@ -82,56 +83,56 @@ struct SaveSys {
     u8 a70[0x1000];
 };
 static inline void pair16(void* st, u16 a, s16 b) {
-    fn_8008A5C0(st, a);
-    fn_8008A5C0(st, b);
+    streamWriteU16(st, a);
+    streamWriteU16(st, b);
 }
 extern "C" {
-void fn_80245888(SaveRoot* s, void* st) {
-    fn_8008A628(st, s->magic);
-    fn_8008A5E4(st, s->date);
+void saveSystemDataWrite(SaveRoot* s, void* st) {
+    streamWriteU64Be(st, s->magic);
+    streamWriteU32Be(st, s->date);
     s->ver = 7;
-    fn_8008A5E4(st, 7);
-    fn_8008A628(st, s->v10);
-    fn_8008A5E4(st, s->v18);
+    streamWriteU32Be(st, 7);
+    streamWriteU64Be(st, s->v10);
+    streamWriteU32Be(st, s->v18);
     s->o1C.wr(st);
     s->o28.wr(st);
-    fn_8008A780(st, 0x60, s->a183C);
+    streamWriteBytes(st, 0x60, s->a183C);
     s->o189C.wr(st);
     s->o18B0.wr(st);
     s->o18C4.wr(st);
     s->o18D0.wr(st);
     s->o18DC.wr(st);
-    fn_8008A5C0(st, s->v18E8);
-    fn_8008A5C0(st, s->v18EA);
-    fn_8008A5C0(st, s->v18EC);
+    streamWriteU16(st, s->v18E8);
+    streamWriteU16(st, s->v18EA);
+    streamWriteU16(st, s->v18EC);
     pair16(st, s->v18EE, s->v18F0);
     pair16(st, s->v18F2, s->v18F4);
-    fn_8008A5C0(st, s->v18F6);
+    streamWriteU16(st, s->v18F6);
 #if TARGET_PC   /* big-endian in the save (fe10/saveio.h) */
     fe10_save_raw(st, 0x2D0, s->a18F8, "811248");
 #else
-    fn_8008A780(st, 0x2D0, s->a18F8);
+    streamWriteBytes(st, 0x2D0, s->a18F8);
 #endif
-    fn_8008A5AC(st, s->v1BC8);
-    fn_8008A5AC(st, s->v1BC9);
+    streamWriteU8(st, s->v1BC8);
+    streamWriteU8(st, s->v1BC9);
 #if TARGET_PC   /* big-endian in the save (fe10/saveio.h) */
     fe10_save_raw(st, 2, s->a1BCA, "2");
 #else
-    fn_8008A780(st, 2, s->a1BCA);
+    streamWriteBytes(st, 2, s->a1BCA);
 #endif
-    fn_8008A5E4(st, s->v1BCC);
+    streamWriteU32Be(st, s->v1BCC);
 }
-void fn_80245A74(SaveRoot* s, void* st) {
-    s->magic = fn_8008A22C(st);
-    s->date = fn_8008A1DC(st);
-    s->ver = fn_8008A1DC(st);
-    s->v10 = fn_8008A22C(st);
+void saveSystemDataRead(SaveRoot* s, void* st) {
+    s->magic = streamReadU64(st);
+    s->date = streamReadU32Be(st);
+    s->ver = streamReadU32Be(st);
+    s->v10 = streamReadU64(st);
     if (s->ver >= 6) {
-        s->v18 = fn_8008A1DC(st);
+        s->v18 = streamReadU32Be(st);
     }
     s->o1C.rd(st);
     s->o28.rd(st);
-    fn_8008A43C(st, 0x60, s->a183C);
+    streamReadBytes(st, 0x60, s->a183C);
     if (s->ver >= 5) {
         s->o189C.rd(st);
     }
@@ -139,85 +140,85 @@ void fn_80245A74(SaveRoot* s, void* st) {
     s->o18C4.rd(st);
     s->o18D0.rd(st);
     s->o18DC.rd(st);
-    s->v18E8 = fn_8008A1B4(st);
-    s->v18EA = fn_8008A1B4(st);
-    s->v18EC = fn_8008A1B4(st);
-    s->v18EE = fn_8008A1B4(st);
-    s->v18F0 = fn_8008A1B4(st);
-    s->v18F2 = fn_8008A1B4(st);
-    s->v18F4 = fn_8008A1B4(st);
-    s->v18F6 = fn_8008A1B4(st);
+    s->v18E8 = streamReadU16Be(st);
+    s->v18EA = streamReadU16Be(st);
+    s->v18EC = streamReadU16Be(st);
+    s->v18EE = streamReadU16Be(st);
+    s->v18F0 = streamReadU16Be(st);
+    s->v18F2 = streamReadU16Be(st);
+    s->v18F4 = streamReadU16Be(st);
+    s->v18F6 = streamReadU16Be(st);
 #if TARGET_PC   /* big-endian in the save (fe10/saveio.h) */
     fe10_load_raw(st, 0x2D0, s->a18F8, "811248");
 #else
-    fn_8008A43C(st, 0x2D0, s->a18F8);
+    streamReadBytes(st, 0x2D0, s->a18F8);
 #endif
-    s->v1BC8 = fn_8008A1A0(st);
-    s->v1BC9 = fn_8008A1A0(st);
+    s->v1BC8 = streamReadU8(st);
+    s->v1BC9 = streamReadU8(st);
     if (s->ver >= 7) {
 #if TARGET_PC   /* big-endian in the save (fe10/saveio.h) */
         fe10_load_raw(st, 2, s->a1BCA, "2");
 #else
-        fn_8008A43C(st, 2, s->a1BCA);
+        streamReadBytes(st, 2, s->a1BCA);
 #endif
-        s->v1BCC = fn_8008A1DC(st);
+        s->v1BCC = streamReadU32Be(st);
     } else {
         memset(s->a1BCA, 0xFF, 2);
         s->v1BCC = -1;
     }
 }
-void fn_80245E44(SaveSys* s, void* st) {
-    fn_8008A628(st, s->magic);
-    fn_8008A5E4(st, s->date);
+void saveSlotHeaderWrite(SaveSys* s, void* st) {
+    streamWriteU64Be(st, s->magic);
+    streamWriteU32Be(st, s->date);
     s->ver = 0x11;
-    fn_8008A5E4(st, 0x11);
-    fn_8008A628(st, s->v10);
-    fn_8008A5E4(st, s->v18);
-    fn_8008A5E4(st, s->v1C);
-    fn_8008A628(st, s->v20);
-    fn_8008A628(st, s->v28);
-    fn_8008A5AC(st, s->v30[0]);
-    fn_8008A5AC(st, s->v30[1]);
-    fn_8008A5AC(st, s->v30[2]);
-    fn_8008A5AC(st, s->v30[3]);
-    fn_8008A5AC(st, s->v30[4]);
-    fn_8008A5AC(st, s->v30[5]);
-    fn_8008A5AC(st, s->v30[6]);
-    fn_8008A5AC(st, s->v30[7]);
-    fn_8008A5C0(st, s->v38);
-    fn_8008A5C0(st, s->v3A);
+    streamWriteU32Be(st, 0x11);
+    streamWriteU64Be(st, s->v10);
+    streamWriteU32Be(st, s->v18);
+    streamWriteU32Be(st, s->v1C);
+    streamWriteU64Be(st, s->v20);
+    streamWriteU64Be(st, s->v28);
+    streamWriteU8(st, s->v30[0]);
+    streamWriteU8(st, s->v30[1]);
+    streamWriteU8(st, s->v30[2]);
+    streamWriteU8(st, s->v30[3]);
+    streamWriteU8(st, s->v30[4]);
+    streamWriteU8(st, s->v30[5]);
+    streamWriteU8(st, s->v30[6]);
+    streamWriteU8(st, s->v30[7]);
+    streamWriteU16(st, s->v38);
+    streamWriteU16(st, s->v3A);
     s->o3C.wr(st);
-    fn_8010940C(s->o44, st);
-    fn_8008A780(st, 0x1000, s->a70);
+    settingsWriteToStream(s->o44, st);
+    streamWriteBytes(st, 0x1000, s->a70);
 }
-void fn_80245F9C(SaveSys* s, void* st) {
-    s->magic = fn_8008A22C(st);
-    s->date = fn_8008A1DC(st);
-    s->ver = fn_8008A1DC(st);
-    s->v10 = fn_8008A22C(st);
-    s->v18 = fn_8008A1DC(st);
-    s->v1C = fn_8008A1DC(st);
-    s->v20 = fn_8008A22C(st);
-    s->v28 = fn_8008A22C(st);
-    s->v30[0] = fn_8008A1A0(st);
-    s->v30[1] = fn_8008A1A0(st);
-    s->v30[2] = fn_8008A1A0(st);
-    s->v30[3] = fn_8008A1A0(st);
+void saveSlotHeaderRead(SaveSys* s, void* st) {
+    s->magic = streamReadU64(st);
+    s->date = streamReadU32Be(st);
+    s->ver = streamReadU32Be(st);
+    s->v10 = streamReadU64(st);
+    s->v18 = streamReadU32Be(st);
+    s->v1C = streamReadU32Be(st);
+    s->v20 = streamReadU64(st);
+    s->v28 = streamReadU64(st);
+    s->v30[0] = streamReadU8(st);
+    s->v30[1] = streamReadU8(st);
+    s->v30[2] = streamReadU8(st);
+    s->v30[3] = streamReadU8(st);
     {
-        u8 x = fn_8008A1A0(st);
+        u8 x = streamReadU8(st);
         s->v30[4] = x;
         if (x < 1) {
             s->v30[4] = 1;
         }
     }
-    s->v30[5] = fn_8008A1A0(st);
-    s->v30[6] = fn_8008A1A0(st);
-    s->v30[7] = fn_8008A1A0(st);
-    s->v38 = fn_8008A1B4(st);
-    s->v3A = fn_8008A1B4(st);
+    s->v30[5] = streamReadU8(st);
+    s->v30[6] = streamReadU8(st);
+    s->v30[7] = streamReadU8(st);
+    s->v38 = streamReadU16Be(st);
+    s->v3A = streamReadU16Be(st);
     s->o3C.rd(st);
-    fn_801094F8(s->o44, st);
-    fn_8008A43C(st, 0x1000, s->a70);
+    settingsReadFromStream(s->o44, st);
+    streamReadBytes(st, 0x1000, s->a70);
 }
 
 }

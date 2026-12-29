@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 #pragma use_lmw_stmw on
 #if TARGET_PC
@@ -37,7 +38,7 @@ public:
 };
 #endif
 extern "C" {
-void fn_80201040(VObj *arg0, s32 arg1) {
+void shopItemSlotPanelDraw(VObj *arg0, s32 arg1) {
     arg0->v11();
     arg0->v12(arg1);
 }

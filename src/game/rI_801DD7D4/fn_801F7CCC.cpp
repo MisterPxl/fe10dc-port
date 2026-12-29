@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rI_801DD7D4/types.h"
 #include "game/rI_801DD7D4/fn_wf.h"
 extern "C" {
@@ -17,7 +18,7 @@ struct P5 { u8 p[0x4c]; struct P5_x4c_t { u8 p[0x5c]; FE10_P32(void) x5c; }; FE1
 #else
 struct P5 { u8 p[0x4c]; struct { u8 p[0x5c]; void* x5c; }* x4c; };
 #endif
-void fn_801F7CCC(P5* o) {
+void useItemPanesOpen(P5* o) {
     W58* w;
 #if TARGET_PC
     struct L5 { u8 p[0x5c]; FE10_P32(void) x5c; }* l;
@@ -39,7 +40,7 @@ void fn_801F7CCC(P5* o) {
     w->x40 = l->x5c;
     w->x44 = 1;
     w->w.a28 = 8;
-    fn_801E5448(o, w);
+    uiSlideTaskInsertEntry(o, w);
     }
     {
     w = (W58*)fn_80079150(0x50);
@@ -54,7 +55,7 @@ void fn_801F7CCC(P5* o) {
     w->x44 = 0;
     w->x40 = l->x5c;
     w->w.a28 = 8;
-    fn_801E5448(o, w);
+    uiSlideTaskInsertEntry(o, w);
     }
 }
 }

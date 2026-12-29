@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rF_8017F400/types.h"
 
 #pragma auto_inline off
@@ -18,41 +19,41 @@ typedef struct TrackOwner {
 
 extern u8 lbl_80387CD0[];  /* process class descriptor for TrackOwner */
 extern u8 lbl_803EC898[];  /* map data */
-extern void* fn_80083B84(void* cls);          /* find process instance by class */
+extern void* procFindByScript(void* cls);          /* find process instance by class */
 #if TARGET_PC
-extern FE10_PROTO void* fn_80081050(void* cls, p32arg); /* create process instance */
+extern FE10_PROTO void* procCreate(void* cls, p32arg); /* create process instance */
 #else
-extern void* fn_80081050(void* cls, int arg); /* create process instance */
+extern void* procCreate(void* cls, int arg); /* create process instance */
 #endif
-extern void fn_800846BC(void* cls);
-extern f32 fn_801142F0(f32 x, f32 y, void* map); /* terrain height at x,y */
-extern void fn_801804F8(Track* p, s32 key, const Vec& val);
-extern void fn_80180598(Track* p, s32 x);
-extern void fn_801805D4(Track* p);
-extern void fn_80180C90(Track* t, u8 v);
-extern void fn_80180C98(Track* t, const GXColor& c);
+extern void nodeTableDestroyByScript(void* cls);
+extern f32 mapSurfaceHeightAt(f32 x, f32 y, void* map); /* terrain height at x,y */
+extern void eventArrowPathAddPoint(Track* p, s32 key, const Vec& val);
+extern void eventArrowStartExtend(Track* p, s32 x);
+extern void moveArrowStartFadeOut(Track* p);
+extern void eventArrowSetFocus(Track* t, u8 v);
+extern void eventArrowSetColour(Track* t, const GXColor& c);
 extern u32 lbl_804CB700;    /* skip / fast-forward flags */
 extern u8 lbl_80387CF8[];   /* process class: EventArrowWait waiter */
-extern void fn_80083B78(void* proc);            /* process: request delete */
-extern void* fn_8009E898(void);
-extern void* fn_80081194(void* cls, void* parent); /* create process with parent */
+extern void nodeUnblock(void* proc);            /* process: request delete */
+extern void* eventParentGet(void);
+extern void* spriteCreateActive(void* cls, void* parent); /* create process with parent */
 typedef struct ScriptCtx {
     u8 pad[0x1C];
     u8 waiting; /* 0x1C */
 } ScriptCtx;
-extern ScriptCtx* fn_800C3558(void);
-extern void fn_800C3C3C(const char* name, void* func, int nargs); /* register script command */
+extern ScriptCtx* scriptVmGetCurrent(void);
+extern void scriptRegisterCommand(const char* name, void* func, int nargs); /* register script command */
 
 static inline TrackOwner* GetTrackOwner(void)
 {
-    TrackOwner* o = (TrackOwner*)fn_80083B84(lbl_80387CD0);
+    TrackOwner* o = (TrackOwner*)procFindByScript(lbl_80387CD0);
     if (o == NULL) {
-        o = (TrackOwner*)fn_80081050(lbl_80387CD0, 3);
+        o = (TrackOwner*)procCreate(lbl_80387CD0, 3);
     }
     return o;
 }
 
-Track* fn_80180E40(int idx)
+Track* eventArrowSlotAt(int idx)
 {
     return &GetTrackOwner()->tracks[idx];
 }
@@ -74,9 +75,9 @@ static inline BOOL AllTracksDone(TrackOwner* o)
 }
 
 /* any track still running? */
-BOOL fn_80180E9C(void)
+BOOL anyMoveArrowExtending(void)
 {
-    TrackOwner* o = (TrackOwner*)fn_80083B84(lbl_80387CD0);
+    TrackOwner* o = (TrackOwner*)procFindByScript(lbl_80387CD0);
     if (o == NULL) {
         return FALSE;
     }
@@ -86,9 +87,9 @@ BOOL fn_80180E9C(void)
     return TRUE;
 }
 
-void fn_80180FB8(void)
+void procEventArrowManagerKill(void)
 {
-    fn_800846BC(lbl_80387CD0);
+    nodeTableDestroyByScript(lbl_80387CD0);
 }
 
 static inline Vec VecMake(f32 x, f32 y, f32 z)
@@ -101,37 +102,37 @@ static inline Vec VecMake(f32 x, f32 y, f32 z)
 }
 
 /* add key at time ms (converted to frames) to track idx at tile (x, y), height z (<= -1000: terrain) */
-BOOL fn_80180FC4(int idx, int ms, int x, int y, int z)
+BOOL eventArrowAppendPoint(int idx, int ms, int x, int y, int z)
 {
-    Track* t = fn_80180E40(idx);
+    Track* t = eventArrowSlotAt(idx);
     if (z <= -1000) {
-        z = fn_801142F0(0.5f + x, 0.5f + y, lbl_803EC898) - 1.0f;
+        z = mapSurfaceHeightAt(0.5f + x, 0.5f + y, lbl_803EC898) - 1.0f;
     }
-    fn_801804F8(t, ms / 16.666666f, VecMake(0.5f + x, 0.5f + y, z));
+    eventArrowPathAddPoint(t, ms / 16.666666f, VecMake(0.5f + x, 0.5f + y, z));
     return TRUE;
 }
 
-BOOL fn_80181104(int idx, int ms)
+BOOL scriptEventArrowStart(int idx, int ms)
 {
-    fn_80180598(fn_80180E40(idx), ms / 16.666666f);
+    eventArrowStartExtend(eventArrowSlotAt(idx), ms / 16.666666f);
     return TRUE;
 }
 
-BOOL fn_80181168(int idx)
+BOOL scriptEventArrowStartFadeOut(int idx)
 {
-    fn_801805D4(fn_80180E40(idx));
+    moveArrowStartFadeOut(eventArrowSlotAt(idx));
     return TRUE;
 }
 
-BOOL fn_80181190(void)
+BOOL scriptEventArrowKillManager(void)
 {
-    fn_80180FB8();
+    procEventArrowManagerKill();
     return TRUE;
 }
 
-BOOL fn_801811B4(int idx, int flag)
+BOOL scriptEventArrowFocus(int idx, int flag)
 {
-    fn_80180C90(fn_80180E40(idx), flag != 0);
+    eventArrowSetFocus(eventArrowSlotAt(idx), flag != 0);
     return TRUE;
 }
 
@@ -145,32 +146,32 @@ static inline GXColor ColorMake(u8 r, u8 g, u8 b, u8 a)
     return c;
 }
 
-BOOL fn_801811F4(int idx, u8 r, u8 g, u8 b, u8 a)
+BOOL scriptEventArrowColor(int idx, u8 r, u8 g, u8 b, u8 a)
 {
-    Track* t = fn_80180E40(idx);
-    fn_80180C98(t, ColorMake(r, g, b, a));
+    Track* t = eventArrowSlotAt(idx);
+    eventArrowSetColour(t, ColorMake(r, g, b, a));
     return TRUE;
 }
 
 /* waiter process update: dies when all arrows done */
-void fn_80181268(void* proc)
+void procEventArrowWaitUpdate(void* proc)
 {
     if (lbl_804CB700 & 0x8001) {
-        fn_80083B78(proc);
-    } else if (!fn_80180E9C()) {
-        fn_80083B78(proc);
+        nodeUnblock(proc);
+    } else if (!anyMoveArrowExtending()) {
+        nodeUnblock(proc);
     }
 }
 
 /* EventArrowWait */
-BOOL fn_801812B8(void)
+BOOL scriptEventArrowWait(void)
 {
     if (lbl_804CB700 & 0x8001) {
         return FALSE;
     }
-    if (fn_80180E9C()) {
-        fn_80081194(lbl_80387CF8, fn_8009E898());
-        ScriptCtx* ctx = fn_800C3558();
+    if (anyMoveArrowExtending()) {
+        spriteCreateActive(lbl_80387CF8, eventParentGet());
+        ScriptCtx* ctx = scriptVmGetCurrent();
         ctx->waiting = 1;
     }
     return TRUE;
@@ -181,15 +182,15 @@ BOOL fn_801812B8(void)
 extern const char lbl_8036B654[];
 
 /* register EventArrow script commands */
-void fn_80181318(void)
+void scriptEventArrowRegister(void)
 {
-    fn_800C3C3C(lbl_8036B654 /* "EventArrowAppend" */, (void*)fn_80180FC4, 5);
-    fn_800C3C3C(lbl_8036B654 + 0x11 /* "EventArrowStart" */, (void*)fn_80181104, 2);
-    fn_800C3C3C(lbl_8036B654 + 0x21 /* "EventArrowFocus" */, (void*)fn_801811B4, 2);
-    fn_800C3C3C(lbl_8036B654 + 0x31 /* "EventArrowColor" */, (void*)fn_801811F4, 5);
-    fn_800C3C3C(lbl_8036B654 + 0x41 /* "EventArrowFadeOut" */, (void*)fn_80181168, 1);
-    fn_800C3C3C(lbl_8036B654 + 0x53 /* "EventArrowWait" */, (void*)fn_801812B8, 0);
-    fn_800C3C3C(lbl_8036B654 + 0x62 /* "EventArrowDelete" */, (void*)fn_80181190, 0);
+    scriptRegisterCommand(lbl_8036B654 /* "EventArrowAppend" */, (void*)eventArrowAppendPoint, 5);
+    scriptRegisterCommand(lbl_8036B654 + 0x11 /* "EventArrowStart" */, (void*)scriptEventArrowStart, 2);
+    scriptRegisterCommand(lbl_8036B654 + 0x21 /* "EventArrowFocus" */, (void*)scriptEventArrowFocus, 2);
+    scriptRegisterCommand(lbl_8036B654 + 0x31 /* "EventArrowColor" */, (void*)scriptEventArrowColor, 5);
+    scriptRegisterCommand(lbl_8036B654 + 0x41 /* "EventArrowFadeOut" */, (void*)scriptEventArrowStartFadeOut, 1);
+    scriptRegisterCommand(lbl_8036B654 + 0x53 /* "EventArrowWait" */, (void*)scriptEventArrowWait, 0);
+    scriptRegisterCommand(lbl_8036B654 + 0x62 /* "EventArrowDelete" */, (void*)scriptEventArrowKillManager, 0);
 }
 
 }

@@ -1,8 +1,9 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 M2C_UNK fn_80330018();
 extern u8 lbl_804CB0F8;
 
-void fn_8002274C(void) {
+void soundThreadReadyGet(void) {
     goto loop_2;
 block_1:
     fn_80330018();

@@ -1,6 +1,7 @@
-/* symcheck: r21 review, flag was an artefact. fn_8014D9FC: (a) tool bug: `@sda21(r0)` took r0's value as the base;
+#include "game/names.h"
+/* symcheck: r21 review, flag was an artefact. procS2DSpawn: (a) tool bug: `@sda21(r0)` took r0's value as the base;
    fixed in symcheck.py. See docs/SCHED_REVIEW.md. */
-/* Round 20, functionally equal (check_regs.py: sched): fn_8014D9FC. Self-contained. Parent file with its exported fn_ bodies removed plus the fragment from wip/near.cpp, use_lmw_stmw set from the original. Moved (harmless): three independent constant loads (li 0x4000, subi 0x10000-0x4000, li 0x1000) before a call are emitted in another order. */
+/* Round 20, functionally equal (check_regs.py: sched): procS2DSpawn. Self-contained. Parent file with its exported fn_ bodies removed plus the fragment from wip/near.cpp, use_lmw_stmw set from the original. Moved (harmless): three independent constant loads (li 0x4000, subi 0x10000-0x4000, li 0x1000) before a call are emitted in another order. */
 /* Snow particles: three flakes per process, 8014D370..8014DC50. */
 #include "game/rM_8014C9F8/types.h"
 
@@ -51,23 +52,23 @@ extern u8 lbl_804CB8A1;
 extern u8 lbl_80386CD0[];
 extern u8 lbl_80386CE0[];
 
-extern void fn_8007E154(void);
-extern void fn_8007E164(void);
-extern void fn_8007E4E4(f32, f32, f32, f32);
+extern void gfxStateBegin(void);
+extern void gfxStateEnd(void);
+extern void transformSetTranslateScale(f32, f32, f32, f32);
 #if TARGET_PC
-extern FE10_PROTO void fn_8007E374(u8*, p32arg, int);
+extern FE10_PROTO void gfxStateLoadSheetTexture(u8*, p32arg, int);
 #else
-extern void fn_8007E374(u8*, int, int);
+extern void gfxStateLoadSheetTexture(u8*, int, int);
 #endif
-extern void fn_8007E7DC(u8);
-extern void fn_800800D4(int);
-extern void fn_80080388(f32, f32, f32, f32);
-extern void fn_800804F4(u8);
-extern void fn_80080308(void);
-extern void fn_800068A0(void*, char*);
-extern void fn_80006A2C(void*);
-extern void fn_80079474(void*);
-extern u32 fn_80089ED0(void);
+extern void gfxSetAlphaScale(u8);
+extern void gfxDrawBegin(int);
+extern void gfxSetQuadRect(f32, f32, f32, f32);
+extern void gfxSetAlpha(u8);
+extern void gfxDrawEnd(void);
+extern void tplLoadAndBind(void*, char*);
+extern void tplRelease(void*);
+extern void heapFreeMainTwin(void*);
+extern u32 randStir(void);
 
 static inline void FlakeDraw(Flake* f) {
     int w = 0x50;
@@ -75,20 +76,20 @@ static inline void FlakeDraw(Flake* f) {
         w = 0x6E;
     }
     f32 fw = w;
-    fn_8007E154();
-    fn_8007E4E4(0.0f, 0.0f, fw, 1.0f);
-    fn_8007E374(lbl_804CB888, 6, 0x10);
+    gfxStateBegin();
+    transformSetTranslateScale(0.0f, 0.0f, fw, 1.0f);
+    gfxStateLoadSheetTexture(lbl_804CB888, 6, 0x10);
     if (f->tint != NULL) {
-        fn_8007E7DC(*f->tint);
+        gfxSetAlphaScale(*f->tint);
     }
-    fn_8007E164();
-    fn_800800D4(1);
-    fn_80080388(f->x >> 16, f->y >> 16, f->size, f->size);
-    fn_800804F4(f->alpha);
-    fn_80080308();
-    fn_8007E154();
-    fn_8007E7DC(0xFF);
-    fn_8007E164();
+    gfxStateEnd();
+    gfxDrawBegin(1);
+    gfxSetQuadRect(f->x >> 16, f->y >> 16, f->size, f->size);
+    gfxSetAlpha(f->alpha);
+    gfxDrawEnd();
+    gfxStateBegin();
+    gfxSetAlphaScale(0xFF);
+    gfxStateEnd();
     f->x += f->vx;
     f->y += f->vy;
     if (f->x < -0x80000) {
@@ -101,20 +102,20 @@ static inline void FlakeDraw(Flake* f) {
         f->life = -1;
     }
 }
-void fn_8014D370(FlakeProc* p);
+void procS2DDraw(FlakeProc* p);
 
-void fn_8014D7F0(void);
+void procS2DStep(void);
 
-void fn_8014D800(void);
+void procS2DDtor(void);
 
 
 static inline void FlakeInitRest(FlakeProc* p, int i, Snow* s) {
     u8* t = s->tint;
-    p->f[i].life = fn_80089ED0() % 300 + 300;
+    p->f[i].life = randStir() % 300 + 300;
     p->f[i].tint = t;
     if (i == 0) {
         int w = lbl_804CB89C;
-        lbl_804CB88C = lbl_804CB894 - w + fn_80089ED0() % (u32)(w * 2);
+        lbl_804CB88C = lbl_804CB894 - w + randStir() % (u32)(w * 2);
         if (lbl_804CB88C <= 0) {
             lbl_804CB88C = -lbl_804CB88C;
             if (lbl_804CB88C == 0) {
@@ -124,7 +125,7 @@ static inline void FlakeInitRest(FlakeProc* p, int i, Snow* s) {
     }
     {
         int w = lbl_804CB898;
-        int vx = lbl_804CB890 - w + fn_80089ED0() % (u32)(w * 2);
+        int vx = lbl_804CB890 - w + randStir() % (u32)(w * 2);
         int vy = lbl_804CB88C;
         p->f[i].vx = vx;
         p->f[i].vy = vy;
@@ -135,9 +136,9 @@ static inline void FlakeInitRest(FlakeProc* p, int i, Snow* s) {
         p->f[i].alpha = lbl_804CB8A0 + d * (lbl_804CB8A1 - lbl_804CB8A0) / range;
     }
 }
-void fn_8014DC08(void);
+void mapCommonTplLoad(void);
 
-void fn_8014DC18(Proc* p);
+void orbitEmitterDtor(Proc* p);
 
 
 }
@@ -146,8 +147,8 @@ void fn_8014DC18(Proc* p);
 /* ---- from build/tmp/r20small/rM/frag_fn_8014D9FC.cpp ---- */
 extern "C" {
 /* from fn_8014D370.cpp */
-void fn_8014D9FC(void* parent, u8* tint) {
-    Snow* s = (Snow*)fn_80081050(lbl_80386CE0, parent);
+void procS2DSpawn(void* parent, u8* tint) {
+    Snow* s = (Snow*)procCreate(lbl_80386CE0, parent);
     if (s != NULL) {
         lbl_804CB898 = 0x2000;
         lbl_804CB890 = 0x4000;
@@ -159,14 +160,14 @@ void fn_8014D9FC(void* parent, u8* tint) {
         s->acc = 0.0f;
         s->tint = tint;
         while (1) {
-            if (0x80 - fn_800839DC() < 1) {
+            if (0x80 - nodeUsedCount() < 1) {
                 return;
             }
             int i;
-            FlakeProc* p = (FlakeProc*)fn_80081050(lbl_80386CD0, s);
+            FlakeProc* p = (FlakeProc*)procCreate(lbl_80386CD0, s);
             for (i = 0; i < 3; i++) {
-                p->f[i].x = fn_80089ED0() % 0x25F0000;
-                p->f[i].y = fn_80089ED0() % 0x1F40000 - 0xC80000;
+                p->f[i].x = randStir() % 0x25F0000;
+                p->f[i].y = randStir() % 0x1F40000 - 0xC80000;
                 FlakeInitRest(p, i, s);
             }
         }

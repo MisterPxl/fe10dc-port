@@ -1,3 +1,4 @@
+#include "game/names.h"
 // Shared declarations for the shop scene functions in 0x80205000..0x80211000 (round 8).
 // Struct layouts and inline shapes were chosen for code generation.
 #include "game/rI_801DD7D4/types.h"
@@ -150,40 +151,40 @@ typedef struct Sc {
 #endif
 
 typedef struct K { u8 pad[8]; s16 x8, xa; u8 pad_c[0x24-0xc]; u8 x24; } K;
-K* fn_801E041C(const char*, const char*);
-void fn_800D5448(void*, void*, int);
-W* fn_801E5640(void*, int, int);
-void fn_801E5448(void*, void*);
-void fn_801E5734(void*, void*);
-void fn_801E459C(void*, void*, void*, int);
-void fn_801E495C(void*, void*, void*, int);
-void fn_801E4D1C(void*, void*, int);
-void fn_801E4F50(void*, void*, int);
-void fn_801E518C(void*, void*, int, f32);
-f32 fn_801E33B4(W*);
-f32 fn_801E3468(W*);
+K* messageWindowBuildYesNo(const char*, const char*);
+void menuNodeCreate(void*, void*, int);
+W* uiTaskWindowFindById(void*, int, int);
+void uiSlideTaskInsertEntry(void*, void*);
+void uiSlideTaskMoveEntryToEnd(void*, void*);
+void uiSlideTaskCreateModeB(void*, void*, void*, int);
+void uiSlideTaskCreateModeC(void*, void*, void*, int);
+void uiFadeTaskCreate(void*, void*, int);
+void uiFadeTaskCreateOut(void*, void*, int);
+void uiBrightnessTaskCreate(void*, void*, int, f32);
+f32 uiWindowChainAlpha(W*);
+f32 uiWindowChainBrightness(W*);
 #if TARGET_PC
-FE10_PROTO void fn_8014C2AC(p32arg);
+FE10_PROTO void talkWindowResetForMessage(p32arg);
 #else
-void fn_8014C2AC(int);
+void talkWindowResetForMessage(int);
 #endif
-void fn_80083DC4(void*, int);
-void fn_80083B78(void*);
-void fn_800D3C30(void*, int);
-void fn_80253EE4(const char*, f32);
-void* fn_80060728(void*);
+void procScriptGotoState(void*, int);
+void nodeUnblock(void*);
+void rectFadeProcSpawnOut(void*, int);
+void soundSfxStart(const char*, f32);
+void* gameDataSettingsPtr(void*);
 #if TARGET_PC
-FE10_PROTO void fn_801E7938(void*, p32arg);
+FE10_PROTO void unitListWindowCursorToEntry(void*, p32arg);
 #else
-void fn_801E7938(void*, int);
+void unitListWindowCursorToEntry(void*, int);
 #endif
-int fn_801E7A28(void*);
+int unitListWindowEntryAtCursor(void*);
 
-static inline void lv3(W* w, f32& a) { W* p; a = w->x30; p = w->x3c; if (p != NULL) { a = a * fn_801E33B4(p); } }
+static inline void lv3(W* w, f32& a) { W* p; a = w->x30; p = w->x3c; if (p != NULL) { a = a * uiWindowChainAlpha(p); } }
 static inline void lv2(W* w, f32& a, f32& b) { W* p; a = w->x30; p = w->x3c; if (p != NULL) { lv3(p, b); a = a * b; } }
 static inline void lv1(W* w, f32& a, f32& b, f32& c) { W* p; a = w->x30; p = w->x3c; if (p != NULL) { lv2(p, b, c); a = a * b; } }
 static inline void lv0(W* w, f32& a, f32& b, f32& c, f32& d) { W* p; a = w->x30; p = w->x3c; if (p != NULL) { lv1(p, b, c, d); a = a * b; } }
-static inline f32 scx343(W* w) { f32 f = w->x34; W* p = w->x3c; if (p != NULL) { f = f * fn_801E3468(p); } return f; }
+static inline f32 scx343(W* w) { f32 f = w->x34; W* p = w->x3c; if (p != NULL) { f = f * uiWindowChainBrightness(p); } return f; }
 static inline f32 scx342(W* w) { f32 f = w->x34; W* p = w->x3c; if (p != NULL) { f = f * scx343(p); } return f; }
 static inline f32 scx341(W* w) { f32 f = w->x34; W* p = w->x3c; if (p != NULL) { f = f * scx342(p); } return f; }
 static inline f32 scx340(W* w) { f32 f = w->x34; W* p = w->x3c; if (p != NULL) { f = f * scx341(p); } return f; }
@@ -194,53 +195,53 @@ class VW { public: uint32_t fe10_vt; /* MWCC vptr (fe10/vcall.h, tools/port/vcon
 class VW { public: virtual int v08(); virtual int v0C(); virtual int v10(); virtual int v14(); virtual int v18(); virtual int v1C(); virtual int v20(); virtual int v24(); virtual int v28(); virtual int v2C(); virtual int v30(); virtual int v34(int); };
 #endif
 #if TARGET_PC
-FE10_PROTO void fn_802056E4(void* p, ptr32<const void>);
+FE10_PROTO void shopRecipientCanReceiveItem(void* p, ptr32<const void>);
 #else
-void fn_802056E4(void* p, void* arg);
+void shopRecipientCanReceiveItem(void* p, void* arg);
 #endif
 #define ensure(w, id, f) \
-    w = fn_801E5640(o, id, 0); \
+    w = uiTaskWindowFindById(o, id, 0); \
     if (w == NULL) { \
         w = f; \
-        fn_801E5448(o, w); \
+        uiSlideTaskInsertEntry(o, w); \
     }
 static inline void setCB(W* b, void (*f)(void), int k) { b->x7c = (void*)f; b->x80 = k; }
-static inline void setH(Sc* o, Msgs* m) { const char* s = m->x68; W* p = fn_801E5640(o, -0x1000, 0); if (p != NULL) p->x64 = s; }
+static inline void setH(Sc* o, Msgs* m) { const char* s = m->x68; W* p = uiTaskWindowFindById(o, -0x1000, 0); if (p != NULL) p->x64 = s; }
 
 
 
 extern char lbl_8041EB20[];
-int fn_801A2224(void*);
-void fn_801A1CFC(void*);
+int helpWindowIsOpen(void*);
+void helpWindowClose(void*);
 #if TARGET_PC
-FE10_PROTO void fn_801A1BE0(void*, void*, p32arg, f32, f32);
-FE10_PROTO int fn_80111074(p32arg);
+FE10_PROTO void helpWindowOpenForItem(void*, void*, p32arg, f32, f32);
+FE10_PROTO int itemSlotTotalPrice(p32arg);
 #else
-void fn_801A1BE0(void*, void*, int, f32, f32);
-int fn_80111074(int);
+void helpWindowOpenForItem(void*, void*, int, f32, f32);
+int itemSlotTotalPrice(int);
 #endif
-int fn_800626E0(void*);
-int fn_80060754(void*);
-int* fn_801059B0(void);
-int fn_80105158(void*);
-void fn_800D0AE4(int, int);
-void fn_800D3BCC(void*, int);
-void fn_801E5954(void*);
+int gameDataMoneyGet(void*);
+int gameDataHasConvoy(void*);
+int* convoyListForCurrentArmy(void);
+int itemListOccupiedCount(void*);
+void messageArgSetInt(int, int);
+void rectFadeProcSpawnIn(void*, int);
+void uiTaskWindowUpdateFirst(void*);
 #if TARGET_PC
-FE10_PROTO void fn_801EA538(void*, p32arg);
-FE10_PROTO void fn_801E6C44(p32arg, void*, p32arg);
-FE10_PROTO void fn_801E6D50(p32arg, void*);
+FE10_PROTO void unitPanelModelAttach(void*, p32arg);
+FE10_PROTO void procBaseXinfoSpawn(p32arg, void*, p32arg);
+FE10_PROTO void procBaseUlistSpawn(p32arg, void*);
 #else
-void fn_801EA538(void*, int);
-void fn_801E6C44(int, void*, int);
-void fn_801E6D50(int, void*);
+void unitPanelModelAttach(void*, int);
+void procBaseXinfoSpawn(int, void*, int);
+void procBaseUlistSpawn(int, void*);
 #endif
-void fn_80207C50(void*);
-void fn_80206C1C(void*);
-void fn_8020D208(void*);
-void fn_8020C1D4(void*);
-#define HELP(o, fld) {     const char* s = o->x64->fld;     W* p = fn_801E5640(o, -0x1000, 0);     if (p != NULL) {         p->x64 = s;     } }
-#define SND(k) fn_80253EE4(lbl_803711E8 + k, 0.0f)
+void shopQuantityPanelShow(void*);
+void shopListPanesSlideInRefresh(void*);
+void shopQuantityPanelShowSecond(void*);
+void shopListPanesSlideInRefreshSecond(void*);
+#define HELP(o, fld) {     const char* s = o->x64->fld;     W* p = uiTaskWindowFindById(o, -0x1000, 0);     if (p != NULL) {         p->x64 = s;     } }
+#define SND(k) soundSfxStart(lbl_803711E8 + k, 0.0f)
 #define RELEASE(o) {     RO* r = o->x58;     if (r != NULL) {         if (--r->rc == 0) {             if (r != NULL) {                 r->destroy(1);             }         }         o->x58 = NULL;     } }
 #if TARGET_PC
 class VS { public: uint32_t fe10_vt; /* MWCC vptr (fe10/vcall.h, tools/port/vconv.py) */
@@ -249,7 +250,7 @@ class VS { public: uint32_t fe10_vt; /* MWCC vptr (fe10/vcall.h, tools/port/vcon
 class VS { public: virtual int v08(); virtual int v0C(); virtual int v10(); virtual int v14(); virtual int v18(); virtual int v1C(); virtual int v20(); virtual int v24(); virtual int v28(); virtual int v2C(); virtual u32 v30(); virtual int v34(int); virtual int v38(); virtual int v3C(); virtual int v40(); virtual int v44(); virtual int v48(); virtual int v4C(); virtual int v50(int); };
 #endif
 struct Ps { s16 x, y; };
-#define MV(w, xv, yv) {     s16 y = yv;     Pt p;     p.x = xv;     p.y = y;     fn_801E495C(o, w, &p, 0); }
+#define MV(w, xv, yv) {     s16 y = yv;     Pt p;     p.x = xv;     p.y = y;     uiSlideTaskCreateModeC(o, w, &p, 0); }
 
 extern char lbl_8041EB20[];
 #if TARGET_PC   /* r is the {x, y} pair as the host returns it: x in the low half */
@@ -258,28 +259,28 @@ static inline Pt mk(u32 r) { Pt p; p.x = (s16)r; p.y = (s16)(r >> 16); return p;
 static inline Pt mk(u32 r) { Pt p; p.x = r >> 16; p.y = r; return p; }
 #endif
 void fn_80207EEC_(void);
-#define PRICE(o, it) ((int)(*(f32*)((u8*)o + 0x60) * (f32)fn_80111074(it)))
+#define PRICE(o, it) ((int)(*(f32*)((u8*)o + 0x60) * (f32)itemSlotTotalPrice(it)))
 
 
 extern char lbl_803CA870_[];
 #if TARGET_PC
-FE10_PROTO int fn_8012BDFC(p32arg);
+FE10_PROTO int unitCountItems(p32arg);
 #else
-int fn_8012BDFC(int);
+int unitCountItems(int);
 #endif
 void fn_80079210(void*);
 #if TARGET_PC
-FE10_PROTO void fn_8012A440(p32arg, p32arg);
+FE10_PROTO void unitAddItemByName(p32arg, p32arg);
 #else
-void fn_8012A440(int, int);
+void unitAddItemByName(int, int);
 #endif
-void fn_800615DC(void*, int);
+void gameDataMoneySet(void*, int);
 #if TARGET_PC
-FE10_PROTO void fn_80105260(void*, p32arg);
+FE10_PROTO void itemListAddItemByName(void*, p32arg);
 #else
-void fn_80105260(void*, int);
+void itemListAddItemByName(void*, int);
 #endif
-void fn_802121F8(void*, int);
+void shopListCursorSet(void*, int);
 #if TARGET_PC
 class VL { public: uint32_t fe10_vt; /* MWCC vptr (fe10/vcall.h, tools/port/vconv.py) */
  int v08() { return fe10_vcall_vt<int>(this, this->fe10_vt, 0x08); } int v0C() { return fe10_vcall_vt<int>(this, this->fe10_vt, 0x0C); } int v10() { return fe10_vcall_vt<int>(this, this->fe10_vt, 0x10); } int v14() { return fe10_vcall_vt<int>(this, this->fe10_vt, 0x14); } int v18() { return fe10_vcall_vt<int>(this, this->fe10_vt, 0x18); } int v1C() { return fe10_vcall_vt<int>(this, this->fe10_vt, 0x1C); } int v20() { return fe10_vcall_vt<int>(this, this->fe10_vt, 0x20); } int v24() { return fe10_vcall_vt<int>(this, this->fe10_vt, 0x24); } int v28() { return fe10_vcall_vt<int>(this, this->fe10_vt, 0x28); } int v2C() { return fe10_vcall_vt<int>(this, this->fe10_vt, 0x2C); } int v30() { return fe10_vcall_vt<int>(this, this->fe10_vt, 0x30); } int v34() { return fe10_vcall_vt<int>(this, this->fe10_vt, 0x34); } };
@@ -341,7 +342,7 @@ static inline void** name(VL* w, int i) { \
 #endif
 ATS(atA, 0x74, 0x5e)
 ATS(atB, 0x80, 0x64)
-static inline int avail2() { int* m = fn_801059B0(); return *m - fn_80105158(m); }
+static inline int avail2() { int* m = convoyListForCurrentArmy(); return *m - itemListOccupiedCount(m); }
 void* fn_80079150(u32);
 extern u8 lbl_8038CB1C[], lbl_8038CAF0[], lbl_8038CD00[];
 #if TARGET_PC   /* team array (rH Team: head/tail/n, 12 bytes): 32-bit slots */
@@ -417,9 +418,9 @@ static inline void l84Init(L84* o, s16 x0, s16 y0, s16 x1, s16 y1, s16 ix1, s16 
     o->a7c = 0;
     ((Lst*)o)->v2C();
 }
-static inline void mvx(Sc* o, W* w, s16 xv) { s16 y = w->xc; Pt p; p.x = xv; p.y = y; fn_801E495C(o, w, &p, 0); }
+static inline void mvx(Sc* o, W* w, s16 xv) { s16 y = w->xc; Pt p; p.x = xv; p.y = y; uiSlideTaskCreateModeC(o, w, &p, 0); }
 #if TARGET_PC
-FE10_PROTO void fn_801A1F64(void*, p32arg, f32, f32);
+FE10_PROTO void helpWindowShowItem(void*, p32arg, f32, f32);
 #else
-void fn_801A1F64(void*, int, f32, f32);
+void helpWindowShowItem(void*, int, f32, f32);
 #endif

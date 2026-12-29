@@ -1,5 +1,6 @@
+#include "game/names.h"
 /* Near misses from round 13, not compiled. Each block compiles on its own. */
-#if 0 /* fn_8014DC50, about 12 words: particle emitter process step. Left: argument setup at the head and dx in f22. */
+#if 0 /* orbitEmitterUpdate, about 12 words: particle emitter process step. Left: argument setup at the head and dx in f22. */
 #include "game/rM_8014C9F8/types.h"
 struct Part {
     f32 x, y;
@@ -18,24 +19,24 @@ struct Emit : Proc {
 };
 extern "C" {
 extern u8 lbl_80386D04[];
-void* fn_800791B0(int);
+void* heapAllocMain(int);
 double fn_80295534(double);
 double fn_80295940(double);
 double fn_802952C8(double);
-u32 fn_80089ED0(void);
-void fn_8007E154(void);
+u32 randStir(void);
+void gfxStateBegin(void);
 extern u8* lbl_804CB888;
-void fn_8007E374(u8*, int, int);
-void fn_800803F0(f32, f32, f32, f32);
-void fn_800803C8(f32, f32, f32, f32);
-void fn_800804F4(u8);
-void fn_8007E4E4(f32, f32, f32, f32);
-void fn_8007E174(int, int);
-void fn_8007E164(void);
-void fn_800800D4(int);
-void fn_80080388(f32, f32, f32, f32);
-void fn_800804D4(int, int, int, int);
-void fn_80080308(void);
+void gfxStateLoadSheetTexture(u8*, int, int);
+void gfxSetQuadCorners(f32, f32, f32, f32);
+void gfxSetQuadUvRect(f32, f32, f32, f32);
+void gfxSetAlpha(u8);
+void transformSetTranslateScale(f32, f32, f32, f32);
+void gfxStateLoadTexture(int, int);
+void gfxStateEnd(void);
+void gfxDrawBegin(int);
+void gfxSetQuadRect(f32, f32, f32, f32);
+void gfxSetColour(int, int, int, int);
+void gfxDrawEnd(void);
 
 static inline void Find2(Emit* p, Part*& out) {
     int j;
@@ -72,7 +73,7 @@ static inline void Update(Part* q2) {
             q2->x += vx;
             q2->y += vy;
         }
-        q2->ang += (s8)(fn_80089ED0() % 9 - 4);
+        q2->ang += (s8)(randStir() % 9 - 4);
         if (q2->x < -64.0f || q2->x > 608.0f) {
             q2->life = 0;
         }
@@ -84,19 +85,19 @@ static inline void Update(Part* q2) {
 static inline int Min(int a, int b) { return a < b ? a : b; }
 static inline void Draw(Part* d) {
     if (d->life != 0) {
-        fn_8007E154();
-        fn_8007E4E4(0.0f, 0.0f, 898.0f, 1.0f);
-        fn_8007E374(lbl_804CB888, 9, 0x20);
-        fn_8007E164();
-        fn_800800D4(1);
+        gfxStateBegin();
+        transformSetTranslateScale(0.0f, 0.0f, 898.0f, 1.0f);
+        gfxStateLoadSheetTexture(lbl_804CB888, 9, 0x20);
+        gfxStateEnd();
+        gfxDrawBegin(1);
         {
             int n = Min(d->spd, d->life);
             {
                 f32 r = (f32)n; r /= 8.0f; r += 2.0f;
-                fn_800803F0(d->x - r, d->y - r, d->x + r, d->y + r);
+                gfxSetQuadCorners(d->x - r, d->y - r, d->x + r, d->y + r);
             }
         }
-        fn_800803C8(0.0f, 0.0f, 1.0f, 1.0f);
+        gfxSetQuadUvRect(0.0f, 0.0f, 1.0f, 1.0f);
         {
             int al = (s16)(d->age - 0x3C);
             if (al > 0xFF) {
@@ -105,13 +106,13 @@ static inline void Draw(Part* d) {
             if (al < 0) {
                 al = 0;
             }
-            fn_800804F4(al);
+            gfxSetAlpha(al);
         }
-        fn_80080308();
+        gfxDrawEnd();
     }
 }
 
-void fn_8014DC50(Emit* p) {
+void orbitEmitterUpdate(Emit* p) {
     /*P*/
     f32 dx;
     Part* q;
@@ -152,27 +153,27 @@ void fn_8014DC50(Emit* p) {
         if (q == 0) {
             break;
         }
-        life = fn_80089ED0() % 200 + 400;
-        {u8 sp=p->s0 + fn_80089ED0() % p->s1; f32 yy=p->y; f32 xx=p->x; Spawn(q, ang, xx, yy, sp);}
-        q->b = fn_80089ED0();
+        life = randStir() % 200 + 400;
+        {u8 sp=p->s0 + randStir() % p->s1; f32 yy=p->y; f32 xx=p->x; Spawn(q, ang, xx, yy, sp);}
+        q->b = randStir();
         q->life = life;
         q->age = 0;
     }
     if (p->dbg) {
         c = 32.0f * (f32)fn_80295534(0.024543693f * ang);
         s = 32.0f * (f32)fn_80295940(0.024543693f * ang);
-        fn_8007E154();
-        fn_8007E4E4(0.0f, 0.0f, 300.0f, 1.0f);
-        fn_8007E174(0, 0);
-        fn_8007E164();
-        fn_800800D4(1);
-        fn_80080388(p->x - 4.0f, p->y - 4.0f, 8.0f, 8.0f);
-        fn_800804D4(0xFF, 0, 0, 0xFF);
-        fn_80080308();
-        fn_800800D4(4);
-        fn_80080388(p->x, p->y, c, s);
-        fn_800804D4(0xFF, 0xFF, 0, 0xFF);
-        fn_80080308();
+        gfxStateBegin();
+        transformSetTranslateScale(0.0f, 0.0f, 300.0f, 1.0f);
+        gfxStateLoadTexture(0, 0);
+        gfxStateEnd();
+        gfxDrawBegin(1);
+        gfxSetQuadRect(p->x - 4.0f, p->y - 4.0f, 8.0f, 8.0f);
+        gfxSetColour(0xFF, 0, 0, 0xFF);
+        gfxDrawEnd();
+        gfxDrawBegin(4);
+        gfxSetQuadRect(p->x, p->y, c, s);
+        gfxSetColour(0xFF, 0xFF, 0, 0xFF);
+        gfxDrawEnd();
     }
     for (j = 0, ofs = 0; j < 0x400; j++, ofs += 0x10) {
         q2 = (Part*)((u8*)p->parts + ofs);
@@ -185,16 +186,16 @@ void fn_8014DC50(Emit* p) {
 }
 }
 #endif
-#if 0 /* fn_801554B4, 29: u wants r23 and the hoisted map base r22. */
+#if 0 /* aiHasAttackableTarget, 29: u wants r23 and the hoisted map base r22. */
 #include "game/rM_8014C9F8/ai.h"
 extern "C" {
-extern int fn_80109384(void*);
-extern Inv* fn_8012759C(Unit*);
-extern int fn_801658E4(Unit*, int, int);
+extern int unitStatusBlocksAttackAlt(void*);
+extern Inv* unitEquippedWeaponSlot(Unit*);
+extern int aiTileClosedToArmy2Unit(Unit*, int, int);
 
-static inline int G(Unit* u) { return (s8)fn_8012408C(u); }
+static inline int G(Unit* u) { return (s8)unitEffectiveMovement(u); }
 #pragma use_lmw_stmw on
-BOOL fn_801554B4(Unit* u) {
+BOOL aiHasAttackableTarget(Unit* u) {
     /*P*/
     int d;
     int i;
@@ -207,15 +208,15 @@ BOOL fn_801554B4(Unit* u) {
     Map* m;
 /*E*/
     u8 tbl[0xC];
-    if (fn_80109384((u8*)u + 0x110) || (u->flags10C & 0x9D)) {
+    if (unitStatusBlocksAttackAlt((u8*)u + 0x110) || (u->flags10C & 0x9D)) {
         return 0;
     }
-    fn_80165F94(u, 6, -1);
-    p = (Inv*)fn_8012759C(u);
+    aiBuildMoveRangeOwnArmy(u, 6, -1);
+    p = (Inv*)unitEquippedWeaponSlot(u);
     if (p == NULL || p->item == NULL) {
         return 0;
     }
-    fn_8010E41C(tbl, 1);
+    armyRelationTableBuild(tbl, 1);
     m = &lbl_803EC898;
     for (i = 1; i <= 0xFE; i++) {
         v = UnitGet(i);
@@ -224,29 +225,29 @@ BOOL fn_801554B4(Unit* u) {
             d = fn_8028DB44(u->x - v->x);
             d += r;
             if (p->item != NULL) {
-                r = (u8)fn_801107C0(p->item, u);
+                r = (u8)itemMaxRangeWithSkill(p->item, u);
             } else {
                 r = 0;
             }
             int g = G(u);
-            if (d <= g + r && !(v->flags10C & 0x10000DC) && !MapOutU(m, v) && fn_8011F1A8(u, v)) {
+            if (d <= g + r && !(v->flags10C & 0x10000DC) && !MapOutU(m, v) && unitPairNotInRelationList(u, v)) {
                 int b;
                 if (p->item != NULL) {
-                    r = (u8)fn_801107C0(p->item, u);
+                    r = (u8)itemMaxRangeWithSkill(p->item, u);
                 } else {
                     r = 0;
                 }
                 if (p->item != NULL) {
-                    b = (u8)fn_801107A0(p->item, u);
+                    b = (u8)itemMinRangeBase(p->item, u);
                 } else {
                     b = 0;
                 }
-                fn_801663E0(v->x, v->y, b, r, 7);
+                aiMarkAttackDiamond(v->x, v->y, b, r, 7);
                 for (y = m->y0; y <= m->y1 - 1; y++) {
                     for (x = m->x0; x <= m->x1 - 1; x++) {
                         if (m->costS[(s8)x + (s8)y * 0x40] < 0) continue;
                         if (m->b5S[(s8)x + (s8)y * 0x40]) continue;
-                        if (fn_801658E4(u, (s8)x, (s8)y)) continue;
+                        if (aiTileClosedToArmy2Unit(u, (s8)x, (s8)y)) continue;
                         if (m->g4[(s8)x + (s8)y * 0x40] == 0) continue;
                         {
                             u32 t = m->ter[0][(s8)x + (s8)y * 0x40];
@@ -262,15 +263,15 @@ BOOL fn_801554B4(Unit* u) {
 }
 }
 #endif
-#if 0 /* fn_8015897C, 13: the loop read wants lbz r4, then extsb r6,r4, and out reuses r4. */
+#if 0 /* aiNeighbourThreatScore, 13: the loop read wants lbz r4, then extsb r6,r4, and out reuses r4. */
 #include "game/rM_8014C9F8/ai.h"
 extern "C" {
 extern u8 lbl_803C8E80[];
 extern s8 lbl_8036A0DC[];
-extern u8 fn_8010E398(void*, void*);
-static inline u32 IsFoeT(Unit* a, Unit* b) { return (u8)fn_8010E398(a->team, b->team) == 1; }
+extern u8 armyRelation(void*, void*);
+static inline u32 IsFoeT(Unit* a, Unit* b) { return (u8)armyRelation(a->team, b->team) == 1; }
 #pragma use_lmw_stmw off
-int fn_8015897C(s8* w) {
+int aiNeighbourThreatScore(s8* w) {
     /*P*/
     Map* m = &lbl_803EC898;
     u8* b = lbl_803C8E80;

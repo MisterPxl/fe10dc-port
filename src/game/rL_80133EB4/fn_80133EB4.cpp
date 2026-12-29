@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Quadtree over mesh bounding boxes, and the save/load of map render settings. */
 #include "game/rL_80133EB4/types.h"
 
@@ -28,7 +29,7 @@ struct QTNode {
 
 extern Vec lbl_80369450;
 extern Vec lbl_8036945C;
-extern int fn_80020F04(Vec*, Vec*);
+extern int boxClipCullTest(Vec*, Vec*);
 static_assert(sizeof(Mesh) == 0xD0 && sizeof(QTNode) == 0x34, "Wii layout");
 
 #else
@@ -56,11 +57,11 @@ struct QTNode {
 
 extern Vec lbl_80369450;
 extern Vec lbl_8036945C;
-extern int fn_80020F04(Vec*, Vec*);
+extern int boxClipCullTest(Vec*, Vec*);
 
 #endif
 
-void fn_80133EB4(QTNode* n);
+void sceneryQuadNodeReset(QTNode* n);
 
 static inline void CopyVec(Vec* d, const Vec& s) { *d = s; }
 
@@ -79,13 +80,13 @@ static inline void QTReset(QTNode* n) {
         n->max = b;
     }
     if (n->split) {
-        for (i = 0; i < 4; i++) fn_80133EB4(n->kid[i]);
+        for (i = 0; i < 4; i++) sceneryQuadNodeReset(n->kid[i]);
     }
 }
 
 #pragma push
 #pragma auto_inline off
-void fn_80133EB4(QTNode* n) {
+void sceneryQuadNodeReset(QTNode* n) {
     int i;
     n->head = 0;
     n->tail = 0;
@@ -108,11 +109,11 @@ void fn_80133EB4(QTNode* n) {
 
 #pragma auto_inline off
 
-/* Named literals: the build links fn_80134024 alone (its own unit) and copies it
+/* Named literals: the build links sceneryQuadNodeHeightRange alone (its own unit) and copies it
  * into the next unit's TU, where fresh 10000.0f literals would shift that pool. */
 extern const f32 lbl_804CDE40; /* 10000.0f */
 extern const f32 lbl_804CDE44; /* -10000.0f */
-int fn_80134024(QTNode* n) {
+int sceneryQuadNodeHeightRange(QTNode* n) {
     Mesh* m;
     int i;
     if (n->count == 0) return 0;
@@ -131,7 +132,7 @@ int fn_80134024(QTNode* n) {
     }
     if (n->split) {
         for (i = 0; i < 4; i++) {
-            if (fn_80134024(n->kid[i])) {
+            if (sceneryQuadNodeHeightRange(n->kid[i])) {
                 if (n->min.z > n->kid[i]->min.z) n->min.z = n->kid[i]->min.z;
                 if (n->max.z < n->kid[i]->max.z) n->max.z = n->kid[i]->max.z;
             }
@@ -151,7 +152,7 @@ static inline BOOL QTAdd(QTNode* n, Mesh* m) {
     return 0;
 }
 
-void fn_80134140(QTNode* n) {
+void sceneryQuadNodeDistribute(QTNode* n) {
     Mesh* m;
     Mesh* next;
     int i;
@@ -189,16 +190,16 @@ void fn_80134140(QTNode* n) {
             }
             m = next;
         }
-        for (i = 0; i < 4; i++) fn_80134140(n->kid[i]);
+        for (i = 0; i < 4; i++) sceneryQuadNodeDistribute(n->kid[i]);
     }
 }
 
-void fn_8013450C(QTNode* n, QTNode* parent) {
+void sceneryQuadNodeCull(QTNode* n, QTNode* parent) {
     Mesh* m;
     int i;
     if (n->count != 0) {
         if (parent == 0 || parent->visible == 0) {
-            if (fn_80020F04(&n->min, &n->max)) {
+            if (boxClipCullTest(&n->min, &n->max)) {
                 n->visible = 1;
             } else {
                 n->visible = 0;
@@ -209,7 +210,7 @@ void fn_8013450C(QTNode* n, QTNode* parent) {
         m = n->head;
         while (m != 0) {
             if ((*(u32*)(m->owner + 0xB8) & 4) != 0 ||
-                (!n->visible && !fn_80020F04((Vec*)&m->minx, (Vec*)&m->maxx))) {
+                (!n->visible && !boxClipCullTest((Vec*)&m->minx, (Vec*)&m->maxx))) {
                 m->flags &= ~0x20;
             } else {
                 m->flags |= 0x20;
@@ -217,7 +218,7 @@ void fn_8013450C(QTNode* n, QTNode* parent) {
             m = m->next;
         }
         if (n->split) {
-            for (i = 0; i < 4; i++) fn_8013450C(n->kid[i], n);
+            for (i = 0; i < 4; i++) sceneryQuadNodeCull(n->kid[i], n);
         }
     }
 }
@@ -225,7 +226,7 @@ void fn_8013450C(QTNode* n, QTNode* parent) {
 extern char lbl_803694D4[];
 extern int fn_80291188(const char*, const char*);
 
-const char* fn_80134624(u32 i) {
+const char* weatherNameText(u32 i) {
     switch (i) {
     case 0: return lbl_803694D4;
     case 1: return lbl_803694D4 + 5;
@@ -253,10 +254,10 @@ const char* fn_80134624(u32 i) {
     }
 }
 
-int fn_801347B0(const char* name) {
+int weatherIndexByName(const char* name) {
     int i;
     for (i = 0; i < 0x16; i++) {
-        if (fn_80291188(fn_80134624(i), name) == 0) return i;
+        if (fn_80291188(weatherNameText(i), name) == 0) return i;
     }
     return 0x15;
 }
@@ -283,90 +284,90 @@ extern Color lbl_80413BF8[4];
 extern u8 lbl_80413C08[0x40];
 extern u8 lbl_80380928[];
 extern u8 lbl_80380940[];
-extern void fn_8008A5AC(void*, u8);
-extern void fn_8008A5C0(void*, u16);
-extern u8 fn_8008A1A0(void*);
-extern s16 fn_8008A1B4(void*);
-extern void fn_8008A48C(void*, void*);
-extern void fn_80078E24(void*);
-extern void fn_8001A218(int, void*);
+extern void streamWriteU8(void*, u8);
+extern void streamWriteU16(void*, u16);
+extern u8 streamReadU8(void*);
+extern s16 streamReadU16Be(void*);
+extern void streamInitRead(void*, void*);
+extern void gameHeapFree(void*);
+extern void gModelLayerDrawByMode(int, void*);
 struct CamN { u8 pad0[4]; f32 x, y, z; f32 x2, y2; u8 pad18[4]; int id; };
-extern CamN* fn_8012FCD0(void);
-extern void fn_8012F558(CamN*);
-extern void fn_8012F5CC(CamN*, int);
+extern CamN* cameraGetActive(void);
+extern void cameraResetOffsets(CamN*);
+extern void cameraSetZoomTier(CamN*, int);
 
-void fn_8013498C(void* s) {
+void mapViewSettingsSave(void* s) {
     int i;
     u8* a;
     u8* b;
     CamN* c;
-    fn_8008A5AC(s, 4);
-    fn_8008A5AC(s, lbl_804CB830);
-    fn_8008A5AC(s, lbl_804CB839);
-    fn_8008A5AC(s, lbl_804CB83A);
-    fn_8008A5AC(s, lbl_804CB83B);
-    fn_8008A5AC(s, lbl_804CB83C.r);
-    fn_8008A5AC(s, lbl_804CB83C.g);
-    fn_8008A5AC(s, lbl_804CB83C.b);
-    for (i = 0; i < 4; i++) fn_8008A5AC(s, lbl_804CB834[i]);
+    streamWriteU8(s, 4);
+    streamWriteU8(s, lbl_804CB830);
+    streamWriteU8(s, lbl_804CB839);
+    streamWriteU8(s, lbl_804CB83A);
+    streamWriteU8(s, lbl_804CB83B);
+    streamWriteU8(s, lbl_804CB83C.r);
+    streamWriteU8(s, lbl_804CB83C.g);
+    streamWriteU8(s, lbl_804CB83C.b);
+    for (i = 0; i < 4; i++) streamWriteU8(s, lbl_804CB834[i]);
     for (i = 0; i < 4; i++) {
-        fn_8008A5AC(s, lbl_80413BE8[i].r);
-        fn_8008A5AC(s, lbl_80413BE8[i].g);
-        fn_8008A5AC(s, lbl_80413BE8[i].b);
-        fn_8008A5AC(s, lbl_80413BF8[i].r);
-        fn_8008A5AC(s, lbl_80413BF8[i].g);
-        fn_8008A5AC(s, lbl_80413BF8[i].b);
+        streamWriteU8(s, lbl_80413BE8[i].r);
+        streamWriteU8(s, lbl_80413BE8[i].g);
+        streamWriteU8(s, lbl_80413BE8[i].b);
+        streamWriteU8(s, lbl_80413BF8[i].r);
+        streamWriteU8(s, lbl_80413BF8[i].g);
+        streamWriteU8(s, lbl_80413BF8[i].b);
     }
-    fn_8008A5C0(s, lbl_804CB840);
-    fn_8008A5C0(s, lbl_804CB842);
-    fn_8008A5C0(s, lbl_804CB844);
-    c = fn_8012FCD0();
+    streamWriteU16(s, lbl_804CB840);
+    streamWriteU16(s, lbl_804CB842);
+    streamWriteU16(s, lbl_804CB844);
+    c = cameraGetActive();
     if (c) {
         lbl_804CB846 = c->id;
         lbl_804CB848 = 64.0f * c->x;
         lbl_804CB84A = 64.0f * c->y;
     }
-    fn_8008A5AC(s, lbl_804CB846);
-    fn_8008A5C0(s, lbl_804CB848);
-    fn_8008A5C0(s, lbl_804CB84A);
-    fn_8008A5AC(s, lbl_804CB838);
-    fn_8008A5AC(s, lbl_804CB84C);
-    fn_8008A5AC(s, lbl_804CB84D);
-    fn_8008A5AC(s, lbl_804CB84E);
+    streamWriteU8(s, lbl_804CB846);
+    streamWriteU16(s, lbl_804CB848);
+    streamWriteU16(s, lbl_804CB84A);
+    streamWriteU8(s, lbl_804CB838);
+    streamWriteU8(s, lbl_804CB84C);
+    streamWriteU8(s, lbl_804CB84D);
+    streamWriteU8(s, lbl_804CB84E);
 }
 
-void fn_80134B80(void* s) {
+void mapViewSettingsLoad(void* s) {
     u8 ver;
     int i;
     CamN* c;
-    ver = fn_8008A1A0(s);
-    lbl_804CB830 = fn_8008A1A0(s);
-    lbl_804CB839 = fn_8008A1A0(s);
-    lbl_804CB83A = fn_8008A1A0(s);
-    lbl_804CB83B = fn_8008A1A0(s);
-    lbl_804CB83C.r = fn_8008A1A0(s);
-    lbl_804CB83C.g = fn_8008A1A0(s);
-    lbl_804CB83C.b = fn_8008A1A0(s);
-    for (i = 0; i < 4; i++) lbl_804CB834[i] = fn_8008A1A0(s);
+    ver = streamReadU8(s);
+    lbl_804CB830 = streamReadU8(s);
+    lbl_804CB839 = streamReadU8(s);
+    lbl_804CB83A = streamReadU8(s);
+    lbl_804CB83B = streamReadU8(s);
+    lbl_804CB83C.r = streamReadU8(s);
+    lbl_804CB83C.g = streamReadU8(s);
+    lbl_804CB83C.b = streamReadU8(s);
+    for (i = 0; i < 4; i++) lbl_804CB834[i] = streamReadU8(s);
     for (i = 0; i < 4; i++) {
-        lbl_80413BE8[i].r = fn_8008A1A0(s);
-        lbl_80413BE8[i].g = fn_8008A1A0(s);
-        lbl_80413BE8[i].b = fn_8008A1A0(s);
-        lbl_80413BF8[i].r = fn_8008A1A0(s);
-        lbl_80413BF8[i].g = fn_8008A1A0(s);
-        lbl_80413BF8[i].b = fn_8008A1A0(s);
+        lbl_80413BE8[i].r = streamReadU8(s);
+        lbl_80413BE8[i].g = streamReadU8(s);
+        lbl_80413BE8[i].b = streamReadU8(s);
+        lbl_80413BF8[i].r = streamReadU8(s);
+        lbl_80413BF8[i].g = streamReadU8(s);
+        lbl_80413BF8[i].b = streamReadU8(s);
     }
-    lbl_804CB840 = fn_8008A1B4(s);
-    lbl_804CB842 = fn_8008A1B4(s);
-    lbl_804CB844 = fn_8008A1B4(s);
-    lbl_804CB846 = fn_8008A1A0(s);
-    lbl_804CB848 = fn_8008A1B4(s);
-    lbl_804CB84A = fn_8008A1B4(s);
-    c = fn_8012FCD0();
+    lbl_804CB840 = streamReadU16Be(s);
+    lbl_804CB842 = streamReadU16Be(s);
+    lbl_804CB844 = streamReadU16Be(s);
+    lbl_804CB846 = streamReadU8(s);
+    lbl_804CB848 = streamReadU16Be(s);
+    lbl_804CB84A = streamReadU16Be(s);
+    c = cameraGetActive();
     if (c) {
-        fn_8012F558(c);
+        cameraResetOffsets(c);
         if (lbl_804CB846 >= 0) {
-            fn_8012F5CC(c, lbl_804CB846);
+            cameraSetZoomTier(c, lbl_804CB846);
             {
                 f32 t = lbl_804CB848 / 64.0f;
                 c->x = t;
@@ -380,11 +381,11 @@ void fn_80134B80(void* s) {
         }
     }
     if (ver >= 3) {
-        lbl_804CB838 = fn_8008A1A0(s);
+        lbl_804CB838 = streamReadU8(s);
         if (ver >= 4) {
-            lbl_804CB84C = fn_8008A1A0(s);
-            lbl_804CB84D = fn_8008A1A0(s);
-            lbl_804CB84E = fn_8008A1A0(s);
+            lbl_804CB84C = streamReadU8(s);
+            lbl_804CB84D = streamReadU8(s);
+            lbl_804CB84E = streamReadU8(s);
         }
     }
 }
@@ -408,29 +409,29 @@ struct MemStream {
 };
 #endif
 
-void fn_80134DB0(void) {
+void mapViewSettingsSaveToBuffer(void) {
     MemStream w;
     w.vt = lbl_80380928;
     w.owned = 0;
     w.base = lbl_80413C08;
     w.cur = lbl_80413C08;
     w.size = 0x40;
-    fn_8013498C(&w);
+    mapViewSettingsSave(&w);
     w.vt = lbl_80380940;
     if (w.owned) {
-        fn_80078E24(w.base);
+        gameHeapFree(w.base);
         w.base = 0;
         w.owned = 0;
     }
 }
 
-void fn_80134E30(void) {
+void mapViewSettingsLoadFromBuffer(void) {
     MemStream w;
-    fn_8008A48C(&w, lbl_80413C08);
-    fn_80134B80(&w);
+    streamInitRead(&w, lbl_80413C08);
+    mapViewSettingsLoad(&w);
     w.vt = lbl_80380940;
     if (w.owned) {
-        fn_80078E24(w.base);
+        gameHeapFree(w.base);
         w.base = 0;
         w.owned = 0;
     }

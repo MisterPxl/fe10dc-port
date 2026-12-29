@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rE_800E5DE4/mapunit.h"
 #pragma auto_inline off
 
@@ -82,69 +83,69 @@ typedef struct Jump {
 extern u8 lbl_80367D50[];
 extern u8 lbl_80385090[];
 extern u8 lbl_803850C8[];
-extern void fn_80104A70(void* a, void* b);
-extern void fn_80104AA4(void* a, void* b);
-extern void* fn_800893E4(void*, void*, Probe*);
+extern void unitProcNodeSameUnitDestroy(void* a, void* b);
+extern void unitProcNodeSameUnitFind(void* a, void* b);
+extern void* nodeTableFirstResultForScript(void*, void*, Probe*);
 #if TARGET_PC && defined(__cplusplus)
-#define fn_800893E4(a0, a1, a2) (fe10_anyptr{fn_800893E4(a0, a1, a2)})   /* C file compiled as C++ */
+#define fn_800893E4(a0, a1, a2) (fe10_anyptr{nodeTableFirstResultForScript(a0, a1, a2)})   /* C file compiled as C++ */
 #endif
-extern void* fn_80081050(void*, void*);
+extern void* procCreate(void*, void*);
 #if TARGET_PC && defined(__cplusplus)
-#define fn_80081050(a0, a1) (fe10_anyptr{fn_80081050(a0, a1)})   /* C file compiled as C++ */
+#define fn_80081050(a0, a1) (fe10_anyptr{procCreate(a0, a1)})   /* C file compiled as C++ */
 #endif
-extern void* fn_800811E4(void*, void*);
+extern void* procChildSpawnByPriority(void*, void*);
 #if TARGET_PC && defined(__cplusplus)
-#define fn_800811E4(a0, a1) (fe10_anyptr{fn_800811E4(a0, a1)})   /* C file compiled as C++ */
+#define fn_800811E4(a0, a1) (fe10_anyptr{procChildSpawnByPriority(a0, a1)})   /* C file compiled as C++ */
 #endif
-extern int fn_801220A0(MapUnit*);
-extern int fn_800F4700(MapUnit*, char*);
-extern void fn_800F6604(MapUnit*, char*);
+extern int unitSideFromFlags(MapUnit*);
+extern int unitAnimRecordHasSlotByName(MapUnit*, char*);
+extern void unitAnimFilesPreloadByName(MapUnit*, char*);
 #if TARGET_PC
-extern FE10_PROTO int fn_800F0994(char*);
+extern FE10_PROTO int animModeIndexByName(char*);
 #else
-extern void* fn_800F0994(char*);
+extern void* animModeIndexByName(char*);
 #if TARGET_PC && defined(__cplusplus)
-#define fn_800F0994(a0) (fe10_anyptr{fn_800F0994(a0)})   /* C file compiled as C++ */
+#define fn_800F0994(a0) (fe10_anyptr{animModeIndexByName(a0)})   /* C file compiled as C++ */
 #endif
 #endif
 #if TARGET_PC
-extern FE10_PROTO void fn_80102928(MapUnit*, int, int, int, void *);
+extern FE10_PROTO void unitAnimRecordStart(MapUnit*, int, int, int, void *);
 #else
-extern void fn_80102928(MapUnit*, void*, int, int, int);
+extern void unitAnimRecordStart(MapUnit*, void*, int, int, int);
 #endif
-extern void fn_80083DC4(void*, int);
-extern void fn_80083B78(void*);
-extern void fn_800E24F8(char*);
-extern void fn_800F68DC(MapUnit*, int);
-extern int fn_800FC09C(MapUnit*, int, f32);
+extern void procScriptGotoState(void*, int);
+extern void nodeUnblock(void*);
+extern void effectRecordPreload(char*);
+extern void unitModelFilesPreload(MapUnit*, int);
+extern int unitTurnStepCompute(MapUnit*, int, f32);
 #if TARGET_PC
-extern FE10_PROTO void fn_800FCA40(void*, MapUnit*, unsigned short);
+extern FE10_PROTO void procMuRotateInit(void*, MapUnit*, unsigned short);
 #else
-extern void fn_800FCA40(void*, MapUnit*, void*);
+extern void procMuRotateInit(void*, MapUnit*, void*);
 #endif
-extern f32 fn_8001EF30(f32, f32, f32, f32);
+extern f32 lerpFloat(f32, f32, f32, f32);
 
 static inline int State(R21D8* p) {
     if (p->b34 == 0) return 2;
     if (p->b36) {
-        if (fn_801220A0(p->u) == 2) return 1;
+        if (unitSideFromFlags(p->u) == 2) return 1;
     }
     return 0;
 }
 
-void fn_801021D8(R21D8* p) {
+void procMuTransformInit(R21D8* p) {
     if (State(p) == 0) {
         char* s = (char*)lbl_80367D50;
-        if (fn_800F4700(p->u, s + 0x107)) {
-            fn_800F6604(p->u, s + 0x107);
+        if (unitAnimRecordHasSlotByName(p->u, s + 0x107)) {
+            unitAnimFilesPreloadByName(p->u, s + 0x107);
         }
     }
     switch (State(p)) {
     case 0:
     case 1:
-        fn_800E24F8((char*)lbl_80367D50 + 0x10C);
+        effectRecordPreload((char*)lbl_80367D50 + 0x10C);
         p->u->flags |= 4;
-        fn_800F68DC(p->u, 0);
+        unitModelFilesPreload(p->u, 0);
         p->u->flags &= ~4;
         break;
     }
@@ -152,49 +153,49 @@ void fn_801021D8(R21D8* p) {
 
 static inline void PA(MapUnit* u, char* name, int a, int b, int c) {
 #if TARGET_PC && defined(__cplusplus)
-    fn_80102928(u, fn_800F0994(name), a, b, (void*)(intptr_t)c);
+    unitAnimRecordStart(u, animModeIndexByName(name), a, b, (void*)(intptr_t)c);
 #else
-    fn_80102928(u, fn_800F0994(name), a, b, c);
+    unitAnimRecordStart(u, animModeIndexByName(name), a, b, c);
 #endif
 }
 static inline void Fx(MapUnit* u, void* parent) {
     Probe s;
     R21D8* q;
     s.a = u;
-    fn_800893E4(lbl_80385090, fn_80104A70, &s);
+    nodeTableFirstResultForScript(lbl_80385090, unitProcNodeSameUnitDestroy, &s);
     if (parent == 0) parent = (void*)3;
-    q = fn_80081050(lbl_80385090, parent);
+    q = procCreate(lbl_80385090, parent);
     q->u = u;
 }
 
 
-void* fn_80102E10(MapUnit* u, int n, void* b, f32 ang, void* parent) {
+void* unitTurnAnimStart(MapUnit* u, int n, void* b, f32 ang, void* parent) {
     f32 f;
     int w;
     if (*(u16*)((u8*)u + 0x110) & 1) return 0;
     w = ang / 360.0f;
     f = ang - (f32)(w * 360);
-    if (n < 0) n = fn_800FC09C(u, n, f);
+    if (n < 0) n = unitTurnStepCompute(u, n, f);
     if (n == 0) {
         Probe s;
         s.a = u;
-        fn_800893E4(lbl_803850C8, fn_80104A70, &s);
+        nodeTableFirstResultForScript(lbl_803850C8, unitProcNodeSameUnitDestroy, &s);
         u->angle = 64.0f * f;
         return 0;
     } else {
         Probe s;
         Turn* q;
         s.a = u;
-        q = fn_800893E4(lbl_803850C8, fn_80104AA4, &s);
+        q = nodeTableFirstResultForScript(lbl_803850C8, unitProcNodeSameUnitFind, &s);
         if (q) {
             if (q->target == f) return 0;
         } else {
             if (f == 0.015625f * (f32)u->angle) return 0;
-            q = fn_800811E4(lbl_803850C8, parent);
+            q = procChildSpawnByPriority(lbl_803850C8, parent);
 #if TARGET_PC && defined(__cplusplus)
-            fn_800FCA40(q, u, (unsigned short)(uintptr_t)b);
+            procMuRotateInit(q, u, (unsigned short)(uintptr_t)b);
 #else
-            fn_800FCA40(q, u, b);
+            procMuRotateInit(q, u, b);
 #endif
         }
         q->t = 0;
@@ -230,22 +231,22 @@ static inline int DirY(u8 d) {
 static inline int Scale(int t, f32 k) { return (f32)t * k; }
 
 
-void fn_801044A8(Jump* p) {
+void procMuBumpReturnUpdate(Jump* p) {
     f32 x, y, z;
     MapUnit* u;
     if (p->b6B) {
-        fn_80083B78(p);
+        nodeUnblock(p);
         return;
     }
     p->t++;
-    x = fn_8001EF30(p->f48, p->f54, (f32)p->dur, (f32)p->t);
-    y = fn_8001EF30(p->f4C, p->f58, (f32)p->dur, (f32)p->t);
-    z = fn_8001EF30(p->f50, p->f5C, (f32)p->dur, (f32)p->t);
+    x = lerpFloat(p->f48, p->f54, (f32)p->dur, (f32)p->t);
+    y = lerpFloat(p->f4C, p->f58, (f32)p->dur, (f32)p->t);
+    z = lerpFloat(p->f50, p->f5C, (f32)p->dur, (f32)p->t);
     u = p->u;
     u->x = x;
     u->y = y;
     u->z = z;
     if (p->t >= p->dur) {
-        fn_80083B78(p);
+        nodeUnblock(p);
     }
 }

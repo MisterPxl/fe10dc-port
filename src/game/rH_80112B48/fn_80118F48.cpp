@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Support/relationship data and text helpers, 80118F48..8011A298. */
 #include "game/rH_80112B48/types.h"
 #pragma auto_inline off
@@ -9,26 +10,26 @@ extern char lbl_80368768[];
 extern char lbl_803687C8[];
 extern char lbl_80368F70[];
 extern char lbl_80412AD8[];
-extern char* fn_800D0864(void*);
-extern void* fn_800C3FD0(void*);
+extern char* messageTextResolve(void*);
+extern void* faceIdDummy(void*);
 extern char* strcpy(char*, const char*);
 extern char* strchr(const char*, int);
 extern char* fn_80291110(char*, const char*);
 extern int fn_80291188(const char*, const char*);
-extern void* fn_80077064(void*);
-extern int fn_80109A50(void*);
+extern void* residentDataFindByName(void*);
+extern int bufReadBE32Unchecked(void*);
 #if TARGET_PC
 /* host: returns the 32-bit value (a window offset) in w0; ptr32 widens it */
-extern FE10_P32(char) fn_80109A88(void*);
+extern FE10_P32(char) bufReadBE32(void*);
 #else
-extern char* fn_80109A88(void*);
+extern char* bufReadBE32(void*);
 #endif
-extern int fn_80109A18(void*);
-extern void* fn_80060728(void*);
-extern int fn_800607E4(void*);
+extern int bufReadU8(void*);
+extern void* gameDataSettingsPtr(void*);
+extern int gameDataChapterNamePrefixCheckB(void*);
 extern u8 lbl_803CAB38[];
 extern u32 lbl_804CB700;
-int fn_801194FC(char*);
+int affinityIndexFromName(char*);
 
 /* Reader for saves: +4 is the cursor. */
 #if TARGET_PC
@@ -44,31 +45,31 @@ struct Reader {
 };
 #endif
 
-extern int fn_8008A1A0(Reader*);
-extern int fn_8008A1B4(Reader*);
-extern int fn_8008A1DC(Reader*);
-extern void fn_8008A5AC(void*, int);
-extern void fn_8008A5C0(void*, int);
-extern void fn_8008A5E4(void*, int);
-extern void* fn_80244470(void*, int);
-extern void* fn_802447A0(void*, int);
-extern void fn_8010E41C(void*, int);
-extern void* fn_801059B0(void);
-extern int fn_8010536C(void*, void*);
-extern void* fn_8010B228(void*);
-extern void* fn_8010B22C(int);
-extern void* fn_8010B23C(void*);
-extern void* fn_8010B1B4(int);
-extern void fn_8012EAB4(void*, int, int);
-extern int fn_8012E9B4(void*, void*);
-extern int fn_8012C9BC(void*, void*);
-extern int fn_80127650(void*, void*);
-extern u8* fn_8024BC94(void);
-extern u8* fn_8024BCA0(void);
+extern int streamReadU8(Reader*);
+extern int streamReadU16Be(Reader*);
+extern int streamReadU32Be(Reader*);
+extern void streamWriteU8(void*, int);
+extern void streamWriteU16(void*, int);
+extern void streamWriteU32Be(void*, int);
+extern void* nameRegistryPidName(void*, int);
+extern void* nameRegistrySidName(void*, int);
+extern void armyRelationTableBuild(void*, int);
+extern void* convoyListForCurrentArmy(void);
+extern int itemListFindItemByName(void*, void*);
+extern void* itemRecordByName(void*);
+extern void* skillRecordAt(int);
+extern void* skillRecordByName(void*);
+extern void* personRecordById(int);
+extern void unitAddSupportPointsCapped(void*, int, int);
+extern int unitSupportIndexOfUnit(void*, void*);
+extern int unitIndexOfItem(void*, void*);
+extern int unitMeetsRequirement(void*, void*);
+extern u8* saveSystemBlockAddress(void);
+extern u8* saveGameBlockAddress(void);
 #if TARGET_PC
-extern FE10_PROTO char* fn_8010B384(int, ptr32<const void>);
+extern FE10_PROTO char* articleTextForKind(int, ptr32<const void>);
 #else
-extern char* fn_8010B384(int, void*);
+extern char* articleTextForKind(int, void*);
 #endif
 extern void* lbl_804CBFC8;
 
@@ -107,49 +108,49 @@ struct Sub {
     PairE e[2];
 };
 
-char* fn_80118F48(Pair* p) {
+char* jobNameRubyText(Pair* p) {
     if (p->unk8 == 0) {
         return lbl_80368768;
     } else {
-        return fn_800D0864(p->unk8);
+        return messageTextResolve(p->unk8);
     }
 }
 
-char* fn_80118F68(Pair* p) {
+char* jobDescriptionText(Pair* p) {
     if (p->unkC == 0) {
         return lbl_80368768 + 6;
     } else {
-        return fn_800D0864(p->unkC);
+        return messageTextResolve(p->unkC);
     }
 }
 
-void* fn_80118F8C(Pair* p) {
+void* personFaceImageName(Pair* p) {
 #if TARGET_PC
-    return ((void*)fe10_p32(fe10_ld32((u8*)fn_800C3FD0(p->unk10) + 4)));   /* face data: big-endian */
+    return ((void*)fe10_p32(fe10_ld32((u8*)faceIdDummy(p->unk10) + 4)));   /* face data: big-endian */
 #else
-    return *(void**)((u8*)fn_800C3FD0(p->unk10) + 4);
+    return *(void**)((u8*)faceIdDummy(p->unk10) + 4);
 #endif
 }
 
-char* fn_80118FB4(Pair* p) {
+char* personDeathMessageKey(Pair* p) {
     strcpy(lbl_80412AD8, lbl_80368768 + 0x2d);
     fn_80291110(lbl_80412AD8, (char*)p->unk0 + 4);
     return lbl_80412AD8;
 }
 
-char* fn_80119010(Pair* p) {
+char* personEscapeMessageKey(Pair* p) {
     strcpy(lbl_80412AD8, lbl_80368768 + 0x33);
     fn_80291110(lbl_80412AD8, (char*)p->unk0 + 4);
     return lbl_80412AD8;
 }
 
-char* fn_8011906C(Pair* p) {
+char* talkKeyBuildSingleAlt(Pair* p) {
     strcpy(lbl_80412AD8, lbl_80368768 + 0x39);
     fn_80291110(lbl_80412AD8, (char*)p->unk0 + 4);
     return lbl_80412AD8;
 }
 
-char* fn_801190C8(Pair* a, Pair* b, int kind) {
+char* supportConvoKeyBuild(Pair* a, Pair* b, int kind) {
     u8* s1;
     u8* s2;
     strcpy(lbl_80412AD8, lbl_80368768 + 0x4b);
@@ -179,14 +180,14 @@ char* fn_801190C8(Pair* a, Pair* b, int kind) {
     return lbl_80412AD8;
 }
 
-void fn_80119258(Sub* p, u8* c) {
+void personRecordSetBytesE8(Sub* p, u8* c) {
     p->c[0] = c[0];
     p->c[1] = c[1];
     p->c[2] = c[2];
     p->c[3] = c[3];
 }
 
-char* fn_8011927C(char** p) {
+char* recordIdSuffix(char** p) {
 #if TARGET_PC
     return strchr((char*)fe10_p32(*(const u32*)p), '_') + 1;   /* record converted on load: 32-bit slot */
 #else
@@ -194,7 +195,7 @@ char* fn_8011927C(char** p) {
 #endif
 }
 
-int fn_801192A8(Sub* p) {
+int jobRecordPairKindMatch(Sub* p) {
     int r = 0;
     int i;
     for (i = 0; !r && i < 2; i++) {
@@ -208,19 +209,19 @@ int fn_801192A8(Sub* p) {
     return r;
 }
 
-void fn_801192F0(Pair* p) {
+void jobRecordResolvePointers(Pair* p) {
     if (p->unk10) {
-        p->unk10 = fn_80077064(p->unk10);
+        p->unk10 = residentDataFindByName(p->unk10);
     }
     if (p->unk14) {
-        p->unk14 = fn_80077064(p->unk14);
+        p->unk14 = residentDataFindByName(p->unk14);
     }
     if (p->unk18) {
-        p->unk18 = fn_80077064(p->unk18);
+        p->unk18 = residentDataFindByName(p->unk18);
     }
 }
 
-void fn_80119358(Sub* p, int i, u8 a, u8 b) {
+void jobRecordSetPair(Sub* p, int i, u8 a, u8 b) {
     p->e[i].a = a;
     p->e[i].b = b;
 }
@@ -231,19 +232,19 @@ struct Aff {
 
 extern Aff lbl_80412B18[8][8];
 
-void fn_8011936C(void) {
+void gameDatabaseAffinitiesLoad(void) {
     void* r;
     int n;
     Aff* e;
     int i;
-    r = fn_80077064(lbl_803687C8);
-    n = fn_80109A50(&r);
+    r = residentDataFindByName(lbl_803687C8);
+    n = bufReadBE32Unchecked(&r);
     e = &lbl_80412B18[0][0];
     for (i = 0; i < n; i++) {
-        e->a = fn_801194FC(fn_80109A88(&r));
-        e->b = fn_801194FC(fn_80109A88(&r));
-        e->c = fn_80109A18(&r);
-        e->d = fn_80109A18(&r);
+        e->a = affinityIndexFromName(bufReadBE32(&r));
+        e->b = affinityIndexFromName(bufReadBE32(&r));
+        e->c = bufReadU8(&r);
+        e->d = bufReadU8(&r);
         e++;
 #if TARGET_PC
         r = (void*)((FE10_PTRINT(r) + 3) & ~3);
@@ -258,7 +259,7 @@ struct Aff2 {
     u8 v4, v5, v6, v7, v8, v9;
 };
 
-void fn_80119424(Aff2* d, u32 x, u32 y) {
+void unitAffinityBonusFill(Aff2* d, u32 x, u32 y) {
     Aff* e;
     int i;
     int j;
@@ -271,7 +272,7 @@ void fn_80119424(Aff2* d, u32 x, u32 y) {
     if (lbl_804CB700 & 0x40000) {
         return;
     }
-    if (((u8*)fn_80060728(lbl_803CAB38))[0x11] == 2) {
+    if (((u8*)gameDataSettingsPtr(lbl_803CAB38))[0x11] == 2) {
         return;
     }
     e = &lbl_80412B18[0][0];
@@ -289,7 +290,7 @@ void fn_80119424(Aff2* d, u32 x, u32 y) {
     }
 }
 
-int fn_801194FC(char* s) {
+int affinityIndexFromName(char* s) {
     if (s == 0) {
         return -1;
     }
@@ -320,7 +321,7 @@ int fn_801194FC(char* s) {
     return fn_80291188(s, lbl_803687C8 + 0x3e) ? 0 : 8;
 }
 
-char* fn_80119640(u32 k) {
+char* affinityName(u32 k) {
     char* s;
     switch (k) {
     case 1:
@@ -352,10 +353,10 @@ char* fn_80119640(u32 k) {
         s = lbl_803687C8 + 0x80;
         break;
     }
-    return fn_800D0864(s);
+    return messageTextResolve(s);
 }
 
-int fn_801196F0(u32 k) {
+int affinityIconIndex(u32 k) {
     switch (k) {
     case 0:
         return 0;
@@ -379,7 +380,7 @@ int fn_801196F0(u32 k) {
     return 0;
 }
 
-void fn_80119760(Aff2* d) {
+void supportBonusHalve(Aff2* d) {
     d->v4 = (s8)(u8)(d->v4 + 1) >> 1;
     d->v5 = (s8)(u8)(d->v5 + 1) >> 1;
     d->v6 = (s8)(u8)(d->v6 + 1) >> 1;
@@ -447,26 +448,26 @@ struct SupData {
 };
 #endif
 
-extern u8* fn_8010B1D8(void*);
+extern u8* personRecordByName(void*);
 
-void fn_801198C8(SupData* p, int n) {
+void supportResolvePartners(SupData* p, int n) {
     int j;
     SupData* q;
     int i;
-    lbl_804CB808 = fn_80077064(lbl_803687C8 + 0x86);
+    lbl_804CB808 = residentDataFindByName(lbl_803687C8 + 0x86);
     for (i = 0; i < n; i++) {
         q = p;
         for (j = 0; j < p->count; j++) {
             if (q->e[0].pid) {
-                q->e[0].pid = fn_8010B1D8(q->e[0].pid);
+                q->e[0].pid = personRecordByName(q->e[0].pid);
             }
             q = (SupData*)((u8*)q + 8);
         }
 #if TARGET_PC
         /* person struct +0xdc is a 32-bit pointer slot */
-        *(FE10_P32(SupData)*)(fn_8010B1D8(p->pid) + 0xdc) = p;
+        *(FE10_P32(SupData)*)(personRecordByName(p->pid) + 0xdc) = p;
 #else
-        *(SupData**)(fn_8010B1D8(p->pid) + 0xdc) = p;
+        *(SupData**)(personRecordByName(p->pid) + 0xdc) = p;
 #endif
         p = (SupData*)&p->e[p->count];
     }
@@ -495,7 +496,7 @@ struct UnitH {
 };
 #endif
 
-void fn_8011996C(UnitH* a, UnitH* b, int k) {
+void supportPointsAwardPair(UnitH* a, UnitH* b, int k) {
 #if TARGET_PC
     if (((void*)fe10_p32(*(uint32_t*)(a->ec + 0xdc))) && ((void*)fe10_p32(*(uint32_t*)(b->ec + 0xdc))))
 #else
@@ -503,13 +504,13 @@ void fn_8011996C(UnitH* a, UnitH* b, int k) {
 #endif
     {
         SupCfg* c;
-        s8 idx = fn_8012E9B4(a, b);
+        s8 idx = unitSupportIndexOfUnit(a, b);
         if (idx >= 0) {
             int v;
             c = (SupCfg*)lbl_804CB808;
             switch (k) {
             case 0:
-                if (fn_800607E4(lbl_803CAB38)) {
+                if (gameDataChapterNamePrefixCheckB(lbl_803CAB38)) {
                     v = c->v5;
                 } else {
                     v = c->v4;
@@ -534,12 +535,12 @@ void fn_8011996C(UnitH* a, UnitH* b, int k) {
                 v = 0;
                 break;
             }
-            fn_8012EAB4(a, idx, (s8)v);
+            unitAddSupportPointsCapped(a, idx, (s8)v);
         }
     }
 }
 
-void fn_80119A88(UnitH* a, UnitH* b, int k) {
+void supportPointsAwardPairAlt(UnitH* a, UnitH* b, int k) {
 #if TARGET_PC
     if (((void*)fe10_p32(*(uint32_t*)(a->ec + 0xdc))) && ((void*)fe10_p32(*(uint32_t*)(b->ec + 0xdc))))
 #else
@@ -547,15 +548,15 @@ void fn_80119A88(UnitH* a, UnitH* b, int k) {
 #endif
     {
         SupCfg* c;
-        s8 idx = fn_8012E9B4(a, b);
+        s8 idx = unitSupportIndexOfUnit(a, b);
         if (idx >= 0) {
-            s8 idx2 = fn_8012E9B4(b, a);
+            s8 idx2 = unitSupportIndexOfUnit(b, a);
             int v;
             s8 w;
             c = (SupCfg*)lbl_804CB808;
             switch (k) {
             case 0:
-                if (fn_800607E4(lbl_803CAB38)) {
+                if (gameDataChapterNamePrefixCheckB(lbl_803CAB38)) {
                     v = c->v5;
                 } else {
                     v = c->v4;
@@ -581,44 +582,44 @@ void fn_80119A88(UnitH* a, UnitH* b, int k) {
                 break;
             }
             w = v;
-            fn_8012EAB4(a, idx, w);
-            fn_8012EAB4(b, idx2, w);
+            unitAddSupportPointsCapped(a, idx, w);
+            unitAddSupportPointsCapped(b, idx2, w);
         }
     }
 }
 
-void fn_80119C48(void* w) {
+void supportEntriesWrite(void* w) {
     SupEnt* e;
     int i;
-    fn_8008A5E4(w, lbl_804CB80C);
+    streamWriteU32Be(w, lbl_804CB80C);
     e = lbl_80412C18;
     for (i = 0; i < lbl_804CB80C; i++) {
-        fn_8008A5C0(w, *(u16*)((u8*)e->a + 0x1c));
-        fn_8008A5C0(w, *(u16*)((u8*)e->b + 0x1c));
-        fn_8008A5AC(w, e->c);
+        streamWriteU16(w, *(u16*)((u8*)e->a + 0x1c));
+        streamWriteU16(w, *(u16*)((u8*)e->b + 0x1c));
+        streamWriteU8(w, e->c);
         e++;
     }
 }
 
 static inline void* SupMap(void* map, int id) {
-    return fn_8010B1D8(fn_80244470(map, (u16)id));
+    return personRecordByName(nameRegistryPidName(map, (u16)id));
 }
 
-void fn_80119CD8(Reader* r) {
+void supportEntriesRead(Reader* r) {
     SupEnt* e;
     void* map = lbl_804CBFC8;
     int i;
-    lbl_804CB80C = fn_8008A1DC(r);
+    lbl_804CB80C = streamReadU32Be(r);
     e = lbl_80412C18;
     for (i = 0; i < lbl_804CB80C; i++) {
         if (map) {
-            e->a = SupMap(map, fn_8008A1B4(r));
-            e->b = SupMap(map, fn_8008A1B4(r));
+            e->a = SupMap(map, streamReadU16Be(r));
+            e->b = SupMap(map, streamReadU16Be(r));
         } else {
-            e->a = fn_8010B1B4((u16)fn_8008A1B4(r));
-            e->b = fn_8010B1B4((u16)fn_8008A1B4(r));
+            e->a = personRecordById((u16)streamReadU16Be(r));
+            e->b = personRecordById((u16)streamReadU16Be(r));
         }
-        e->c = fn_8008A1A0(r);
+        e->c = streamReadU8(r);
         e++;
     }
 }
@@ -666,7 +667,7 @@ struct CondS {
 };
 #endif
 
-int fn_80119DC8(CondS* s, void* x) {
+int skillRequirementsMet(CondS* s, void* x) {
     int i;
     if (s->unk1F == 0) {
         return 0;
@@ -676,11 +677,11 @@ int fn_80119DC8(CondS* s, void* x) {
     }
     for (i = 0; i < s->n20; i++) {
         if (s->e24[i].flag) {
-            if (fn_80127650(x, s->e24[i].val)) {
+            if (unitMeetsRequirement(x, s->e24[i].val)) {
                 return 0;
             }
         } else {
-            if (!fn_80127650(x, s->e24[i].val)) {
+            if (!unitMeetsRequirement(x, s->e24[i].val)) {
                 return 0;
             }
         }
@@ -690,11 +691,11 @@ int fn_80119DC8(CondS* s, void* x) {
     }
     for (i = 0; i < s->n21; i++) {
         if (s->e28[i].flag) {
-            if (!fn_80127650(x, s->e28[i].val)) {
+            if (!unitMeetsRequirement(x, s->e28[i].val)) {
                 return 1;
             }
         } else {
-            if (fn_80127650(x, s->e28[i].val)) {
+            if (unitMeetsRequirement(x, s->e28[i].val)) {
                 return 1;
             }
         }
@@ -730,32 +731,32 @@ static inline Unit* UnitGet(int id) {
     return 0;
 }
 
-int fn_80119F24(CondS* s, void* x) {
+int skillIsObtainable(CondS* s, void* x) {
     int r;
-    if (!fn_80119DC8(s, x)) {
+    if (!skillRequirementsMet(s, x)) {
         return 0;
     }
     r = 1;
     if (s->unk18) {
-#if TARGET_PC   /* fn_8010E41C fills 0xB bytes */
+#if TARGET_PC   /* armyRelationTableBuild fills 0xB bytes */
         u8 tbl[0xB];
 #else
         u8 tbl[4];
 #endif
         int i;
         r = 0;
-        fn_8010E41C(tbl, 4);
+        armyRelationTableBuild(tbl, 4);
         for (i = 1; i <= 0xfe; i++) {
             Unit* u = UnitGet(i);
             if (u->ec && tbl[u->f4[8]]) {
-                if ((s8)fn_8012C9BC(u, fn_8010B228(s->unk18)) >= 0) {
+                if ((s8)unitIndexOfItem(u, itemRecordByName(s->unk18)) >= 0) {
                     r = 1;
                     break;
                 }
             }
         }
-        if (!r && fn_801059B0()) {
-            if (fn_8010536C(fn_801059B0(), s->unk18) >= 0) {
+        if (!r && convoyListForCurrentArmy()) {
+            if (itemListFindItemByName(convoyListForCurrentArmy(), s->unk18) >= 0) {
                 r = 1;
             }
         }
@@ -763,7 +764,7 @@ int fn_80119F24(CondS* s, void* x) {
     return r;
 }
 
-char* fn_8011A028(char* const* p) {
+char* stringPastFirstUnderscore(char* const* p) {
 #if TARGET_PC
     return strchr((char*)fe10_p32(fe10_ld32(p)), '_') + 1;   /* skill records stay big-endian (FE10Data) */
 #else
@@ -776,7 +777,7 @@ static inline char* MsgOr(void* m, char* def) {
     if (m == 0) {
         return def;
     }
-    s = fn_800D0864(m);
+    s = messageTextResolve(m);
     if (s) {
         return s;
     }
@@ -815,7 +816,7 @@ static inline char* NameOf(Item* p) {
         return def;
     }
     {
-        char* s = fn_800D0864(p->unk4);
+        char* s = messageTextResolve(p->unk4);
         if (s) {
             return s;
         }
@@ -824,8 +825,8 @@ static inline char* NameOf(Item* p) {
 }
 
 #if TARGET_PC
-/* fn_8011A054/0A8/100 get item records (native slots) and skill records (big-endian file
-   data, fn_8010B23C) */
+/* skillGetName/0A8/100 get item records (native slots) and skill records (big-endian file
+   data, skillRecordByName) */
 /* skill record = the big-endian +0 points to a "SID_..." string (always in MEM1). Never guess from
    the slot itself: 0x80722685 read natively is 0x85267280, also a valid Wii address */
 static inline int BeRecord(const Item* p) {
@@ -842,13 +843,13 @@ static inline const char* AnyMsg(const Item* p, const void* slot) {
 #else
 #define FE10_MSG(f) p->f
 #endif
-char* fn_8011A054(const Item* p) {
+char* skillGetName(const Item* p) {
     char* def = lbl_80368F70;
     if (p->unk4 == 0) {
         return def;
     }
     {
-        char* s = fn_800D0864(FE10_MSG(unk4));
+        char* s = messageTextResolve(FE10_MSG(unk4));
         if (s) {
             return s;
         }
@@ -856,13 +857,13 @@ char* fn_8011A054(const Item* p) {
     }
 }
 
-char* fn_8011A0A8(const Item* p) {
+char* skillGetDescription(const Item* p) {
     char* def = lbl_80368F70 + 0x1d;
     if (p->unk8 == 0) {
         return def;
     }
     {
-        char* s = fn_800D0864(FE10_MSG(unk8));
+        char* s = messageTextResolve(FE10_MSG(unk8));
         if (s) {
             return s;
         }
@@ -870,13 +871,13 @@ char* fn_8011A0A8(const Item* p) {
     }
 }
 
-char* fn_8011A100(const Item* p) {
+char* skillGetHelpText(const Item* p) {
     char* def = lbl_80368F70 + 0x1d;
     if (p->unkC == 0) {
         return def;
     }
     {
-        char* s = fn_800D0864(FE10_MSG(unkC));
+        char* s = messageTextResolve(FE10_MSG(unkC));
         if (s) {
             return s;
         }
@@ -884,14 +885,14 @@ char* fn_8011A100(const Item* p) {
     }
 }
 
-void* fn_8011A158(Item* p) {
+void* skillGetItem(Item* p) {
     if (p->unk18 == 0) {
         return 0;
     }
 #if TARGET_PC   /* skill record (big-endian file data): +0x18 is the IID of the skill's item */
-    return fn_8010B228((void*)AnyMsg(p, &p->unk18));
+    return itemRecordByName((void*)AnyMsg(p, &p->unk18));
 #else
-    return fn_8010B228(p->unk18);
+    return itemRecordByName(p->unk18);
 #endif
 }
 
@@ -922,23 +923,23 @@ static inline int ItemIdx(Item* q) {
 }
 
 static inline char* ItemArticle(Item* q, void* x) {
-    switch (fn_8024BC94()[0x1bc8]) {
+    switch (saveSystemBlockAddress()[0x1bc8]) {
     case 1:
-        return fn_8010B384(ItemIdx(q), x);
+        return articleTextForKind(ItemIdx(q), x);
     }
     return lbl_80368F70 + 0x42;
 }
 
 #if TARGET_PC
-/* host: p is the ItemRef/skill reference of fn_8004B03C (rB fn_80031B24): +0 is a 32-bit slot (lwz) */
+/* host: p is the ItemRef/skill reference of skillTableStoreIfRoom (rB getSkillNotice): +0 is a 32-bit slot (lwz) */
 #endif
-char* fn_8011A174(Item** p, void* x) {
+char* skillGetNameArticle(Item** p, void* x) {
 #if TARGET_PC
     Item* it = (Item*)fe10_p32(*(const u32*)(const void*)p);
     if (it == 0) {
         return lbl_80368F70 + 0x42;
     }
-    if ((int)fn_8024BC94()[0x1bc8] != 1) {
+    if ((int)saveSystemBlockAddress()[0x1bc8] != 1) {
         return lbl_80368F70 + 0x42;
     }
     return ItemArticle(it, x);
@@ -946,7 +947,7 @@ char* fn_8011A174(Item** p, void* x) {
     if (*p == 0) {
         return lbl_80368F70 + 0x42;
     }
-    if ((int)fn_8024BC94()[0x1bc8] != 1) {
+    if ((int)saveSystemBlockAddress()[0x1bc8] != 1) {
         return lbl_80368F70 + 0x42;
     }
     return ItemArticle(*p, x);
@@ -967,21 +968,21 @@ struct ItemRef {
 };
 #endif
 
-void fn_8011A298(ItemRef* d, Reader* r) {
-    u8* g = fn_8024BCA0();
-    u32 id = (u16)fn_8008A1B4(r);
+void skillSlotReadStream(ItemRef* d, Reader* r) {
+    u8* g = saveGameBlockAddress();
+    u32 id = (u16)streamReadU16Be(r);
     if (id == 0xffff) {
         r->cur += 2;
         d->item = 0;
     } else {
         int v;
         if (lbl_804CBFC8) {
-            d->item = fn_8010B23C(fn_802447A0(lbl_804CBFC8, id));
+            d->item = skillRecordByName(nameRegistrySidName(lbl_804CBFC8, id));
         } else {
-            d->item = fn_8010B22C(id);
+            d->item = skillRecordAt(id);
         }
-        d->v4 = fn_8008A1A0(r);
-        d->v5 = v = fn_8008A1A0(r);
+        d->v4 = streamReadU8(r);
+        d->v5 = v = streamReadU8(r);
         if (*(u32*)(g + 0xc) < 0xd && d->v4 == 1) {
             d->v5 = (u8)v & ~2;
         }

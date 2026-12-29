@@ -1,9 +1,10 @@
+#include "game/names.h"
 #pragma auto_inline off
 #pragma inline_max_size(20000)
 extern "C" {
 #include "game/rI_801DD7D4/fn_shop.h"
 extern u8 lbl_8038CDE8[], lbl_8038C9C8[], lbl_8038E758[], lbl_8038F494[], lbl_8038CEA8[], lbl_8038E120[];
-void* fn_800CD204(int);
+void* textColourGet(int);
 struct C4 { u8 r, g, b, a; };
 #if TARGET_PC
 struct L44 { WF w; FE10_P32(void) a40; };
@@ -104,7 +105,7 @@ struct S28 { u8 p[0x70]; FE10_P32(S28) a70; u8 p74[8]; FE10_P32(L44) a7c; u8 p80
 #else
 struct S28 { u8 p[0x70]; S28* a70; u8 p74[8]; L44* a7c; u8 p80[8]; u8* a88; };
 #endif
-void fn_802328F8(S28* o) {
+void warehouseScreenBuild(S28* o) {
     /*P*/
     L7C* n;
     L50* c;
@@ -131,39 +132,39 @@ void fn_802328F8(S28* o) {
     addAll((VA*)l, (u8*)lbl_804CB814[0]);
     addAll((VA*)l, (u8*)lbl_804CB814[0xf]);
     l->a50 = 0;
-    fn_801E5448(o, l);
+    uiSlideTaskInsertEntry(o, l);
     n = newN(s3);
     n->w.id = 7;
     n->w.a28 = 8;
-    ((VA*)n)->v34((int)fn_801E7A28(l));
+    ((VA*)n)->v34((int)unitListWindowEntryAtCursor(l));
     n->a4c = 0;
     n->a68 = 0;
     n->a4e = 1;
-    fn_801E5448(o, n);
-    if (fn_80060754(lbl_803CAB38) != 0) {
+    uiSlideTaskInsertEntry(o, n);
+    if (gameDataHasConvoy(lbl_803CAB38) != 0) {
         c = newC();
         c->w.id = 9;
         {
             C4 k;
-            C4* p = (C4*)fn_800CD204(0x1d);
+            C4* p = (C4*)textColourGet(0x1d);
             k.r = p->r; k.g = p->g; k.b = p->b; k.a = p->a;
             ((VA*)c)->v30(&k);
         }
         c->w.a28 = 8;
-        fn_801E5448(o, c);
+        uiSlideTaskInsertEntry(o, c);
     }
     c = newD();
     c->w.id = 8;
     c->w.a28 = 8;
-    fn_801EA538(c, fn_801E7A28(l));
-    fn_801E5448(o, c);
+    unitPanelModelAttach(c, unitListWindowEntryAtCursor(l));
+    uiSlideTaskInsertEntry(o, c);
     {
 #if TARGET_PC
         void* v = ((void*)fe10_p32(*(u32*)(o->a88 + 0x90)));
 #else
         void* v = *(void**)(o->a88 + 0x90);
 #endif
-        W* h = fn_801E5640(o, -0x1000, 0);
+        W* h = uiTaskWindowFindById(o, -0x1000, 0);
         if (h != NULL) h->x64 = (const char*)v;
     }
 }

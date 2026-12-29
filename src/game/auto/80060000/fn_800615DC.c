@@ -1,13 +1,14 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
-s32 fn_800626E0(void *);
+s32 gameDataMoneyGet(void *);
 #if TARGET_PC
-FE10_PROTO void * fn_8010B094(int);
+FE10_PROTO void * chapterDataFind(int);
 #else
-s8 * fn_8010B094();
+s8 * chapterDataFind();
 #endif
 extern f32 lbl_804CCF20;
 
-void fn_800615DC(s8 *arg0, s32 arg1) {
+void gameDataMoneySet(s8 *arg0, s32 arg1) {
     s32 temp_r0_2;
     s32 temp_r0_3;
     s32 temp_r0_4;
@@ -18,14 +19,14 @@ void fn_800615DC(s8 *arg0, s32 arg1) {
     u8 temp_r0;
 
     var_r31 = arg1;
-    temp_r3 = fn_800626E0(arg0);
+    temp_r3 = gameDataMoneyGet(arg0);
     temp_r4 = var_r31 - temp_r3;
     if (temp_r4 < 0) {
         M2C_FIELD(arg0, s32 *, 0xB4) = (s32) (M2C_FIELD(arg0, s32 *, 0xB4) + (temp_r3 - var_r31));
     } else {
         M2C_FIELD(arg0, s32 *, 0xB0) = (s32) (M2C_FIELD(arg0, s32 *, 0xB0) + temp_r4);
     }
-    temp_r0 = M2C_FIELD(fn_8010B094(M2C_FIELD(arg0, u8 *, 0x10)), u8 *, 0x89);
+    temp_r0 = M2C_FIELD(chapterDataFind(M2C_FIELD(arg0, u8 *, 0x10)), u8 *, 0x89);
     switch ((s32) temp_r0) {                        /* irregular */
     case 0:
         temp_r0_2 = (0x98967F - M2C_FIELD(arg0, s32 *, 0x1C)) - M2C_FIELD(arg0, s32 *, 0x20);

@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rC2_8005259C/decls.h"
 #pragma use_lmw_stmw on
 
@@ -5,7 +6,7 @@ typedef struct UnitVisitor {
     void* vt;
     Unit2* u;
 } UnitVisitor;
-extern "C" int fn_800542D8(void) {
+extern "C" int supportPointsAdjacencyAward(void) {
     UnitVisitor v;
     Unit2* u;
     v.vt = lbl_8037E0F8;
@@ -18,9 +19,9 @@ extern "C" int fn_800542D8(void) {
         if (u->pers->wdc) {
             v.u = u;
             if (!((u32)u->flags108 & 4)) {
-                fn_800392FC(&v, u->x102, u->y103);
+                neighbourUnitsOpenVisit(&v, u->x102, u->y103);
             }
-            fn_80039990(&v, u);
+            unitPartnerNotifyIfPresent(&v, u);
         }
         u = u->next;
     }

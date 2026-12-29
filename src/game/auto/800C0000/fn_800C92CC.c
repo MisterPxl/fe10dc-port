@@ -1,12 +1,13 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 #pragma use_lmw_stmw on
 M2C_UNK DCInvalidateRange();
 #if TARGET_PC
-FE10_PROTO void * fn_80079958(unsigned int, unsigned int);
-FE10_PROTO void * fn_80081050(void *, void *);
+FE10_PROTO void * heapAllocAlignedTail(unsigned int, unsigned int);
+FE10_PROTO void * procCreate(void *, void *);
 #else
-s32 fn_80079958();
-s8 * fn_80081050();
+s32 heapAllocAlignedTail();
+s8 * procCreate();
 #endif
 s32 fn_8030585C();
 #if TARGET_PC
@@ -21,7 +22,7 @@ extern f32 lbl_804CD5A0;
 extern f32 lbl_804CD5D8;
 extern f32 lbl_804CD5FC;
 
-void fn_800C92CC(s8 *arg0) {
+void pauseCaptureBufferAlloc(s8 *arg0) {
     s32 temp_r31;
     f32 fb;
     f32 fa;
@@ -29,7 +30,7 @@ void fn_800C92CC(s8 *arg0) {
     M2C_FIELD(arg0, s32 *, 0x48) = 0;
     temp_r31 = fn_8030585C(0x260, 0x1C0, 4, 0, 0);
     if ((s32) M2C_FIELD(arg0, s32 *, 0x48) == 0) {
-        M2C_FIELD(arg0, s32 *, 0x48) = fn_80079958(temp_r31, 0x40);
+        M2C_FIELD(arg0, s32 *, 0x48) = heapAllocAlignedTail(temp_r31, 0x40);
     }
     DCInvalidateRange(M2C_FIELD(arg0, s32 *, 0x48), temp_r31);
 #if TARGET_PC
@@ -43,9 +44,9 @@ void fn_800C92CC(s8 *arg0) {
     fn_80305C94(arg0 + 0x4C, 0, 0, 0, 0, 0, lbl_804CD5A0, lbl_804CD5A0, lbl_804CD5A0);
 #endif
 #if TARGET_PC
-    M2C_FIELD(fn_80081050(lbl_803829A0, 6), u32 *, 0x54) = fe10_c32((const void*)(arg0));
+    M2C_FIELD(procCreate(lbl_803829A0, 6), u32 *, 0x54) = fe10_c32((const void*)(arg0));
 #else
-    M2C_FIELD(fn_80081050(lbl_803829A0, 6), s8 **, 0x54) = arg0;
+    M2C_FIELD(procCreate(lbl_803829A0, 6), s8 **, 0x54) = arg0;
 #endif
     fa = lbl_804CD5D8;
     fb = lbl_804CD5FC;

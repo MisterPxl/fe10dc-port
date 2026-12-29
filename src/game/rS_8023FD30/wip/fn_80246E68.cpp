@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rS_8023FD30/types.h"
 /* Root save data: one constructor, written out in three places. The point and functor spellings
    differ per function only to get the original stack slots. */
@@ -107,8 +108,8 @@ extern SaveR lbl_80427820;
 extern SaveS lbl_80429400;
 extern void* lbl_804CBFD0;
 extern s32 lbl_804CBFCC;
-void* fn_80079940(u32, u32);
-void fn_8017F44C(void*, s32, u32);
+void* heapAllocAligned(u32, u32);
+void wordFill(void*, s32, u32);
 extern const char* lbl_804CAAB0;
 extern const char* lbl_804CAAB4;
 extern const char* lbl_804CAAB8;
@@ -117,8 +118,8 @@ s32 fn_80315C6C(void*);
 s32 fn_80315A5C(void*);
 int fn_80290D04(char*, u32, const char*, ...);
 s32 fn_80313B24(char*);
-void fn_801E74CC(void);
-u8 fn_80244D88(void);
+void conversationFlagsRegisterAll(void);
+u8 languageSlotFromSystemConfig(void);
 }
 struct MF {
     void (LogE::*pm)();
@@ -184,38 +185,38 @@ static inline void setP(Pt* d, Pt v) { *d = v; }
     (X).v18EC = -1; \
     PTS(X) \
     (X).v18F6 = -1; \
-    fn_801E74CC(); \
+    conversationFlagsRegisterAll(); \
     FOR(X) \
-    (X).v1BC8 = fn_80244D88(); \
+    (X).v1BC8 = languageSlotFromSystemConfig(); \
     (X).v1BC9 = -1;
 
 extern "C" {
-void fn_80244D90(SaveR* s) {
+void saveSystemDataInit(SaveR* s) {
     ROOT_INIT(*s, PTS_A, FOR_A)
 }
 
 s64 OSGetTime(void);
-void* fn_80079958(u32, u32);
-void fn_80079978(void*);
-void fn_80078E24(void*);
-void fn_80245888(void*, void*);
+void* heapAllocAlignedTail(u32, u32);
+void heapFreeAligned(void*);
+void gameHeapFree(void*);
+void saveSystemDataWrite(void*, void*);
 s32 fn_80313A38(char*, s32, s32);
 s32 fn_8031490C(char*, void*, s32, void*, u32);
 s32 fn_80313D74(void*, void*, u32);
 s32 fn_80314C40(void*);
-void fn_802465E0(void*);
-void fn_80247D88(void*);
+void saveJobCreateBannerFile(void*);
+void saveJobStoreSystemBlob(void*);
 extern char lbl_80380928[];
 extern char lbl_80380940[];
-void fn_80246100(void) {
+void saveGlobalsInit(void) {
     ROOT_INIT(lbl_80427820, PTS_B, FOR_B)
     SYS_RESET(lbl_80429400)
-    fn_8017F44C(lbl_80429400.a70, -1, 0x1000);
-    lbl_804CBFD0 = fn_80079940(0x18000, 0x40);
+    wordFill(lbl_80429400.a70, -1, 0x1000);
+    lbl_804CBFD0 = heapAllocAligned(0x18000, 0x40);
     lbl_804CBFCC = 0;
 }
 #pragma use_lmw_stmw on
-int fn_80246E68(void* arg) {
+int saveJobFormat(void* arg) {
     u32 info[0x24];
     char tmp[0x40];
     char name[0x40];
@@ -226,16 +227,16 @@ int fn_80246E68(void* arg) {
     s->vC = 7;
     ROOT_REST(*s, PTS_B, FOR_B)
     *(s64*)&s->v10 = OSGetTime();
-    u8* buf = (u8*)fn_80079958(0x124000, 0x40);
-    void* work = fn_80079958(0x2000, 0x40);
-    fn_8017F44C(buf, -1, 0x124000);
+    u8* buf = (u8*)heapAllocAlignedTail(0x124000, 0x40);
+    void* work = heapAllocAlignedTail(0x2000, 0x40);
+    wordFill(buf, -1, 0x124000);
     BOOL ok = 0;
     w.vt = lbl_80380928;
     w.own = ok;
     w.data = buf;
     w.cur = buf;
     w.size = 0x4000;
-    fn_80245888(s, &w);
+    saveSystemDataWrite(s, &w);
 #if TARGET_PC
     if (((u64)fe10_ld32(buf) << 32 | fe10_ld32(buf + 4)) == 0x4645313041535953ULL && fe10_ld32(buf + 8) == 0x20061002)   /* serialized: big-endian */
 #else
@@ -245,7 +246,7 @@ int fn_80246E68(void* arg) {
         ok = 1;
     }
     if (ok) {
-        u32* t = (u32*)fn_80079958(0x400, 0x40);
+        u32* t = (u32*)heapAllocAlignedTail(0x400, 0x40);
         {
             u32 c;
             u32 i = 0;
@@ -275,7 +276,7 @@ int fn_80246E68(void* arg) {
 #else
         *(u32*)(buf + 0x18) = c ^ 0xFFFFFFFF;
 #endif
-        fn_80079978(t);
+        heapFreeAligned(t);
     }
     const char* str = lbl_80372B4C;
     s32 err;
@@ -301,31 +302,31 @@ int fn_80246E68(void* arg) {
         }
         err = fn_80314C40(info);
         if (err != 0) goto done;
-        fn_802465E0(arg);
+        saveJobCreateBannerFile(arg);
         err = lbl_804CBFCC;
         if (err != 0) goto done;
-        fn_80247D88(arg);
+        saveJobStoreSystemBlob(arg);
         err = lbl_804CBFCC;
     done:
         lbl_804CBFCC = err;
     } while (err == -3);
-    fn_80079978(buf);
-    fn_80079978(work);
+    heapFreeAligned(buf);
+    heapFreeAligned(work);
     w.vt = lbl_80380940;
     if (w.own) {
-        fn_80078E24(w.data);
+        gameHeapFree(w.data);
         w.data = 0;
         w.own = 0;
     }
     return 0;
 }
 #pragma use_lmw_stmw off
-int fn_80247578(void) {
+int saveJobEraseAll(void) {
     SaveR* s = &lbl_80427820;
     SaveS* y = &lbl_80429400;
     ROOT_INIT(*s, PTS_B, FOR_B)
     SYS_RESET(*y)
-    fn_8017F44C(y->a70, -1, 0x1000);
+    wordFill(y->a70, -1, 0x1000);
     s32 err;
     do {
         char tmp[0x40];
@@ -356,5 +357,5 @@ int fn_80247578(void) {
     return 0;
 }
 }
-/* WIP: fn_80246E68 is 7 words off, all in the first instructions (order of the lis for the magic,
+/* WIP: saveJobFormat is 7 words off, all in the first instructions (order of the lis for the magic,
    date and base address). The other functions here match and are installed in fn_80244D90.cpp. */

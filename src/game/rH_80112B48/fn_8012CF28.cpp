@@ -1,53 +1,54 @@
+#include "game/names.h"
 /* Unit table loops: apply something to every unit of a side, 8012CC80..8012E3A4. */
 #include "game/rH_80112B48/unit.h"
 #pragma auto_inline off
 
 extern "C" {
 
-extern int fn_8011B77C(void*, void*);
-extern void fn_8010E41C(void*, int);
-extern void fn_8010E27C(void*, Unit*);
-extern void fn_8010E168(void*, Unit*);
-extern void fn_8010DF10(void*, int);
-extern void fn_8010DF24(void*);
-extern void fn_8011FDD8(Unit*, int);
-extern void fn_80126EB0(Unit*, int, int);
-extern void* fn_80076F54(void*);
-extern Unit* fn_80127B68(Unit*);
-extern void fn_80121700(Unit*, void*);
-extern int fn_80121A28(Unit*, void*);
-extern void fn_801221E8(Unit*, int);
-extern u8* fn_8024BCA0(void);
-extern void fn_800F68DC(Unit*, int);
-extern void fn_800F6AEC(Unit*, int);
-extern void fn_800F7410(Unit*, int);
-extern void fn_800F39DC(Unit*);
-extern void fn_800F7A98(Unit*);
-extern void fn_800F7D04(Unit*);
-extern void fn_800F7BF4(Unit*);
-extern void fn_800F91B8(Unit*);
-extern void fn_800F93E4(Unit*);
-extern void fn_800F9890(void);
-extern void fn_800F98CC(void);
-extern void fn_800FAD48(void);
-extern void fn_800FB824(void);
+extern int skillTableHasName(void*, void*);
+extern void armyRelationTableBuild(void*, int);
+extern void armyListRemove(void*, Unit*);
+extern void armyListAddBack(void*, Unit*);
+extern void armyListInit(void*, int);
+extern void armyListBuildFromUnits(void*);
+extern void unitChangeArmy(Unit*, int);
+extern void unitSetTilePosition(Unit*, int, int);
+extern void* residentSymbolFind(void*);
+extern Unit* unitFindGroupLeader(Unit*);
+extern void unitSaveToStream(Unit*, void*);
+extern int unitLoadFromStream(Unit*, void*);
+extern void unitRecordReset(Unit*, int);
+extern u8* saveGameBlockAddress(void);
+extern void unitModelFilesPreload(Unit*, int);
+extern void unitModelStart(Unit*, int);
+extern void unitModelStop(Unit*, int);
+extern void unitMapPositionRefresh(Unit*);
+extern void unitFigureMatrixUpdate(Unit*);
+extern void unitModelAnimAdvance(Unit*);
+extern void unitAnimTick(Unit*);
+extern void unitFigureDraw(Unit*);
+extern void unitFigureTintedDraw(Unit*);
+extern void unitFadeLevelStep(void);
+extern void unitShadowCallbackRegister(void);
+extern void unitMarkerOverlayRegister(void);
+extern void unitShadowBlobsRender(void);
 #if TARGET_PC
-extern FE10_PROTO void fn_800F8030(p32arg);
+extern FE10_PROTO void mapGlowCallbackRegister(p32arg);
 #else
-extern void fn_800F8030(int);
+extern void mapGlowCallbackRegister(int);
 #endif
-extern int fn_800F69E4(Unit*);
-extern int fn_800F760C(Unit*);
-extern void* fn_801246A4(Unit*);
-extern void fn_800C7B18(void*, int);
+extern int unitModelFilesReady(Unit*);
+extern int unitAnimLowHpModeCheck(Unit*);
+extern void* unitGetFaceId(Unit*);
+extern void facePreloadForId(void*, int);
 #if TARGET_PC
-extern FE10_PROTO void fn_80102928(Unit*, int, int, int, p32arg);
+extern FE10_PROTO void unitAnimRecordStart(Unit*, int, int, int, p32arg);
 #else
-extern void fn_80102928(Unit*, int, int, int, int);
+extern void unitAnimRecordStart(Unit*, int, int, int, int);
 #endif
-extern void fn_80083B78(void*);
-extern void* fn_80081194(void*, void*);
-extern u64 fn_8017DA30(u64);
+extern void nodeUnblock(void*);
+extern void* spriteCreateActive(void*, void*);
+extern u64 savedTimestampGetStub(u64);
 extern u32 lbl_804CB5F4;
 extern u32 lbl_804CA710;
 extern void* memset(void*, int, u32);
@@ -78,10 +79,10 @@ static inline void SideSet(u8* tbl, const u8* a) {
     }
 }
 
-Unit* fn_8012CF28(int x, int y) {
+Unit* unitFindAtTile(int x, int y) {
     u8 tbl[0xb];
     int i;
-    fn_8010E41C(tbl, 3);
+    armyRelationTableBuild(tbl, 3);
     for (i = 1; i <= 0xfe; i++) {
         Unit* v = UnitGet(i);
         if (v->person && tbl[v->team[8]] && !(v->flags & 0x80000001C) && x == v->x && y == v->y) {
@@ -91,11 +92,11 @@ Unit* fn_8012CF28(int x, int y) {
     return 0;
 }
 
-int fn_8012D07C(u32 t) {
+int unitsCountByArmyMask(u32 t) {
     u8 tbl[0xb];
     int n = 0;
     int i;
-    fn_8010E41C(tbl, (u8)t);
+    armyRelationTableBuild(tbl, (u8)t);
     for (i = 1; i <= 0xfe; i++) {
         Unit* v = UnitGet(i);
         if (v->person && tbl[v->team[8]]) {
@@ -105,14 +106,14 @@ int fn_8012D07C(u32 t) {
     return n;
 }
 
-Unit* fn_8012D280(int i) {
+Unit* armyGetFirstUnit(int i) {
     return lbl_804CB814[i].head;
 }
 
-Unit* fn_8012D290(int i) {
+Unit* armyFirstUnitGroupLeader(int i) {
     Unit* u = lbl_804CB814[i].head;
     if (u) {
-        return fn_80127B68(u);
+        return unitFindGroupLeader(u);
     }
     return 0;
 }
@@ -137,12 +138,12 @@ static inline Unit* FindUnit(Person* p) {
     return 0;
 }
 
-Unit* fn_8012D2B0(int k) {
-    Unit* h = FindUnit((Person*)fn_80076F54(lbl_80369258));
+Unit* armyFindHeroUnit(int k) {
+    Unit* h = FindUnit((Person*)residentSymbolFind(lbl_80369258));
     Unit* u;
     Unit* r = 0;
     for (u = lbl_804CB814[k].head; u; u = u->next) {
-        if (fn_8011B77C(u->skills, lbl_804CA4D8)) {
+        if (skillTableHasName(u->skills, lbl_804CA4D8)) {
             r = u;
             if (u == h) {
                 break;
@@ -152,11 +153,11 @@ Unit* fn_8012D2B0(int k) {
     return r;
 }
 
-void fn_8012D38C(void* w) {
+void unitsSaveAll(void* w) {
     int off = 0;
     int i;
     for (i = 0; i < 0xfe; i++) {
-        fn_80121700((Unit*)((u8*)lbl_804CB810 + off), w);
+        unitSaveToStream((Unit*)((u8*)lbl_804CB810 + off), w);
         off += 0x3f0;
     }
 }
@@ -165,7 +166,7 @@ void fn_8012D38C(void* w) {
     {                                                      \
         u8 tbl[0xb];                                      \
         int i;                                             \
-        fn_8010E41C(tbl, n);                               \
+        armyRelationTableBuild(tbl, n);                               \
         for (i = 1; i <= 0xfe; i++) {                      \
             Unit* v = UnitGet(i);                          \
             if (v->person && tbl[v->team[8]]) {            \
@@ -174,19 +175,19 @@ void fn_8012D38C(void* w) {
         }                                                  \
     }
 
-void fn_8012D58C(void) {
-    FOR_SIDE(3, fn_800F68DC(v, 0));
+void unitsLoadModelsActiveArmies(void) {
+    FOR_SIDE(3, unitModelFilesPreload(v, 0));
 }
 
-void fn_8012D620(void) {
-    FOR_SIDE(3, fn_800F6AEC(v, 0));
+void unitsStartModelsActiveArmies(void) {
+    FOR_SIDE(3, unitModelStart(v, 0));
 }
 
-void fn_8012D78C(void) {
-    FOR_SIDE(5, fn_800F7410(v, 0));
+void unitsStopModelsAllArmies(void) {
+    FOR_SIDE(5, unitModelStop(v, 0));
 }
 
-void fn_8012D820(void) {
+void unitsStopModelsArmies7To10(void) {
     u8 a[] = {7, 8, 9, 10, 0xff};
     u8 tbl[0xb];
     int i;
@@ -195,118 +196,118 @@ void fn_8012D820(void) {
     for (i = 1; i <= 0xfe; i++) {
         Unit* v = UnitGet(i);
         if (v->person && tbl[v->team[8]]) {
-            fn_800F7410(v, 0);
+            unitModelStop(v, 0);
         }
     }
 }
 
-void fn_8012D908(void) {
-    FOR_SIDE(3, fn_800F39DC(v));
+void unitsRefreshMapPositionsActiveArmies(void) {
+    FOR_SIDE(3, unitMapPositionRefresh(v));
 }
 
-void fn_8012D998(void) {
-    if (fn_8017DA30(0x200)) {
+void unitsUpdateFigureMatricesActiveArmies(void) {
+    if (savedTimestampGetStub(0x200)) {
         return;
     }
-    FOR_SIDE(3, fn_800F7A98(v));
+    FOR_SIDE(3, unitFigureMatrixUpdate(v));
 }
 
-void fn_8012D6B4(void) {
+void unitsStartModelsArmy5(void) {
     Unit* u = lbl_804CB814[5].head;
     while (u) {
         Unit* n = u->next;
-        fn_800F6AEC(u, 0);
+        unitModelStart(u, 0);
         u = n;
     }
 }
 
-void fn_8012D6FC(void) {
+void unitsStopModelsArmy5(void) {
     Unit* u = lbl_804CB814[5].head;
     while (u) {
         Unit* n = u->next;
-        fn_800F7410(u, 0);
+        unitModelStop(u, 0);
         u = n;
     }
 }
 
-void fn_8012D744(void) {
+void unitsStopModelsArmy6(void) {
     Unit* u = lbl_804CB814[6].head;
     while (u) {
         Unit* n = u->next;
-        fn_800F7410(u, 0);
+        unitModelStop(u, 0);
         u = n;
     }
 }
 
-void fn_8012DA3C(void) {
-    if (fn_8017DA30(0x200)) {
+void unitsUpdateFigures(void) {
+    if (savedTimestampGetStub(0x200)) {
         return;
     }
     if (lbl_804CB5F4 & 2) {
-        FOR_SIDE(3, fn_800F7D04(v));
+        FOR_SIDE(3, unitModelAnimAdvance(v));
         return;
     }
     {
         u8 tbl[0xb];
         int i;
-        fn_8010E41C(tbl, 3);
+        armyRelationTableBuild(tbl, 3);
         for (i = 1; i <= 0xfe; i++) {
             Unit* v = UnitGet(i);
             if (v->person && tbl[v->team[8]]) {
-                fn_800F7D04(v);
-                fn_800F7BF4(v);
+                unitModelAnimAdvance(v);
+                unitAnimTick(v);
             }
         }
     }
 }
 
-void fn_8012DB68(void) {
-    if (fn_8017DA30(0x200)) {
+void unitsDrawFigures(void) {
+    if (savedTimestampGetStub(0x200)) {
         return;
     }
     if (lbl_804CB5F4 & 2) {
         return;
     }
-    fn_800F9890();
-    fn_800F98CC();
-    fn_800FAD48();
-    FOR_SIDE(3, fn_800F91B8(v));
-    if (fn_8017DA30(0x800000)) {
-        FOR_SIDE(3, fn_800F93E4(v));
+    unitFadeLevelStep();
+    unitShadowCallbackRegister();
+    unitMarkerOverlayRegister();
+    FOR_SIDE(3, unitFigureDraw(v));
+    if (savedTimestampGetStub(0x800000)) {
+        FOR_SIDE(3, unitFigureTintedDraw(v));
     }
-    fn_800FB824();
-    fn_800F8030(2);
+    unitShadowBlobsRender();
+    mapGlowCallbackRegister(2);
 }
 
-extern void fn_800F3B50(Unit*, f32, f32);
+extern void mapPositionSet(Unit*, f32, f32);
 
-void fn_8012DCA8(void) {
+void unitsSnapToTileCenters(void) {
     u8 tbl[0xb];
     int i;
-    fn_8010E41C(tbl, 3);
+    armyRelationTableBuild(tbl, 3);
     for (i = 1; i <= 0xfe; i++) {
         Unit* v = UnitGet(i);
         if (v->person && tbl[v->team[8]]) {
             f32 y = *(f32*)((u8*)v + 8);
             f32 x = *(f32*)((u8*)v + 4);
-            fn_800F3B50(v, 0.5f + (f32)(int)x, 0.5f + (f32)(int)y);
+            mapPositionSet(v, 0.5f + (f32)(int)x, 0.5f + (f32)(int)y);
         }
     }
 }
 
-void fn_8012DDBC(void) {
-    FOR_SIDE(4, fn_800C7B18(fn_801246A4(v), 0x400));
+void unitsPreloadFaces(void) {
+    FOR_SIDE(4, facePreloadForId(unitGetFaceId(v), 0x400));
 }
 
-void fn_8012DE54(void) {
+void unitsRefreshAnimIfChanged(void) {
     u8 tbl[0xb];
     int i;
-    fn_8010E41C(tbl, 3);
+    armyRelationTableBuild(tbl, 3);
     for (i = 1; i <= 0xfe; i++) {
         Unit* v = UnitGet(i);
         if (v->person && tbl[v->team[8]]) {
-            int s = fn_800F760C(v); if (s != v->sC7) {
-                fn_80102928(v, -1, 8, 0, 0);
+            int s = unitAnimLowHpModeCheck(v); if (s != v->sC7) {
+                unitAnimRecordStart(v, -1, 8, 0, 0);
             }
         }
     }
@@ -317,19 +318,19 @@ struct Proc {
     int t;
 };
 
-void fn_8012DF18(Proc* p) {
+void procDispLoadStep(Proc* p) {
     p->t = 0;
-    FOR_SIDE(3, fn_800F68DC(v, 0));
+    FOR_SIDE(3, unitModelFilesPreload(v, 0));
 }
 
 static inline BOOL AllDone(void) {
     u8 tbl[0xb];
     int i;
-    fn_8010E41C(tbl, 3);
+    armyRelationTableBuild(tbl, 3);
     for (i = 1; i <= 0xfe; i++) {
         Unit* v = UnitGet(i);
         if (v->person && tbl[v->team[8]]) {
-            if (!fn_800F69E4(v)) {
+            if (!unitModelFilesReady(v)) {
                 return 0;
             }
         }
@@ -337,28 +338,28 @@ static inline BOOL AllDone(void) {
     return 1;
 }
 
-void fn_8012DFB4(Proc* p) {
+void procDispLoadUpdate(Proc* p) {
     p->t++;
     if (AllDone() || p->t > 0x4650) {
-        fn_80083B78(p);
+        nodeUnblock(p);
     }
 }
 
-void fn_8012E08C(void) {
-    FOR_SIDE(3, fn_800F6AEC(v, 0));
+void procDispLoadDtor(void) {
+    FOR_SIDE(3, unitModelStart(v, 0));
 }
 
-void fn_8012E120(void* p) {
-    fn_80081194(lbl_80385E20, p);
+void procDispLoadSpawn(void* p) {
+    spriteCreateActive(lbl_80385E20, p);
 }
 
-void fn_8012E130(Proc* p) {
+void procDispLoadAbsentStep(Proc* p) {
     Unit* u;
     p->t = 0;
     u = lbl_804CB814[5].head;
     while (u) {
         Unit* n = u->next;
-        fn_800F68DC(u, 0);
+        unitModelFilesPreload(u, 0);
         u = n;
     }
 }
@@ -367,7 +368,7 @@ static inline BOOL ListDone(void) {
     Unit* u = lbl_804CB814[5].head;
     while (u) {
         Unit* n = u->next;
-        if (!fn_800F69E4(u)) {
+        if (!unitModelFilesReady(u)) {
             return 0;
         }
         u = n;
@@ -375,24 +376,24 @@ static inline BOOL ListDone(void) {
     return 1;
 }
 
-void fn_8012E180(Proc* p) {
+void procDispLoadAbsentUpdate(Proc* p) {
     p->t++;
     if (ListDone() || p->t > 0x4650) {
-        fn_80083B78(p);
+        nodeUnblock(p);
     }
 }
 
-void fn_8012E20C(void) {
+void procDispLoadAbsentDtor(void) {
     Unit* u = lbl_804CB814[5].head;
     while (u) {
         Unit* n = u->next;
-        fn_800F6AEC(u, 0);
+        unitModelStart(u, 0);
         u = n;
     }
 }
 
-void fn_8012E254(void* p) {
-    fn_80081194(lbl_80385E44, p);
+void procDispLoadAbsentSpawn(void* p) {
+    spriteCreateActive(lbl_80385E44, p);
 }
 
 #if TARGET_PC
@@ -407,22 +408,22 @@ struct UnitExt {
 };
 #endif
 
-void fn_8012E388(UnitExt* u, void* p) {
+void unitSetSupportTarget(UnitExt* u, void* p) {
     u->p2FC = p;
 }
 
-void* fn_8012E390(UnitExt* u) {
+void* unitGetSupportTarget(UnitExt* u) {
     return u->p2FC;
 }
 
-void fn_8012E398(UnitExt* u, Unit* v) {
+void unitSetSupportPartner(UnitExt* u, Unit* v) {
     u->p2FC = v->person;
 }
 
-extern Unit* fn_8012CECC(void*);
+extern Unit* unitFindByPersonId(void*);
 
-Unit* fn_8012E3A4(UnitExt* u) {
-    return fn_8012CECC(u->p2FC);
+Unit* unitFindSupportTargetUnit(UnitExt* u) {
+    return unitFindByPersonId(u->p2FC);
 }
 
 }

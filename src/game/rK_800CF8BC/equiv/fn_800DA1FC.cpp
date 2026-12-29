@@ -1,4 +1,5 @@
-/* fn_800DA1FC: functionally equal (regs, 19 of 141 words differ in registers only). Helpers from fn_800D7D74.cpp (exported bodies removed), body from wip/fn_800D7D74.cpp. */
+#include "game/names.h"
+/* scriptUnitPosRotate: functionally equal (regs, 19 of 141 words differ in registers only). Helpers from fn_800D7D74.cpp (exported bodies removed), body from wip/fn_800D7D74.cpp. */
 #include "game/rK_800CF8BC/types.h"
 #include "game/rH_80112B48/map.h"
 #include "game/rH_80112B48/unit.h"
@@ -279,279 +280,279 @@ extern UColor lbl_80413BF8[];
 extern UColor lbl_80413BE8[];
 
 extern "C" {
-OptProc* fn_80083B84(u8*);
-void* fn_8009E898();
-void* fn_800A237C();
-OptProc* fn_80081050(u8*, void*);
-void fn_800846BC(u8*);
-void fn_80081A90(void*);
-void fn_801476E8();
-void fn_800E4548();
+OptProc* procFindByScript(u8*);
+void* eventParentGet();
+void* procTutEventFind();
+OptProc* procCreate(u8*, void*);
+void nodeTableDestroyByScript(u8*);
+void nodeDestroy(void*);
+void fogBufferRebuild();
+void effectsClearUnkept();
 #if TARGET_PC
-FE10_PROTO void fn_801484B4(p32arg);
+FE10_PROTO void procMapSightChangedSpawn(p32arg);
 #else
-void fn_801484B4(int a);
+void procMapSightChangedSpawn(int a);
 #endif
-void fn_801050A8();
-int fn_8011F5B4(Unit*);
-void fn_80104ABC(Unit*);
-int fn_80104F18();
-int fn_80104C2C(Unit*);
-int fn_800F0994(const char*);
-f32 fn_801142F0(Map*, f32, f32);
-f32 fn_80113F00(Map*, f32, f32);
+void unitProcsDestroyAll();
+int unitIsScriptMovable(Unit*);
+void unitProcNodesDestroyForUnit(Unit*);
+int unitProcsAnyActive();
+int unitHasActiveProc(Unit*);
+int animModeIndexByName(const char*);
+f32 mapSurfaceHeightAt(Map*, f32, f32);
+f32 mapHeightAt(Map*, f32, f32);
 #if TARGET_PC
-FE10_PROTO void fn_8010D8B4(p32arg, int, void*);
+FE10_PROTO void disposLoadByName(p32arg, int, void*);
 #else
-void fn_8010D8B4(int, int, void*);
+void disposLoadByName(int, int, void*);
 #endif
-u8* fn_80060728(u8*);
+u8* gameDataSettingsPtr(u8*);
 #if TARGET_PC
-FE10_PROTO void fn_8010DE10(p32arg, int);
-FE10_PROTO void fn_8010D018(p32arg);
+FE10_PROTO void disposRankNameForKind(p32arg, int);
+FE10_PROTO void unitsPlaceOnTable(p32arg);
 #else
-void fn_8010DE10(int, int);
-void fn_8010D018(int);
+void disposRankNameForKind(int, int);
+void unitsPlaceOnTable(int);
 #endif
-void fn_8011FE74(Unit*, int);
-void fn_800F39DC(Unit*);
+void unitMoveToStateList(Unit*, int);
+void unitMapPositionRefresh(Unit*);
 #if TARGET_PC
-FE10_PROTO void fn_8010CC50(p32arg, s8*, s8*);
+FE10_PROTO void spawnTableDestinationAverage(p32arg, s8*, s8*);
 #else
-void fn_8010CC50(int, s8*, s8*);
+void spawnTableDestinationAverage(int, s8*, s8*);
 #endif
-u8* fn_8010B46C(int);
-void fn_80126EB0(Unit*, int, int);
-void fn_800F4B94(Unit*, int);
+u8* disposIdListPtr(int);
+void unitSetTilePosition(Unit*, int, int);
+void unitAnimModeApply(Unit*, int);
 #if TARGET_PC
-FE10_PROTO void fn_8010316C(Unit*, int, p32arg, p32arg, p32arg);
+FE10_PROTO void unitTurnByDirection(Unit*, int, p32arg, p32arg, p32arg);
 #else
-void fn_8010316C(Unit*, int, int, int, int);
+void unitTurnByDirection(Unit*, int, int, int, int);
 #endif
-void fn_80103410(Unit*, void*, int, void*);
-void fn_80114D00(Map*);
+void muWalkSpawnForPath(Unit*, void*, int, void*);
+void mapUnitsAndFogRefresh(Map*);
 #if TARGET_PC
-FE10_PROTO void* fn_8010B964(Unit*, s8*, s8*, p32arg, p32arg);
+FE10_PROTO void* unitRouteToFreeTile(Unit*, s8*, s8*, p32arg, p32arg);
 #else
-void* fn_8010B964(Unit*, s8*, s8*, int, int);
+void* unitRouteToFreeTile(Unit*, s8*, s8*, int, int);
 #endif
-int fn_800FC09C(Unit*, f32);
-void fn_80102E10(Unit*, int, u8, void*, f32);
-f32 fn_800FB100(Unit*, f32, f32);
-void fn_800F3EB0(Unit*, UColor);
-int fn_800F080C(const char*);
-void fn_800F3F30(Unit*, int);
-s16* fn_800F0B04(const char*);
-void fn_800F3F28(Unit*, int);
-void fn_800F74D0(Unit*, int);
-void fn_800F6604(Unit*, const char*);
-int fn_800F760C(Unit*);
-int fn_800F4628(Unit*, int);
-void fn_80104948(Unit*, int, int, u16, void*, f32);
-int fn_800DADA0(int, int, int, int, int);
-void fn_801039E8(Unit*, void*);
-void fn_80103A20(Unit*, void*);
-void fn_800F3B90(Unit*, int);
+int unitTurnStepCompute(Unit*, f32);
+void unitTurnAnimStart(Unit*, int, u8, void*, f32);
+f32 unitHeadingToPoint(Unit*, f32, f32);
+void unitFigureTintSet(Unit*, UColor);
+int weaponAnimSetIndexByName(const char*);
+void unitModelSetWeaponAnimSlot(Unit*, int);
+s16* residentRecordFindByName(const char*);
+void unitModelSetAnimRecordId(Unit*, int);
+void unitModelRestartIfChanged(Unit*, int);
+void unitAnimFilesPreloadByName(Unit*, const char*);
+int unitAnimLowHpModeCheck(Unit*);
+int unitAnimRecordHasSlot(Unit*, int);
+void unitAnimRecordSpawn(Unit*, int, int, u16, void*, f32);
+int scriptUnitAnimEx(int, int, int, int, int);
+void procMuDeadSpawn(Unit*, void*);
+void muRunAwaySpawn(Unit*, void*);
+void unitFigureTintApply(Unit*, int);
 #if TARGET_PC
-FE10_PROTO void fn_80103CE4(Unit*, int, p32arg, p32arg, void*);
+FE10_PROTO void mapUnitWarpStart(Unit*, int, p32arg, p32arg, void*);
 #else
-void fn_80103CE4(Unit*, int, int, int, void*);
+void mapUnitWarpStart(Unit*, int, int, int, void*);
 #endif
-void fn_8010354C(Unit*, Unit*, int, int, void*);
-void fn_80100A04(Unit*, int, int, void*);
-void fn_801288D4(Unit*);
+void muTackleSpawn(Unit*, Unit*, int, int, void*);
+void muShoveSpawn(Unit*, int, int, void*);
+void unitSwapToAlternateClass(Unit*);
 #if TARGET_PC
-FE10_PROTO int fn_8011B77C(void*, p32arg);
-FE10_PROTO void* fn_801772EC(ptr32<const void>, ptr32<const void>, int, void*);
+FE10_PROTO int skillTableHasName(void*, p32arg);
+FE10_PROTO void* procDelaySpawn(ptr32<const void>, ptr32<const void>, int, void*);
 #else
-int fn_8011B77C(void*, u32);
-void* fn_801772EC(void*, Unit*, int, void*);
+int skillTableHasName(void*, u32);
+void* procDelaySpawn(void*, Unit*, int, void*);
 #endif
-void fn_8010395C(Unit*, void*);
-u32 fn_800F3FE4(Unit*);
-int fn_800FAFD4(Unit*, int);
+void muTransformSpawnAlt(Unit*, void*);
+u32 headingQuadrantBit(Unit*);
+int unitModelNodeMatches(Unit*, int);
 #if TARGET_PC
-FE10_PROTO void fn_80062380(u8*, p32arg);
+FE10_PROTO void mapLoadChapterData(u8*, p32arg);
 #else
-void* fn_80062380(u8*, int);
+void* mapLoadChapterData(u8*, int);
 #endif
-void* fn_80062598(u8*, void*);
-u8* fn_800C3558();
-void fn_8010DB48(void* a);
-void fn_8010DC58(void* a);
-void fn_80134DB0();
-void fn_80134E30();
-void fn_80062454(u8*);
-void fn_800620A8(u8*, f32, f32);
-void fn_8012FF30();
-void* fn_8013B9A8();
-void fn_80137988(void*, int);
-void fn_80134E90(int);
-void fn_8013A638(void*);
-void fn_8012D908();
-void fn_80134E98(int, int, int, UColor);
-void fn_801368DC(void*);
-void fn_8013B8D0(void*);
-void fn_801364AC(void*);
-void fn_80146F40(void*, int, int, int);
-void fn_8013AC48(void*);
-void fn_8013AE18(void*);
-FCam* fn_8012FCD0();
-void fn_8012F58C(FCam*);
-void fn_8012F580(FCam*, f32);
-void fn_801313E4(void*);
+void* sceneryRootReleaseOrSpawn(u8*, void*);
+u8* scriptVmGetCurrent();
+void disposFilesLoad(void* a);
+void disposFilesFree(void* a);
+void mapViewSettingsSaveToBuffer();
+void mapViewSettingsLoadFromBuffer();
+void hudPresetPlain(u8*);
+void mapCursorSetTilePos(u8*, f32, f32);
+void cameraSnapFocusAndEye();
+void* sceneryRootGet();
+void sceneryReloadLinks(void*, int);
+void mapSightSet(int);
+void sceneryApplySightMode(void*);
+void unitsRefreshMapPositionsActiveArmies();
+void mapHazeSet(int, int, int, UColor);
+void sceneryFogApply(void*);
+void sceneryApplyWeather(void*);
+void sceneryLightsInit(void*);
+void procWeatherAlphaSpawn(void*, int, int, int);
+void mapLoadSoundData(void*);
+void sceneryApplyListener(void*);
+FCam* cameraGetActive();
+void cameraClassifyZoomTier(FCam*);
+void cameraSnapDistance(FCam*, f32);
+void eventCameraCreate(void*);
 #if TARGET_PC
-FE10_PROTO void fn_80131294(int, int, ptr32<const void>, f32, f32, f32);
+FE10_PROTO void eventCameraAddKey(int, int, ptr32<const void>, f32, f32, f32);
 #else
-void fn_80131294(int, int, void*, f32, f32, f32);
+void eventCameraAddKey(int, int, void*, f32, f32, f32);
 #endif
-void fn_8013144C(int a);
-void fn_80131490();
-void fn_801314D4();
-void fn_80131534();
-void* fn_80006E1C();
-void fn_80009030(void*, void*);
-void fn_80009090(void*, void*);
+void eventCameraStart(int a);
+void eventCameraClearKeys();
+void eventCameraDelete();
+void eventCameraIsActive();
+void* gActorCreate();
+void gActorMaterialsReplace(void*, void*);
+void gActorSkeletonReplace(void*, void*);
 #if TARGET_PC
-FE10_PROTO void* fn_8017F37C(char*, const char*, p32arg);
+FE10_PROTO void* stringConcatShared(char*, const char*, p32arg);
 #else
-void* fn_8017F37C(char*, const char*, int);
+void* stringConcatShared(char*, const char*, int);
 #endif
-void fn_80006F20(void*);
+void gActorBuffersAllocate(void*);
 int fn_80290DDC(char*, const char*, ...);
-void fn_80008F6C(void*, char*);
+void gActorClipSwap(void*, char*);
 void fn_80312654(void*, f32, int);
 void fn_803128AC(void*, f32, f32, f32);
 void fn_80312378(void*, void*, void*);
-void fn_80006EE0(void*);
-void fn_800081D4(void*);
-void fn_80007C58(void*);
+void gActorDestroy(void*);
+void gAnimClockAdvance(void*);
+void gActorPoseUpdate(void*);
 #if TARGET_PC
-FE10_PROTO void fn_8000BF68(void*, p32arg);
+FE10_PROTO void gCameraAnimEvaluate(void*, p32arg);
 #else
-void fn_8000BF68(void*, int);
+void gCameraAnimEvaluate(void*, int);
 #endif
-void fn_80083B78(void*);
+void nodeUnblock(void*);
 char* strcpy(char*, const char*);
-void* fn_80135800(void*, int, int, int, int);
-u8* fn_800661A0(u8*, int, int, int, int);
-void fn_8006625C(u8*, int, int, int);
-void fn_801CAA24(void*, void*, u8);
-void fn_801CA3E4(void*, int);
-void fn_801379F8(void*, int);
-void fn_801CA40C(void*, int);
+void* sceneryFindEntryByFlags(void*, int, int, int, int);
+u8* mapObjFindOrInsert(u8*, int, int, int, int);
+void mapObjRemoveAt(u8*, int, int, int);
+void sceneryEntryApplyAction(void*, void*, u8);
+void sceneryEntrySetVisible(void*, int);
+void sceneryRefreshTerrainAfterChange(void*, int);
+void sceneryEntrySetRejected(void*, int);
 int fn_80291188(const char*, const char*);
-int fn_801CA248(void*);
-int fn_801CA260(void*);
-u8* fn_80066130(u8*, int, int, int);
-void fn_801CA4FC(void*, int);
-void fn_801CA568(void*, int);
-void* fn_80135A54(void*, int, int, int, int);
+int sceneryEntryIsOpen(void*);
+int sceneryEntryIsClosed(void*);
+u8* mapObjFindAt(u8*, int, int, int);
+void sceneryEntryDoorOpenInstant(void*, int);
+void sceneryEntryDoorCloseInstant(void*, int);
+void* sceneryFindAtFlagged(void*, int, int, int, int);
 #if TARGET_PC
-int fn_80135F88(void*, void*, ptr32<void>*);
+int sceneryCollectAdjacentFresh(void*, void*, ptr32<void>*);
 #else
-int fn_80135F88(void*, void*, void**);
+int sceneryCollectAdjacentFresh(void*, void*, void**);
 #endif
-void fn_801CA444(void*, int);
-void fn_801CA49C(void*, int);
-u8** fn_801181E8(Map*, int, int);
-void* fn_800E3A10(const char*, void*);
-f32 fn_80114728(Map*, int, int);
-void fn_8013E054(void*, void*);
-void fn_8013E198(void*, void*);
-void fn_8013E314(void*, void*);
-void fn_8013DCF0(void*, void*);
-void fn_8013DEF4(void*, void*);
+void sceneryEntryOpenInstant(void*, int);
+void sceneryEntryCloseInstant(void*, int);
+u8** mapCellTerrainRecord(Map*, int, int);
+void* effectSpawnByName(const char*, void*);
+f32 mapGridCellHeightAverage(Map*, int, int);
+void procBuildDoorOpenSpawn(void*, void*);
+void procBuildDoorCloseSpawn(void*, void*);
+void procBuildTBoxSpawn(void*, void*);
+void buildRoofOpenStart(void*, void*);
+void buildRoofCloseStart(void*, void*);
 #if TARGET_PC
-FE10_PROTO void fn_8013E34C(int, int, int, int, p32arg);
+FE10_PROTO void fireSceneryStart(int, int, int, int, p32arg);
 #else
-void fn_8013E34C(int, int, int, int, int);
+void fireSceneryStart(int, int, int, int, int);
 #endif
-void fn_801476E8();
-int fn_800DD7C4(int, int);
-int fn_800DD940(int, int);
+void fogBufferRebuild();
+int scriptInstantDoorOpen(int, int);
+int scriptInstantDoorClose(int, int);
 #if TARGET_PC
-FE10_PROTO void fn_8013E530(int, int, int, p32arg);
+FE10_PROTO void fireSceneryStop(int, int, int, p32arg);
 #else
-void fn_8013E530(int, int, int, int);
+void fireSceneryStop(int, int, int, int);
 #endif
-void* fn_801358A8(void*, int, int);
-void fn_801CA33C(void*, int, int);
-void fn_8013B2B8(void*);
-void fn_801CA300(void*);
-void fn_8013C80C(int, int, int, void*);
-u8 fn_8011D1E4(const char*);
+void* sceneryHitElement(void*, int, int);
+void sceneryEntrySetLampLevel(void*, int, int);
+void sceneryLampLightingUpdate(void*);
+void sceneryEntryAnimClampEnd(void*);
+void buildDestructionProcSpawn(int, int, int, void*);
+u8 databaseTerrainIdFind(const char*);
 #if TARGET_PC
-FE10_PROTO void fn_80133B10(ptr32<const void>, ptr32<const void>);
+FE10_PROTO void mapCursorStartAt(ptr32<const void>, ptr32<const void>);
 #else
-void fn_80133B10(void*, void*);
+void mapCursorStartAt(void*, void*);
 #endif
-int fn_800E272C(char*);
+int effectRecordIsLoaded(char*);
 #if TARGET_PC
-FE10_PROTO void* fn_800E3C04(char*, p32arg);
-FE10_PROTO void* fn_800E3810(char*, p32arg);
+FE10_PROTO void* effectNodeCreateByNameOnScreen(char*, p32arg);
+FE10_PROTO void* effectNodeCreateByName(char*, p32arg);
 #else
-void* fn_800E3C04(char*, int);
-void* fn_800E3810(char*, int);
+void* effectNodeCreateByNameOnScreen(char*, int);
+void* effectNodeCreateByName(char*, int);
 #endif
-void* fn_801773BC(void*);
-void fn_80177418(void*, void*);
-int fn_80175E5C();
-void* fn_800811E4(u8*, void*);
-void fn_800E24F8(const char*);
-void* fn_800E45B0(int);
-int fn_800E4674(void*);
-void fn_800E48AC(void*, f32, f32, f32);
-void fn_8001D748(void*, int, f32, f32, f32);
+void* procTreeSpawn(void*);
+void procLeafSpawn(void*, void*);
+int effectIdAllocate();
+void* procChildSpawnByPriority(u8*, void*);
+void effectRecordPreload(const char*);
+void* effectTaskFindById(int);
+int effectIsScreenSpace(void*);
+void effectSetPosition(void*, f32, f32, f32);
+void matrixFromEulerDegrees(void*, int, f32, f32, f32);
 void fn_80312344(void*, void*);
-int fn_800F4284(Unit*, const char*);
-int fn_800F4394(Unit*, const char*);
-void fn_800E5878(void*, Unit*);
-void fn_800E49AC(void*, f32);
-void fn_800E4904(void*, int, void*);
-void fn_800E48F0(void*, int, int);
-void fn_800DEF6C(void*);
-void fn_800DF250(void*);
-void fn_800C835C(int, int);
-void* fn_80081194(u8*, void*);
-void* fn_8017C218(int, void*);
-void fn_8017C1E0(void*, int);
-void* fn_8017C2B0(u16);
-void fn_8017C2E8();
-void fn_8017C1AC(void*, int);
-void fn_80006D00(f32);
-void fn_80026CD8(u8*, Unit*, int);
-void fn_8002C170(u8*);
-void fn_8002BE64(u8*, s16);
-void fn_800262D8(u8*);
+int unitModelFindBone(Unit*, const char*);
+int unitModelBoneIndex(Unit*, const char*);
+void effectAimAtUnit(void*, Unit*);
+void effectSetAngleYOrRandom(void*, f32);
+void effectSetSlotAlt(void*, int, void*);
+void effectSetSlot(void*, int, int);
+void effectFollowUnitBoneStep(void*);
+void effectFollowCameraStep(void*);
+void fadeOverlayStartMapped(int, int);
+void* spriteCreateActive(u8*, void*);
+void* postEffectCreate(int, void*);
+void postEffectFadeToOn(void*, int);
+void* postEffectFindByTagNumber(u16);
+void procPostEffectKill();
+void postEffectFadeToOff(void*, int);
+void animTimeScaleSet(f32);
+void battleInitFromTableWithUnit(u8*, Unit*, int);
+void battleActionPrepare(u8*);
+void battleHpChangeFirst(u8*, s16);
+void eventListEnd(u8*);
 #if TARGET_PC
-FE10_PROTO void fn_800E7260(void*, p32arg);
+FE10_PROTO void useSceneHealStaffCallback(void*, p32arg);
 #else
-void fn_800E7260(void*, int);
+void useSceneHealStaffCallback(void*, int);
 #endif
-void fn_800E4AD4(void*, f32);
-void fn_800E4B20(void*, int);
-int fn_800E44CC();
-void fn_8013C14C(f32, int, int, void*);
-void fn_8013C200();
+void effectSetUniformSize(void*, f32);
+void effectFadeOutStart(void*, int);
+int effectTasksAnyActive();
+void procMapQuakeSpawn(f32, int, int, void*);
+void procMapQuakeKill();
 #if TARGET_PC
-FE10_PROTO void fn_8011AEA0(void*, p32arg, int, int);
-FE10_PROTO void fn_8011B430(void*, p32arg);
+FE10_PROTO void skillTableAddByName(void*, p32arg, int, int);
+FE10_PROTO void skillTableRemoveByName(void*, p32arg);
 #else
-void fn_8011AEA0(void*, u32, int, int);
-void fn_8011B430(void*, u32);
+void skillTableAddByName(void*, u32, int, int);
+void skillTableRemoveByName(void*, u32);
 #endif
-void fn_8011A36C(void*);
-void fn_800F5090(Unit*);
-void fn_8007E030(int);
-int fn_801B5DD8(int*, int*);
+void skillTableCompact(void*);
+void unitAnimStateRebuild(Unit*);
+void gfxSetGlobalAlpha(int);
+int unitInfoPanelPos(int*, int*);
 
 static inline OptProc* OptGet() {
-    OptProc* p = fn_80083B84(lbl_80384018);
+    OptProc* p = procFindByScript(lbl_80384018);
     if (p) {
         return p;
     }
-    p = fn_80081050(lbl_80384018, fn_8009E898());
+    p = procCreate(lbl_80384018, eventParentGet());
     p->fl = 0x2C0;
     p->x32 = -1;
     p->x34 = -1;
@@ -575,31 +576,31 @@ static inline OptProc* OptGet() {
     p->b4E = 0;
     return p;
 }
-u8 fn_800D7D74();
+u8 eventStateIsBattle();
 
-int fn_800D7DB0(u8 v);
+int scriptSetEventBattle(u8 v);
 
-void fn_800D7E74(void* p);
+void muEventInstLateUpdate(void* p);
 
-void fn_800D7EB8(int a);
+void muEventInstInit(int a);
 
 
 static inline void* Parent30() {
-    void* q = fn_800A237C();
+    void* q = procTutEventFind();
     if (q == 0) {
-        q = fn_8009E898();
+        q = eventParentGet();
     }
     return q;
 }
 
 static inline OptProc* Get30() {
-    OptProc* p = fn_80083B84(lbl_80384030);
+    OptProc* p = procFindByScript(lbl_80384030);
     if (p) {
         return p;
     }
-    return fn_80081050(lbl_80384030, Parent30());
+    return procCreate(lbl_80384030, Parent30());
 }
-void fn_800D7EBC();
+void unitMoveProcEnsure();
 
 
 static inline Unit* UnitId(int id) {
@@ -609,17 +610,17 @@ static inline Unit* UnitId(int id) {
     }
     return 0;
 }
-int fn_800D7F14(int x);
+int scriptUnitMoveDelete(int x);
 
 
 static inline BOOL Has30() {
-    return fn_80083B84(lbl_80384030) != 0;
+    return procFindByScript(lbl_80384030) != 0;
 }
-int fn_800D7F98(int x);
+int scriptIsUnitMove(int x);
 
-int fn_800D805C();
+int scriptUnitFocusOff();
 
-int fn_800D8124();
+int scriptUnitFocusOn();
 
 
 #define BITSET(name, m) \
@@ -633,43 +634,43 @@ int fn_800D8124();
         return 1; \
     }
 
-int fn_800D8498(const char* s);
+int scriptUnitWalkAnim(const char* s);
 
-s16 fn_800D858C();
+s16 scriptUnitWalkAnimGet();
 
-int fn_800D85C8(int v);
+int scriptUnitWalkTime(int v);
 
-s16 fn_800D868C();
+s16 scriptUnitWalkTimeGet();
 
-int fn_800D86C8(int v);
+int scriptUnitWalkSpeed(int v);
 
-s16 fn_800D878C();
+s16 scriptUnitWalkSpeedGet();
 
-int fn_800D88AC(int v);
+int scriptUnitWalkManual(int v);
 
-int fn_800D8990(int v);
+int scriptUnitRotateAnim(int v);
 
-int fn_800D8A68();
+int scriptUnitFadeIn();
 
-int fn_800D8B34();
+int scriptUnitFadeOut();
 
-int fn_800D8C00();
+int scriptUnitFadeOff();
 
-int fn_800D8CC8(int v);
+int scriptSetEventCameraPrec(int v);
 
-int fn_800D8D8C(s8 x, s8 y);
+int scriptGetMapHeightBase(s8 x, s8 y);
 
-int fn_800D8E00(s8 x, s8 y);
+int scriptGetMapHeight(s8 x, s8 y);
 
-int fn_800D8E74(int v);
+int scriptUnitWalkDir(int v);
 
-u16 fn_800D8F4C();
+u16 scriptUnitMoveFlagsGet();
 
-int fn_800D8F88(const char* s);
+int scriptUnitWaitAnim(const char* s);
 
-s16 fn_800D907C();
+s16 scriptUnitWaitAnimGet();
 
-int fn_800D90B8(int v);
+int scriptSetGrid(int v);
 
 
 #define GLOBSET(name, g) \
@@ -679,25 +680,25 @@ int fn_800D90B8(int v);
         return 1; \
     }
 
-int fn_800D9588(int a, int b);
+int scriptDispos(int a, int b);
 
-int fn_800D9610(int a, int b);
+int scriptIdispos(int a, int b);
 
-void fn_800D9638(int a);
+void scriptDisposGetRankGroup(int a);
 
-int fn_800D967C(int a);
+int scriptDisposAuxiliary(int a);
 
-int fn_800D9764(int a, int* ox, int* oy);
+int scriptDisposGetGroupCenter(int a, int* ox, int* oy);
 
-int fn_800D97C0(int a);
+int scriptIsDispos(int a);
 
-u16 fn_800D9800(int a);
+u16 scriptDisposGetCount(int a);
 
-u16 fn_800D9834(int i);
+u16 scriptDisposGetUnit(int i);
 
 
 static inline u16 OptFlags() {
-    OptProc* p = fn_80083B84(lbl_80384018);
+    OptProc* p = procFindByScript(lbl_80384018);
     if (p) {
         return p->fl;
     }
@@ -705,33 +706,33 @@ static inline u16 OptFlags() {
 }
 
 static inline int OptX38() {
-    OptProc* p = fn_80083B84(lbl_80384018);
+    OptProc* p = procFindByScript(lbl_80384018);
     if (p) {
         return p->x38;
     }
     return -1;
 }
-int fn_800D987C(int id, const char* s);
+int scriptUnitMoveDir(int id, const char* s);
 
 
-int fn_800D9AC8(int id, int ax, int ay);
+int scriptUnitMovePos(int id, int ax, int ay);
 
-int fn_800D9C80(const char** ps, int def);
+int scriptUnitMoveParseInt(const char** ps, int def);
 
-int fn_800D9CE8(int id, const char* s);
-int fn_800D9EB8(int id, int x, int y);
+int scriptUnitMoveRoute(int id, const char* s);
+int scriptUnitSetPos(int id, int x, int y);
 
 
 #define UNIT_CHECK(u) \
     if (u == 0 || u->person == 0) { \
         return 0; \
     } \
-    if (fn_8011F5B4(u) == 0) { \
+    if (unitIsScriptMovable(u) == 0) { \
         return 0; \
     }
 
 static inline BOOL TurnSnap(Unit* u) {
-    OptProc* p = fn_80083B84(lbl_80384018);
+    OptProc* p = procFindByScript(lbl_80384018);
     if (p && p->b45 == 0) {
         return 0;
     }
@@ -740,95 +741,95 @@ static inline BOOL TurnSnap(Unit* u) {
 
 static inline int TurnFrames(Unit* u, int angle, int dur) {
     if (dur < 0) {
-        return fn_800FC09C(u, angle);
+        return unitTurnStepCompute(u, angle);
     }
     return dur / 16.666666f;
 }
 
-int fn_800D9FA8(int id, int dir, int dur);
+int scriptUnitRotate(int id, int dir, int dur);
 
-int fn_800DA1FC(int id, int x, int y, int dur);
+int scriptUnitPosRotate(int id, int x, int y, int dur);
 
-int fn_800DA430(int id, int a, int dur);
-int fn_800DA61C(int id, u8 v);
+int scriptUnitAngleRotate(int id, int a, int dur);
+int scriptUnitSetScale(int id, u8 v);
 
-int fn_800DA74C(int id, u8 r, u8 g, u8 b, u8 al);
+int scriptUnitSetColor(int id, u8 r, u8 g, u8 b, u8 al);
 
-int fn_800DA898(int id, const char* s);
+int scriptUnitSetAnim(int id, const char* s);
 
-int fn_800DA9F4(int id, const char* s);
+int scriptUnitSetAID(int id, const char* s);
 
 
 #pragma use_lmw_stmw off
 
-int fn_800DAB6C(int id, int a, int b, int c);
+int scriptUnitSetOffset(int id, int a, int b, int c);
 
 
-int fn_800DADA0(int id, int s, int scale, int dur, int x);
+int scriptUnitAnimEx(int id, int s, int scale, int dur, int x);
 #pragma use_lmw_stmw on
 
-int fn_800DACF8(int id, const char* s);
+int scriptUnitAnimPreLoad(int id, const char* s);
 
-int fn_800DAF74(int id, int k);
+int scriptUnitAnim(int id, int k);
 
-int fn_800DAF84(int id);
+int scriptUnitHide(int id);
 
-int fn_800DB0B0(int id);
+int scriptUnitShow(int id);
 
-int fn_800DB138(int id);
+int scriptUnitDead(int id);
 
-int fn_800DB214(int id);
+int scriptUnitRunAway(int id);
 
-int fn_800DB2FC(int id);
+int scriptUnitWarpOut(int id);
 
-int fn_800DB3E4(int aid, int bid, int d);
+int scriptUnitTackle(int aid, int bid, int d);
 
-int fn_800DB56C(int id, int dir, int d);
+int scriptUnitPush(int id, int dir, int d);
 
-void fn_800DB6E0(Unit* u);
+void scriptUnitSwapClassThunk(Unit* u);
 
-int fn_800DB6E4(int id, int v);
+int scriptInstantUnitTransform(int id, int v);
 
-int fn_800DB7B0(int id, int v);
+int scriptUnitTransform(int id, int v);
 
-u8 fn_800DB98C(int id);
+u8 scriptUnitGetDir(int id);
 
-int fn_800DBA10(int id);
+int scriptUnitGetStrike(int id);
 
-int fn_800DBAB4(int id);
+int scriptUnitGetFumble(int id);
 
 
 static inline void SceneDirty() {
-    u8* s = fn_800C3558();
+    u8* s = scriptVmGetCurrent();
     s[0x1C] = 1;
 }
-int fn_800DBB58(int aid, int bid);
+int scriptUnitReplace(int aid, int bid);
 
-int fn_800DBD48(u8 v);
+int scriptUnitSetScaleAll(u8 v);
 
-int fn_800DBE1C(int a);
+int scriptMapLoad(int a);
 
-int fn_800DBE58();
+int scriptMapFree();
 
-int fn_800DBE98(void* a);
+int scriptDisposLoad(void* a);
 
-int fn_800DBEBC(void* a);
+int scriptDisposFree(void* a);
 
-int fn_800DBEE0();
+int scriptMapReload();
 
-int fn_800DBF74(int v);
+int scriptSetOutLink(int v);
 
-int fn_800DC0A8(int v);
+int scriptSetSight(int v);
 
 
 static inline void MapTint(int a, int b, int c, UColor col) {
-    fn_80134E98(a, b, c, col);
+    mapHazeSet(a, b, c, col);
 }
 
-int fn_800DC114(int a, int b, int c, u8 r, u8 g, u8 bl);
-int fn_800DC1B0(u8 v);
+int scriptSetFog(int a, int b, int c, u8 r, u8 g, u8 bl);
+int scriptSetWeather(u8 v);
 
-u8 fn_800DC204();
+u8 scriptGetWeather();
 
 
 static inline void ColSet(UColor* d, UColor c) {
@@ -837,25 +838,25 @@ static inline void ColSet(UColor* d, UColor c) {
     d->b = c.b;
     d->a = c.a;
 }
-int fn_800DC20C(int i, u8 r, u8 g, u8 b);
+int scriptSetAmbient(int i, u8 r, u8 g, u8 b);
 
-int fn_800DC2CC(int i, u8 r, u8 g, u8 b);
+int scriptSetDiffuse(int i, u8 r, u8 g, u8 b);
 
-int fn_800DC38C(int a, int b, int d);
+int scriptSetWeatherAlpha(int a, int b, int d);
 
-int fn_800DC424(int a, int b, int c);
+int scriptSetLisner(int a, int b, int c);
 
-int fn_800DC5A8(int a, int b, int c);
+int scriptSetMapCamera(int a, int b, int c);
 
 
-int fn_800DC680(int a, int b, int c);
-int fn_800DCAD4(int v);
+int scriptInstantSetMapCamera(int a, int b, int c);
+int scriptSetMapCameraWeight(int v);
 
-int fn_800DCB34();
+int scriptCreateEventCamera();
 
 
 static inline int OptO48() {
-    OptProc* p = fn_80083B84(lbl_80384018);
+    OptProc* p = procFindByScript(lbl_80384018);
     if (p) {
         return p->o48;
     }
@@ -865,51 +866,51 @@ static inline int OptO48() {
 #define TINT(name, k) \
     int name(int a, int b, int c, int d) { \
         f32 w = OptO48(); \
-        fn_80131294(k, a, 0, b / w, c / w, d / w); \
+        eventCameraAddKey(k, a, 0, b / w, c / w, d / w); \
         return 1; \
     }
 
-int fn_800DCDF0(int a, int v);
+int scriptSetEventCameraUnit(int a, int v);
 
-int fn_800DCEAC(int a, void* u);
+int scriptSetEventCameraCurve(int a, void* u);
 
-int fn_800DCEEC(int a);
+int scriptStartEventCamera(int a);
 
-int fn_800DCF10();
+int scriptClearEventCamera();
 
-int fn_800DCF34();
+int scriptDeleteEventCamera();
 
-void fn_800DCF58();
+void scriptIsEventCamera();
 
-void fn_800DCF5C(EffProc* p);
+void procFileCameraInit(EffProc* p);
 
-void fn_800DD050(EffProc* p);
+void procFileCameraEnd(EffProc* p);
 
-void fn_800DD094(EffProc* p);
+void procFileCameraUpdate(EffProc* p);
 
 
 #pragma use_lmw_stmw off
 
-int fn_800DD0F0(const char* name, int x, int y, int z);
+int scriptFileCameraPlay(const char* name, int x, int y, int z);
 
 #pragma use_lmw_stmw on
 
 static inline BOOL EffBusy() {
-    return fn_80083B84(lbl_80384110) != 0;
+    return procFindByScript(lbl_80384110) != 0;
 }
-int fn_800DD1B8();
+int scriptIsFileCamera();
 
-int fn_800DD20C();
+int scriptSetCameraDisp();
 
-int fn_800DD214(int x, int y, int t);
+int scriptBuildInstAnim(int x, int y, int t);
 
-int fn_800DD3E4(int x, int y);
+int scriptBuildInstShow(int x, int y);
 
-int fn_800DD4A0(int x, int y);
+int scriptBuildInstHide(int x, int y);
 
-int fn_800DD560(int x, int y, int v);
+int scriptBuildInstReject(int x, int y, int v);
 
-int fn_800DD680(const char* name, int v);
+int scriptBuildInstRejectByName(const char* name, int v);
 
 
 static inline void NotifyOpen(void* e2) {
@@ -918,9 +919,9 @@ static inline void NotifyOpen(void* e2) {
 #else
     void* list[16];
 #endif
-    void* mm = fn_8013B9A8();
+    void* mm = sceneryRootGet();
     if (mm) {
-        int n = fn_80135F88(mm, e2, list);
+        int n = sceneryCollectAdjacentFresh(mm, e2, list);
 #if TARGET_PC
         ptr32<void>* q = list;
 #else
@@ -929,8 +930,8 @@ static inline void NotifyOpen(void* e2) {
         int i = 0;
         for (; i < n; q++, i++) {
             void* t = *q;
-            if (fn_801CA248(t) == 0) {
-                fn_801CA444(t, 0);
+            if (sceneryEntryIsOpen(t) == 0) {
+                sceneryEntryOpenInstant(t, 0);
             }
         }
     }
@@ -942,9 +943,9 @@ static inline void NotifyClose(void* e2) {
 #else
     void* list[16];
 #endif
-    void* mm = fn_8013B9A8();
+    void* mm = sceneryRootGet();
     if (mm) {
-        int n = fn_80135F88(mm, e2, list);
+        int n = sceneryCollectAdjacentFresh(mm, e2, list);
 #if TARGET_PC
         ptr32<void>* q = list;
 #else
@@ -953,68 +954,68 @@ static inline void NotifyClose(void* e2) {
         int i = 0;
         for (; i < n; q++, i++) {
             void* t = *q;
-            if (fn_801CA260(t) == 0) {
-                fn_801CA49C(t, 0);
+            if (sceneryEntryIsClosed(t) == 0) {
+                sceneryEntryCloseInstant(t, 0);
             }
         }
     }
 }
-int fn_800DD7C4(int x, int y);
+int scriptInstantDoorOpen(int x, int y);
 
-int fn_800DD940(int x, int y);
+int scriptInstantDoorClose(int x, int y);
 
 
 #pragma use_lmw_stmw off
 
-int fn_800DDAB8(int x, int y);
+int scriptDoorOpen(int x, int y);
 
 #pragma use_lmw_stmw on
 
-int fn_800DDC7C(int x, int y);
+int scriptDoorClose(int x, int y);
 
-int fn_800DDDAC(int x, int y);
+int scriptTBoxOpen(int x, int y);
 
-int fn_800DDE60(int x, int y);
+int scriptInstantRoofOpen(int x, int y);
 
-int fn_800DDF54(int x, int y);
-
-
-int fn_800DE044(int x, int y);
-
-int fn_800DE1B8(int x, int y);
-int fn_800DE324(int a, int b, int c, int d);
-
-int fn_800DE3C0(int a, int b, int d);
-
-int fn_800DE45C(int x, int y);
-
-int fn_800DE4C8(int x, int y);
+int scriptInstantRoofClose(int x, int y);
 
 
-int fn_800DE534(int v);
-int fn_800DE5FC();
+int scriptRoofOpen(int x, int y);
 
-int fn_800DE604(int a, int x, int y);
+int scriptRoofClose(int x, int y);
+int scriptBuildInstTorch(int a, int b, int c, int d);
 
-int fn_800DE6D8(int x, int y, int v);
+int scriptBuildInstExtinction(int a, int b, int d);
+
+int scriptBuildInstGetX(int x, int y);
+
+int scriptBuildInstGetY(int x, int y);
 
 
-int fn_800DE794(int x, int y);
-int fn_800DE854(int x, int y, const char* s);
+int scriptSetMapLamp(int v);
+int scriptVisitIn();
 
-int fn_800DE8EC(int x, int y, const char* s);
+int scriptVisitOut(int a, int x, int y);
 
-void fn_800DE998(PairProc* p);
+int scriptSetRoofEnable(int x, int y, int v);
 
-int fn_800DE9A8(void* a, void* b);
 
-int fn_800DE9FC();
+int scriptBuildDestruction(int x, int y);
+int scriptSetTerrName(int x, int y, const char* s);
 
-int fn_800DEA28(LoadProc* p);
+int scriptSetTerrData(int x, int y, const char* s);
 
-int fn_800DEAE8(const char* s);
+void mapCursorProcUpdate(PairProc* p);
 
-int fn_800DEB88(const char* s);
+int scriptShowMapCursor(void* a, void* b);
+
+int scriptHideMapCursor();
+
+int procEffectPlayStep(LoadProc* p);
+
+int scriptEffectPlay(const char* s);
+
+int scriptEffectPlay2D(const char* s);
 
 
 static inline void* ObjGet(u32 id) {
@@ -1024,93 +1025,93 @@ static inline void* ObjGet(u32 id) {
     if (id >= 0x10000) {
         return 0;
     }
-    return fn_800E45B0((u16)id);
+    return effectTaskFindById((u16)id);
 }
-int fn_800DEC18(u32 id, int x, int y);
+int scriptEffectPos(u32 id, int x, int y);
 
-int fn_800DED44(u32 id, int x, int y, int z);
+int scriptEffectXYZ(u32 id, int x, int y, int z);
 
-int fn_800DEE80(u32 id, int a, int b, int c);
-
-
-#pragma use_lmw_stmw off
-int fn_800DF0B8(u32 id, int uid, int t, const char* s);
-#pragma use_lmw_stmw on
-
-int fn_800DF2C8(u32 id, int v);
-
-
-int fn_800DF368(u32 id, int v);
-int fn_800DF438(u32 id, int v);
-
-int fn_800DF4DC(u32 id, int v);
-
-int fn_800DF56C(u32 id, u8 v);
-
-int fn_800DF5DC(u32 id, int v);
-
-int fn_800DF64C(u32 id, int v);
-
-int fn_800DF6C8(int id);
-
-int fn_800DF738(u32 id, int d);
-
-int fn_800DF7D4(const char* s);
-
-int fn_800DF80C(int id);
-
-int fn_800DF894(int a, int b, int c);
-
-int fn_800DF940();
-
-int fn_800DF964(int v);
-
-int fn_800DF984(int v);
-
-int fn_800DF9A4(int v);
-
-int fn_800DF9C4(int v);
-
-int fn_800DF9E4(int id, int v);
-
-int fn_800DFA60(int id, int v);
-
-int fn_800DFB28(int id, int v);
-
-void fn_800DFC70();
-
-int fn_800DFC78(int v);
-
-int fn_800DFCC4();
-
-int fn_800DFD00();
-
-int fn_800E0284(int x, int y, u8 r, u8 g, u8 b);
-
-void fn_800E0434();
-
-int fn_800E0468(int d);
-
-void fn_800E04F8();
-
-int fn_800E052C(int d);
+int scriptEffectRotate(u32 id, int a, int b, int c);
 
 
 #pragma use_lmw_stmw off
+int scriptEffectUnit(u32 id, int uid, int t, const char* s);
+#pragma use_lmw_stmw on
 
-int fn_800E0C14(int a, s16 b, u8 c, int d);
+int scriptEffectCamera(u32 id, int v);
+
+
+int scriptEffectLoop(u32 id, int v);
+int scriptEffectCycle(u32 id, int v);
+
+int scriptEffectScale(u32 id, int v);
+
+int scriptEffectSpeed(u32 id, u8 v);
+
+int scriptEffectDepth(u32 id, int v);
+
+int scriptEffectPriority(u32 id, int v);
+
+int scriptEffectDelete(int id);
+
+int scriptEffectFadeOut(u32 id, int d);
+
+int scriptEffectPreLoad(const char* s);
+
+int scriptIsEffect(int id);
+
+int scriptEventQuake(int a, int b, int c);
+
+int scriptEventQuakeStop();
+
+int scriptSetPullCursor(int v);
+
+int scriptSetCamSuspend(int v);
+
+int scriptSetCamHold(int v);
+
+int scriptSetOnBtFocus(int v);
+
+int scriptUnitSetFixed(int id, int v);
+
+int scriptUnitLooksChange(int id, int v);
+
+int scriptUnitSetHand(int id, int v);
+
+void procPrim2DHideUpdate();
+
+int scriptHidePrim2D(int v);
+
+int scriptGetFukiPosX();
+
+int scriptGetFukiPosY();
+
+int scriptShowPoint(int x, int y, u8 r, u8 g, u8 b);
+
+void mapHideProcInit();
+
+int scriptMapHide(int d);
+
+void mapShowProcInit();
+
+int scriptMapShow(int d);
+
+
+#pragma use_lmw_stmw off
+
+int scriptPostEffectStart(int a, s16 b, u8 c, int d);
 
 #pragma use_lmw_stmw on
 
-int fn_800E0D78(int id, int d);
+int scriptPostEffectStop(int id, int d);
 
-u8 fn_800E0E10(s8 x, s8 y);
+u8 scriptGetFragileHP(s8 x, s8 y);
 
-u8 fn_800E0E60(s8 x, s8 y);
+u8 scriptGetFragileMaxHP(s8 x, s8 y);
 
-int fn_800E0EB0(int v);
+int scriptSetTimeScale(int v);
 
-int fn_800E0F9C(int id, int v);
+int scriptShowHealWindow(int id, int v);
 
 }
 
@@ -1118,20 +1119,20 @@ int fn_800E0F9C(int id, int v);
 extern "C" {
 
 
-/* fn_800DA1FC: ['DIFF fn_800DA1FC: 19 of 141 words differ'] */
-int fn_800DA1FC(int id, int x, int y, int dur) {
+/* scriptUnitPosRotate: ['DIFF scriptUnitPosRotate: 19 of 141 words differ'] */
+int scriptUnitPosRotate(int id, int x, int y, int dur) {
     Unit* u = UnitId(id);
     UNIT_CHECK(u)
-    y = fn_800FB100(u, 0.5f + x, 0.5f + y);
+    y = unitHeadingToPoint(u, 0.5f + x, 0.5f + y);
     dur = TurnFrames(u, y, dur);
     x = 0;
     if (TurnSnap(u)) {
         x |= 1;
     }
     if ((lbl_804CB700 & 0x8001) || dur == 0) {
-        fn_80102E10(u, 0, x, 0, y);
+        unitTurnAnimStart(u, 0, x, 0, y);
     } else {
-        fn_80102E10(u, dur, x, Get30(), y);
+        unitTurnAnimStart(u, dur, x, Get30(), y);
     }
     return 1;
 }

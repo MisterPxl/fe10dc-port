@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rE_800E5DE4/types.h"
 #pragma auto_inline off
 #if TARGET_PC
@@ -19,11 +20,11 @@ extern char lbl_803E8F98[];
 extern "C" {
 extern void* lbl_804CB7C4;
 extern void* lbl_804CB7C0;
-extern u32 fn_80109A2C(void**);
+extern u32 bufReadBE16(void**);
 extern int fn_80291188(const char*, const char*);
-int fn_800F130C(MObj* o, int i, int j);
+int unitAnimSlotHasEntry(MObj* o, int i, int j);
 int fn_80290DDC(char*, const char*, ...);
-u32 fn_8023F9F4(char*);
+u32 fileTableFlagsOfName(char*);
 #if TARGET_PC
 void fe10_bm_path(char* path, const void* charData);
 void fe10_bm_motion(char* path, const void* charData);
@@ -178,8 +179,8 @@ static inline int Spec(const char* s) {
 static inline int Lookup(const char*& s, const char* s0, int& n, Pair*& t, int& i) {
     void* b = lbl_804CB7C4;
     s = s0;
-    n = (u16)fn_80109A2C(&b);
-    fn_80109A2C(&b);
+    n = (u16)bufReadBE16(&b);
+    bufReadBE16(&b);
     t = (Pair*)b;
     for (i = 0; i < n; i++, t++) {
         if (fn_80291188(t->name, s) == 0) return i;
@@ -189,8 +190,8 @@ static inline int Lookup(const char*& s, const char* s0, int& n, Pair*& t, int& 
 static inline int Find(const char*& s, const char* s0, int& n, Ent*& t, int& i) {
     void* b = lbl_804CB7C0;
     s = s0;
-    n = (u16)fn_80109A2C(&b);
-    fn_80109A2C(&b);
+    n = (u16)bufReadBE16(&b);
+    bufReadBE16(&b);
     t = (Ent*)b;
     for (i = 0; i < n; i++, t++) {
         if (fn_80291188(t->name, s) == 0) return i;
@@ -200,7 +201,7 @@ static inline int Find(const char*& s, const char* s0, int& n, Ent*& t, int& i) 
 static inline int H3(MObj* o, int i, int j, int& m, int& k) {
     if (j < 0) {
         for (k = 0; k < 0x30; k++) {
-            if (fn_800F130C(o, i, k)) return 1;
+            if (unitAnimSlotHasEntry(o, i, k)) return 1;
         }
     } else {
         if ((o->tbl + (j + m))[0x18]) return 1;
@@ -242,15 +243,15 @@ static inline int H0(MObj* o, int i, int j, int& m, int& k, int& k2, int& k3, in
 static inline void Last(MObj* o, int m, int j, int& v) {
     v = (o->tbl + m)[j + 0x18];
     void* b = lbl_804CB7C0;
-    fn_80109A2C(&b);
-    fn_80109A2C(&b);
+    bufReadBE16(&b);
+    bufReadBE16(&b);
 #if TARGET_PC   /* varargs: pointers, BE file data */
     fn_80290DDC(lbl_803E8F98, "%s%s/%s_%d.ga", "ymu/", (const char*)fe10_p32(fe10_ld32((u8*)o->tbl)), (const char*)((Ent*)b)[j].x4, v);
 #else
     fn_80290DDC(lbl_803E8F98, "%s%s/%s_%d.ga", "ymu/", *(const char**)o->tbl, ((Ent*)b)[j].x4, v);
 #endif
 }
-const char* fn_800F0CBC(MObj* o, int i, int j) {
+const char* unitAnimFilePathResolve(MObj* o, int i, int j) {
     /*P*/
     int a4;
     int a3;
@@ -299,7 +300,7 @@ const char* fn_800F0CBC(MObj* o, int i, int j) {
     fe10_bm_path(lbl_803E8F98, o);   /* mod: battle models on the map (battlemodels.cpp) */
     fe10_bm_motion(lbl_803E8F98, o);   /* mod: standing and running like in battle */
 #endif
-    if (fn_8023F9F4(lbl_803E8F98) == 0x40000) return 0;
+    if (fileTableFlagsOfName(lbl_803E8F98) == 0x40000) return 0;
     return lbl_803E8F98;
 }
 }

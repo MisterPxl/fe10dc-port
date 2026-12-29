@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Text/pad command list (names guessed): a list of up to 511 4-byte entries
    {code, pad, value} with a count, a mark, a "current group" pointer and a
    layout mode that swaps two blocks of the code translation. */
@@ -24,7 +25,7 @@ struct Seq {
 extern "C" {
 /* Translates an input code: below 0x88 unchanged, 0x89..0x9A through one of
    two tables chosen by the mode, anything else 0. */
-u32 fn_8002607C(Seq* s, u32 code) {
+u32 eventTypeResolve(Seq* s, u32 code) {
     if (code < 0x88) {
         return code;
     }

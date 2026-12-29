@@ -1,8 +1,9 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 M2C_UNK fn_80330018();
 extern s32 lbl_804CB5F4;
 
-void fn_8008BD9C(void) {
+void videoWaitWhileFlagSet(void) {
     goto loop_2;
 block_1:
     fn_80330018();

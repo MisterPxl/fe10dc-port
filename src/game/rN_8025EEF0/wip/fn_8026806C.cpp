@@ -1,5 +1,6 @@
-/* fn_8026806C: lha scheduled above stwu in the original */
-u32 fn_8026806C(SlotMenu* m) {
+#include "game/names.h"
+/* divForceCursorScreenPos: lha scheduled above stwu in the original */
+u32 divForceCursorScreenPos(SlotMenu* m) {
     int x;
     int y;
     s16 pos[2];

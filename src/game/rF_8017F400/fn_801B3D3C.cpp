@@ -1,6 +1,7 @@
+#include "game/names.h"
 /* std::list<T*>::merge, one copy per comparison (key byte in the pointed-to struct); the
    sorts that call them are in fn_801B3B3C.cpp. Same spelling as the exact merge in
-   rI_801DD7D4/fn_8021CA54.cpp (fn_80224AAC). Round m15. */
+   rI_801DD7D4/fn_8021CA54.cpp (rowListMergeByByte33). Round m15. */
 #include "game/rF_8017F400/types.h"
 #pragma auto_inline off
 extern "C" {
@@ -11,7 +12,7 @@ struct Cmp { Cmp() {} Cmp(const Cmp& o) : c(o.c) {} char c; };
 
 static inline BOOL LT2(s8* a, s8* b) { if (a[1] == b[1]) return a[3] < b[3]; return a[1] < b[1]; }
 
-void fn_801B3D3C(LList* a, LList* b, Cmp c) {
+void listMergeBySignedId(LList* a, LList* b, Cmp c) {
     LNode* last;
     LNode* j;
     LNode* ae;
@@ -65,7 +66,7 @@ void fn_801B3D3C(LList* a, LList* b, Cmp c) {
     }
 }
 
-void fn_801B40B0(LList* a, LList* b, Cmp c) {
+void listMergeBySlotThenByte3(LList* a, LList* b, Cmp c) {
     LNode* j;
     LNode* ae;
     s8* v;
@@ -119,7 +120,7 @@ void fn_801B40B0(LList* a, LList* b, Cmp c) {
     }
 }
 
-void fn_801B4480(LList* a, LList* b, Cmp c) {
+void listMergeByByteAt3(LList* a, LList* b, Cmp c) {
     LNode* last;
     LNode* j;
     LNode* ae;

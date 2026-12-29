@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Unit slot menu: move the cursor and handle the buttons */
 #include "game/rN_8025EEF0/calls.h"
 
@@ -22,10 +23,10 @@ extern s8 lbl_804CC030;
 extern char lbl_80383F28[], lbl_80391C70[], lbl_80391C18[], lbl_80391A98[], lbl_80391CC8[];
 extern Tag lbl_80430730;
 extern char lbl_80391DB8[], lbl_80391D5C[], lbl_80391DA8[], lbl_80391D98[], lbl_80391D88[];
-void fn_8017A968(void* p, void* q);
-void fn_80253EE4(void* p, f32 v);
-void fn_800D5448(void* a, void* b, int c);
-void fn_801E6B64(f32 x, f32 y, void* s, void* p);
+void captionPanelSetLabel(void* p, void* q);
+void soundSfxStart(void* p, f32 v);
+void menuNodeCreate(void* a, void* b, int c);
+void procBasePopupHelpSpawn(f32 x, f32 y, void* s, void* p);
 
 #if TARGET_PC
 struct SlotCur { u8 pad[0x3C]; FE10_P32(void) unit; };
@@ -185,18 +186,18 @@ static inline void moveCursor2(SlotMenu* m) {
             }
         }
         {
-            if (ne(old, m->p)) fn_80253EE4(lbl_80391D5C, 0.0f);
+            if (ne(old, m->p)) soundSfxStart(lbl_80391D5C, 0.0f);
         }
     }
 
 static inline void moveCursor(SlotMenu* m) { moveCursor2(m); }
 
-void fn_802680FC(SlotMenu* m) {
+void divForceCursorInput(SlotMenu* m) {
 /*P*/
     void* unit;
 /*E*/
     unit = lbl_80430740[m->p.x][m->p.y].unit;
-    fn_8017A968(m->m3C, lbl_80391DB8);
+    captionPanelSetLabel(m->m3C, lbl_80391DB8);
     if (!inputBlocked()) {
         moveCursor(m);
     }
@@ -212,7 +213,7 @@ void fn_802680FC(SlotMenu* m) {
         if ((pp & 0x400) && unit != 0) {
             if (*(u32*)((u8*)unit + 0x10C) & 0x10000) {
                 PtP t = mk(m->pos());
-                fn_801E6B64(t.x, t.y, lbl_80391DA8, m);
+                procBasePopupHelpSpawn(t.x, t.y, lbl_80391DA8, m);
             } else {
                 SlotAnim* an;
                 m->grp2 = m->p.x;
@@ -225,18 +226,18 @@ void fn_802680FC(SlotMenu* m) {
                     an->m30 = 0;
                     an->m50 = 798.0f;
                     an->m31 = 0;
-                    fn_80083DC4(an, 1);
+                    procScriptGotoState(an, 1);
                 }
                 m->anim->unit = lbl_80430740[m->p.x][m->p.y].unit;
-                fn_80083B78(m);
-                fn_80253EE4(lbl_80391D98, 0.0f);
+                nodeUnblock(m);
+                soundSfxStart(lbl_80391D98, 0.0f);
             }
         } else if ((pp & 0x2000) && unit != 0) {
             m->m58 = 0;
-            fn_80083DC4(m, 5);
+            procScriptGotoState(m, 5);
         } else if ((pp & 0x1000) && unit != 0) {
             m->m58 = 0;
-            fn_80083DC4(m, 6);
+            procScriptGotoState(m, 6);
         } else if (pp & 0x4800) {
             m->m4A = 0;
             if (!lbl_804CC020) { lbl_804CC024 = lbl_80391C70; lbl_804CC020 = 1; }
@@ -247,9 +248,9 @@ void fn_802680FC(SlotMenu* m) {
                 lbl_80430730.name = lbl_80391CC8;
                 lbl_804CC030 = 1;
             }
-            fn_800D5448(&lbl_80430730, m, 0);
-            fn_80083DC4(m, 3);
-            fn_8017A968(m->m3C, lbl_80391D88);
+            menuNodeCreate(&lbl_80430730, m, 0);
+            procScriptGotoState(m, 3);
+            captionPanelSetLabel(m->m3C, lbl_80391D88);
         }
     }
 }

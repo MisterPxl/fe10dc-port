@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Sprite sheet objects: a file with a texture and optional palette, the blink
  * draw, and three draw variants that pick a cell from a frame number. */
 #include "game/rK_800CF8BC/types.h"
@@ -88,29 +89,29 @@ public:
 #endif
 
 extern "C" {
-void fn_800068A0(void*, const char*);
+void tplLoadAndBind(void*, const char*);
 #if TARGET_PC
 struct TexInfo { void* p0; void* p4; };  /* host view of a TPL pair (fe10_tex_pair, fmt_gs.cpp) */
 #else
 struct TexInfo { u8 pad[4]; void* p4; };
 #endif
 #if TARGET_PC
-FE10_PROTO TexInfo* fn_80006A0C(void*, ptr32<const void>);
+FE10_PROTO TexInfo* tplGetEntry(void*, ptr32<const void>);
 #else
-TexInfo* fn_80006A0C(void*, const char*);
+TexInfo* tplGetEntry(void*, const char*);
 #endif
 #if TARGET_PC
-FE10_PROTO void fn_80006B84(void*, void*, void*, int, ptr32<const void>);
+FE10_PROTO void tplGetCiTextureAndPalette(void*, void*, void*, int, ptr32<const void>);
 #else
-void fn_80006B84(void*, void*, void*, int, const char*);
+void tplGetCiTextureAndPalette(void*, void*, void*, int, const char*);
 #endif
 #if TARGET_PC
-FE10_PROTO void fn_80006A64(void*, void*, ptr32<const void>);
+FE10_PROTO void tplGetTextureObject(void*, void*, ptr32<const void>);
 #else
-void fn_80006A64(void*, void*, const char*);
+void tplGetTextureObject(void*, void*, const char*);
 #endif
 u16 fn_8030604C(void*);
-void* fn_80079940(int, int);
+void* heapAllocAligned(int, int);
 void fn_80306018(void*, void*, int, u16);
 u32 fn_80306040(void*);
 #if TARGET_PC
@@ -119,45 +120,45 @@ void* fe10_GXGetTlutObjData(const void*);
 #else
 #define FE10_BS16(...) __VA_ARGS__
 #endif
-f32 fn_8017F68C(int, f32, f32, f32, f32);
-void fn_8007E154();
-void fn_8007E164();
-void fn_8007E174(void*, int);
-void fn_8007E244(void*, void*, int, int);
-void fn_8007E4E4(f32, f32, f32, f32);
-void fn_800800D4(int);
-void fn_80080308();
-void fn_80080430(f32, f32, f32, f32, f32, f32);
-void fn_800804F4(int);
-void fn_800804D4(int, int, int, int);
+f32 easeValue(int, f32, f32, f32, f32);
+void gfxStateBegin();
+void gfxStateEnd();
+void gfxStateLoadTexture(void*, int);
+void gfxStateLoadTextureAndPalette(void*, void*, int, int);
+void transformSetTranslateScale(f32, f32, f32, f32);
+void gfxDrawBegin(int);
+void gfxDrawEnd();
+void gfxSetQuadRectOffset(f32, f32, f32, f32, f32, f32);
+void gfxSetAlpha(int);
+void gfxSetColour(int, int, int, int);
 void DCFlushRange(void*, u32);
 s64 OSGetTime();
 }
 
 #pragma use_lmw_stmw off
 
-extern "C" void fn_800CE04C(Spr* p) {
+extern "C" void iconSheetLoad(Spr* p) {
     if (p->h == 0) {
-        fn_800068A0(p, p->v2C());
-        if (fn_80006A0C(p->h, p->v30())->p4) {
+        tplLoadAndBind(p, p->v2C());
+        if (tplGetEntry(p->h, p->v30())->p4) {
             u16 n;
             void* m;
             p->hasTlut = 1;
-            fn_80006B84(p->h, p->o4, p->o24, 0, p->v30());
+            tplGetCiTextureAndPalette(p->h, p->o4, p->o24, 0, p->v30());
             n = fn_8030604C(p->o24);
-            m = fn_80079940(n * 2, 0x40);
+            m = heapAllocAligned(n * 2, 0x40);
             p->tint = (u16*)m;
             fn_80306018(p->o30, m, 2, n);
         } else {
             u16* z = 0;
             p->hasTlut = (int)z;
-            fn_80006A64(p->h, p->o4, p->v30());
+            tplGetTextureObject(p->h, p->o4, p->v30());
             p->tint = z;
         }
     }
 }
 
-extern "C" void fn_800CE208(Spr* p, int x, int y, int k) {
+extern "C" void iconSheetDraw(Spr* p, int x, int y, int k) {
     Colr c;
     *(u32*)&c = 0;
     p->v20(x, y, k, c);
@@ -168,7 +169,7 @@ static inline void blinkDraw(Spr* p, int x, int y, int k, int v) {
     p->v20(x, y, k, c);
 }
 
-extern "C" void fn_800CE240(Spr* p, int x, int y, int k, int on, u32 a, int period) {
+extern "C" void sheetIconDrawPulsing(Spr* p, int x, int y, int k, int on, u32 a, int period) {
     if (on == 0) {
         p->v18(x, y, k);
     } else {
@@ -180,20 +181,20 @@ extern "C" void fn_800CE240(Spr* p, int x, int y, int k, int on, u32 a, int peri
 #endif
         int v;
         if (t < half) {
-            v = fn_8017F68C(0, 0.0f, a, t, half);
+            v = easeValue(0, 0.0f, a, t, half);
         } else {
-            v = fn_8017F68C(0, a, 0.0f, t - half, half);
+            v = easeValue(0, a, 0.0f, t - half, half);
         }
         blinkDraw(p, x, y, k, v);
     }
 }
 
-extern "C" void fn_800CE3C4(Spr* p, int x, int y, int frame, const Colr* c) {
+extern "C" void sheetIconDrawColoured(Spr* p, int x, int y, int frame, const Colr* c) {
     if (frame != 0) {
-        fn_8007E154();
+        gfxStateBegin();
         if (p->hasTlut) {
             if (c->r == 0 && c->g == 0 && c->b == 0) {
-                fn_8007E244(p->o4, p->o24, 0, 0x11);
+                gfxStateLoadTextureAndPalette(p->o4, p->o24, 0, 0x11);
             } else {
 #if TARGET_PC   /* the shim returns the TLUT data pointer itself (no physical address) */
                 u16* src = (u16*)fe10_GXGetTlutObjData(p->o24);
@@ -220,12 +221,12 @@ extern "C" void fn_800CE3C4(Spr* p, int x, int y, int frame, const Colr* c) {
                     }
                 }
                 DCFlushRange(p->tint, n * 2);
-                fn_8007E244(p->o4, p->o30, 0, 0x11);
+                gfxStateLoadTextureAndPalette(p->o4, p->o30, 0, 0x11);
             }
         } else {
-            fn_8007E174(p->o4, 0x11);
+            gfxStateLoadTexture(p->o4, 0x11);
         }
-        fn_8007E164();
+        gfxStateEnd();
         {
             f32 h, u, v;
             int cw = p->w();
@@ -234,23 +235,23 @@ extern "C" void fn_800CE3C4(Spr* p, int x, int y, int frame, const Colr* c) {
             int ch = p->h2();
             int n2 = (frame - 1) / p->cols();
             v = n2 * ch;
-            fn_800800D4(1);
+            gfxDrawBegin(1);
             h = p->h2();
-            fn_80080430(x, y, u, v, p->w(), h);
+            gfxSetQuadRectOffset(x, y, u, v, p->w(), h);
         }
-        fn_80080308();
+        gfxDrawEnd();
     }
 }
 
-extern "C" void fn_800CE6C8(Spr* p, f32 x, f32 y, int col, int frame) {
+extern "C" void sheetIconDraw(Spr* p, f32 x, f32 y, int col, int frame) {
     if (frame != 0) {
-        fn_8007E154();
+        gfxStateBegin();
         if (p->hasTlut) {
-            fn_8007E244(p->o4, p->o24, 0, 0x11);
+            gfxStateLoadTextureAndPalette(p->o4, p->o24, 0, 0x11);
         } else {
-            fn_8007E174(p->o4, 0x11);
+            gfxStateLoadTexture(p->o4, 0x11);
         }
-        fn_8007E164();
+        gfxStateEnd();
         {
             f32 h, u, v;
             int cw = p->w();
@@ -259,21 +260,21 @@ extern "C" void fn_800CE6C8(Spr* p, f32 x, f32 y, int col, int frame) {
             int ch = p->h2();
             int n2 = (frame - 1) / p->cols();
             v = n2 * ch;
-            fn_800800D4(1);
+            gfxDrawBegin(1);
             h = p->h2();
-            fn_80080430(x, y, u, v, p->w(), h);
+            gfxSetQuadRectOffset(x, y, u, v, p->w(), h);
         }
-        fn_800804F4(col);
-        fn_80080308();
+        gfxSetAlpha(col);
+        gfxDrawEnd();
     }
 }
 
-extern "C" void fn_800CE8D0(Spr* p, f32 x, f32 y, f32 z, int a, int t, int frame) {
+extern "C" void sheetIconDrawMatrix(Spr* p, f32 x, f32 y, f32 z, int a, int t, int frame) {
     if (frame != 0) {
-        fn_8007E154();
-        fn_8007E4E4(x, y, z, 1.0f);
-        fn_8007E174(p->o4, t);
-        fn_8007E164();
+        gfxStateBegin();
+        transformSetTranslateScale(x, y, z, 1.0f);
+        gfxStateLoadTexture(p->o4, t);
+        gfxStateEnd();
         {
             f32 h, u, v;
             int cw = p->w();
@@ -282,16 +283,16 @@ extern "C" void fn_800CE8D0(Spr* p, f32 x, f32 y, f32 z, int a, int t, int frame
             int ch = p->h2();
             int n2 = (frame - 1) / p->cols();
             v = n2 * ch;
-            fn_800800D4(1);
+            gfxDrawBegin(1);
             h = p->h2();
-            fn_80080430(0.0f, 0.0f, u, v, p->w(), h);
+            gfxSetQuadRectOffset(0.0f, 0.0f, u, v, p->w(), h);
         }
-        fn_800804D4(0xFF, 0xFF, 0xFF, a);
-        fn_80080308();
+        gfxSetColour(0xFF, 0xFF, 0xFF, a);
+        gfxDrawEnd();
     }
 }
 
-extern "C" int fn_800CEABC(u32 k) {
+extern "C" int buttonKindToGlyphIndex(u32 k) {
     switch (k) {
     case 0: return 9;
     case 4: return 0xD;

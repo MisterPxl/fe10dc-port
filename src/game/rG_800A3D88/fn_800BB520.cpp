@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rG_800A3D88/types.h"
 
 // Character effect hook: aim the effect at its bone, stretch it to the opponent, hand over on hit.
@@ -58,78 +59,78 @@ struct Pr { u8 p[0x30]; Ctx* m30; };
 #endif
 extern char lbl_803657E8[];
 #define STR(n) (lbl_803657E8 + (n))
-int fn_800B4000(ChrU*, int, Vec*, int, int);
-void fn_800E48C8(Pr*, Vec*);
+int fxEntityJointPosition(ChrU*, int, Vec*, int, int);
+void effectSetPositionFromVec(Pr*, Vec*);
 void fn_803134C4(Vec*, Vec*);
-f32 fn_8001EA74(const Vec*, Vec*);
-void fn_800E4918(Pr*, f32);
+f32 vectorAngleBetween(const Vec*, Vec*);
+void effectSetAngleXOrRandom(Pr*, f32);
 void fn_80313484(Vec*, Vec*, Vec*);
 f32 fn_80313508(Vec*);
-int fn_80007630(Mdl*, const char*);
-Bone* fn_800078E4(Mdl*, int);
-void fn_800E49AC(Pr*, f32);
-int fn_800E46C4(Pr*, int);
-int fn_801CFC58(Ev*);
-void* fn_800E1FA0(void*);
-Pr* fn_800E3810(void*, Pr*);
-f32 fn_8001E064(int);
-void* fn_800A64A0();
-void fn_800A4B18(void*);
-void fn_800A47AC(void*, int);
-void fn_800E4B20(Pr*, int);
+int gActorFindBoneByName(Mdl*, const char*);
+Bone* gActorBoneAt(Mdl*, int);
+void effectSetAngleYOrRandom(Pr*, f32);
+int effectNodeChainMatchesId(Pr*, int);
+int battleEventHasCode67WithRecord(Ev*);
+void* effectRecordForEntry(void*);
+Pr* effectNodeCreateByName(void*, Pr*);
+f32 fixedS16ToFloat(int);
+void* procBCamActorFind();
+void fxSeqOwnerPop(void*);
+void fxSeqUpdateMotion(void*, int);
+void effectFadeOutStart(Pr*, int);
 #if TARGET_PC
-Vec fn_800E240C(Pr*);  /* by value on the host (tools/port/sretfix.py) */
-#define fn_800E240C(o, ...) ((void)(*(o) = fn_800E240C(__VA_ARGS__)))
+Vec effectQuakeBoneOffset(Pr*);  /* by value on the host (tools/port/sretfix.py) */
+#define fn_800E240C(o, ...) ((void)(*(o) = effectQuakeBoneOffset(__VA_ARGS__)))
 #else
-void fn_800E240C(Vec*, Pr*);
+void effectQuakeBoneOffset(Vec*, Pr*);
 #endif
-void fn_800A4AE4(void*, Vec*);
+void bcamSetExtraOffset(void*, Vec*);
 static inline int Node(ChrU* c, const char* const& n) {
     int k;
     if (c->mdl == NULL) k = -1;
-    else { int t = fn_80007630(c->mdl, n); k = t; }
+    else { int t = gActorFindBoneByName(c->mdl, n); k = t; }
     return k;
 }
 static inline void Stretch(Pr* p, Mdl* m, f32 d) {
-    int k = fn_80007630(m, STR(0x30B));
+    int k = gActorFindBoneByName(m, STR(0x30B));
     if (d > 0.0f && k >= 0) {
-        Bone* b = fn_800078E4(m, k);
+        Bone* b = gActorBoneAt(m, k);
         if (b->m60 > 0.0f) p->m30->m54 = d / b->m60;
     }
 }
 static inline void Send(Pr* p, const Vec& v) {
     Vec a;
     *(W3*)&a = *(W3*)&v;
-    fn_800E48C8(p, &a);
+    effectSetPositionFromVec(p, &a);
 }
 static inline void Cur(W3* out, Pr* p) {
     Vec r;
-    fn_800E240C(&r, p);
+    effectQuakeBoneOffset(&r, p);
     *out = *(W3*)&r;
 }
 static inline void Send3(void* b, const Vec& v) {
     Vec a;
     *(W3*)&a = *(W3*)&v;
-    fn_800A4AE4(b, &a);
+    bcamSetExtraOffset(b, &a);
 }
 static inline void Hand2(Pr* o, ChrU* c, Vec* a) {
     Vec v8, r;
     *(u32*)&r.x = 0;
     *(u32*)&r.y = 0;
     *(u32*)&r.z = 0;
-    fn_800B4000(c, Node(c, STR(0x26)), &r, -1, 0);
+    fxEntityJointPosition(c, Node(c, STR(0x26)), &r, -1, 0);
     *(W3*)&v8 = *(W3*)&r;
-    v8.y = fn_8001E064(c->m5a);
-    f32 f = fn_8001E064(c->m58);
+    v8.y = fixedS16ToFloat(c->m5a);
+    f32 f = fixedS16ToFloat(c->m58);
     *(W3*)a = *(W3*)&v8;
-    fn_800E48C8(o, a);
-    fn_800E49AC(o, f);
+    effectSetPositionFromVec(o, a);
+    effectSetAngleYOrRandom(o, f);
 }
 static inline void Hand(Pr* o, ChrU* c) {
     Vec a;
     Hand2(o, c, &a);
 }
-void fn_800BB520(Pr* p) {
+void effectAttachedUpdate(Pr* p) {
     Ctx* x = p->m30;
     Mdl* m;
     ChrU* c;
@@ -145,7 +146,7 @@ void fn_800BB520(Pr* p) {
     switch (kind) {
     case 9:
     case 13:
-        if (fn_800B4000(c, nd, &h, -1, 0)) {
+        if (fxEntityJointPosition(c, nd, &h, -1, 0)) {
             Send(p, h);
             if (c->m80 != NULL) {
                 Vec q = p->m30->m34;
@@ -158,15 +159,15 @@ void fn_800BB520(Pr* p) {
                 dir.y = q.y - h.y;
                 fn_803134C4(&dir, &dir);
                 if (dir.x < 0.0f) dir.x *= -1.0f;
-                fn_800E4918(p, 57.29578f * fn_8001EA74(&kv, &dir));
+                effectSetAngleXOrRandom(p, 57.29578f * vectorAngleBetween(&kv, &dir));
                 fn_80313484(&q, &h, &h);
                 Stretch(p, m, fn_80313508(&h));
             }
         }
         if (kind == 13) {
             Vec v98, v8c;
-            if (fn_800B4000(c, Node(c, STR(0x2B)), &v98, -1, 0)) {
-                if (fn_800B4000(c, Node(c, STR(0x30)), &v8c, -1, 0)) {
+            if (fxEntityJointPosition(c, Node(c, STR(0x2B)), &v98, -1, 0)) {
+                if (fxEntityJointPosition(c, Node(c, STR(0x30)), &v8c, -1, 0)) {
                     fn_80313484(&v8c, &v98, &h);
                     Vec kz = {0.0f, 0.0f, 1.0f};
                     Vec d;
@@ -176,9 +177,9 @@ void fn_800BB520(Pr* p) {
                     d.x = h.x;
                     d.z = h.z;
                     fn_803134C4(&d, &d);
-                    f32 r = 57.29578f * fn_8001EA74(&kz, &d);
+                    f32 r = 57.29578f * vectorAngleBetween(&kz, &d);
                     if (d.x < 0.0f) r *= -1.0f;
-                    fn_800E49AC(p, r);
+                    effectSetAngleYOrRandom(p, r);
                 }
             }
         }
@@ -195,21 +196,21 @@ void fn_800BB520(Pr* p) {
         switch (ev->m2) {
         case 0x6E:
         case 0x6F:
-            if (fn_800E46C4(p, 5)) {
+            if (effectNodeChainMatchesId(p, 5)) {
                 Pr* o;
-                if (fn_801CFC58(ev)) {
-                    void* s = fn_800E1FA0(p->m30->mC4);
+                if (battleEventHasCode67WithRecord(ev)) {
+                    void* s = effectRecordForEntry(p->m30->mC4);
                     if (s != NULL) {
-                        o = fn_800E3810(s, p);
+                        o = effectNodeCreateByName(s, p);
                         if (o != NULL) {
                             Hand(o, c);
                             o->m30->me = 3;
                             o->m30->m4 = p->m30->m4;
                             p->m30->m4 = 0;
-                            void* bd = fn_800A64A0();
+                            void* bd = procBCamActorFind();
                             if (bd != NULL) {
-                                fn_800A4B18(bd);
-                                fn_800A47AC(bd, 0);
+                                fxSeqOwnerPop(bd);
+                                fxSeqUpdateMotion(bd, 0);
                             }
                             break;
                         }
@@ -220,7 +221,7 @@ void fn_800BB520(Pr* p) {
             }
             break;
         case 0x70:
-            if (fn_800E46C4(p, 1)) fn_800E4B20(p, -1);
+            if (effectNodeChainMatchesId(p, 1)) effectFadeOutStart(p, -1);
             break;
         }
     }
@@ -228,7 +229,7 @@ void fn_800BB520(Pr* p) {
     Vec t;
     Cur((W3*)&t, p);
     if (fn_80313508(&t) > 0.0f) {
-        void* bd = fn_800A64A0();
+        void* bd = procBCamActorFind();
         if (bd != NULL) Send3(bd, t);
     }
 }

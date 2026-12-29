@@ -1,4 +1,5 @@
-/* fn_8009167C: near miss. Control flow and instruction selection match;
+#include "game/names.h"
+/* scriptUnitAddSkillWhatever: near miss. Control flow and instruction selection match;
  * ~28-30 of 118 words differ only in volatile register allocation inside the
  * unrolled (x2) inner loop (want e=r4, bestCost=r6, best=r7, i=r8).
  * Tried all declaration orders and an inline helper. Needs the GetUnit
@@ -37,16 +38,16 @@ static inline SkillEntry* FindCheapestSkill(SkillEntry* e)
     return best;
 }
 
-int fn_8009167C(int id, int v)
+int scriptUnitAddSkillWhatever(int id, int v)
 {
     u8* unit = GetUnit(id);
     if (unit == NULL || *(int*)(unit + 0xec) == 0) {
         return 0;
     }
-    fn_8011AEA0(unit + 0x12c, v, 2, 0);
-    while ((u8)fn_8011AB30(unit + 0x12c) > 6 || fn_80127A90(unit) - fn_8011B8A4(unit + 0x12c) < 0) {
-        fn_8011B32C(unit + 0x12c, FindCheapestSkill((SkillEntry*)(unit + 0x12c))->skill);
-        fn_8011A36C(unit + 0x12c);
+    skillTableAddByName(unit + 0x12c, v, 2, 0);
+    while ((u8)skillTableCountRestricted(unit + 0x12c) > 6 || unitSkillCapacityMax(unit) - skillTableCapacityUsed(unit + 0x12c) < 0) {
+        skillTableRemoveKey(unit + 0x12c, FindCheapestSkill((SkillEntry*)(unit + 0x12c))->skill);
+        skillTableCompact(unit + 0x12c);
     }
     return 1;
 }

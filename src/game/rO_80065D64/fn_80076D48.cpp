@@ -1,4 +1,5 @@
-/* fn_80076D48: exact (round m23). Adds a name/data pair to the global name hash (lbl_803CB870).
+#include "game/names.h"
+/* residentSymbolAdd: exact (round m23). Adds a name/data pair to the global name hash (lbl_803CB870).
  * Lever: the hash loop is an inline `Hash37(const char* p)` iterating on its own parameter p; the dead
  * 31-hash the original also computes lives in the second field of a 2-member struct (HK hk; hk.g), which
  * CW keeps in a register. Written in the caller with a `p = name` copy, p and g swap registers. */
@@ -72,7 +73,7 @@ static inline u32 Hash37(const char* p) {
     return h;
 }
 
-void fn_80076D48(const char* name, void* data) {
+void residentSymbolAdd(const char* name, void* data) {
     u32 h;
     Lock* l;
     Node** b;

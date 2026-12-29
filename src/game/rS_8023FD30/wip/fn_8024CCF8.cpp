@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rS_8023FD30/types.h"
 /* The sound thread's main loop: takes a command from the queue and runs it. */
 class CmdLock {
@@ -57,7 +58,7 @@ static inline int alloc(Ldr* l) {
     } \
     fn_802B17BC(&m->ldr);
 #pragma use_lmw_stmw on
-extern "C" void fn_8024CCF8(void) {
+extern "C" void soundWorkerThreadMain(void) {
     /*P*/
     int one;
     Mgr* m;

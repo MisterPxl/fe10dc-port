@@ -1,4 +1,5 @@
-/* NEAR MISS: 5 words. off should be r29 and the hoisted lis of fn_8027E848 r28; only those two swapped. */
+#include "game/names.h"
+/* NEAR MISS: 5 words. off should be r29 and the hoisted lis of recordRoomScissorMainAlt r28; only those two swapped. */
 /* Scrolling list: row backgrounds and whole screen */
 #include "game/rN_8025EEF0/prim2d.h"
 
@@ -7,22 +8,22 @@ struct C4 { u8 r, g, b, a; };
 extern "C" {
 
 #if TARGET_PC
-FE10_PROTO void fn_8007E74C(ptr32<const void>, ptr32<const void>);
+FE10_PROTO void gfxSetStateCallback(ptr32<const void>, ptr32<const void>);
 #else
-void fn_8007E74C(void* f, void* a);
+void gfxSetStateCallback(void* f, void* a);
 #endif
-void fn_80080494(void);
+void gfxQuadFlipU(void);
 #if TARGET_PC
-FE10_PROTO void fn_80080508(fe10_rgba);  /* FE10_PROTO: argument convention of the definition (tools/port/byvalfix.py) */
-#define fn_80080508(a0) fn_80080508(*(const fe10_rgba*)(a0))  /* FE10_PROTO */
+FE10_PROTO void gfxSetColourPacked(fe10_rgba);  /* FE10_PROTO: argument convention of the definition (tools/port/byvalfix.py) */
+#define fn_80080508(a0) gfxSetColourPacked(*(const fe10_rgba*)(a0))  /* FE10_PROTO */
 #else
-void fn_80080508(C4* c);
+void gfxSetColourPacked(C4* c);
 #endif
-void fn_8027E834(void*);
-void fn_8027E848(void*);
-void fn_8027E85C(void*);
-void fn_8027E870(void*);
-void fn_8027E884(void* e);
+void recordRoomScissorMain(void*);
+void recordRoomScissorMainAlt(void*);
+void recordRoomScissorTop(void*);
+void recordRoomScissorBottom(void*);
+void entryTextRowDraw(void* e);
 
 #if TARGET_PC
 struct Rows {
@@ -48,11 +49,11 @@ struct Rows {
 };
 #endif
 
-static inline void cb(void* f) { if (f != 0) { fn_8007E74C(f, 0); } }
+static inline void cb(void* f) { if (f != 0) { gfxSetStateCallback(f, 0); } }
 
-#define TEX1(tt, i, fl) do { tt = p->tex; fn_8007E154(); fn_8007E374(tt, i, fl); fn_8007E7DC(0xFF); fn_8007E164(); } while (0)
+#define TEX1(tt, i, fl) do { tt = p->tex; gfxStateBegin(); gfxStateLoadSheetTexture(tt, i, fl); gfxSetAlphaScale(0xFF); gfxStateEnd(); } while (0)
 
-void fn_8027ECA4(Rows* p) {
+void warRecordRowsDraw(Rows* p) {
 /*P*/
     int off;
     u16 x;
@@ -73,48 +74,48 @@ void fn_8027ECA4(Rows* p) {
         x = p->x;
         y = p->y + off;
         if (y + 0x4C >= 0x18 && y <= 0x1A8) {
-            fn_8007E154();
-            fn_8007E4E4(x, y, 400.0f, 1.0f);
-            fn_8007E164();
+            gfxStateBegin();
+            transformSetTranslateScale(x, y, 400.0f, 1.0f);
+            gfxStateEnd();
             TEX1(t1, 3, 0x11);
-            fn_800800D4(1);
-            fn_80080430(0.0f, 0.0f, 0.0f, 0.0f, 440.0f, 56.0f);
-            fn_80080578(0);
-            fn_80080308();
+            gfxDrawBegin(1);
+            gfxSetQuadRectOffset(0.0f, 0.0f, 0.0f, 0.0f, 440.0f, 56.0f);
+            drawStateQuadFinish(0);
+            gfxDrawEnd();
             TEX1(t2, 3, 0x11);
-            fn_800800D4(1);
-            fn_80080430(168.0f, 6.0f, 0.0f, 0.0f, 440.0f, 56.0f);
-            fn_80080494();
-            fn_80080578(0);
-            fn_80080308();
+            gfxDrawBegin(1);
+            gfxSetQuadRectOffset(168.0f, 6.0f, 0.0f, 0.0f, 440.0f, 56.0f);
+            gfxQuadFlipU();
+            drawStateQuadFinish(0);
+            gfxDrawEnd();
             {
-                if (fn_801D09F0() != 0 || (s8)fn_8024BC94()[0x1BC8] == 0) {
+                if (widescreenFlagGet() != 0 || (s8)saveSystemBlockAddress()[0x1BC8] == 0) {
                     ix = 0x74;
                 } else {
                     ix = 0x7A;
                 }
                 TEX1(t3, 4, 0x11);
-                fn_800800D4(1);
-                fn_80080430(ix, 10.0f, 0.0f, 0.0f, 10.0f, 19.0f);
+                gfxDrawBegin(1);
+                gfxSetQuadRectOffset(ix, 10.0f, 0.0f, 0.0f, 10.0f, 19.0f);
             }
-            fn_80080578(0);
-            fn_80080308();
+            drawStateQuadFinish(0);
+            gfxDrawEnd();
             TEX1(t4, 5, 1);
-            fn_800800D4(1);
-            fn_80080430(283.0f, 37.0f, 0.0f, 0.0f, 48.0f, 13.0f);
-            fn_80080578(2);
-            fn_80080308();
+            gfxDrawBegin(1);
+            gfxSetQuadRectOffset(283.0f, 37.0f, 0.0f, 0.0f, 48.0f, 13.0f);
+            drawStateQuadFinish(2);
+            gfxDrawEnd();
             TEX1(t5, 6, 1);
-            fn_800800D4(1);
-            fn_80080430(407.0f, 37.0f, 0.0f, 0.0f, 40.0f, 13.0f);
-            fn_80080578(2);
-            fn_80080308();
-            fn_8007E154();
-            fn_8007E4E4(x, y, 350.0f, 1.0f);
-            fn_8007E174(0, 0x13);
-            fn_8007E74C((void*)fn_8027E848, 0);
-            fn_8007E164();
-            fn_8027E884(e);
+            gfxDrawBegin(1);
+            gfxSetQuadRectOffset(407.0f, 37.0f, 0.0f, 0.0f, 40.0f, 13.0f);
+            drawStateQuadFinish(2);
+            gfxDrawEnd();
+            gfxStateBegin();
+            transformSetTranslateScale(x, y, 350.0f, 1.0f);
+            gfxStateLoadTexture(0, 0x13);
+            gfxSetStateCallback((void*)recordRoomScissorMainAlt, 0);
+            gfxStateEnd();
+            entryTextRowDraw(e);
         }
     }
 }

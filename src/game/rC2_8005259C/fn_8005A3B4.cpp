@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rC2_8005259C/decls.h"
 #pragma use_lmw_stmw on
 
@@ -12,15 +13,15 @@ typedef struct Obj4CB {
     void* p4c;
 } Obj4CB;
 #endif
-extern "C" void fn_8005A3B4(Obj4CB* p) {
+extern "C" void prepProcStep3(Obj4CB* p) {
     void* q;
     void* r;
-    fn_80280EE0(fn_801930DC(fn_801856C8()));
+    deadCountHide(ctrlInfoStripHideNow(infoPanelsFadeIn()));
     q = p->p4c;
-    fn_80083E18(q, fn_8005997C);
-    fn_80083DC4(q, 1);
-    r = fn_800D4228(lbl_80361F9C + 0x15);
+    nodeSetFrameHook(q, prepSortieTilesDrawHook);
+    procScriptGotoState(q, 1);
+    r = rectNodeFindByName(lbl_80361F9C + 0x15);
     if (r) {
-        fn_800D3C90(r, 4);
+        rectFadeOut(r, 4);
     }
 }

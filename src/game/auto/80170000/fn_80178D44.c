@@ -1,37 +1,38 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 #if TARGET_PC
-FE10_PROTO void fn_80009974(void *);
+FE10_PROTO void gActorTrailFree(void *);
 #else
-M2C_UNK fn_80009974();
+M2C_UNK gActorTrailFree();
 #endif
-M2C_UNK fn_80020EEC();
+M2C_UNK gSceneCaptureBufferReleaseDeferred();
 #if TARGET_PC
-FE10_PROTO void fn_80078E24(void *);
+FE10_PROTO void gameHeapFree(void *);
 #else
-M2C_UNK fn_80078E24();
+M2C_UNK gameHeapFree();
 #endif
 
-void fn_80178D44(s8 *arg0) {
+void procTraceDtor(s8 *arg0) {
     if (M2C_FIELD(arg0, u8 *, 0x50) & 4) {
 #if TARGET_PC
-        fn_80009974(fe10_p32((u32)M2C_FIELD(arg0, s32 *, 0x30)));
+        gActorTrailFree(fe10_p32((u32)M2C_FIELD(arg0, s32 *, 0x30)));
 #else
-        fn_80009974(M2C_FIELD(arg0, s32 *, 0x30));
+        gActorTrailFree(M2C_FIELD(arg0, s32 *, 0x30));
 #endif
     }
     if (M2C_FIELD(arg0, u8 *, 0x50) & 8) {
-        fn_80020EEC();
+        gSceneCaptureBufferReleaseDeferred();
     }
 #if TARGET_PC
-    fn_80078E24(fe10_p32((u32)M2C_FIELD(arg0, s32 *, 0x44)));
+    gameHeapFree(fe10_p32((u32)M2C_FIELD(arg0, s32 *, 0x44)));
 #else
-    fn_80078E24(M2C_FIELD(arg0, s32 *, 0x44));
+    gameHeapFree(M2C_FIELD(arg0, s32 *, 0x44));
 #endif
     M2C_FIELD(arg0, s32 *, 0x44) = 0;
 #if TARGET_PC
-    fn_80078E24(fe10_p32((u32)M2C_FIELD(arg0, s32 *, 0x40)));
+    gameHeapFree(fe10_p32((u32)M2C_FIELD(arg0, s32 *, 0x40)));
 #else
-    fn_80078E24(M2C_FIELD(arg0, s32 *, 0x40));
+    gameHeapFree(M2C_FIELD(arg0, s32 *, 0x40));
 #endif
     M2C_FIELD(arg0, s32 *, 0x40) = 0;
 }

@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rG_800A3D88/types.h"
 
 // Title slide 1: stacked gauge bars, one row per 30 points.
@@ -26,29 +27,29 @@ struct Title {
 extern s16 lbl_804CA460;
 extern s16 lbl_804CA462;
 extern s16 lbl_804CA464;
-void fn_8007E154();
-void fn_8007E164();
+void gfxStateBegin();
+void gfxStateEnd();
 #if TARGET_PC
-FE10_PROTO void fn_8007E374(void*, p32arg, int);
+FE10_PROTO void gfxStateLoadSheetTexture(void*, p32arg, int);
 #else
-void fn_8007E374(void*, int, int);
+void gfxStateLoadSheetTexture(void*, int, int);
 #endif
-void fn_8007E720(f32);
-void fn_80080308();
-void fn_800800D4(int);
-void fn_80080388(f32, f32, f32, f32);
-void fn_800803C8(f32, f32, f32, f32);
-void fn_80080430(f32, f32, f32, f32, f32, f32);
-void fn_80080578(int);
-void fn_800808F8(f32, f32);
-f32 fn_8017F68C(int, f32, f32, f32, f32);
+void gfxDepthAdd(f32);
+void gfxDrawEnd();
+void gfxDrawBegin(int);
+void gfxSetQuadRect(f32, f32, f32, f32);
+void gfxSetQuadUvRect(f32, f32, f32, f32);
+void gfxSetQuadRectOffset(f32, f32, f32, f32, f32, f32);
+void drawStateQuadFinish(int);
+void gfxSetQuadCorner2Pos(f32, f32);
+f32 easeValue(int, f32, f32, f32, f32);
 static inline int Cur(Title* t) {
     if (t->m54 == 0) return t->m50;
     if (t->m54 == t->m58) return t->m52;
-    return (int)fn_8017F68C(0, t->m50, t->m52, t->m54, t->m58);
+    return (int)easeValue(0, t->m50, t->m52, t->m54, t->m58);
 }
 static inline const s16& Min(const s16& a, const s16& b) { return b < a ? b : a; }
-void fn_800C14F0(Title* t, s16 x, s16 y) {
+void gaugePanelDrawAt(Title* t, s16 x, s16 y) {
 int o;
 int x2;
 s16 y2;
@@ -63,40 +64,40 @@ int i;
     o = i * 30;
     for (; i >= 0; i--) {
         if (b > o) {
-            fn_8007E154();
-            fn_8007E374(t->m64, 0x13, 0x11);
-            fn_8007E164();
-            fn_800800D4(1);
-            fn_80080430(x, y2, 0.0f, 0.0f, 4.0f, 16.0f);
-            fn_80080578(0);
-            fn_80080308();
-            fn_8007E154();
-            fn_8007E374(t->m64, 0x14, 0x11);
-            fn_8007E164();
-            fn_800800D4(10);
-            fn_80080388(x2, y2 + 1, Min(b, lbl_804CA460) * 5, 14.0f);
-            fn_800803C8(0.0f, 0.0f, 5.0f, 14.0f);
-            fn_800808F8(0.0f, 0.0f);
-            fn_80080308();
-            fn_8007E154();
-            fn_8007E374(t->m64, 0x15, 0x11);
-            fn_8007E164();
-            fn_800800D4(1);
-            fn_80080430(x2 + Min(b, lbl_804CA462) * 5, y2, 0.0f, 0.0f, 7.0f, 16.0f);
-            fn_80080578(0);
-            fn_80080308();
-            fn_8007E154();
-            fn_8007E720(-0.1f);
-            fn_8007E374(t->m64, 0x16, 0x11);
-            fn_8007E164();
-            fn_800800D4(10);
-            fn_80080388(x2, y2 + 3, Min(a, lbl_804CA464) * 5, 10.0f);
-            fn_800803C8(0.0f, 0.0f, 5.0f, 10.0f);
-            fn_800808F8(0.0f, 0.0f);
-            fn_80080308();
-            fn_8007E154();
-            fn_8007E720(0.1f);
-            fn_8007E164();
+            gfxStateBegin();
+            gfxStateLoadSheetTexture(t->m64, 0x13, 0x11);
+            gfxStateEnd();
+            gfxDrawBegin(1);
+            gfxSetQuadRectOffset(x, y2, 0.0f, 0.0f, 4.0f, 16.0f);
+            drawStateQuadFinish(0);
+            gfxDrawEnd();
+            gfxStateBegin();
+            gfxStateLoadSheetTexture(t->m64, 0x14, 0x11);
+            gfxStateEnd();
+            gfxDrawBegin(10);
+            gfxSetQuadRect(x2, y2 + 1, Min(b, lbl_804CA460) * 5, 14.0f);
+            gfxSetQuadUvRect(0.0f, 0.0f, 5.0f, 14.0f);
+            gfxSetQuadCorner2Pos(0.0f, 0.0f);
+            gfxDrawEnd();
+            gfxStateBegin();
+            gfxStateLoadSheetTexture(t->m64, 0x15, 0x11);
+            gfxStateEnd();
+            gfxDrawBegin(1);
+            gfxSetQuadRectOffset(x2 + Min(b, lbl_804CA462) * 5, y2, 0.0f, 0.0f, 7.0f, 16.0f);
+            drawStateQuadFinish(0);
+            gfxDrawEnd();
+            gfxStateBegin();
+            gfxDepthAdd(-0.1f);
+            gfxStateLoadSheetTexture(t->m64, 0x16, 0x11);
+            gfxStateEnd();
+            gfxDrawBegin(10);
+            gfxSetQuadRect(x2, y2 + 3, Min(a, lbl_804CA464) * 5, 10.0f);
+            gfxSetQuadUvRect(0.0f, 0.0f, 5.0f, 10.0f);
+            gfxSetQuadCorner2Pos(0.0f, 0.0f);
+            gfxDrawEnd();
+            gfxStateBegin();
+            gfxDepthAdd(0.1f);
+            gfxStateEnd();
             a -= 30;
             b -= 30;
         }

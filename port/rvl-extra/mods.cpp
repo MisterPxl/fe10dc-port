@@ -512,7 +512,7 @@ int gAppliedRes = -1, gAppliedVsync = -1, gAppliedAspect = -1;
 #pragma weak VILockAspectRatio
 #pragma weak VIUnlockAspectRatio
 /* the game's widescreen screen is 796x456 virtual pixels squeezed into its 608x456 frame buffer
-   (2D x' = 304 + (x - 304) * 608/796, map tiles 32 -> 24.44 px, rJ fn_8007E84C / fn_8007E9BC) */
+   (2D x' = 304 + (x - 304) * 608/796, map tiles 32 -> 24.44 px, rJ drawStateWidescreenSqueeze / screenXWidescreenAdjust) */
 constexpr int kWideW = 796, kWideH = 456;
 int presentAspect() {
     /* what the game draws is fixed at boot: a 16:9 game stays 16:9 and a 4:3 game never gets
@@ -1018,7 +1018,7 @@ std::string fe10_mods_find_texture(const std::string& key, int cat) {
 
 extern "C" void fe10_mods_settings_changed(void) { gDirty = true; }
 extern "C" int fe10_present_aspect(void) { return presentAspect(); }
-/* graphics.black_borders: black instead of the ornamental side panels of the game's 4:3 scenes (rK fn_800D363C) */
+/* graphics.black_borders: black instead of the ornamental side panels of the game's 4:3 scenes (rK objectFrameDraw) */
 extern "C" int fe10_black_side_borders(void) { return fe10_setting_bool("graphics.black_borders", 0); }
 
 void fe10_rows_graphics(GRows& r) {

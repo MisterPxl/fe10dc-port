@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rI_801DD7D4/types.h"
 #include "game/rI_801DD7D4/vobj.h"
 #include "game/rI_801DD7D4/rlist.h"
@@ -11,8 +12,8 @@ extern VO0NW* lbl_804CB5B8;
 #else
 extern VO0N* lbl_804CB5B8;
 #endif
-void fn_80253EE4(const char*, f32);
-void fn_801E1CC0(void*, int);
+void soundSfxStart(const char*, f32);
+void uiPagedWindowSetPage(void*, int);
 
 #if TARGET_PC
 class LW {
@@ -76,12 +77,12 @@ public:
 typedef struct KB { u8 pad[0x2d]; u8 x2d; u8 x2e; u8 pad2f[5]; RList l; } KB;
 static inline BOOL kbTest(KB* a) { return a->x2d != 0 || a->x2e != 0; }
 int fn_8028DB44(int);
-int fn_800CB0FC(int, f32);
-void fn_800712E8(int, int, int);
-void fn_8007E154(void);
-void fn_8007E164(void);
-void fn_8007E720(f32);
-void fn_8007E7E8(int);
+int textLineHeightScaled(int, f32);
+void cursorArrowBounceDraw(int, int, int);
+void gfxStateBegin(void);
+void gfxStateEnd(void);
+void gfxDepthAdd(f32);
+void gfxSetRgbScale(int);
 #define DRAWL(fn, TBL, SZ, CU, px0) \
 typedef struct P##fn { u8 pad[0x12]; s16 x12, x14, x16; u8 pad18[6]; s16 x1e, x20; u8 pad22[px0 - 0x22]; s16 p0, px, py; } P##fn; \
 void fn(MW* o, KB* a) { \
@@ -124,35 +125,35 @@ void fn(MW* o, KB* a) { \
                 sel = 1; \
             } \
         } \
-        fn_8007E154(); \
-        fn_8007E720(-*(f32*)((u8*)o + 0x54)); \
-        fn_8007E164(); \
-        fn_800712E8(q->px, q->py + ((0x1c - fn_800CB0FC(-1, 1.0f)) >> 1), sel); \
+        gfxStateBegin(); \
+        gfxDepthAdd(-*(f32*)((u8*)o + 0x54)); \
+        gfxStateEnd(); \
+        cursorArrowBounceDraw(q->px, q->py + ((0x1c - textLineHeightScaled(-1, 1.0f)) >> 1), sel); \
         { \
             f32 z = *(f32*)((u8*)o + 0x54) - 0.5f; \
-            fn_8007E154(); \
-            fn_8007E720(z); \
-            fn_8007E164(); \
+            gfxStateBegin(); \
+            gfxDepthAdd(z); \
+            gfxStateEnd(); \
         } \
         o->v58(0, y, (s16)(q->x16 - q->x12), 0x1c, sel); \
     } \
     if (n != 0 && *((u8*)o + 0x52) != 0) { \
         o->v18(a); \
-        fn_8007E154(); \
-        fn_8007E720(1.0f + -*(f32*)((u8*)o + 0x54)); \
-        fn_8007E164(); \
+        gfxStateBegin(); \
+        gfxDepthAdd(1.0f + -*(f32*)((u8*)o + 0x54)); \
+        gfxStateEnd(); \
         { \
             { int r = q->p0 - F16(c, 0x58); r = (s16)r * 0x1c; y2 = r + q->x20; } \
-            tt = (0x1c - fn_800CB0FC(-1, 1.0f)) >> 1; \
-            fn_8007E154(); \
-            fn_8007E7E8(0x40); \
-            fn_8007E164(); \
-            fn_800712E8(x, y2 + tt, 0); \
+            tt = (0x1c - textLineHeightScaled(-1, 1.0f)) >> 1; \
+            gfxStateBegin(); \
+            gfxSetRgbScale(0x40); \
+            gfxStateEnd(); \
+            cursorArrowBounceDraw(x, y2 + tt, 0); \
         } \
     } \
-    fn_8007E154(); \
-    fn_8007E7E8(0x80); \
-    fn_8007E164(); \
+    gfxStateBegin(); \
+    gfxSetRgbScale(0x80); \
+    gfxStateEnd(); \
 }
 #if TARGET_PC   /* mouse pointing (port/rvl-extra/mouse.cpp): the game's draws become *_game, the wrappers below
    put the list cursor on the row under the mouse first */
@@ -172,11 +173,11 @@ DRAWL(fn_801EF90C, lbl_8038D0E4, 0x80, 0x64, 0x70)
 #undef fn_801EF90C
 /* tabbed item lists (shop, convoy, ...): tab i = v34(), cursor s16 at +CU + 2i, top row +0x58 + 2i,
    count int at +SZ + 12i, visible rows s16 at +RW, scroll animation f32 at +SM (the input handlers
-   fn_801FF9F0 / fn_801EDC18 / fn_801EEC20 / fn_801EFC28 use the same fields), rows 0x1c high from
+   outfitScrollListMoveCursor / scrollListMoveCursor / tabScrollListMoveCursor / pageScrollListMoveCursor use the same fields), rows 0x1c high from
    +0x20, gauntlet x +0x1e */
 int fe10_mouse_rows(int x0, int y0, int w, int rh, int vis, const float* m60);
 void fe10_mouse_other(void);
-f32* fn_8007E4C4(f32*);
+f32* drawStateMatrixGet(f32*);
 static void mouseList(MW* o, KB* a, int SZ, int CU, int RW, int SM, const char* snd) {
     if (!*((u8*)o + 0x51)) return;
     if (kbTest(a) || (a->l.size != 0 ? a->l.prev->val : NULL) != (RObj*)o) {   /* not the focused list (a prompt over it) */
@@ -190,10 +191,10 @@ static void mouseList(MW* o, KB* a, int SZ, int CU, int RW, int SM, const char* 
     if (n <= 0 || (s16)(int)*(f32*)((u8*)o + SM) != 0) vis = 0;   /* empty, or scrolling: no row */
     if (vis > n - top) vis = n - top;
     o->v18(a);   /* the list's 2D transform (the draw sets it again) */
-    int r = fe10_mouse_rows(F16(o, 0x1e), F16(o, 0x20), (s16)(F16(o, 0x16) - F16(o, 0x12)), 0x1c, vis, fn_8007E4C4(0));
+    int r = fe10_mouse_rows(F16(o, 0x1e), F16(o, 0x20), (s16)(F16(o, 0x16) - F16(o, 0x12)), 0x1c, vis, drawStateMatrixGet(0));
     if (r < 0 || top + r == F16(c, CU)) return;
     F16(c, CU) = top + r;
-    fn_80253EE4(snd, 0.0f);
+    soundSfxStart(snd, 0.0f);
 }
 #define MOUSEL(fn, SZ, CU, RW, SM, SND) \
 void fn(MW* o, KB* a) { mouseList(o, a, SZ, CU, RW, SM, SND); fn##_game(o, a); }

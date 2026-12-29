@@ -1,4 +1,5 @@
-/* near misses: fn_801A2F14 (2 words: xoris r4 wanted, plus lfd placement), fn_801A3104 (35), fn_801A3898 (17: register ranks; the string base wants r27, zero r26, global r25). Self-contained. */
+#include "game/names.h"
+/* near misses: illustRoomLoadSheet (2 words: xoris r4 wanted, plus lfd placement), illustRoomEnterListMode (35), illustRoomLoadPicture (17: register ranks; the string base wants r27, zero r26, global r25). Self-contained. */
 #include "game/rF_8017F400/types.h"
 #pragma auto_inline off
 #pragma use_lmw_stmw on
@@ -29,31 +30,31 @@ extern IG* lbl_804CB94C;
 extern char lbl_8036D10C[];
 extern IEnt lbl_80388AA0[];
 extern char lbl_804CA798[8];
-extern void* fn_80078CCC(u32, void*, int);
-extern void* fn_80179660(void*);
-extern void fn_801798A8(void*, int);
-extern const u8* fn_800CD204(int);
+extern void* heapAllocActive(u32, void*, int);
+extern void* scrollbarCtor(void*);
+extern void scrollbarArrowsReplace(void*, int);
+extern const u8* textColourGet(int);
 #if TARGET_PC
-extern FE10_PROTO void fn_80179A58(void*, const void*);  /* FE10_PROTO: argument convention of the definition (tools/port/byvalfix.py) */
-#define fn_80179A58(a0, a1) fn_80179A58(a0, FE10_ADDR(a1))  /* FE10_PROTO */
+extern FE10_PROTO void scrollbarSetColour(void*, const void*);  /* FE10_PROTO: argument convention of the definition (tools/port/byvalfix.py) */
+#define fn_80179A58(a0, a1) scrollbarSetColour(a0, FE10_ADDR(a1))  /* FE10_PROTO */
 #else
-extern void fn_80179A58(void*, C4);
+extern void scrollbarSetColour(void*, C4);
 #endif
-extern void fn_801C6EAC(const char*, const char*, char*);
-extern void fn_800068A0(void*, const char*);
-extern void fn_802639D0(void);
-extern const char* fn_800D0864(const char*);
-extern const char* fn_800CEC24(void);
-extern const char* fn_800CEB4C(void);
-extern const char* fn_800CF3A4(void);
-extern const char* fn_800CF53C(void);
+extern void pathBuildLanguage(const char*, const char*, char*);
+extern void tplLoadAndBind(void*, const char*);
+extern void glossaryLoadDictionary(void);
+extern const char* messageTextResolve(const char*);
+extern const char* controlGlyphB(void);
+extern const char* controlGlyphA(void);
+extern const char* controlGlyphBar(void);
+extern const char* controlGlyphPlus(void);
 extern int fn_80290DDC(char*, const char*, ...);
-extern void fn_80006A2C(void*);
+extern void tplRelease(void*);
 extern char* strcpy(char*, const char*);
 extern char* fn_80291110(char*, const char*);
 #define STR(a) (lbl_8036D10C + (a) - 0x8036D10C)
 
-void fn_801A2F14(void) {
+void illustRoomLoadSheet(void) {
     char path[0x60];
     IG* g = lbl_804CB94C;
     int z = 0;
@@ -69,23 +70,23 @@ void fn_801A2F14(void) {
     g->x24 = z;
     g->x2C = z;
     {
-    void* m = fn_80078CCC(0x2C, lbl_804CA798, 0);
-    if (m) m = fn_80179660(m);
+    void* m = heapAllocActive(0x2C, lbl_804CA798, 0);
+    if (m) m = scrollbarCtor(m);
     lbl_804CB94C->x94 = m;
     }
-    fn_801798A8(lbl_804CB94C->x94, 1);
-    fn_80179A58(lbl_804CB94C->x94, *(C4*)fn_800CD204(4));
+    scrollbarArrowsReplace(lbl_804CB94C->x94, 1);
+    scrollbarSetColour(lbl_804CB94C->x94, *(C4*)textColourGet(4));
     lbl_804CB94C->x16 = 4;
     lbl_804CB94C->x18 = lbl_804CB94C->x12;
     lbl_804CB94C->x1A = lbl_804CB94C->x14;
     lbl_804CB94C->x1C = -100;
     lbl_804CB94C->x1E = -100;
-    fn_801C6EAC(STR(0x8036D129), STR(0x8036D146), path);
-    fn_800068A0(lbl_804CB94C, path);
-    fn_802639D0();
+    pathBuildLanguage(STR(0x8036D129), STR(0x8036D146), path);
+    tplLoadAndBind(lbl_804CB94C, path);
+    glossaryLoadDictionary();
 }
 
-void fn_801A3104(void) {
+void illustRoomEnterListMode(void) {
     IG* g = lbl_804CB94C;
     IEnt* e = lbl_80388AA0;
     lbl_804CB94C->xC = 3;
@@ -110,24 +111,24 @@ void fn_801A3104(void) {
     lbl_804CB94C->x14 = (k / 3) * 0x1C + 0x98;
     }
     {
-    const char* a = fn_800D0864(STR(0x8036D16D));
-    const char* b = fn_800CEB4C();
-    const char* c = fn_800D0864(STR(0x8036D165));
-    const char* d = fn_800CEC24();
-    const char* e2 = fn_800D0864(STR(0x8036D15A));
-    fn_80290DDC(lbl_804CB94C->x34, STR(0x8036D14B), fn_800CF53C(), e2, d, c, b, a);
+    const char* a = messageTextResolve(STR(0x8036D16D));
+    const char* b = controlGlyphA();
+    const char* c = messageTextResolve(STR(0x8036D165));
+    const char* d = controlGlyphB();
+    const char* e2 = messageTextResolve(STR(0x8036D15A));
+    fn_80290DDC(lbl_804CB94C->x34, STR(0x8036D14B), controlGlyphPlus(), e2, d, c, b, a);
     }
     if (lbl_804CB94C->res4 != 0) {
-        fn_80006A2C(&lbl_804CB94C->res4);
+        tplRelease(&lbl_804CB94C->res4);
         lbl_804CB94C->res4 = 0;
     }
     if (lbl_804CB94C->res8 != 0) {
-        fn_80006A2C(&lbl_804CB94C->res8);
+        tplRelease(&lbl_804CB94C->res8);
         lbl_804CB94C->res8 = 0;
     }
 }
 
-void fn_801A3898(void) {
+void illustRoomLoadPicture(void) {
     char path[0x40];
 /*P*/
     const char* d;
@@ -143,19 +144,19 @@ void fn_801A3898(void) {
     z = 0;
     g->xC = 4;
     lbl_804CB94C->x34[0] = z;
-    a = fn_800D0864(s + 0xB6);
-    b = fn_800CEC24();
-    c = fn_800CEB4C();
-    d = fn_800D0864(s + 0x4E);
-    fn_80290DDC(lbl_804CB94C->x34, s + 0xA8, fn_800CF3A4(), d, c, b, a);
+    a = messageTextResolve(s + 0xB6);
+    b = controlGlyphB();
+    c = controlGlyphA();
+    d = messageTextResolve(s + 0x4E);
+    fn_80290DDC(lbl_804CB94C->x34, s + 0xA8, controlGlyphBar(), d, c, b, a);
     if (lbl_804CB94C->res8 != 0) {
-        fn_80006A2C(&lbl_804CB94C->res8);
+        tplRelease(&lbl_804CB94C->res8);
         lbl_804CB94C->res8 = (void*)z;
     }
     lbl_804CB94C->res8 = lbl_804CB94C->res4;
     strcpy(path, STR(0x8036D1CD));
     fn_80291110(path, g->x30[lbl_804CB94C->x10].b);
-    fn_801C6EAC(path, STR(0x8036D146), path);
-    fn_800068A0(&lbl_804CB94C->res4, path);
+    pathBuildLanguage(path, STR(0x8036D146), path);
+    tplLoadAndBind(&lbl_804CB94C->res4, path);
 }
 }

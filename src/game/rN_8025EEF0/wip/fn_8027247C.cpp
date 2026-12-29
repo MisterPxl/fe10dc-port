@@ -1,10 +1,11 @@
-/* fn_8027247C: 12 words, float registers only (want f2 const f3 v.x; x f4 y f3 z f0). */
-u8 fn_80253DAC(int id, Vec3i* pos, f32 v, f32 ms);
-u8 fn_80253718(int id, f32 v, f32 ms);
+#include "game/names.h"
+/* sceneryEntrySoundStart: 12 words, float registers only (want f2 const f3 v.x; x f4 y f3 z f0). */
+u8 soundEnvStartWithArgAndLevels(int id, Vec3i* pos, f32 v, f32 ms);
+u8 soundEnvStartWithLevels(int id, f32 v, f32 ms);
 
 #pragma push
 #pragma use_lmw_stmw off
-void fn_8027247C(SndHandle* h, int mode, int id, int b, Vec3i* pos, f32 vol) {
+void sceneryEntrySoundStart(SndHandle* h, int mode, int id, int b, Vec3i* pos, f32 vol) {
     SndObj* o = handleObj(h);
     if (o != 0 && o->isPlaying() != 0) {
         o->stop(0);
@@ -20,7 +21,7 @@ void fn_8027247C(SndHandle* h, int mode, int id, int b, Vec3i* pos, f32 vol) {
         t.x = x;
         t.y = y;
         t.z = z;
-        h->id = fn_80253DAC(id, &t, vol, 0.0f);
+        h->id = soundEnvStartWithArgAndLevels(id, &t, vol, 0.0f);
         break;
     }
     case 4: {
@@ -32,11 +33,11 @@ void fn_8027247C(SndHandle* h, int mode, int id, int b, Vec3i* pos, f32 vol) {
         t.x = x;
         t.y = y;
         t.z = z;
-        h->id = fn_80253DAC(id, &t, vol, 0.0f);
+        h->id = soundEnvStartWithArgAndLevels(id, &t, vol, 0.0f);
         break;
     }
     case 3:
-        h->id = fn_80253718(id, vol, 0.0f);
+        h->id = soundEnvStartWithLevels(id, vol, 0.0f);
         break;
     }
     {

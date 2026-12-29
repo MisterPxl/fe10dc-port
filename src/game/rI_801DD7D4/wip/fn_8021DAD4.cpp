@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rI_801DD7D4/types.h"
 #include "game/rI_801DD7D4/vobj.h"
 #pragma auto_inline off
@@ -10,29 +11,29 @@ extern VO0N* lbl_804CB5B8;
 #endif
 extern char lbl_80371B80[];
 extern u8 lbl_803CAB38[];
-int fn_80120378(void*);
-f32 fn_80120524(void*, int);
-f32 fn_80062850(void*);
-void fn_80253EE4(const char*, f32);
-u8 fn_80126B0C(void*);
-void fn_8007E154(void);
-void fn_8007E164(void);
-void fn_8007E174(int, u32);
-void fn_8007E720(f32);
-int fn_800CB0FC(f32, int);
-const char* fn_800D0864(const char*);
-int fn_800CA3DC(f32, const char*, int);
-void fn_800CB3A8(f32, f32, int, int, int, int, int, const char*, ...);
+int unitExpUntilLevelCap(void*);
+f32 unitBonusExpCost(void*, int);
+f32 gameDataBonusExpGet(void*);
+void soundSfxStart(const char*, f32);
+u8 unitGetExperience(void*);
+void gfxStateBegin(void);
+void gfxStateEnd(void);
+void gfxStateLoadTexture(int, u32);
+void gfxDepthAdd(f32);
+int textLineHeightScaled(f32, int);
+const char* messageTextResolve(const char*);
+int textWidthEscaped(f32, const char*, int);
+void textDrawFormattedSized(f32, f32, int, int, int, int, int, const char*, ...);
 int fn_80290D04(char*, int, const char*, ...);
 char* strcpy(char*, const char*);
-void fn_800800D4(int);
-void fn_80080308(void);
-void fn_80080330(f32, f32);
-void fn_80080508(C4);
-void fn_80080A94(f32);
-void fn_80080C24(const char*);
-int fn_801D09F0(void);
-int fn_8011FF28(void*, int, int);
+void gfxDrawBegin(int);
+void gfxDrawEnd(void);
+void gfxSetQuadPos(f32, f32);
+void gfxSetColourPacked(C4);
+void gfxSetQuadCorner1Y(f32);
+void gfxAppendText(const char*);
+int widescreenFlagGet(void);
+int unitCanChangeClass(void*, int, int);
 struct Un { u8 p[0xf0]; struct { u8 p[0xfb]; u8 afb; }* af0; u8 pf4[0xa]; s8 afe; };
 #if TARGET_PC   /* WF-family window: Wii layout (32-bit vptr word and pointer slots) */
 struct E28 { FE10_P32(void) vt; u8 p4[8]; u8 ac, ad; u8 pe[6]; s16 a14; u8 p16[0x12]; };
@@ -67,7 +68,7 @@ static inline f32 cost(Un* u, int k) {
     if (k == 0) {
         r = 0.0f;
     } else {
-        f32 v = fn_80120524(u, k);
+        f32 v = unitBonusExpCost(u, k);
         if (v < 1.0f) v = 1.0f;
         r = v;
     }
@@ -75,11 +76,11 @@ static inline f32 cost(Un* u, int k) {
 }
 static inline BOOL canUp(BO* o) {
     int v = o->a48;
-    BOOL b = fn_80120378(o->a40) - v > 0;
-    if (b) b = fn_80062850(lbl_803CAB38) >= cost(o->a40, o->a48 + 1);
+    BOOL b = unitExpUntilLevelCap(o->a40) - v > 0;
+    if (b) b = gameDataBonusExpGet(lbl_803CAB38) >= cost(o->a40, o->a48 + 1);
     return b;
 }
-void fn_8021E00C(BO* o, Ctx* c) {
+void eduExpPanelDraw(BO* o, Ctx* c) {
     int sel = 0;
     BOOL busy = ctxBusy(c);
     if (!busy) { if (ctxTop(c) == o) sel = 1; }
@@ -97,33 +98,33 @@ void fn_8021E00C(BO* o, Ctx* c) {
     ((EV*)&o->e[1])->v2C(o->flags);
     ((EV*)&o->e[3])->v2C(o->flags);
 }
-static inline void sfx(void) { fn_80253EE4(lbl_80371B80 + 0x95, 0.0f); }
-void fn_8021E23C(BO* o) {
+static inline void sfx(void) { soundSfxStart(lbl_80371B80 + 0x95, 0.0f); }
+void eduExpPanelInput(BO* o) {
     if (!inputBlocked()) {
         int k = lbl_804CB5B8->v3C();
         int q = lbl_804CB5B8->v44();
         if (canUp(o) && (q & 0x800008)) {
-            o->a44 = fn_80062850(lbl_803CAB38) - cost(o->a40, ++o->a48);
+            o->a44 = gameDataBonusExpGet(lbl_803CAB38) - cost(o->a40, ++o->a48);
             sfx();
             o->e[0].ad = 1;
             o->e[0].a14 = 0x1e;
         } else if (o->a48 > 0 && (q & 0x400004)) {
-            o->a44 = fn_80062850(lbl_803CAB38) - cost(o->a40, --o->a48);
+            o->a44 = gameDataBonusExpGet(lbl_803CAB38) - cost(o->a40, --o->a48);
             sfx();
             o->e[1].ad = 1;
             o->e[1].a14 = 0x1e;
         } else if (canUp(o) && (k & 0x200002)) {
             while (canUp(o)) {
-                o->a44 = fn_80062850(lbl_803CAB38) - cost(o->a40, ++o->a48);
-                if ((fn_80126B0C(o->a40) + o->a48) % 100 == 0) break;
+                o->a44 = gameDataBonusExpGet(lbl_803CAB38) - cost(o->a40, ++o->a48);
+                if ((unitGetExperience(o->a40) + o->a48) % 100 == 0) break;
             }
             sfx();
             o->e[3].ad = 1;
             o->e[3].a14 = 0x1e;
         } else if (o->a48 > 0 && (k & 0x100001)) {
             while (o->a48 > 0) {
-                o->a44 = fn_80062850(lbl_803CAB38) - cost(o->a40, --o->a48);
-                if ((fn_80126B0C(o->a40) + o->a48) % 100 == 0) break;
+                o->a44 = gameDataBonusExpGet(lbl_803CAB38) - cost(o->a40, --o->a48);
+                if ((unitGetExperience(o->a40) + o->a48) % 100 == 0) break;
             }
             sfx();
             o->e[2].ad = 1;
@@ -131,8 +132,8 @@ void fn_8021E23C(BO* o) {
         }
     }
 }
-static inline int lvSum(BO* o, Un* u) { int n = o->a48; int k = fn_80126B0C(u); return k + n; }
-void fn_8021DAD4(BO* o, void* c) {
+static inline int lvSum(BO* o, Un* u) { int n = o->a48; int k = unitGetExperience(u); return k + n; }
+void eduExpPanelDrawContent(BO* o, void* c) {
     char buf[0x10];
 /*P*/
     const char* b;
@@ -156,73 +157,73 @@ void fn_8021DAD4(BO* o, void* c) {
     u = o->a40;
     o->v34();
     o->v18(c);
-    fn_8007E154();
-    fn_8007E720(-1.0f);
-    fn_8007E164();
-    fn_8007E154();
-    fn_8007E174(0, (u16)(o->flags | 3));
-    fn_8007E164();
+    gfxStateBegin();
+    gfxDepthAdd(-1.0f);
+    gfxStateEnd();
+    gfxStateBegin();
+    gfxStateLoadTexture(0, (u16)(o->flags | 3));
+    gfxStateEnd();
     {
-        w = fn_800CA3DC(2.0f, lbl_80371B80, -1);
-        h = fn_800CB0FC(2.0f, -1);
+        w = textWidthEscaped(2.0f, lbl_80371B80, -1);
+        h = textLineHeightScaled(2.0f, -1);
         b = lbl_80371B80;
         fn_80290D04(buf, 0x10, b + 6, o->a48);
-        fn_800800D4(5);
-        fn_80080330((f32)(0xc1 - (w >> 1)), (f32)(0x41 - (h >> 1)));
+        gfxDrawBegin(5);
+        gfxSetQuadPos((f32)(0xc1 - (w >> 1)), (f32)(0x41 - (h >> 1)));
     }
     {
         C4 col = {0xd2, 0xb4, 0x6c, 0xff};
-        fn_80080508(col);
+        gfxSetColourPacked(col);
     }
-    fn_80080A94(2.0f);
-    fn_80080C24(buf);
-    fn_80080308();
+    gfxSetQuadCorner1Y(2.0f);
+    gfxAppendText(buf);
+    gfxDrawEnd();
     x = o->tx;
     y = o->ty;
-    off = (0x20 - fn_800CB0FC(1.0f, -1)) >> 1;
-    s = fn_800D0864(b + 0xb);
-    if (fn_801D09F0() == 0) {
-        fn_800CB3A8(1.0f, 0.0f, x, (s16)(y + off), 0x1d, 1, 0, b + 0x1e, s, 4, (int)o->a44);
+    off = (0x20 - textLineHeightScaled(1.0f, -1)) >> 1;
+    s = messageTextResolve(b + 0xb);
+    if (widescreenFlagGet() == 0) {
+        textDrawFormattedSized(1.0f, 0.0f, x, (s16)(y + off), 0x1d, 1, 0, b + 0x1e, s, 4, (int)o->a44);
     } else {
-        fn_800CB3A8(1.0f, 0.0f, x, (s16)(y + off), 0x1d, 1, 0, b + 0x2f, s, 4, (int)o->a44);
+        textDrawFormattedSized(1.0f, 0.0f, x, (s16)(y + off), 0x1d, 1, 0, b + 0x2f, s, 4, (int)o->a44);
     }
     yy = y + 0x20;
     if (o->a48 != 0) {
         t = o->a48;
-        if (t == fn_80120378(u) && fn_8011FF28(u, 0, 0) == 0) {
+        if (t == unitExpUntilLevelCap(u) && unitCanChangeClass(u, 0, 0) == 0) {
             strcpy(buf, lbl_80371B80 + 0x40);
         } else {
             n = o->a48;
-            { int k = fn_80126B0C(u); fn_80290D04(buf, 0x10, lbl_80371B80 + 0x43, (k + n) % 100); }
+            { int k = unitGetExperience(u); fn_80290D04(buf, 0x10, lbl_80371B80 + 0x43, (k + n) % 100); }
         }
-    } else if (fn_80126B0C(u) != 0xff) {
-        fn_80290D04(buf, 0x10, lbl_80371B80 + 0x43, fn_80126B0C(u));
+    } else if (unitGetExperience(u) != 0xff) {
+        fn_80290D04(buf, 0x10, lbl_80371B80 + 0x43, unitGetExperience(u));
     } else {
         strcpy(buf, lbl_80371B80 + 0x40);
     }
-    j = fn_801D09F0() != 0 ? lbl_80371B80 + 0x47 : lbl_80371B80 + 0x50;
-    if (fn_80126B0C(u) != 0xff && lvSum(o, u) >= 100) {
+    j = widescreenFlagGet() != 0 ? lbl_80371B80 + 0x47 : lbl_80371B80 + 0x50;
+    if (unitGetExperience(u) != 0xff && lvSum(o, u) >= 100) {
         n = o->a48;
         l0 = u->afe;
-        { int k = fn_80126B0C(u); lv = l0 + (k + n) / 100; }
+        { int k = unitGetExperience(u); lv = l0 + (k + n) / 100; }
         if (lv <= u->af0->afb) {
             m = lbl_80371B80;
-            e = fn_800D0864(m + 0x74);
-            fn_800CB3A8(1.0f, 0.0f, x, (s16)(yy + off), 0x1d, 1, 0, m + 0x55, fn_800D0864(m + 0x6d), lv, j, e, buf);
+            e = messageTextResolve(m + 0x74);
+            textDrawFormattedSized(1.0f, 0.0f, x, (s16)(yy + off), 0x1d, 1, 0, m + 0x55, messageTextResolve(m + 0x6d), lv, j, e, buf);
         } else {
             m = lbl_80371B80;
-            e = fn_800D0864(m + 0x74);
-            fn_800CB3A8(1.0f, 0.0f, x, (s16)(yy + off), 0x1d, 1, 0, m + 0x7b, fn_800D0864(m + 0x6d), 0x14, 1, j, e, buf);
+            e = messageTextResolve(m + 0x74);
+            textDrawFormattedSized(1.0f, 0.0f, x, (s16)(yy + off), 0x1d, 1, 0, m + 0x7b, messageTextResolve(m + 0x6d), 0x14, 1, j, e, buf);
         }
     } else {
         m = lbl_80371B80;
         l0 = u->afe;
-        e = fn_800D0864(m + 0x74);
-        fn_800CB3A8(1.0f, 0.0f, x, (s16)(yy + off), 0x1d, 1, 0, m + 0x55, fn_800D0864(m + 0x6d), l0, j, e, buf);
+        e = messageTextResolve(m + 0x74);
+        textDrawFormattedSized(1.0f, 0.0f, x, (s16)(yy + off), 0x1d, 1, 0, m + 0x55, messageTextResolve(m + 0x6d), l0, j, e, buf);
     }
     {
         r = 0;
-        if (fn_80126B0C(u) != 0xff && lvSum(o, u) >= 100) r = 1;
+        if (unitGetExperience(u) != 0xff && lvSum(o, u) >= 100) r = 1;
         o->f.ac = r;
     }
     ((EV*)&o->f)->v2C(o->flags);

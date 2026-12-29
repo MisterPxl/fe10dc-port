@@ -1,5 +1,6 @@
-/* Round 21 draft of fn_80027D9C, level `other`: 317 instructions against 321
-   (four address-forming instructions short, like the old wip). Change over wip/fn_80027D9C.cpp: fn_8002600C is
+#include "game/names.h"
+/* Round 21 draft of blowCountDecide, level `other`: 317 instructions against 321
+   (four address-forming instructions short, like the old wip). Change over wip/fn_80027D9C.cpp: eventPushValue is
    declared with a u8 code and this function keeps `code` as an int, so the
    code is narrowed at each of the two calls (`clrlwi r4,r27,24`) as in the
    original. Still missing: the original forms the address of lbl_803C8E80
@@ -22,23 +23,23 @@ extern void* lbl_804CA5E8;
 extern void* lbl_804CA5E4;
 extern void* lbl_804CA690;
 extern "C" {
-Slot* fn_80030CBC(BU* p);
-int fn_8010931C(void* p);
-int fn_8011B77C(void* l, void* k);
-ItemF* fn_801116B8(Slot* s);
-f32 fn_80127868(BU* p);
-Rec7 fn_801278B8(BU* p, f32 bio);
-s16 fn_80123AC4(BU* p);
-s16 fn_80123BF0(BU* p);
-int fn_80089D68(int n);
-void fn_800263A0(Roll* r, int k);
-void fn_80026360(Roll* r, int k);
-void fn_80026440(Roll* r, int k);
-void fn_8002FFDC(BU* p, Slot* s);
-void fn_80025FD0(Roll* r);
-void fn_8002600C(void* log, u8 code, int v);
-void fn_800285CC(Battle* b, BU* a, BU* d, int i);
-void fn_80027AE0(Battle* b, BU* a, BU* d);
+Slot* battleUnitUsableWeaponSlotOrDefault(BU* p);
+int unitStatusBlocksAttack(void* p);
+int skillTableHasName(void* l, void* k);
+ItemF* itemSlotAttrsPtr(Slot* s);
+f32 unitBiorhythmValue(BU* p);
+Rec7 unitBiorhythmBonus(BU* p, f32 bio);
+s16 unitEffectiveSkill(BU* p);
+s16 unitEffectiveSpeed(BU* p);
+int randPercentCheck(int n);
+void eventMarkFiveReady(Roll* r, int k);
+void eventMarkEntry(Roll* r, int k);
+void blowFlagsMarkRange(Roll* r, int k);
+void battleWeaponExpAward(BU* p, Slot* s);
+void battleSceneCounterInc(Roll* r);
+void eventPushValue(void* log, u8 code, int v);
+void battleBlowResolve(Battle* b, BU* a, BU* d, int i);
+void battleCounterBlowResolve(Battle* b, BU* a, BU* d);
 #define BT ((Battle*)lbl_803C8E80)
 
 static inline int rollP(int n) {
@@ -46,7 +47,7 @@ static inline int rollP(int n) {
         if (lbl_803C8DA0.xa3) return 1;
         return 0;
     }
-    return fn_80089D68(n);
+    return randPercentCheck(n);
 }
 static inline int over(Battle* b) {
     if (b->a.u.s114 == 0) return 1;
@@ -56,31 +57,31 @@ static inline int over(Battle* b) {
 #pragma use_lmw_stmw on
 static inline void fn_80027D9C_b(Battle* b, BU* a, BU* d, int code, int follow) {
     a->x482 = 0;
-    if (fn_80030CBC(a)->data && !fn_8010931C(a->u.x110) && !fn_8011B77C(a->u.x12c, lbl_804CA580)) {
+    if (battleUnitUsableWeaponSlotOrDefault(a)->data && !unitStatusBlocksAttack(a->u.x110) && !skillTableHasName(a->u.x12c, lbl_804CA580)) {
     {
     int n = 1;
-    if (fn_801116B8(fn_80030CBC(a))->lo & 0x100) n = 2;
+    if (itemSlotAttrsPtr(battleUnitUsableWeaponSlotOrDefault(a))->lo & 0x100) n = 2;
     {
     int got = 0;
     int uses = 0;
-    if (fn_80030CBC(a)->data) uses = fn_80030CBC(a)->uses;
-    f32 bioA = fn_80127868(a);
-    Rec7 r = fn_801278B8(a, bioA);
+    if (battleUnitUsableWeaponSlotOrDefault(a)->data) uses = battleUnitUsableWeaponSlotOrDefault(a)->uses;
+    f32 bioA = unitBiorhythmValue(a);
+    Rec7 r = unitBiorhythmBonus(a, bioA);
     s8 f = r.f;
-    f32 bioB = fn_80127868(d);
-    fn_801278B8(d, bioB);
+    f32 bioB = unitBiorhythmValue(d);
+    unitBiorhythmBonus(d, bioB);
     {
         int i;
         for (i = 0; i < n; i++) {
             int k = i + got;
             if (!(lbl_803C8DA0.x20[lbl_803C8DA0.xa0 + k] & 1)) {
-                if (!fn_8011B77C(a->u.x12c, lbl_804CA5E8)) continue;
+                if (!skillTableHasName(a->u.x12c, lbl_804CA5E8)) continue;
                 if (b->f15ec & 0x100) continue;
                 if (a->x48a) continue;
-                if (!rollP(f + fn_80123AC4(a) / 2)) continue;
+                if (!rollP(f + unitEffectiveSkill(a) / 2)) continue;
                 if (uses < k + 5) continue;
             }
-            fn_800263A0(&lbl_803C8DA0, k);
+            eventMarkFiveReady(&lbl_803C8DA0, k);
             got += 4;
         }
     }
@@ -91,25 +92,25 @@ static inline void fn_80027D9C_b(Battle* b, BU* a, BU* d, int code, int follow) 
         for (i = 0; i < n; i++) {
             int k = i + got;
             if (!(lbl_803C8DA0.x20[lbl_803C8DA0.xa0 + k] & 0x4000)) {
-                if (!fn_8011B77C(a->u.x12c, lbl_804CA5E4)) continue;
+                if (!skillTableHasName(a->u.x12c, lbl_804CA5E4)) continue;
                 if (b->f15ec & 0x100) continue;
                 if (a->x48a) continue;
-                if (!rollP(f + fn_80123AC4(a) / 2)) continue;
+                if (!rollP(f + unitEffectiveSkill(a) / 2)) continue;
                 if (uses < k + 2) continue;
             }
-            fn_80026360(&lbl_803C8DA0, k);
+            eventMarkEntry(&lbl_803C8DA0, k);
             got += 1;
         }
         if (got > 0) {
             n += got;
         } else if ((lbl_803C8DA0.x20[lbl_803C8DA0.xa0] & 8)
-                   || (fn_8011B77C(a->u.x12c, lbl_804CA690) && rollP(f + fn_80123BF0(a)) && uses >= n * 2)) {
-            fn_80026440(&lbl_803C8DA0, n);
+                   || (skillTableHasName(a->u.x12c, lbl_804CA690) && rollP(f + unitEffectiveSpeed(a)) && uses >= n * 2)) {
+            blowFlagsMarkRange(&lbl_803C8DA0, n);
             n *= 2;
         }
     }
     }
-    fn_8002FFDC(a, fn_80030CBC(a));
+    battleWeaponExpAward(a, battleUnitUsableWeaponSlotOrDefault(a));
     a->x486 = 0;
     a->x488 = 0;
     {
@@ -118,29 +119,29 @@ static inline void fn_80027D9C_b(Battle* b, BU* a, BU* d, int code, int follow) 
             u8 c = lbl_803C8DA0.x0[lbl_803C8DA0.xa0];
             if (c & 8) return;
             if (c & 0x10) {
-                fn_80025FD0(&lbl_803C8DA0);
+                battleSceneCounterInc(&lbl_803C8DA0);
             } else {
-                fn_8002600C(b->log, 0x24, 0);
-                fn_8002600C(b->log, code, 0);
-                if (follow) fn_8002600C(b->log, 0x29, 0);
-                fn_800285CC(b, a, d, i);
-                fn_8002600C(b->log, 0x2a, 0);
+                eventPushValue(b->log, 0x24, 0);
+                eventPushValue(b->log, code, 0);
+                if (follow) eventPushValue(b->log, 0x29, 0);
+                battleBlowResolve(b, a, d, i);
+                eventPushValue(b->log, 0x2a, 0);
                 if (over(b)) return;
-                if (fn_80030CBC(a)->data == 0) break;
+                if (battleUnitUsableWeaponSlotOrDefault(a)->data == 0) break;
             }
         }
     }
-    fn_80027AE0(b, a, d);
+    battleCounterBlowResolve(b, a, d);
     }
     } else {
-        fn_8002600C(b->log, 0x24, 0);
-        fn_8002600C(b->log, code, 0);
-        if (follow) fn_8002600C(b->log, 0x29, 0);
-        fn_8002600C(b->log, 0x71, 0);
-        fn_8002600C(b->log, 0x2a, 0);
+        eventPushValue(b->log, 0x24, 0);
+        eventPushValue(b->log, code, 0);
+        if (follow) eventPushValue(b->log, 0x29, 0);
+        eventPushValue(b->log, 0x71, 0);
+        eventPushValue(b->log, 0x2a, 0);
     }
 }
-void fn_80027D9C(Battle* b, BU* a, BU* d, int code, int follow) {
+void blowCountDecide(Battle* b, BU* a, BU* d, int code, int follow) {
     fn_80027D9C_b(b, a, d, code, follow);
 }
 #pragma use_lmw_stmw reset

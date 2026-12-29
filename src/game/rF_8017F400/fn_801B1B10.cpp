@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rF_8017F400/types.h"
 #pragma auto_inline off
 extern "C" {
@@ -23,16 +24,16 @@ extern void* lbl_804CB9B8;
 extern int lbl_804CB9C0, lbl_804CB9C4, lbl_804CB9C8;
 extern u8 lbl_803CAB38[];
 extern char lbl_8036DCE0[];
-extern void fn_80083DC4(void*, int);
-extern void fn_80253EE4(const char*, f32);
-extern void* fn_800C3558(void);
+extern void procScriptGotoState(void*, int);
+extern void soundSfxStart(const char*, f32);
+extern void* scriptVmGetCurrent(void);
 #if TARGET_PC
-extern FE10_PROTO void fn_801D0C68(void*, ptr32<const void>);
+extern FE10_PROTO void scriptVmPushWordAlt(void*, ptr32<const void>);
 #else
-extern void fn_801D0C68(void*, const char*);
+extern void scriptVmPushWordAlt(void*, const char*);
 #endif
-extern void fn_801D0C88(void*, const char*);
-extern void fn_8009E554(const char*, void*);
+extern void scriptVmLoadByName(void*, const char*);
+extern void eventStartFromResident(const char*, void*);
 
 static inline LNode* Adv(LNode* it, int n) {
     if (n >= 0) {
@@ -46,36 +47,36 @@ static inline u32 Lk(u32* w, u32 k) {
     while (k >= 32) { k -= 32; w++; }
     return *w & (1 << k);
 }
-void fn_801B1B10(void) {
+void tutorialMenuSelectEntry(void) {
     LNode* it = Adv(lbl_804CB9BC->list->s.next, lbl_804CB9BC->x2C);
     if (Lk((u32*)(lbl_803CAB38 + 0xDC), it->val->id) == 0) {
-        fn_80083DC4(lbl_804CB9B8, 1);
-        fn_80253EE4(lbl_8036DCE0 + 0xAB, 0.0f);
+        procScriptGotoState(lbl_804CB9B8, 1);
+        soundSfxStart(lbl_8036DCE0 + 0xAB, 0.0f);
     } else if (it->val->x10 == 0 || it->val->x14 == 0) {
-        fn_80083DC4(lbl_804CB9B8, 1);
-        fn_80253EE4(lbl_8036DCE0 + 0xAB, 0.0f);
+        procScriptGotoState(lbl_804CB9B8, 1);
+        soundSfxStart(lbl_8036DCE0 + 0xAB, 0.0f);
     } else {
         lbl_804CB9C0 = lbl_804CB9BC->x24;
         lbl_804CB9C4 = lbl_804CB9BC->x2C;
         lbl_804CB9C8 = lbl_804CB9BC->x38;
-        fn_80253EE4(lbl_8036DCE0 + 0xB9, 0.0f);
+        soundSfxStart(lbl_8036DCE0 + 0xB9, 0.0f);
     }
 }
 static inline void Bit(u32* w, u32 k) {
     while (k >= 32) { k -= 32; w++; }
     *w |= 1 << k;
 }
-void fn_801B1EE4(void) {
+void tutorialMenuStartSelected(void) {
     LNode* it = Adv(lbl_804CB9BC->list->s.next, lbl_804CB9BC->x2C);
     Bit((u32*)(lbl_803CAB38 + 0xF0), it->val->id);
 #if TARGET_PC
-    fn_801D0C68(fn_800C3558(), (const char*)it->val->x10);
-    fn_801D0C68(fn_800C3558(), (const char*)it->val->x14);
+    scriptVmPushWordAlt(scriptVmGetCurrent(), (const char*)it->val->x10);
+    scriptVmPushWordAlt(scriptVmGetCurrent(), (const char*)it->val->x14);
 #else
-    fn_801D0C68(fn_800C3558(), it->val->x10);
-    fn_801D0C68(fn_800C3558(), it->val->x14);
+    scriptVmPushWordAlt(scriptVmGetCurrent(), it->val->x10);
+    scriptVmPushWordAlt(scriptVmGetCurrent(), it->val->x14);
 #endif
-    fn_801D0C88(fn_800C3558(), lbl_8036DCE0 + 0x103);
-    fn_8009E554(lbl_8036DCE0 + 0x112, lbl_804CB9B8);
+    scriptVmLoadByName(scriptVmGetCurrent(), lbl_8036DCE0 + 0x103);
+    eventStartFromResident(lbl_8036DCE0 + 0x112, lbl_804CB9B8);
 }
 }

@@ -1,4 +1,5 @@
-/* EXACT (round 23a): fn_8026806C, from equiv/fn_8026806C.cpp; a const SlotMenu* parameter moves the first lha above the stwu */
+#include "game/names.h"
+/* EXACT (round 23a): divForceCursorScreenPos, from equiv/fn_8026806C.cpp; a const SlotMenu* parameter moves the first lha above the stwu */
 /* (older header, kept for history)  r19: self-contained (helpers of fn_80266E3C.cpp + wip fragment); `sched` level. */
 /* Menus around the dictionary: creation, slot tables at lbl_80430740. */
 #include "game/rN_8025EEF0/dict.h"
@@ -7,20 +8,20 @@
 
 extern "C" {
 
-void* fn_80081194(void* script, void* parent);
-void* fn_80078CCC(int size, const char* name, int a);
+void* spriteCreateActive(void* script, void* parent);
+void* heapAllocActive(int size, const char* name, int a);
 void* memset(void* p, int v, unsigned n);
-f32 fn_8017F68C(int mode, f32 from, f32 to, f32 t, f32 d);
-void fn_80083B78(void* p);
-void fn_80083DC4(void* p, int label);
-int fn_801D09F0(void);
-void fn_800068A0(void* p, void* q);
-void fn_80006A2C(void* p);
-void fn_800C4A58(void* p);
-void fn_800C4AA8(void* p);
-void fn_80253EE4(void* p, f32 v);
-void* fn_80060728(void* p);
-void fn_8011FE74(void* unit, int a);
+f32 easeValue(int mode, f32 from, f32 to, f32 t, f32 d);
+void nodeUnblock(void* p);
+void procScriptGotoState(void* p, int label);
+int widescreenFlagGet(void);
+void tplLoadAndBind(void* p, void* q);
+void tplRelease(void* p);
+void faceTplLoadForAspect(void* p);
+void faceTplRelease(void* p);
+void soundSfxStart(void* p, f32 v);
+void* gameDataSettingsPtr(void* p);
+void unitMoveToStateList(void* unit, int a);
 
 extern u8 lbl_80391970[];
 extern void* lbl_80391A10[][2];
@@ -42,20 +43,20 @@ static inline BOOL dictCreate(void* parent) {
     if (lbl_804CC000 != 0) {
         return 0;
     }
-    if ((lbl_804CC000 = (DictMenu*)fn_80081194(lbl_80391970, parent)) == 0) {
+    if ((lbl_804CC000 = (DictMenu*)spriteCreateActive(lbl_80391970, parent)) == 0) {
         return 0;
     }
-    lbl_804CC000->m34 = (u8*)fn_80078CCC(0x80, lbl_80372C90 + 0x26, 0);
+    lbl_804CC000->m34 = (u8*)heapAllocActive(0x80, lbl_80372C90 + 0x26, 0);
     memset(lbl_804CC000->m34, 0, 0x80);
-    lbl_804CC000->m38 = (u8*)fn_80078CCC(0x8C, lbl_80372C90 + 0x26, 0);
+    lbl_804CC000->m38 = (u8*)heapAllocActive(0x8C, lbl_80372C90 + 0x26, 0);
     memset(lbl_804CC000->m38, 0, 0x8C);
     lbl_804CC004 = (DictState*)lbl_804CC000->m34;
     lbl_804CC008 = (DictState2*)lbl_804CC000->m38;
     return 1;
 }
-void fn_80266E3C(void* parent);
+void dictionaryStartListView(void* parent);
 
-void fn_80266F24(void* parent);
+void dictionaryStartChartView(void* parent);
 
 
 struct FadeProc {
@@ -65,19 +66,19 @@ struct FadeProc {
     f32 a;     /* 0x48 */
     f32 b;     /* 0x4C */
 };
-void fn_8026700C(FadeProc* p);
+void procUnitInfoHideStep(FadeProc* p);
 
-void fn_802670D0(FadeProc* p);
+void procUnitInfoShowStep(FadeProc* p);
 
 
 struct SndProc { u8 pad[0x34]; u8 a[4]; u8 b[4]; };
-void fn_80267194(SndProc* p);
+void procUnitInfoLoad(SndProc* p);
 
-void fn_802671FC(SndProc* p);
+void procUnitInfoEnd(SndProc* p);
 
-void fn_8026724C(void);
+void divForceSelectSfxStart(void);
 
-void fn_8026725C(u8* p);
+void divForceReturnToSavedStep(u8* p);
 
 
 #if TARGET_PC
@@ -108,25 +109,25 @@ struct SlotMenu {
     int m58;  /* 0x58 */
 };
 #endif
-void fn_80267268(SlotMenu* m);
+void divForceSelectUnitAfterUnitList(SlotMenu* m);
 
-void fn_80267470(SlotMenu* m);
+void divForceSelectUnitAfterInfo(SlotMenu* m);
 
-void fn_80267360(SlotMenu* m);
+void divForceOpenUnitList(SlotMenu* m);
 
-void fn_80267568(SlotMenu* m);
+void divForceOpenUnitInfo(SlotMenu* m);
 
-void fn_80267678(u8* p);
+void divForceMenuClosedCheck(u8* p);
 
-void fn_802678AC(void* v);
+void divForceSlotClear(void* v);
 
 
 }
 
 /* ---- from rN_8025EEF0/wip/fn_8026806C.cpp ---- */
 extern "C" {
-/* fn_8026806C: lha scheduled above stwu in the original */
-u32 fn_8026806C(const SlotMenu* m) {
+/* divForceCursorScreenPos: lha scheduled above stwu in the original */
+u32 divForceCursorScreenPos(const SlotMenu* m) {
     int x;
     int y;
     s16 pos[2];

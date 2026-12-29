@@ -1,4 +1,5 @@
-/* fn_8017B040 (0x120): exact (round m8). Screen filter fade process: optional wait, then fades the filter alpha from
+#include "game/names.h"
+/* postEffectTransitionUpdate (0x120): exact (round m8). Screen filter fade process: optional wait, then fades the filter alpha from
  * `from` to `to` over `dur` frames and ends the process when it reached 0.
  * The counters are updated in place (`--o->wait`, `o->t++`); the earlier draft's `s16 w` / `u16 nt` helper locals
  * gave the same instructions with other volatile registers. */
@@ -15,14 +16,14 @@ struct FadeIn {
     u8 pad3C[2];
     s16 wait;   /* 0x3E */
 };
-void fn_8017B638(Filter* o);
-void fn_80010788(int, int, void*, void*);
-f32 fn_8001EBC8(f32, f32, f32, f32, int);
-void fn_80083B78(void*);
-void fn_8017B040(FadeIn* o);
+void transitionEffectDraw(Filter* o);
+void sceneCallbackRegister(int, int, void*, void*);
+f32 easeOutCurve(f32, f32, f32, f32, int);
+void nodeUnblock(void*);
+void postEffectTransitionUpdate(FadeIn* o);
 
-void fn_8017B040(FadeIn* o) {
-    fn_80010788(3, 0x9C, fn_8017B638, o->f);
+void postEffectTransitionUpdate(FadeIn* o) {
+    sceneCallbackRegister(3, 0x9C, transitionEffectDraw, o->f);
     if (o->wait > 0) {
         if (--o->wait == 0) {
             o->t = 0;
@@ -33,10 +34,10 @@ void fn_8017B040(FadeIn* o) {
     }
     if (o->t < o->dur) {
         o->t++;
-        o->f->a2 = fn_8001EBC8(o->from, o->to, o->dur, o->t, 2);
+        o->f->a2 = easeOutCurve(o->from, o->to, o->dur, o->t, 2);
     } else {
         o->f->a2 = o->to;
-        if (o->to == 0) fn_80083B78(o);
+        if (o->to == 0) nodeUnblock(o);
     }
 }
 }

@@ -1,6 +1,7 @@
+#include "game/names.h"
 /* Round 18, functionally equal (check_regs.py: regs): the animation track evaluators
- * fn_8000AB6C (chunk type 6, u8 result), fn_8000AE38 (8), fn_8000B100 (9), fn_8000B3C8 (10, scale 1/16),
- * fn_8000B690 (11) and fn_8000B958 (12). All six share one body: find the chunk of the given type,
+ * gAnimByteTrackSample (chunk type 6, u8 result), gAnimSampleTexTransU (8), gAnimSampleTexTransV (9), gAnimSampleTexRotate (10, scale 1/16),
+ * gAnimSampleTexScaleU (11) and gAnimSampleTexScaleV (12). All six share one body: find the chunk of the given type,
  * binary-search the key frames of track id, interpolate (kind 0 linear, kind 1 step) and store the scaled value.
  * Written as one macro; the declaration order came from a search (tools-style permutation) and the gotos are
  * the expanded key search inline. Self-contained. */
@@ -144,9 +145,9 @@ done: \
     return 1; \
 }
 
-ANIM_TRACK_FN(fn_8000AB6C, 6, u8, *out = v)
-ANIM_TRACK_FN(fn_8000AE38, 8, f32, *out = 0.0009765625f * v)
-ANIM_TRACK_FN(fn_8000B100, 9, f32, *out = 0.0009765625f * v)
-ANIM_TRACK_FN(fn_8000B3C8, 10, f32, *out = 0.0625f * v)
-ANIM_TRACK_FN(fn_8000B690, 11, f32, *out = 0.0009765625f * v)
-ANIM_TRACK_FN(fn_8000B958, 12, f32, *out = 0.0009765625f * v)
+ANIM_TRACK_FN(gAnimByteTrackSample, 6, u8, *out = v)
+ANIM_TRACK_FN(gAnimSampleTexTransU, 8, f32, *out = 0.0009765625f * v)
+ANIM_TRACK_FN(gAnimSampleTexTransV, 9, f32, *out = 0.0009765625f * v)
+ANIM_TRACK_FN(gAnimSampleTexRotate, 10, f32, *out = 0.0625f * v)
+ANIM_TRACK_FN(gAnimSampleTexScaleU, 11, f32, *out = 0.0009765625f * v)
+ANIM_TRACK_FN(gAnimSampleTexScaleV, 12, f32, *out = 0.0009765625f * v)

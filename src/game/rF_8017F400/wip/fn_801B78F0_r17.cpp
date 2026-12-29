@@ -1,5 +1,6 @@
+#include "game/names.h"
 /* round 17: 5 words. The rect is a local aggregate initialiser {0x28, y, 0x1B8, 0x16} (the sdata2 pieces at lbl_804CF360/4/6 are its template), no kRect stand-in needed. Left: the original loads w, h, then x. */
-/* near miss: fn_801B78F0, 6 words. Only the rect copy: the original loads kRect.w, .h, then .x (after the lha of x6A) and stores w, x, h, y; ours loads x, w, h. Everything else matches. Self-contained. */
+/* near miss: unitListOpen, 6 words. Only the rect copy: the original loads kRect.w, .h, then .x (after the lha of x6A) and stores w, x, h, y; ours loads x, w, h. Everything else matches. Self-contained. */
 #include "game/rF_8017F400/types.h"
 #pragma auto_inline off
 extern "C" {
@@ -84,48 +85,48 @@ static const R4 kRect = {0x28, 0, 0x1B8, 0x16};
 extern char lbl_8041EC48[];
 extern const char* lbl_80389528[];
 extern char lbl_804CA8F0[8];
-extern void* fn_800791B0(u32);
+extern void* heapAllocMain(u32);
 extern void* fn_80079150(u32);
 extern void* fn_8028BE18(void*, void*, void*, int, int);
-extern void fn_801B8B00(u32*);
-extern void fn_801B7290(LView*);
-extern u32* fn_80006E1C(void);
-extern void* fn_800F4544(u8*, const char*);
-extern u32 fn_8000BD3C(void*);
-extern void fn_80006F20(u32*);
-extern void fn_80083DC4(void*, int);
-extern void fn_80027088(void*, u8*, int);
-extern void fn_8009DBE4(u8*, LStat*, int, int);
-extern void** fn_80030CF4(void*);
-extern u32 fn_801107A0(void*, void*);
-extern u32 fn_801107C0(void*, void*);
-extern u8* fn_80060728(void*);
-extern void* fn_80078CCC(u32, void*, int);
-extern void* fn_8017948C(void*, int);
-extern void fn_801791D8(void*, int);
-extern void fn_8017918C(void*, int, int);
-extern void fn_801791D0(void*, f32);
-extern void* fn_80179660(void*);
-extern void fn_8017980C(void*, int, int, int);
-extern void fn_8017985C(void*, int);
-extern void fn_80179864(void*, int);
-extern void fn_80179888(void*, int);
-extern void fn_80179854(void*, f32);
-extern void fn_801798A8(void*, int);
-extern void* fn_8017AA08(void*);
-extern void fn_8017A968(void*, const char*);
-extern s8 fn_80244D88(void);
+extern void unitListEntryCtor(u32*);
+extern void unitListDrawAll(LView*);
+extern u32* gActorCreate(void);
+extern void* unitAnimFilePathLookupByName(u8*, const char*);
+extern u32 gAnimClipOpenDefault(void*);
+extern void gActorBuffersAllocate(u32*);
+extern void procScriptGotoState(void*, int);
+extern void battleInitFromTableSingle(void*, u8*, int);
+extern void talkPartnersCollect(u8*, LStat*, int, int);
+extern void** battleUnitSecondSlotPtr(void*);
+extern u32 itemMinRangeBase(void*, void*);
+extern u32 itemMaxRangeWithSkill(void*, void*);
+extern u8* gameDataSettingsPtr(void*);
+extern void* heapAllocActive(u32, void*, int);
+extern void* scrollArrowsCreate(void*, int);
+extern void scrollArrowSetDirection(void*, int);
+extern void scrollArrowPositionSet(void*, int, int);
+extern void scrollArrowSetDepth(void*, f32);
+extern void* scrollbarCtor(void*);
+extern void scrollbarSetRect(void*, int, int, int);
+extern void scrollbarSetTotalRows(void*, int);
+extern void scrollbarSetPageRows(void*, int);
+extern void scrollbarSetScrollRow(void*, int);
+extern void scrollbarSetDepth(void*, f32);
+extern void scrollbarArrowsReplace(void*, int);
+extern void* textEffectCtor(void*);
+extern void captionPanelSetLabel(void*, const char*);
+extern s8 languageSlotFromSystemConfig(void);
 extern void fn_80290DDC(char*, const char*, ...);
-extern void* fn_8001D3EC(const char*, int);
-extern void* fn_80177284(void*, void*);
-extern void fn_800453B4(void*, int);
+extern void* sheetLoadWithPalette(const char*, int);
+extern void* procAutoSpawn(void*, void*);
+extern void actionStateSet(void*, int);
 
 #define ADD(fl) do { \
     e->u = u; \
-    { u32* h = fn_80006E1C(); e->h = h; h[1] = (u32)(u + 0x28); \
-    h[0x11] = fn_8000BD3C(fn_800F4544(u, lbl_8036DEB0 + 0x9E)); \
+    { u32* h = gActorCreate(); e->h = h; h[1] = (u32)(u + 0x28); \
+    h[0x11] = gAnimClipOpenDefault(unitAnimFilePathLookupByName(u, lbl_8036DEB0 + 0x9E)); \
     h[0] |= fl; \
-    fn_80006F20(h); } \
+    gActorBuffersAllocate(h); } \
     e++; p->n++; } while (0)
 
 static inline LPage* PInit(LPage* g, void* vt) {
@@ -142,22 +143,22 @@ static inline void PCopy(LPage* g) {
     for (i = 0; i < g->n21; i++) { *(s16*)((u8*)q + 0x3E) = *(s16*)((u8*)q + 0x24); q++; }
 }
 static inline const char* LangName(void) {
-    s8 m = fn_80244D88();
+    s8 m = languageSlotFromSystemConfig();
     if (m >= 0) return lbl_80389528[m];
     return lbl_804CA8F0;
 }
 static inline void SetTitle(LView* p) {
     if (p->x62 < 0) {
         switch (p->x6C) {
-        case 1: case 2: fn_8017A968(p->x50, lbl_8036DEB0 + 0xA3); break;
-        case 5: fn_8017A968(p->x50, lbl_8036DEB0 + 0xB4); break;
-        default: fn_8017A968(p->x50, lbl_8036DEB0 + 0xC4); break;
+        case 1: case 2: captionPanelSetLabel(p->x50, lbl_8036DEB0 + 0xA3); break;
+        case 5: captionPanelSetLabel(p->x50, lbl_8036DEB0 + 0xB4); break;
+        default: captionPanelSetLabel(p->x50, lbl_8036DEB0 + 0xC4); break;
         }
     } else {
         switch (p->x6C) {
-        case 1: case 2: fn_8017A968(p->x50, lbl_8036DEB0 + 0xD3); break;
-        case 5: fn_8017A968(p->x50, lbl_8036DEB0 + 0xE4); break;
-        default: fn_8017A968(p->x50, lbl_8036DEB0 + 0xF4); break;
+        case 1: case 2: captionPanelSetLabel(p->x50, lbl_8036DEB0 + 0xD3); break;
+        case 5: captionPanelSetLabel(p->x50, lbl_8036DEB0 + 0xE4); break;
+        default: captionPanelSetLabel(p->x50, lbl_8036DEB0 + 0xF4); break;
         }
     }
 }
@@ -181,8 +182,8 @@ static inline int LFind(LView* p, u8* m) {
     return -1;
 }
 static inline void* NewWin(int t) {
-    void* m = fn_80078CCC(100, lbl_804CA440, 0);
-    if (m) m = fn_8017948C(m, t);
+    void* m = heapAllocActive(100, lbl_804CA440, 0);
+    if (m) m = scrollArrowsCreate(m, t);
     return m;
 }
 
@@ -204,7 +205,7 @@ static inline void LSort(LView* p) {
             }
         }
 }
-void fn_801B78F0(LView* p) {
+void unitListOpen(LView* p) {
     int all;
     LEnt* e;
     p->x64 = 0;
@@ -234,7 +235,7 @@ void fn_801B78F0(LView* p) {
         break;
     }
     p->n = 0;
-    e = (LEnt*)fn_8028BE18(fn_800791B0(0x1BD8), (void*)fn_801B8B00, 0, 0x1C, 0xFE);
+    e = (LEnt*)fn_8028BE18(heapAllocMain(0x1BD8), (void*)unitListEntryCtor, 0, 0x1C, 0xFE);
     p->ents = e;
     switch (p->x6C) {
     case 1: {
@@ -354,7 +355,7 @@ void fn_801B78F0(LView* p) {
     }
     }
     if (p->n == 0) {
-        fn_80083DC4(p, 0);
+        procScriptGotoState(p, 0);
         return;
     }
     {
@@ -362,14 +363,14 @@ void fn_801B78F0(LView* p) {
     int i;
     for (i = 0; i < p->n; i++, e++) {
         void** ls;
-        fn_80027088(lbl_803C8E80, e->u, -1);
-        fn_8009DBE4(e->u, &e->s, 2, all);
-        ls = fn_80030CF4(lbl_803C8E80);
+        battleInitFromTableSingle(lbl_803C8E80, e->u, -1);
+        talkPartnersCollect(e->u, &e->s, 2, all);
+        ls = battleUnitSecondSlotPtr(lbl_803C8E80);
         { u8* bs = lbl_803C8E80;
         if (ls != 0 && *ls != 0) {
             e->w = *ls;
-            e->s.rmax = *ls ? (u8)fn_801107A0(*ls, bs) : 0;
-            e->s.rmin = *ls ? (u8)fn_801107C0(*ls, bs) : 0;
+            e->s.rmax = *ls ? (u8)itemMinRangeBase(*ls, bs) : 0;
+            e->s.rmin = *ls ? (u8)itemMaxRangeWithSkill(*ls, bs) : 0;
             e->s.atk = *(s16*)(bs + 0x448);
             e->s.hit = *(u16*)(bs + 0x44E);
             e->s.avo = *(s16*)(bs + 0x450);
@@ -391,7 +392,7 @@ void fn_801B78F0(LView* p) {
     if (p->x6C == 5) {
         LPage* g;
         p->x6D = 1;
-        p->pages = (LPage**)fn_800791B0(4);
+        p->pages = (LPage**)heapAllocMain(4);
         g = (LPage*)fn_80079150(0x5C);
         if (g != 0) {
             PInit(g, lbl_80389848);
@@ -406,7 +407,7 @@ void fn_801B78F0(LView* p) {
     } else {
         LPage* g;
         p->x6D = 8;
-        p->pages = (LPage**)fn_800791B0(0x20);
+        p->pages = (LPage**)heapAllocMain(0x20);
         g = (LPage*)fn_80079150(0x5C);
         if (g != 0) {
             PInit(g, lbl_80389B0C);
@@ -482,11 +483,11 @@ void fn_801B78F0(LView* p) {
         }
         p->pages[7] = g;
         {
-        u8 b = fn_80060728(lbl_803CAB38)[0x22];
+        u8 b = gameDataSettingsPtr(lbl_803CAB38)[0x22];
         p->x66 = b & 0x7F;
         if (b & 0x80) p->x67 = -1;
         }
-        p->x63 = fn_80060728(lbl_803CAB38)[0x21];
+        p->x63 = gameDataSettingsPtr(lbl_803CAB38)[0x21];
     }
     p->x68 = p->x63 * 0x150;
     switch (p->x6C) {
@@ -494,7 +495,7 @@ void fn_801B78F0(LView* p) {
     default: LSort(p);
     }
     {
-    int k = LFind(p, fn_80060728(lbl_803CAB38));
+    int k = LFind(p, gameDataSettingsPtr(lbl_803CAB38));
     if (k >= 0) {
         p->x62 = k;
         if (k - p->x6A / 32 >= 8) {
@@ -507,37 +508,37 @@ void fn_801B78F0(LView* p) {
     SetR(p, kRect);
     }
     p->x40 = NewWin(0);
-    fn_801791D8(p->x40, 1);
-    fn_8017918C(p->x40, 0x20, 0x4C);
-    fn_801791D0(p->x40, 50.0f);
+    scrollArrowSetDirection(p->x40, 1);
+    scrollArrowPositionSet(p->x40, 0x20, 0x4C);
+    scrollArrowSetDepth(p->x40, 50.0f);
     p->x44 = NewWin(0);
-    fn_801791D8(p->x44, 2);
-    fn_8017918C(p->x44, 0x240, 0x4C);
-    fn_801791D0(p->x44, 50.0f);
+    scrollArrowSetDirection(p->x44, 2);
+    scrollArrowPositionSet(p->x44, 0x240, 0x4C);
+    scrollArrowSetDepth(p->x44, 50.0f);
     {
-    void* m = fn_80078CCC(0x2C, lbl_804CA798, 0);
-    if (m) m = fn_80179660(m);
+    void* m = heapAllocActive(0x2C, lbl_804CA798, 0);
+    if (m) m = scrollbarCtor(m);
     p->x4C = m;
     }
-    fn_8017980C(p->x4C, 0x242, 0x6C, 0x118);
-    fn_8017985C(p->x4C, p->n << 5);
-    fn_80179864(p->x4C, 0x120);
-    fn_80179888(p->x4C, p->x6A);
-    fn_80179854(p->x4C, 300.0f);
-    fn_801798A8(p->x4C, 1);
+    scrollbarSetRect(p->x4C, 0x242, 0x6C, 0x118);
+    scrollbarSetTotalRows(p->x4C, p->n << 5);
+    scrollbarSetPageRows(p->x4C, 0x120);
+    scrollbarSetScrollRow(p->x4C, p->x6A);
+    scrollbarSetDepth(p->x4C, 300.0f);
+    scrollbarArrowsReplace(p->x4C, 1);
     {
-    void* m = fn_80078CCC(0x30, lbl_804CA380, 0);
-    if (m) m = fn_8017AA08(m);
+    void* m = heapAllocActive(0x30, lbl_804CA380, 0);
+    if (m) m = textEffectCtor(m);
     p->x50 = m;
     }
     SetTitle(p);
     p->x48 = NewWin(2);
-    fn_801791D8(p->x48, 8);
-    fn_8017918C(p->x48, 0x1B8, 0x2C);
-    fn_801791D0(p->x48, 50.0f);
+    scrollArrowSetDirection(p->x48, 8);
+    scrollArrowPositionSet(p->x48, 0x1B8, 0x2C);
+    scrollArrowSetDepth(p->x48, 50.0f);
     fn_80290DDC(lbl_8041EC48, lbl_8036DEB0 + 0x8B, LangName());
-    p->tex = fn_8001D3EC(lbl_8041EC48, 0x2080);
-    p->x30 = fn_80177284((void*)fn_801B7290, p);
-    fn_800453B4(lbl_803CA870, 0x80);
+    p->tex = sheetLoadWithPalette(lbl_8041EC48, 0x2080);
+    p->x30 = procAutoSpawn((void*)unitListDrawAll, p);
+    actionStateSet(lbl_803CA870, 0x80);
 }
 }

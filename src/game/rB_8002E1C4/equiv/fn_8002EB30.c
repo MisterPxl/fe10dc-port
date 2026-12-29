@@ -1,50 +1,51 @@
-/* EQUIVALENT (register-only, round 19): fn_8002EB30 at regs level (4 words: r0/r3 vs r4/r0 at the last two byte stores). */
+#include "game/names.h"
+/* EQUIVALENT (register-only, round 19): battleWeaponSlotFixForRange at regs level (4 words: r0/r3 vs r4/r0 at the last two byte stores). */
 #include "game/rB_8002E1C4/types.h"
 
-void fn_8008A780(void* a, int n, void* b);
-void fn_8008A43C(void* a, int n, void* b);
+void streamWriteBytes(void* a, int n, void* b);
+void streamReadBytes(void* a, int n, void* b);
 void fn_8028C0D0(void* arr, void* dtor, int size, int n); /* __destroy_arr */
-void fn_80111C24(void* p, int f);                          /* Item::~Item */
+void itemSlotDtor(void* p, int f);                          /* Item::~Item */
 void fn_80079210(void* p);                                 /* operator delete */
-void fn_801221E8(void* p, int a);
-void fn_80110D38(Item* p);                                 /* Item::clear */
-void fn_80111C78(Item* dst, Item* src);                    /* Item::operator= */
-void fn_80127134(void* dst, void* src);
-void fn_8002E3D4(BUnit* p);
+void unitRecordReset(void* p, int a);
+void itemSlotClear(Item* p);                                 /* Item::clear */
+void itemSlotAssign(Item* dst, Item* src);                    /* Item::operator= */
+void unitCopy(void* dst, void* src);
+void battleFieldsReset(BUnit* p);
 
 typedef struct BTrio { BUnit u[3]; } BTrio;
-void fn_8002E1C4(void* a, void* b);
+void unitFlagGroupWrite(void* a, void* b);
 
-void fn_8002E1D8(void* a, void* b);
+void unitFlagGroupRead(void* a, void* b);
 
 
 /* The chain of null checks comes from inlined C++ base-class destructors. */
-static inline void d6(BUnit* p) { if (p) { fn_8028C0D0(p->arr1bc, fn_80111C24, 0x28, 7); } }
+static inline void d6(BUnit* p) { if (p) { fn_8028C0D0(p->arr1bc, itemSlotDtor, 0x28, 7); } }
 static inline void d5(BUnit* p) { if (p) { d6(p); } }
 static inline void d4(BUnit* p) { if (p) { d5(p); } }
 static inline void d3(BUnit* p) { if (p) { d4(p); } }
 static inline void d2(BUnit* p) { if (p) { d3(p); } }
 static inline void d1(BUnit* p) { if (p) { d2(p); } }
 static inline void d0(BUnit* p) { if (p) { d1(p); } }
-BUnit* fn_8002E1EC(BUnit* p, int f);
+BUnit* unitRecordDtor(BUnit* p, int f);
 
 
 static inline void bunit_dtor(BUnit* p)
 {
     if (p) {
-        fn_8002E3D4(p);
-        fn_80111C24(&p->item2, -1);
-        fn_80111C24(&p->item, -1);
+        battleFieldsReset(p);
+        itemSlotDtor(&p->item2, -1);
+        itemSlotDtor(&p->item, -1);
         d0(p);
     }
 }
-BTrio* fn_8002E26C(BTrio* p, int f);
+BTrio* battleUnitsDtor(BTrio* p, int f);
 
-void fn_8002E3D4(BUnit* p);
+void battleFieldsReset(BUnit* p);
 
-BUnit* fn_8002E508(BUnit* p, BUnit* src);
+BUnit* battleUnitDeepCopy(BUnit* p, BUnit* src);
 
-void fn_8002E6FC(BUnit* p, BUnit* unit);
+void battleUnitCopy(BUnit* p, BUnit* unit);
 
 
 typedef struct Obj4C8 { u8 pad[0xfc]; } Obj4C8;
@@ -67,24 +68,24 @@ extern s8 lbl_804CB179;
 extern Obj4C8 lbl_803CA4C8;
 extern Obj5C4 lbl_803CA5C4;
 extern u32 lbl_804CB814;
-void fn_80118D24(Obj4C8* p);
-void fn_80118DF4(Obj5C4* p);
-void fn_800F3900(void);
-void fn_8002E738(Holder* h);
+void personRecordInit(Obj4C8* p);
+void jobRecordInit(Obj5C4* p);
+void unitAnimPoolReset(void);
+void unitStandInInit(Holder* h);
 
 
 extern BattleState lbl_803C8E80;
 
-void fn_80126D9C(BUnit* u, int a);
-void fn_80110D00(Item* it, u8 a);
-void fn_8012BC54(BUnit* u, u8 a, Item* it);
-void fn_8012A850(BUnit* u);
-void fn_80129CB8(BUnit* u, int a);
-void fn_8002E7E0(BUnit* p);
+void unitSetHp(BUnit* u, int a);
+void itemSlotSetUses(Item* it, u8 a);
+void unitSetItemSlot(BUnit* u, u8 a, Item* it);
+void unitCompactItems(BUnit* u);
+void unitEquipWeapon(BUnit* u, int a);
+void battleFighterWriteBack(BUnit* p);
 
 
 extern Item lbl_803EC368; /* empty item */
-ItemData* fn_801116B8(Item* it);
+ItemData* itemSlotAttrsPtr(Item* it);
 
 /* returns the unit's usable weapon, or the empty item when broken/none */
 static inline Item* bunit_weapon(BUnit* u)
@@ -93,38 +94,38 @@ static inline Item* bunit_weapon(BUnit* u)
     if (u->x47d != 0) return &lbl_803EC368;
     return &u->item;
 }
-void fn_8002E910(BUnit* p, BUnit* q);
+void equipClearIfFlagged(BUnit* p, BUnit* q);
 
-void fn_8002EA20(BUnit* p, BUnit* q);
+void equipClearIfFlaggedAlt(BUnit* p, BUnit* q);
 
 
 
 extern void* lbl_804CA6E4;
 extern void* lbl_804CA6E8;
 extern void* lbl_804CA6EC;
-Item* fn_80127648(BUnit* p);
-int fn_8011B77C(void* a, void* b);
-void fn_8002EBF0(BUnit* p);
+Item* unitAccessoryItemNone(BUnit* p);
+int skillTableHasName(void* a, void* b);
+void battleUnitWeaponStateReset(BUnit* p);
 
 
-u8 fn_801107A0(ItemData* d, BUnit* u);
-u8 fn_801107C0(ItemData* d, BUnit* u);
-s8 fn_80127520(BUnit* p);
-int fn_8012AD38(BUnit* p, ItemData* d);
+u8 itemMinRangeBase(ItemData* d, BUnit* u);
+u8 itemMaxRangeWithSkill(ItemData* d, BUnit* u);
+s8 unitEquippedWeaponIndex(BUnit* p);
+int unitWeaponUsableByFlags(BUnit* p, ItemData* d);
 
 static inline int item_min_range(Item* it, BUnit* u)
 {
-    return it->data ? fn_801107A0(it->data, u) : 0;
+    return it->data ? itemMinRangeBase(it->data, u) : 0;
 }
 static inline int item_max_range(Item* it, BUnit* u)
 {
-    return it->data ? fn_801107C0(it->data, u) : 0;
+    return it->data ? itemMaxRangeWithSkill(it->data, u) : 0;
 }
-void fn_8002ED4C(BUnit* p, int range, s8 slot);
+void weaponSlotSetByRange(BUnit* p, int range, s8 slot);
 
-void fn_8002EF48(BUnit* p, int slot);
+void weaponSlotSet(BUnit* p, int slot);
 
-void fn_8002F05C(BUnit* p, Item* it);
+void weaponSlotsSetAndCopy(BUnit* p, Item* it);
 
 
 typedef struct X460 {
@@ -133,24 +134,24 @@ typedef struct X460 {
 } X460;
 extern u8 lbl_803EC898[];
 extern void* lbl_804CA500;
-X460* fn_80118280(void* tbl, BUnit* p);
-void fn_8002F14C(BUnit* p);
+X460* mapUnitTerrainRecord(void* tbl, BUnit* p);
+void battleTerrainBonusSet(BUnit* p);
 
-void fn_8002F20C(BUnit* p);
+void battleTerrainBonusClear(BUnit* p);
 
 
 /* ---- from build/tmp/r19hpbs/frag_eb30.c ---- */
-int fn_80128EDC(BUnit* p, int x);
+int unitCanTransform(BUnit* p, int x);
 /* BUnit: counter-equip at range 1 from the second item copy. */
-void fn_8002EB30(BUnit* p, int x)
+void battleWeaponSlotFixForRange(BUnit* p, int x)
 {
-    if (fn_80128EDC(p, x) != 0) {
+    if (unitCanTransform(p, x) != 0) {
         if (item_min_range(&p->item2, p) > x || item_max_range(&p->item2, p) < x) return;
         if (x == 1) {
-            fn_80111C78(&p->item, &p->item2);
+            itemSlotAssign(&p->item, &p->item2);
             p->x483 = 1;
             p->x47c = p->item.uses;
-            fn_8002EBF0(p);
+            battleUnitWeaponStateReset(p);
         }
     }
 }

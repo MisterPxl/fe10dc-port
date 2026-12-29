@@ -1,5 +1,6 @@
-/* fn_8001BD34: 43 of 750 words differ (2 are rodata label names). Uses the fixed-address FIFO; i2 must be r26. */
-/* fn_8001BD34: 46 of 750 words differ, registers only. Structure, stack and rodata templates are right (sPad places the templates at 0x8C). Left: i2 must be r26 and the last vertex loop's pa/fifo/template/zero r26/r27/r28/r29; the original seems to have r29 blocked in those regions, and declaration order and moving loop 2 into an inline did not reproduce that. */
+#include "game/names.h"
+/* gShapeRibbonDraw: 43 of 750 words differ (2 are rodata label names). Uses the fixed-address FIFO; i2 must be r26. */
+/* gShapeRibbonDraw: 46 of 750 words differ, registers only. Structure, stack and rodata templates are right (sPad places the templates at 0x8C). Left: i2 must be r26 and the last vertex loop's pa/fifo/template/zero r26/r27/r28/r29; the original seems to have r29 blocked in those regions, and declaration order and moving loop 2 into an inline did not reproduce that. */
 #include "game/rA_800068A0/types.h"
 typedef union WG { u8 u8; s8 s8; u16 u16; s16 s16; u32 u32; f32 f32; } WG;
 volatile WG WGPIPE : 0xCC008000;
@@ -10,19 +11,19 @@ typedef struct Vec { f32 x, y, z; } Vec;
 typedef struct GNd { u8 x0[0xC]; u32 flags; } GNd;
 extern char lbl_80360E30[];
 extern char lbl_80360EEC[];
-extern int fn_8001BB84(Vec* p, f32* s, u8* a, Vec* op, f32* os, u8* oa, int n, int mode);
-extern void fn_8001E008(const char* file, int line, const char* msg);
+extern int gShapeRibbonSmooth(Vec* p, f32* s, u8* a, Vec* op, f32* os, u8* oa, int n, int mode);
+extern void gAssertStub(const char* file, int line, const char* msg);
 extern void fn_803128AC(void* m, f32 x, f32 y, f32 z);
 extern void fn_80312654(void* m, int axis, f32 a);
 extern void fn_80312378(const void* a, const void* b, void* c);
 extern void fn_803031CC(void);
 extern void fn_80302B80(int, int);
 extern void fn_80303200(int, int, int, int, int);
-extern void* fn_8000FB88(void);
+extern void* sharedCameraViewMtx(void);
 extern void fn_80312444(const void* a, void* b);
-extern void fn_8001E6AC(const void* a, void* b);
-extern void fn_8001E694(const void* a, void* b);
-extern void fn_8001E6D0(const void* a, void* b);
+extern void matrixTranslationOnlyNegated(const void* a, void* b);
+extern void matrixTranslationOnly(const void* a, void* b);
+extern void matrixCopyWithoutTranslation(const void* a, void* b);
 extern void fn_80312DB4(const void* m, const Vec* a, Vec* b);
 extern void fn_80313484(const Vec* a, const Vec* b, Vec* c);
 extern void fn_803134A8(f32 s, const Vec* a, Vec* b);
@@ -79,7 +80,7 @@ static inline Vec adj(const Vec* po, int i) {
     }
     return r;
 }
-void fn_8001BD34(f32 ang, GNd* nd, const void* mtx, Vec* ipos, f32* isz, u8* ial, int icnt, int mode) {
+void gShapeRibbonDraw(f32 ang, GNd* nd, const void* mtx, Vec* ipos, f32* isz, u8* ial, int icnt, int mode) {
     Vec off[129];
     Vec pos[129];
     f32 size[129];
@@ -135,9 +136,9 @@ void fn_8001BD34(f32 ang, GNd* nd, const void* mtx, Vec* ipos, f32* isz, u8* ial
     u8* pa5;
 /*E*/
     sign = 1.0f;
-    cnt = fn_8001BB84(ipos, isz, ial, pos, size, alpha, icnt, mode);
+    cnt = gShapeRibbonSmooth(ipos, isz, ial, pos, size, alpha, icnt, mode);
     if (cnt >= 0x81) {
-        fn_8001E008(lbl_80360EEC, 0x827, lbl_80360EEC + 0xAC);
+        gAssertStub(lbl_80360EEC, 0x827, lbl_80360EEC + 0xAC);
     }
     base = pos;
     ps = size;
@@ -156,10 +157,10 @@ void fn_8001BD34(f32 ang, GNd* nd, const void* mtx, Vec* ipos, f32* isz, u8* ial
     fn_80303200(0, 0xD, 1, 4, 0);
     switch (nd->flags & 0xC00000) {
     case 0x400000:
-        fn_80312444(fn_8000FB88(), m158);
-        fn_8001E6AC(mtx, m128);
+        fn_80312444(sharedCameraViewMtx(), m158);
+        matrixTranslationOnlyNegated(mtx, m128);
         fn_80312378(m128, m158, m158);
-        fn_8001E694(mtx, m128);
+        matrixTranslationOnly(mtx, m128);
         fn_80312378(m128, m158, m158);
         fn_80312DB4(m158, &up, &up);
         po1 = off;
@@ -210,7 +211,7 @@ void fn_8001BD34(f32 ang, GNd* nd, const void* mtx, Vec* ipos, f32* isz, u8* ial
         }
         break;
     case 0x800000:
-        fn_8001E6D0(mtx, m098);
+        matrixCopyWithoutTranslation(mtx, m098);
         fn_80312654(m0C8, 0x7A, 1.5707964f);
         fn_80312378(m0C8, m098, m0C8);
         po4 = off;

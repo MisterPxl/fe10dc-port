@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rE_800E5DE4/mapunit.h"
 #pragma auto_inline off
 
@@ -125,71 +126,71 @@ extern "C" {
 extern u8 lbl_803CAB38[];
 extern u8 lbl_80385070[];
 extern Pad* lbl_804CB5B8;
-extern void fn_80104A70(void* a, void* b);
-extern void* fn_800893E4(void*, void*, Probe*);
-extern void* fn_80081050(void*, void*);
-extern void fn_800F3B50(MapUnit*, f32, f32);
-extern void fn_800F3F08(MapUnit*, int);
-extern void fn_800F3F14(MapUnit*, f32);
-extern void fn_800E4548(void);
-extern int fn_800FAE98(MapUnit*);
-extern void fn_80083B78(void*);
-extern Opt* fn_80060728(void*);
-extern void fn_800F74D0(MapUnit*, int);
-extern void fn_800F39DC(MapUnit*);
+extern void unitProcNodeSameUnitDestroy(void* a, void* b);
+extern void* nodeTableFirstResultForScript(void*, void*, Probe*);
+extern void* procCreate(void*, void*);
+extern void mapPositionSet(MapUnit*, f32, f32);
+extern void unitModelSetAlpha(MapUnit*, int);
+extern void unitModelSetAnimSpeed(MapUnit*, f32);
+extern void effectsClearUnkept(void);
+extern int unitAnimIsIdleOrBlocked(MapUnit*);
+extern void nodeUnblock(void*);
+extern Opt* gameDataSettingsPtr(void*);
+extern void unitModelRestartIfChanged(MapUnit*, int);
+extern void unitMapPositionRefresh(MapUnit*);
 #if TARGET_PC
-extern FE10_PROTO ptr32<void> fn_800F0994(char*);
+extern FE10_PROTO ptr32<void> animModeIndexByName(char*);
 #else
-extern void* fn_800F0994(char*);
+extern void* animModeIndexByName(char*);
 #endif
 #if TARGET_PC
-extern FE10_PROTO p32ret fn_80102E10(MapUnit*, ptr32<const void>, void*, f32, void*);
+extern FE10_PROTO p32ret unitTurnAnimStart(MapUnit*, ptr32<const void>, void*, f32, void*);
 #else
-extern int fn_80102E10(MapUnit*, void*, void*, f32, void*);
+extern int unitTurnAnimStart(MapUnit*, void*, void*, f32, void*);
 #endif
 
-void fn_80101E38(R1E38* p) {
+void warpMoveUnitToTarget(R1E38* p) {
     switch (p->h34 & 3) {
     case 0:
     case 1:
-        fn_800F3B50(p->u, 0.5f + (f32)p->x, 0.5f + (f32)p->y);
-        fn_800F3F08(p->u, 0xFF);
+        mapPositionSet(p->u, 0.5f + (f32)p->x, 0.5f + (f32)p->y);
+        unitModelSetAlpha(p->u, 0xFF);
         break;
     case 2:
-        fn_800F3F08(p->u, 0);
+        unitModelSetAlpha(p->u, 0);
         break;
     }
-    fn_800E4548();
+    effectsClearUnkept();
 }
 
 static inline BOOL Boost(R2438* p) {
     if (p->b36) {
         if (lbl_804CB5B8->Held() & 0xFFF0) return 1;
-        if (FE10_GAMESPEED(fn_80060728(lbl_803CAB38)->mode) == 2) return 1;
+        if (FE10_GAMESPEED(gameDataSettingsPtr(lbl_803CAB38)->mode) == 2) return 1;
     }
     return 0;
 }
-void fn_80102438(R2438* p) {
-    fn_800F3F14(p->u, 1.0f);
-    if (fn_800FAE98(p->u)) {
-        fn_80083B78(p);
+void procMuTransformUpdate(R2438* p) {
+    unitModelSetAnimSpeed(p->u, 1.0f);
+    if (unitAnimIsIdleOrBlocked(p->u)) {
+        nodeUnblock(p);
         return;
     }
     if (Boost(p)) {
-        fn_800F3F14(p->u, 2.0f);
+        unitModelSetAnimSpeed(p->u, 2.0f);
     }
 }
 
-void fn_8010258C(R2438* p) {
-    fn_800F3F14(p->u, 1.0f);
+void procMuTransformEnd(R2438* p) {
+    unitModelSetAnimSpeed(p->u, 1.0f);
     if (p->b35 == 0) {
         p->u->flags |= 4;
-        fn_800F74D0(p->u, 0);
+        unitModelRestartIfChanged(p->u, 0);
         p->u->flags &= ~4;
-        fn_800F39DC(p->u);
+        unitMapPositionRefresh(p->u);
     }
     if (p->b34) {
-        fn_800F3F08(p->u, 0xFF);
+        unitModelSetAlpha(p->u, 0xFF);
     }
 }
 
@@ -197,30 +198,30 @@ static inline void* Make2CD8(MapUnit* u, void* a, void* b, void* parent) {
     Probe s;
     R2CD8* q;
     s.a = u;
-    fn_800893E4(lbl_80385070, fn_80104A70, &s);
+    nodeTableFirstResultForScript(lbl_80385070, unitProcNodeSameUnitDestroy, &s);
     if (parent == 0) parent = (void*)3;
-    q = (R2CD8*)fn_80081050(lbl_80385070, parent);
+    q = (R2CD8*)procCreate(lbl_80385070, parent);
     q->u = u;
     q->a = a;
     q->b = b;
     q->h40 = 0x20;
     return q;
 }
-void* fn_80102CD8(MapUnit* u, void* a, void* b, void* parent) {
+void* unitAnimWaitSpawn(MapUnit* u, void* a, void* b, void* parent) {
     Probe s;
     R2CD8* q;
     s.a = u;
-    fn_800893E4(lbl_80385070, fn_80104A70, &s);
+    nodeTableFirstResultForScript(lbl_80385070, unitProcNodeSameUnitDestroy, &s);
     if (parent == 0) parent = (void*)3;
-    q = (R2CD8*)fn_80081050(lbl_80385070, parent);
+    q = (R2CD8*)procCreate(lbl_80385070, parent);
     q->u = u;
     q->a = a;
     q->b = b;
     q->h40 = 0x20;
     return q;
 }
-void* fn_80102D70(MapUnit* u, char* name, void* b, void* parent) {
-    return Make2CD8(u, fn_800F0994(name), b, parent);
+void* unitAnimWaitSpawnByName(MapUnit* u, char* name, void* b, void* parent) {
+    return Make2CD8(u, animModeIndexByName(name), b, parent);
 }
 
 static inline int DirAngle(u8 c) {
@@ -238,25 +239,25 @@ static inline int DirAngle(u8 c) {
     }
     return n;
 }
-int fn_8010316C(MapUnit* u, int c, void* a, void* b, void* d) {
+int unitTurnByDirection(MapUnit* u, int c, void* a, void* b, void* d) {
     if (c == 0x40 || c == 0) return 0;
-    return fn_80102E10(u, a, b, (f32)DirAngle(c), d);
+    return unitTurnAnimStart(u, a, b, (f32)DirAngle(c), d);
 }
 
 extern u8 lbl_80367D50[];
 extern u8 lbl_8038536C[];
 extern u8 lbl_803EC898[];
-extern void* fn_800811E4(void*, void*);
-extern int fn_80008C98(void*, int);
-extern f32 fn_800FB08C(MapUnit*, MapUnit*);
-extern f32 fn_80113F00(void*, f32, f32);
-extern f32 fn_80176A4C(f32, f32, f32, f32);
+extern void* procChildSpawnByPriority(void*, void*);
+extern int gActorHasEventId(void*, int);
+extern f32 unitHeadingToUnit(MapUnit*, MapUnit*);
+extern f32 mapHeightAt(void*, f32, f32);
+extern f32 angleBetween(f32, f32, f32, f32);
 extern int fn_8028DB44(int);
-extern void* fn_800E3810(char*, void*);
-extern void fn_800E48AC(void*, f32, f32, f32);
-extern void fn_800E49AC(void*, f32);
-extern void fn_802549C4(char*, Vec, f32);
-extern void fn_8013C14C(int, int, void*, f32);
+extern void* effectNodeCreateByName(char*, void*);
+extern void effectSetPosition(void*, f32, f32, f32);
+extern void effectSetAngleYOrRandom(void*, f32);
+extern void soundSfxStartAt(char*, Vec, f32);
+extern void procMapQuakeSpawn(int, int, void*, f32);
 
 #if TARGET_PC
 typedef struct R0C70 {
@@ -287,6 +288,6 @@ typedef struct R0C70 {
 #endif
 
 static inline f32 AngTo(MapUnit* u, f32 x, f32 y) {
-    return fn_80176A4C(u->x, u->y, x, y);
+    return angleBetween(u->x, u->y, x, y);
 }
 }

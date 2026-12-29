@@ -5,7 +5,7 @@
 #if TARGET_PC
 /* host: Wii layout (32-bit slots, bit-field order reversed) */
 /* Person data (Unit +0xEC). */
-struct Person {   /* FE10Data record (native after loading, rP fn_80109B18) */
+struct Person {   /* FE10Data record (native after loading, rP gameDatabaseLoad) */
     FE10_P32(char) name;
     u8 pad4[0x1C - 4];
     u16 id;       /* 0x1C */
@@ -129,9 +129,9 @@ struct Unit {
 
 #if defined(__cplusplus)
 static_assert(sizeof(Unit) == 0x3F0 && __builtin_offsetof(Unit, u390) == 0x390, "Unit keeps the Wii layout");
-/* fn_80107864 (biorhythm bonus, 7 bytes) takes its result buffer as the first argument. Callers that
+/* bioParamRowPick (biorhythm bonus, 7 bytes) takes its result buffer as the first argument. Callers that
    declare it as returning a struct with a copy constructor would pass the buffer in x8 (AArch64
-   indirect result), so they call it through this helper: `#define fn_80107864(s, b) FE10_BONUS7(Bonus, s, b)` */
+   indirect result), so they call it through this helper: `#define bioParamRowPick(s, b) FE10_BONUS7(Bonus, s, b)` */
 extern "C" void fe10_fn_80107864_raw(void* out, u8* skills, f32 bio) FE10_ASM_SYM("fn_80107864");
 static inline const void* fe10_bonus7buf(u8* skills, f32 bio) {
     static u8 r[8];

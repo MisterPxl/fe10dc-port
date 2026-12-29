@@ -1,12 +1,13 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 M2C_UNK DCFlushRange();
 M2C_UNK DCInvalidateRange();
 s32 OSEnableInterrupts();
 M2C_UNK OSRestoreInterrupts();
 #if TARGET_PC
-FE10_PROTO void fn_80237590(short *, short *, unsigned int);
+FE10_PROTO void movieAudioMixSamples(short *, short *, unsigned int);
 #else
-M2C_UNK fn_80237590();
+M2C_UNK movieAudioMixSamples();
 #endif
 M2C_UNK fn_802BCDA4();
 s32 fn_802BCE44();
@@ -17,7 +18,7 @@ extern s32 lbl_804CBF64;
 extern s32 lbl_804CBF68;
 extern s32 lbl_804CBF6C;
 
-void fn_80237428(void) {
+void thpAudioDmaCallback(void) {
     s32 temp_r30;
     s32 temp_r30_2;
     s32 temp_r3;
@@ -28,7 +29,7 @@ void fn_80237428(void) {
         lbl_804CBF5C = temp_r3;
         fn_802BCDA4(lbl_804206C0 + (temp_r3 * 0x180), 0x180);
         temp_r30 = OSEnableInterrupts();
-        fn_80237590(lbl_804206C0 + (lbl_804CBF5C * 0x180), 0, 0x60);
+        movieAudioMixSamples(lbl_804206C0 + (lbl_804CBF5C * 0x180), 0, 0x60);
         DCFlushRange(lbl_804206C0 + (lbl_804CBF5C * 0x180), 0x180);
         OSRestoreInterrupts(temp_r30);
         return;
@@ -51,9 +52,9 @@ void fn_80237428(void) {
         DCInvalidateRange(lbl_804CBF68, 0x180);
     }
 #if TARGET_PC
-    fn_80237590(lbl_804206C0 + (lbl_804CBF5C * 0x180), fe10_i2p(lbl_804CBF68), 0x60);
+    movieAudioMixSamples(lbl_804206C0 + (lbl_804CBF5C * 0x180), fe10_i2p(lbl_804CBF68), 0x60);
 #else
-    fn_80237590(lbl_804206C0 + (lbl_804CBF5C * 0x180), lbl_804CBF68, 0x60);
+    movieAudioMixSamples(lbl_804206C0 + (lbl_804CBF5C * 0x180), lbl_804CBF68, 0x60);
 #endif
     DCFlushRange(lbl_804206C0 + (lbl_804CBF5C * 0x180), 0x180);
     OSRestoreInterrupts(temp_r30_2);

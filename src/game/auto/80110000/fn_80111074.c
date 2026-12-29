@@ -1,6 +1,7 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 #pragma use_lmw_stmw on
-s32 fn_80111074(s8 *arg0) {
+s32 itemSlotTotalPrice(s8 *arg0) {
     s8 *temp_r4;
     u16 var_r5;
 

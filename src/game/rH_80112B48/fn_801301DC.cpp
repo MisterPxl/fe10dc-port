@@ -1,9 +1,10 @@
+#include "game/names.h"
 /* Sort camera script keys and index them by kind, 801301DC. */
 #include "game/rH_80112B48/unit.h"
 #pragma auto_inline off
 extern "C" {
-extern int fn_8011B77C(void*, void*);
-extern u8* fn_801116B8(Inv*);
+extern int skillTableHasName(void*, void*);
+extern u8* itemSlotAttrsPtr(Inv*);
 struct W2 { u32 a, b; };
 struct Ev {
     u8 kind;
@@ -40,7 +41,7 @@ struct Evs {
     Ev* first[5];
 };
 #endif
-void fn_801301DC(Evs* s) {
+void eventCameraSortKeys(Evs* s) {
     int i;
     s->cnt[0] = 0; s->first[0] = 0;
     s->cnt[1] = 0; s->first[1] = 0;

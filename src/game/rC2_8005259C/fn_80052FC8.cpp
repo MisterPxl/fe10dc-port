@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rC2_8005259C/base.h"
 #if TARGET_PC
 class Pad { public:
@@ -27,26 +28,26 @@ extern Ctx lbl_803CA870;
 extern GD lbl_803CAB38;
 extern u8 lbl_803EC898[];
 extern char lbl_80361B8C[];
-void* fn_800677E4(void);
-void fn_80083DC4(void*, int);
+void* unitAtCursor(void);
+void procScriptGotoState(void*, int);
 #if TARGET_PC
-FE10_PROTO void fn_801C6D2C(ptr32<const void>, void*, int, int, int);
+FE10_PROTO void procXinfoSpawn(ptr32<const void>, void*, int, int, int);
 #else
-void fn_801C6D2C(void*, void*, int, int, int);
+void procXinfoSpawn(void*, void*, int, int, int);
 #endif
-void fn_80185720(void);
-int fn_80067D74(s8, s8);
-void fn_80253EE4(const char*, f32);
-void fn_8013F204(void);
-void fn_800312BC(void);
-void fn_80114D00(void*);
-int fn_8012408C(MU*);
-void fn_8014083C(int, int, int);
-void fn_800620A8(GD*, f32, f32);
+void infoPanelsHide(void);
+int mapCellSelectableCheck(s8, s8);
+void soundSfxStart(const char*, f32);
+void moveLimitViewStop(void);
+void noticePopupPopNewest(void);
+void mapUnitsAndFogRefresh(void*);
+int unitEffectiveMovement(MU*);
+void cursorPathBegin(int, int, int);
+void mapCursorSetTilePos(GD*, f32, f32);
 }
 
 static inline int tryAt(s8 x, s8 y) {
-    return fn_80067D74(x, y);
+    return mapCellSelectableCheck(x, y);
 }
 
 static inline void tl() {
@@ -55,43 +56,43 @@ static inline void tl() {
     s8 y;
     y = u->y;
     x = u->x;
-    int k = fn_8012408C(u);
-    fn_8014083C(x, y, (s8)k);
-    fn_800620A8(&lbl_803CAB38, u->x, u->y);
-    fn_80253EE4(lbl_80361B8C + 0x85, 0.0f);
+    int k = unitEffectiveMovement(u);
+    cursorPathBegin(x, y, (s8)k);
+    mapCursorSetTilePos(&lbl_803CAB38, u->x, u->y);
+    soundSfxStart(lbl_80361B8C + 0x85, 0.0f);
 }
-extern "C" void fn_80052FC8(void* p) {
+extern "C" void inputDispatch(void* p) {
     u32 m;
     void* v;
     if (lbl_804CB700 & 0x80) {
         return;
     }
     m = lbl_804CB5B8->v48();
-    v = fn_800677E4();
+    v = unitAtCursor();
     if (v && (m & 0x2000)) {
-        fn_80083DC4(p, 3);
-        fn_801C6D2C(v, p, 0, 0, 0);
-        fn_80185720();
+        procScriptGotoState(p, 3);
+        procXinfoSpawn(v, p, 0, 0, 0);
+        infoPanelsHide();
         return;
     }
     if (m & 0x400) {
-        {s8 fy=lbl_803CAB38.y; s8 fx=lbl_803CAB38.x; if (!fn_80067D74(fx,fy)) {
-            fn_80253EE4(lbl_80361B8C + 0x67, 0.0f);
+        {s8 fy=lbl_803CAB38.y; s8 fx=lbl_803CAB38.x; if (!mapCellSelectableCheck(fx,fy)) {
+            soundSfxStart(lbl_80361B8C + 0x67, 0.0f);
             return;
         }}
-        fn_80083DC4(p, 6);
-        fn_8013F204();
-        fn_800312BC();
-        fn_80253EE4(lbl_80361B8C + 0x75, 0.0f);
+        procScriptGotoState(p, 6);
+        moveLimitViewStop();
+        noticePopupPopNewest();
+        soundSfxStart(lbl_80361B8C + 0x75, 0.0f);
         return;
     }
     if (m & 0x800) {
         if (lbl_803CA870.b16 == 0) {
-            fn_80114D00(lbl_803EC898);
-            fn_80083DC4(p, 0xa);
-            fn_8013F204();
-            fn_800312BC();
-            fn_80253EE4(lbl_80361B8C + 0x85, 0.0f);
+            mapUnitsAndFogRefresh(lbl_803EC898);
+            procScriptGotoState(p, 0xa);
+            moveLimitViewStop();
+            noticePopupPopNewest();
+            soundSfxStart(lbl_80361B8C + 0x85, 0.0f);
             return;
         }
     } else if (!(m & 0x1000)) {

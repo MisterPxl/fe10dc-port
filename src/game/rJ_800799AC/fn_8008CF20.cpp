@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* video.cpp: screen adjust menu teardown. Names guessed. */
 #include "game/rJ_800799AC/types.h"
 
@@ -46,20 +47,20 @@ struct AdjProc {
 #endif
 
 extern "C" {
-void fn_801795E8(void*, int);
+void scrollArrowsDtor(void*, int);
 #if TARGET_PC
-void fn_80006A2C(void*);
+void tplRelease(void*);
 #else
-void fn_80006A2C(void**);
+void tplRelease(void**);
 #endif
 
-void fn_8008CF20(AdjProc* p) {
+void screenAdjustTearDown(AdjProc* p) {
     int i;
     for (i = 0; i < 3; i++) {
-        fn_801795E8(p->arrow[i], 1);
+        scrollArrowsDtor(p->arrow[i], 1);
     }
     if (p->img) {
-        fn_80006A2C(&p->img);
+        tplRelease(&p->img);
     }
     p->~AdjProc();
 }

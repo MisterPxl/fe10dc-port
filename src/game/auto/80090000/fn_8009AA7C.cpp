@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 #pragma use_lmw_stmw on
 #if TARGET_PC
@@ -7,8 +8,8 @@ class V { public: uint32_t fe10_vt; /* MWCC vptr (fe10/vcall.h, tools/port/vconv
 class V { public: virtual int s0(); virtual int s1(); virtual int s2(); virtual int s3(); virtual int s4(); virtual int s5(); virtual int s6(); virtual int s7(); virtual int s8(); virtual int s9(); virtual int s10(); virtual int s11(); virtual int s12(); virtual int s13(); virtual int s14(); virtual int s15(); virtual int s16(); virtual int s17(); };
 #endif
 extern "C" {
-V *fn_8007B594(int);
-void fn_8009AA7C(int i) {
-    fn_8007B594(i)->s17();
+V *inputSlotAt(int);
+void scriptGetRelease(int i) {
+    inputSlotAt(i)->s17();
 }
 }

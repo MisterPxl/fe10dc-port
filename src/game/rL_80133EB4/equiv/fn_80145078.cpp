@@ -1,9 +1,10 @@
-/* fn_80145078 (0x2A4): functionally equal at `regs` level (tools/check_regs.py, round 21; 16 words differ, all
+#include "game/names.h"
+/* particleSpawn (0x2A4): functionally equal at `regs` level (tools/check_regs.py, round 21; 16 words differ, all
  * in the choice of f0..f3 for the position copy and the velocity products). Written from the disassembly.
  * Weather: spawn one particle (names guessed). Takes a node from the pool's free stack and links it at the tail,
  * picks a random position inside the box lo..hi (in steps of 0.1), a random horizontal velocity of
  * 0..99 * 0.0001 per axis stored as s16 with 8 fraction bits, and a life of w->x36 (randomised to 7/8..9/8 of it
- * when above 8). The float/s16 conversions go through GQR5 like fn_80144BAC, which reads the velocity back.
+ * when above 8). The float/s16 conversions go through GQR5 like particleStep, which reads the velocity back.
  * Port caveats: the GQR5 inlines are `(s16)f` (scale 0), `(s16)(f * 256.0f)` (scale 8) and `(f32)s16`; the three
  * s16 scratch locals are reused for the velocity randoms as in the original. ST5b/ST5c are wrappers that only
  * place the three conversion temporaries in ascending stack slots; the block-scoped fx/fy/fz fix the order of the
@@ -36,7 +37,7 @@ struct WeatherP {
     Vec hi;       /* 0x60 */
 };
 extern "C" {
-extern u32 fn_80089ED0(void);
+extern u32 randStir(void);
 }
 #if TARGET_PC   /* GQR5 emulation: type s16, load/store scale = bits 24..29 / 8..13 */
 static u32 sGQR5;
@@ -74,7 +75,7 @@ static inline PNode* Alloc(PL* l) {
     l->f++;
     return n;
 }
-extern "C" void fn_80145078(RP2* r, WeatherP* w) {
+extern "C" void particleSpawn(RP2* r, WeatherP* w) {
     PNode* n = Alloc(r->x3c);
     if (n) {
         s16 life = w->x36;
@@ -84,7 +85,7 @@ extern "C" void fn_80145078(RP2* r, WeatherP* w) {
         Vec vel;
         s16 dx, dy, dz;
         if (life > 8) {
-            life = life * 7 / 8 + fn_80089ED0() % (life * 2 / 8);
+            life = life * 7 / 8 + randStir() % (life * 2 / 8);
         }
         SetGQR5(0x00070007);
         {
@@ -95,9 +96,9 @@ extern "C" void fn_80145078(RP2* r, WeatherP* w) {
             dy = ST5(fy);
             dz = ST5(fz);
         }
-        dx = fn_80089ED0() % (dx * 10);
-        dy = fn_80089ED0() % (dy * 10);
-        dz = fn_80089ED0() % (dz * 10);
+        dx = randStir() % (dx * 10);
+        dy = randStir() % (dy * 10);
+        dz = randStir() % (dz * 10);
         {
             f32 fx = LD5(&dx);
             f32 fy = LD5(&dy);
@@ -106,8 +107,8 @@ extern "C" void fn_80145078(RP2* r, WeatherP* w) {
             pos.y = 0.1f * fy + lo.y;
             pos.z = 0.1f * fz + lo.z;
         }
-        dx = fn_80089ED0() % 100;
-        dz = fn_80089ED0() % 100;
+        dx = randStir() % 100;
+        dz = randStir() % 100;
         {
             f32 fx = LD5(&dx);
             f32 fz = LD5(&dz);

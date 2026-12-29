@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rL_80133EB4/types.h"
 #pragma use_lmw_stmw off
 struct Color { u8 r, g, b, a; };
@@ -36,14 +37,14 @@ extern "C" {
 extern const char lbl_803694D4[];
 extern int fn_80290DDC(char*, const char*, ...);
 #if TARGET_PC
-extern FE10_PROTO void * fn_80076F54(const char*);
+extern FE10_PROTO void * residentSymbolFind(const char*);
 #else
-extern int fn_80076F54(const char*);
+extern int residentSymbolFind(const char*);
 #endif
-extern u8* fn_80077064(const char*);
-extern u8 fn_80109A18(u8**);
-extern u16 fn_80109A2C(u8**);
-extern Obj* fn_8017C218(int, void*);
+extern u8* residentDataFindByName(const char*);
+extern u8 bufReadU8(u8**);
+extern u16 bufReadBE16(u8**);
+extern Obj* postEffectCreate(int, void*);
 
 static inline void SetC(MM* mm, Color c) { mm->x66 = c; }
 static inline void SetM(Mat* m, Color c) { m->x2b = c; }
@@ -52,44 +53,44 @@ static inline Color Mk(u8 a, u8 b, u8 c, u8 d) { Color k; k.r = a; k.g = b; k.b 
 static inline Color Mk2(u8 a, u8 b, u8 c, u8 d) { return Mk(a, b, c, d); }
 static inline void SetM1(Obj* o, Color* c) { SetM(o->x30, *c); }
 static inline void SetM2(Obj* o, Color* c) { SetM1(o, c); }
-void fn_801369BC(MM* mm) {
+void sceneryLoadShader(MM* mm) {
     char path[0x40];
     u8* r;
     fn_80290DDC(path, lbl_803694D4 + 0xD0, mm->name);
-    if (fn_80076F54(path)) {
-        r = fn_80077064(path);
-        u8 ver = fn_80109A18(&r);
-        mm->x54 = fn_80109A18(&r);
-        mm->x55 = fn_80109A18(&r);
-        mm->x56 = fn_80109A18(&r);
-        mm->x57 = fn_80109A18(&r);
-        mm->x58 = fn_80109A18(&r) / 100.0f;
-        mm->x5c = (s16)fn_80109A2C(&r) / 100.0f;
-        mm->x64 = fn_80109A18(&r);
-        mm->x65 = fn_80109A18(&r);
+    if (residentSymbolFind(path)) {
+        r = residentDataFindByName(path);
+        u8 ver = bufReadU8(&r);
+        mm->x54 = bufReadU8(&r);
+        mm->x55 = bufReadU8(&r);
+        mm->x56 = bufReadU8(&r);
+        mm->x57 = bufReadU8(&r);
+        mm->x58 = bufReadU8(&r) / 100.0f;
+        mm->x5c = (s16)bufReadBE16(&r) / 100.0f;
+        mm->x64 = bufReadU8(&r);
+        mm->x65 = bufReadU8(&r);
         {
-            u8 a = fn_80109A18(&r);
-            u8 b = fn_80109A18(&r);
-            u8 c = fn_80109A18(&r);
-            u8 d = fn_80109A18(&r);
+            u8 a = bufReadU8(&r);
+            u8 b = bufReadU8(&r);
+            u8 c = bufReadU8(&r);
+            u8 d = bufReadU8(&r);
             SetC(mm, Mk2(a, b, c, d));
         }
         if (ver >= 1) {
-            mm->x60 = fn_80109A18(&r);
-            mm->x61 = fn_80109A18(&r);
-            mm->x62 = fn_80109A18(&r);
-            mm->x63 = fn_80109A18(&r);
+            mm->x60 = bufReadU8(&r);
+            mm->x61 = bufReadU8(&r);
+            mm->x62 = bufReadU8(&r);
+            mm->x63 = bufReadU8(&r);
         }
         if (ver >= 2) {
-            u8 id = fn_80109A18(&r);
-            u8 v = fn_80109A18(&r);
-            u8 w = fn_80109A18(&r);
-            u8 a = fn_80109A18(&r);
-            u8 b = fn_80109A18(&r);
-            u8 c = fn_80109A18(&r);
+            u8 id = bufReadU8(&r);
+            u8 v = bufReadU8(&r);
+            u8 w = bufReadU8(&r);
+            u8 a = bufReadU8(&r);
+            u8 b = bufReadU8(&r);
+            u8 c = bufReadU8(&r);
             Color k = {a, b, c, 0xFF}; /* template at 0x804CDE8C (lbl_804CDE8F = its 0xFF) */
             if (id) {
-                Obj* o = fn_8017C218((u8)(id - 1), mm->x10);
+                Obj* o = postEffectCreate((u8)(id - 1), mm->x10);
                 o->x30->x25 = v;
                 o->x30->x28 = w;
                 SetM2(o, &k);

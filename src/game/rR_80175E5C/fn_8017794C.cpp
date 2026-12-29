@@ -1,4 +1,5 @@
-/* Trail setup: archive, joint names, defaults and the trail colour (fn_8017794C). */
+#include "game/names.h"
+/* Trail setup: archive, joint names, defaults and the trail colour (trailRecordInit). */
 #include "game/rR_80175E5C/types.h"
 struct C4 { u8 r, g, b, a; };
 #if TARGET_PC
@@ -63,7 +64,7 @@ static inline void SetCol(Trail* t, C4 c) {
         t->flags |= 1;
     }
 }
-extern "C" void fn_8017794C(Trail* t, void* arch, const char* n0, const char* n1) {
+extern "C" void trailRecordInit(Trail* t, void* arch, const char* n0, const char* n1) {
     t->arch = arch;
     strcpy(t->name0, n0);
     strcpy(t->name1, n1);

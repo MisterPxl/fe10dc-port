@@ -1,7 +1,8 @@
-/* EXACT (round m9, m9-s): fn_801B0E88. Picture list: move the help cursor. Computes the cursor target (x, y)
+#include "game/names.h"
+/* EXACT (round m9, m9-s): tutorialMenuHighlightMove. Picture list: move the help cursor. Computes the cursor target (x, y)
  * for the current area (+0x28: 0 tabs, 1 and 2 the two thumbnail columns), starts a 4-frame move from the old
- * position, stores the scroll value v and, when the help display is on (fn_801A2224), shows the help text for
- * the area/tab at (x, y) via fn_801A1DCC. From equiv/fn_801B0E88.cpp; the fix is `x = d->x1C; x += 0x10;` in
+ * position, stores the scroll value v and, when the help display is on (helpWindowIsOpen), shows the help text for
+ * the area/tab at (x, y) via helpWindowShowText. From equiv/fn_801B0E88.cpp; the fix is `x = d->x1C; x += 0x10;` in
  * case 0 only (in-place add keeps x in r31 and d in r5). Port caveat: as in the original, x and y (and s in
  * the help switch) are left unset when the area or tab index is out of range. */
 #include "game/rF_8017F400/types.h"
@@ -46,43 +47,43 @@ extern void* lbl_804CB9B8;
 extern Pad* lbl_804CB5B8;
 extern u8 lbl_8041EB20[];
 extern char lbl_8036DCE0[];
-extern int fn_801B45AC(void*);
-extern f32 fn_8017F68C(f32, f32, f32, f32, int);
-extern void fn_80179888(void*, int);
-extern int fn_801B45CC(void);
-extern int fn_801A2224(void*);
-extern void* fn_801B092C(void);
-extern void fn_801A1AC4(void*, void*, void*, f32, f32);
-extern void fn_801B45F0(void*);
-extern void fn_801A1CFC(void*);
-extern void fn_80083DC4(void*, int);
-extern void fn_80253EE4(const char*, f32);
-extern void fn_801B0E88(int);
-extern void fn_801B0418(void);
-extern void fn_801B0DD8(void);
-extern void fn_801B0E28(void);
-extern void fn_801B45B4(void**, void*);
-extern void fn_801B46B4(void**, int);
-extern void fn_801B4638(void**, int);
-extern void** fn_801B45C0(void**, void**);
-extern int fn_801B09D0(void**, int);
-extern s8 fn_801B0B58(void**, int);
+extern int gameListSize(void*);
+extern f32 easeValue(f32, f32, f32, f32, int);
+extern void scrollbarSetScrollRow(void*, int);
+extern int inputSuspendedOnly(void);
+extern int helpWindowIsOpen(void*);
+extern void* tutorialMenuTabCaption(void);
+extern void helpWindowOpenFromList(void*, void*, void*, f32, f32);
+extern void helpWindowHideArrow(void*);
+extern void helpWindowClose(void*);
+extern void procScriptGotoState(void*, int);
+extern void soundSfxStart(const char*, f32);
+extern void tutorialMenuHighlightMove(int);
+extern void tutorialMenuSortEntries(void);
+extern void tutorialMenuCursorUp(void);
+extern void tutorialMenuCursorDown(void);
+extern void listIterBegin(void**, void*);
+extern void listAdvanceSigned(void**, int);
+extern void listAdvanceNodes(void**, int);
+extern void** listIterCopy(void**, void**);
+extern int tutorialMenuGroupFirstIndex(void**, int);
+extern s8 tutorialMenuGroupLastIndex(void**, int);
 extern int fn_8028DB44(int);
 #if TARGET_PC   /* float width of the definition: PowerPC registers hold both, host registers do not */
-extern double fn_801B4600(int);
+extern double mathSqrtOfUnsigned(int);
 #else
-extern f32 fn_801B4600(int);
+extern f32 mathSqrtOfUnsigned(int);
 #endif
-void fn_801B10B0(void);
+void tutorialMenuUpdate(void);
 
 }
 
 /* ---- from build/tmp/r22b/fr_e88.cpp ---- */
 extern "C" {
 extern "C" {
-const char* fn_800D0864(const char* s);
-void fn_801A1DCC(void* p, const char* s, f32 x, f32 y);
-void fn_801B0E88(int v) {
+const char* messageTextResolve(const char* s);
+void helpWindowShowText(void* p, const char* s, f32 x, f32 y);
+void tutorialMenuHighlightMove(int v) {
     int x;
     int y;
     const char* s;
@@ -110,7 +111,7 @@ void fn_801B0E88(int v) {
     lbl_804CB9BC->x44 = lbl_804CB9BC->x38;
     lbl_804CB9BC->x34 = v;
     lbl_804CB9BC->x30 = v;
-    if (fn_801A2224(lbl_8041EB20) != 0) {
+    if (helpWindowIsOpen(lbl_8041EB20) != 0) {
         switch (lbl_804CB9BC->x28) {
         case 0:
             switch (lbl_804CB9BC->x24) {
@@ -132,7 +133,7 @@ void fn_801B0E88(int v) {
             s = lbl_8036DCE0 + 0x73;
             break;
         }
-        fn_801A1DCC(lbl_8041EB20, fn_800D0864(s), x, y);
+        helpWindowShowText(lbl_8041EB20, messageTextResolve(s), x, y);
     }
 }
 

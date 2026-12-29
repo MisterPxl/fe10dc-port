@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rC2_8005259C/base.h"
 struct C4 { u8 r, g, b, a; };
 struct MU { u8 pad[0x10c]; u32 f10c; u8 p[0x3f0 - 0x110]; };
@@ -9,10 +10,10 @@ extern Ctx lbl_803CA870;
 extern Map lbl_803EC898;
 extern int lbl_803E7320[];
 extern MU* lbl_804CB810;
-void fn_8013E7FC(void);
-Tile* fn_800CFD18(void*, int);
-void fn_8013EE5C(int, int, C4);
-void fn_80021BA4(int, int, int, int);
+void mapTileQuadDrawSetup(void);
+Tile* recordListAt(void*, int);
+void mapTileQuadDrawUniform(int, int, C4);
+void gfxSetBlendModeCached(int, int, int, int);
 }
 static C4 colA = {0x00, 0x40, 0xa0, 0xff};
 static C4 colB = {0xa0, 0x40, 0x00, 0xff};
@@ -24,29 +25,29 @@ static inline MU* unitAt(int id) {
 }
 
 #pragma use_lmw_stmw on
-extern "C" void fn_800599C4(void) {
+extern "C" void sortieTilesDraw(void) {
     s8 tx;
     int x;
     int y;
     int i;
     s8 ty;
     u8 id;
-    fn_8013E7FC();
+    mapTileQuadDrawSetup();
     i = 0;
     x = lbl_803CA870.x;
     y = lbl_803CA870.y;
     for (; i < lbl_803E7320[0]; i++) {
-        tx = fn_800CFD18(lbl_803E7320, i)->x;
-        ty = fn_800CFD18(lbl_803E7320, i)->y;
+        tx = recordListAt(lbl_803E7320, i)->x;
+        ty = recordListAt(lbl_803E7320, i)->y;
         id = lbl_803EC898.id[tx + ty * 0x40];
         if (id != 0 && (unitAt(id)->f10c & 0x20000)) {
             continue;
         }
         if (tx != x || ty != y) {
-            fn_8013EE5C(tx, ty, colA);
+            mapTileQuadDrawUniform(tx, ty, colA);
         } else {
-            fn_8013EE5C(tx, ty, colB);
+            mapTileQuadDrawUniform(tx, ty, colB);
         }
     }
-    fn_80021BA4(1, 4, 5, 0);
+    gfxSetBlendModeCached(1, 4, 5, 0);
 }

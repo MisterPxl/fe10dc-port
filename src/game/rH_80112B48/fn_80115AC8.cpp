@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Flood fill step, 80115AC8. */
 #include "game/rH_80112B48/unit.h"
 #include "game/rH_80112B48/map.h"
@@ -9,9 +10,9 @@ extern s8 lbl_804CB84D;
 extern s8 lbl_804CB84E;
 extern u8 lbl_803CB770[];
 #if TARGET_PC
-extern FE10_PROTO struct Trap * fn_80066130(u8*, int, int, int);
+extern FE10_PROTO struct Trap * mapObjFindAt(u8*, int, int, int);
 #else
-extern int fn_80066130(u8*, int, int, int);
+extern int mapObjFindAt(u8*, int, int, int);
 #endif
 
 static inline u16 CostAt(Map* m, int x, int y) {
@@ -31,14 +32,14 @@ static inline u16 CostAt(Map* m, int x, int y) {
 }
 #pragma push
 #pragma use_lmw_stmw on
-void fn_80115AC8(Map* m, u8 d, int dx, int dy) {
+void mapMoveCostRelax(Map* m, u8 d, int dx, int dy) {
         u16 c0;
     int y;
     int x;
 MapNode* h = m->head; u16* cur = m->cur;u8 y0 = h->y; u8 x0 = h->x;c0 = cur[(s8)x0 + (s8)y0 * 0x40]; y = dy + y0; x = dx + x0;
     {
         u16 c;
-        if (fn_80066130(lbl_803CB770, (s8)x, (s8)y, 0xc)) {
+        if (mapObjFindAt(lbl_803CB770, (s8)x, (s8)y, 0xc)) {
             c = 0x7fff;
         } else {
             c = CostAt(m, x, y);

@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rG_800A3D88/types.h"
 
 extern "C" {
@@ -42,12 +43,12 @@ struct Body {
 };
 #endif
 extern char lbl_80365064[];
-f32 fn_800A84A4(const char*);
-int fn_800BD280(Tgt*);
-Vec fn_800B3A1C(Tgt*, int, int);
+f32 battleSetupValue(const char*);
+int fxEntityHasModel(Tgt*);
+Vec fxEntityCameraPoint(Tgt*, int, int);
 void fn_80313484(Vec*, Vec*, Vec*);
-f32 fn_800A7370(void*, const char*);
-u32 fn_80089ED0();
+f32 battleParamValue(void*, const char*);
+u32 randStir();
 #if TARGET_PC
 class Snd {
 public:
@@ -159,12 +160,12 @@ static inline Tgt* Target(Body* b) {
     }
     return NULL;
 }
-f32 fn_800A526C(Body* b) {
+f32 fxSeqBiggestTargetScale(Body* b) {
     f32 m = 1.0f;
     if (!(b->m72 & 0x200)) return m;
     if (b->m7c != NULL && (b->m7c->m8 & 0x100)) {
         Tgt* t = Target(b);
-        if (t != NULL) return fn_800A7370(t->m78, lbl_80365064 + 0xC4);
+        if (t != NULL) return battleParamValue(t->m78, lbl_80365064 + 0xC4);
     }
     const char* s = lbl_80365064;
     Tgt* c;
@@ -172,8 +173,8 @@ f32 fn_800A526C(Body* b) {
     int i;
     for (q = b, i = 0; i < 2; i++, ADV(q)) {
         c = q->mA0[0];
-        if (fn_800BD280(c)) {
-            f32 v = fn_800A7370(c->m78, s + 0xC4);
+        if (fxEntityHasModel(c)) {
+            f32 v = battleParamValue(c->m78, s + 0xC4);
             if (m < v) m = v;
         }
     }

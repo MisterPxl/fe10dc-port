@@ -1,9 +1,10 @@
-/* fn_80174014 (0x4F8): complete draft, round 21, written from the disassembly. Functionally equal at
+#include "game/names.h"
+/* aiPickUnitSeqStaged (0x4F8): complete draft, round 21, written from the disassembly. Functionally equal at
  * `regs` level (tools/check_regs.py, round 21; 30 words differ in registers). `Filt* fp` and the u8 `tx`/`ty` are
  * what the original code shape needs (pointer held in r29, late sign extension).
  * AI: skill-driven attack choice over all AI units (names guessed). For each AI unit with skill lbl_804CA5C4 the
  * free tiles in its move range are collected into lbl_803E7320 (filter object with vtable lbl_803878E0), then the
- * target pickers fn_801739D0, fn_80173C04, fn_80173D10, fn_80173F08 are tried in order of priority; a hit by a
+ * target pickers aiPickUnitSeqStartFromList, aiPickBestHealStaffUnitFromList, aiPickBestHealItemUnitFromList, aiPickBestUnitByAttack are tried in order of priority; a hit by a
  * better (lower) picker than any before resets the best score. The unit whose target has the highest h3BE wins and
  * attacks it (action 0x2C with skill lbl_804CA4EC, else 0x12).
  * Faithful oddity: when `mode` is 3 or 4 and all four pickers return 0 the original still reads t->h3BE through
@@ -23,35 +24,35 @@ extern u32 lbl_804CA5C4;
 extern u32 lbl_804CA4EC;
 #endif
 void* memset(void*, int, u32);
-void fn_80163010(AiCfg*, Unit*);
-void fn_80045120(AiAct*, Unit*);
-void fn_80045548(AiAct*);
-void fn_80166720(Unit*);
-void fn_8010E41C(u8*, int);
+void aiHookNop(AiCfg*, Unit*);
+void moveSessionStartForUnit(AiAct*, Unit*);
+void moveSessionRestorePosition(AiAct*);
+void aiBuildDangerMap(Unit*);
+void armyRelationTableBuild(u8*, int);
 #if TARGET_PC
-FE10_PROTO int fn_8011B77C(void*, p32arg);
+FE10_PROTO int skillTableHasName(void*, p32arg);
 #else
-int fn_8011B77C(void*, u32);
+int skillTableHasName(void*, u32);
 #endif
-void fn_800CFB34(ListHdr*);
-void fn_800392FC(void*, int, int);
-void fn_80165F94(Unit*, int, int);
-s8 fn_8012408C(Unit*);
-int fn_801658E4(Unit*, s8, s8);
-Unit* fn_801739D0(ListHdr*);
-Unit* fn_80173C04(ListHdr*);
-Unit* fn_80173D10(ListHdr*);
-Unit* fn_80173F08(ListHdr*);
-void fn_80169B20(Unit*, u16, int, int, void*, s16*, s16*);
-void fn_80160610(u8, int, int, Unit*, int, int, int, int, int);
+void pairListInit(ListHdr*);
+void neighbourUnitsOpenVisit(void*, int, int);
+void aiBuildMoveRangeOwnArmy(Unit*, int, int);
+s8 unitEffectiveMovement(Unit*);
+int aiTileClosedToArmy2Unit(Unit*, s8, s8);
+Unit* aiPickUnitSeqStartFromList(ListHdr*);
+Unit* aiPickBestHealStaffUnitFromList(ListHdr*);
+Unit* aiPickBestHealItemUnitFromList(ListHdr*);
+Unit* aiPickBestUnitByAttack(ListHdr*);
+void aiPickFreeNeighbourTile(Unit*, u16, int, int, void*, s16*, s16*);
+void aiStartMove(u8, int, int, Unit*, int, int, int, int, int);
 }
 /* collect the free tiles in f->u's move range */
 static inline void Scan(Filt* f) {
     int ux, uy, rng, x0, y, x1, y1, x;
-    fn_80165F94(f->u, 6, -1);
+    aiBuildMoveRangeOwnArmy(f->u, 6, -1);
     ux = f->u->x;
     uy = f->u->y;
-    rng = fn_8012408C(f->u);
+    rng = unitEffectiveMovement(f->u);
     x0 = ux - rng;
     if (x0 < lbl_803EC898.x0) {
         x0 = lbl_803EC898.x0;
@@ -71,14 +72,14 @@ static inline void Scan(Filt* f) {
     for (; y <= y1; y++) {
         for (x = x0; x <= x1; x++) {
             if (rng >= ABS(ux - x) + ABS(uy - y)) {
-                if (lbl_803EC898.curS[(s8)x + (s8)y * 0x40] >= 0 && lbl_803EC898.b5S[(s8)x + (s8)y * 0x40] == 0 && !fn_801658E4(f->u, (s8)x, (s8)y) && lbl_803EC898.ter[0][(s8)x + (s8)y * 0x40] == 0) {
-                    fn_800392FC(f, (s8)x, (s8)y);
+                if (lbl_803EC898.curS[(s8)x + (s8)y * 0x40] >= 0 && lbl_803EC898.b5S[(s8)x + (s8)y * 0x40] == 0 && !aiTileClosedToArmy2Unit(f->u, (s8)x, (s8)y) && lbl_803EC898.ter[0][(s8)x + (s8)y * 0x40] == 0) {
+                    neighbourUnitsOpenVisit(f, (s8)x, (s8)y);
                 }
             }
         }
     }
 }
-extern "C" u8 fn_80174014(void) {
+extern "C" u8 aiPickUnitSeqStaged(void) {
     AiAct* act;
     int mode;
     int m;
@@ -98,7 +99,7 @@ extern "C" u8 fn_80174014(void) {
     m = 0x80000000;
     best = 0;
     tgt = 0;
-    fn_8010E41C(tbl, 0);
+    armyRelationTableBuild(tbl, 0);
     fp = &f;
     for (id = 1; id <= 0xFE; id++) {
         v = UnitGet(id);
@@ -106,33 +107,33 @@ extern "C" u8 fn_80174014(void) {
             if (tbl[v->team[8]] && !(v->flags10C & 0x9D)) {
                 v->m3D0[0] = 0x40;
                 v->b3BC = 0;
-                fn_80163010(&lbl_804183F0, v);
+                aiHookNop(&lbl_804183F0, v);
                 lbl_804183F0.done = 0;
                 memset(lbl_804183F0.res, 0, 0x14);
-                fn_80045120(act, v);
-                fn_80166720(v);
-                if (fn_8011B77C(v->skills, lbl_804CA5C4)) {
+                moveSessionStartForUnit(act, v);
+                aiBuildDangerMap(v);
+                if (skillTableHasName(v->skills, lbl_804CA5C4)) {
                     f.u = v;
                     f.vt = lbl_803878E0;
-                    fn_800CFB34(lbl_803E7320);
+                    pairListInit(lbl_803E7320);
                     Scan(fp);
                     if (lbl_803E7320->n != 0) {
-                        if ((t = fn_801739D0(lbl_803E7320)) != 0) {
+                        if ((t = aiPickUnitSeqStartFromList(lbl_803E7320)) != 0) {
                             if (mode != 0) {
                                 mode = 0;
                                 m = 0x80000000;
                             }
-                        } else if (mode >= 1 && (t = fn_80173C04(lbl_803E7320)) != 0) {
+                        } else if (mode >= 1 && (t = aiPickBestHealStaffUnitFromList(lbl_803E7320)) != 0) {
                             if (mode != 1) {
                                 mode = 1;
                                 m = 0x80000000;
                             }
-                        } else if (mode >= 2 && (t = fn_80173D10(lbl_803E7320)) != 0) {
+                        } else if (mode >= 2 && (t = aiPickBestHealItemUnitFromList(lbl_803E7320)) != 0) {
                             if (mode != 2) {
                                 mode = 2;
                                 m = 0x80000000;
                             }
-                        } else if (mode >= 3 && (t = fn_80173F08(lbl_803E7320)) != 0) {
+                        } else if (mode >= 3 && (t = aiPickBestUnitByAttack(lbl_803E7320)) != 0) {
                             if (mode != 3) {
                                 mode = 3;
                                 m = 0x80000000;
@@ -152,7 +153,7 @@ extern "C" u8 fn_80174014(void) {
                     }
                 }
                 lbl_804183F0.done = 0;
-                fn_80045548(act);
+                moveSessionRestorePosition(act);
             }
         }
     }
@@ -160,18 +161,18 @@ extern "C" u8 fn_80174014(void) {
         u8 tx, ty;
         best->m3D0[0] = 0x40;
         best->b3BC = 0;
-        fn_80163010(&lbl_804183F0, best);
+        aiHookNop(&lbl_804183F0, best);
         lbl_804183F0.done = 0;
         memset(lbl_804183F0.res, 0, 0x14);
-        fn_80045120(act, best);
-        fn_80166720(best);
-        fn_80165F94(best, 6, -1);
+        moveSessionStartForUnit(act, best);
+        aiBuildDangerMap(best);
+        aiBuildMoveRangeOwnArmy(best, 6, -1);
         b.u = best;
         b.vt = lbl_80387338;
-        fn_80169B20(best, 0xFFFF, tgt->x, tgt->y, &b, &ox, &oy);
+        aiPickFreeNeighbourTile(best, 0xFFFF, tgt->x, tgt->y, &b, &ox, &oy);
         ty = tgt->y;
         tx = tgt->x;
-        fn_80160610(fn_8011B77C(best->skills, lbl_804CA4EC) ? 0x2C : 0x12, (s8)ox, (s8)oy, tgt, (s8)tx, (s8)ty, -1, 0, 0);
+        aiStartMove(skillTableHasName(best->skills, lbl_804CA4EC) ? 0x2C : 0x12, (s8)ox, (s8)oy, tgt, (s8)tx, (s8)ty, -1, 0, 0);
     }
     return lbl_804183F0.done;
 }

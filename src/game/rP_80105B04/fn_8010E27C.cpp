@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rP_80105B04/rp.h"
 #if TARGET_PC
 struct LUnit {
@@ -22,7 +23,7 @@ struct SideList { FE10_P32(LUnit) head; FE10_P32(LUnit) tail; };
 struct SideList { LUnit* head; LUnit* tail; };
 #endif
 extern "C" {
-void fn_8010E27C(SideList* l, LUnit* u) {
+void armyListRemove(SideList* l, LUnit* u) {
     if (u->next) {
         u->next->prev = u->prev;
     } else {
@@ -39,7 +40,7 @@ void fn_8010E27C(SideList* l, LUnit* u) {
     u->next = 0;
     u->sideSlot = -1;
 }
-int fn_8010E2F4(SideList* l) {
+int unitLinkChainLength(SideList* l) {
     int n = 0;
     LUnit* u = l->head;
     while (u) {

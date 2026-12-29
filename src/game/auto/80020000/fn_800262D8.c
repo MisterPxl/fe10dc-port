@@ -1,5 +1,6 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
-void fn_800262D8(
+void eventListEnd(
 #if TARGET_PC
 u8 *arg0
 #else

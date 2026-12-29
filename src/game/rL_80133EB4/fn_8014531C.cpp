@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rL_80133EB4/map3d.h"
 #pragma auto_inline off
 extern "C" {
@@ -81,23 +82,23 @@ extern char lbl_80369B0D[];
 extern char lbl_804CA72C[8];
 extern char lbl_804CA728[4];
 extern char lbl_804CA724[4];
-extern void* fn_80083B84(void*);
-extern void* fn_80081050(void*, void*);
-extern void* fn_8001D3B4(void*);
-extern void fn_80082230(void*);
-extern MapModel* fn_8013B9A8(void);
+extern void* procFindByScript(void*);
+extern void* procCreate(void*, void*);
+extern void* sheetLoad(void*);
+extern void nodeDestroyChildren(void*);
+extern MapModel* sceneryRootGet(void);
 #if TARGET_PC
-extern FE10_PROTO void fn_80135F90(MapModel*, p32arg, void*, int, int, p32arg);
+extern FE10_PROTO void sceneryEntriesSetHookByFlags(MapModel*, p32arg, void*, int, int, p32arg);
 #else
-extern void fn_80135F90(MapModel*, int, void*, int, int, int);
+extern void sceneryEntriesSetHookByFlags(MapModel*, int, void*, int, int, int);
 #endif
-extern void fn_801444B8(void);
-extern void fn_801461D8(void*);
-extern void fn_8014531C(RainP*);
-extern void fn_80144888(void*);
-extern void* fn_800E4060(const char*, void*);
-extern int fn_8013B664(MapModel*);
-extern void* fn_80078CCC(int, const char*, int);
+extern void mapCloudDraw(void);
+extern void rainEffectSetup(void*);
+extern void particlePoolCreateForKind(RainP*);
+extern void sandStormLayersInit(void*);
+extern void* effectNodeCreateByNameFlagged(const char*, void*);
+extern int sceneryLampsLitPercent(MapModel*);
+extern void* heapAllocActive(int, const char*, int);
 extern void DCFlushRange(void*, u32);
 extern void fn_803134A8(f32, Vec*, Vec*);
 
@@ -114,9 +115,9 @@ struct WF { u8 pad0[0x30]; u8* x30; };
 #endif
 
 
-/* fn_8014531C: only lis r28,1 hoist is missing */
+/* particlePoolCreateForKind: only lis r28,1 hoist is missing */
 static inline ParticleList* NewPL(void) {
-    ParticleList* l = (ParticleList*)fn_80078CCC(0x1C, lbl_804CA72C, 0);
+    ParticleList* l = (ParticleList*)heapAllocActive(0x1C, lbl_804CA72C, 0);
     if (l) {
         l->a = 0;
         l->b = 0;
@@ -130,13 +131,13 @@ static inline ParticleList* NewPL(void) {
 static inline void InitPL(ParticleList* l, int n) {
     l->g = n;
     int sz = l->g * sizeof(Particle);
-    l->a = (Particle*)fn_80078CCC(sz, lbl_804CA728, 0);
+    l->a = (Particle*)heapAllocActive(sz, lbl_804CA728, 0);
 #if TARGET_PC   /* host Particle* slots are 8 bytes (all users are host code) */
-    l->b = (Particle**)fn_80078CCC((n + 1) * sizeof(Particle*), lbl_804CA724, 0);
+    l->b = (Particle**)heapAllocActive((n + 1) * sizeof(Particle*), lbl_804CA724, 0);
     DCFlushRange(l->a, sz);
     DCFlushRange(l->b, (n + 1) * sizeof(Particle*));
 #else
-    l->b = (Particle**)fn_80078CCC(n * 4 + 4, lbl_804CA724, 0);
+    l->b = (Particle**)heapAllocActive(n * 4 + 4, lbl_804CA724, 0);
     DCFlushRange(l->a, sz);
     DCFlushRange(l->b, n * 4 + 4);
 #endif
@@ -155,9 +156,9 @@ static inline void InitPL(ParticleList* l, int n) {
     l->d = 0;
     l->e = 0;
 }
-void fn_8014531C(RainP* r) {
-    WeatherP* w = (WeatherP*)fn_80083B84(lbl_80386540);
-    r->x38 = fn_8001D3B4(lbl_80369AF8);
+void particlePoolCreateForKind(RainP* r) {
+    WeatherP* w = (WeatherP*)procFindByScript(lbl_80386540);
+    r->x38 = sheetLoad(lbl_80369AF8);
     ParticleList* l = NewPL();
     r->x3c = l;
     InitPL(l, 0x800);
@@ -201,9 +202,9 @@ void fn_8014531C(RainP* r) {
         w->x79 = 0xFF;
         w->x7a = 0xFF;
         w->x36 = 100;
-        d = (WD*)fn_80081050(lbl_803864B4, r);
+        d = (WD*)procCreate(lbl_803864B4, r);
         d->x30 = 1;
-        fn_80144888(d);
+        sandStormLayersInit(d);
         break;
     }
     case 0x13:
@@ -220,7 +221,7 @@ void fn_8014531C(RainP* r) {
         break;
     }
     {
-        MapModel* mm = fn_8013B9A8();
+        MapModel* mm = sceneryRootGet();
         switch (w->x32) {
         case 0:
             {

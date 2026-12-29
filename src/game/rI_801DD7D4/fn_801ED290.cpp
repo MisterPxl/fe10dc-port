@@ -1,28 +1,29 @@
+#include "game/names.h"
 #include "game/rI_801DD7D4/types.h"
 #include "game/rI_801DD7D4/rlist.h"
 #pragma auto_inline off
 extern "C" {
 extern char lbl_8036EFBC[];
 extern u8 lbl_803E7290[];
-void fn_801E2204(void*, void*, void*);
-void fn_801E2104(void* p, void* arg);
-void fn_8007E154(void);
-void fn_8007E164(void);
+void uiNodeMapPoint(void*, void*, void*);
+void uiWindowApplyScissor(void* p, void* arg);
+void gfxStateBegin(void);
+void gfxStateEnd(void);
 #if TARGET_PC
-FE10_PROTO void fn_8007E174(p32arg, int);
+FE10_PROTO void gfxStateLoadTexture(p32arg, int);
 #else
-void fn_8007E174(int, int);
+void gfxStateLoadTexture(int, int);
 #endif
-void fn_8007E720(f32);
+void gfxDepthAdd(f32);
 #if TARGET_PC
-FE10_PROTO void fn_8007E74C(ptr32<const void>, ptr32<const void>);
+FE10_PROTO void gfxSetStateCallback(ptr32<const void>, ptr32<const void>);
 #else
-void fn_8007E74C(void*, void*);
+void gfxSetStateCallback(void*, void*);
 #endif
-void fn_8007E7B4(void);
-const char* fn_800D0864(const char*);
-int fn_800CA3DC(const char*, int, f32);
-void fn_800CB278(s16, s16, int, const char*, ...);
+void gfxClearStateCallback(void);
+const char* messageTextResolve(const char*);
+int textWidthEscaped(const char*, int, f32);
+void textDrawFormattedSimple(s16, s16, int, const char*, ...);
 #if TARGET_PC
 typedef struct LN { FE10_P32(struct LN) prev; FE10_P32(struct LN) next; int val; } LN;
 #else
@@ -117,7 +118,7 @@ static inline int* name(LV* w, int i) { \
 static inline void setR(Child* k, s16 a, s16 b, s16 c) { k->x40 = a; k->x42 = b; k->x44 = c; }
 static inline int cen(int top, int fh) { fh = (0x1c - fh) >> 1; return top + fh; }
 static inline void ixs(void* o, int i, u8*& c, u8*& s) { u8* c1; u8* s1; c1 = (u8*)o + i * 2; s1 = (u8*)o + i * 12; c=c1; s=s1; }
-static inline void mapP(void* o, void* p) { fn_801E2204(o, p, p); }
+static inline void mapP(void* o, void* p) { uiNodeMapPoint(o, p, p); }
 static inline int toI(f32 v) { return (int)v; }
 typedef struct PX2 { u8 pad[0x80]; f32 x80; } PX2;
 typedef struct R8 { s16 a, b, c, d; } R8;
@@ -165,10 +166,10 @@ void fn(LV* o, KB* a) { \
         cur = *(s16*)((u8*)o + i * 2 + 0x58); \
         n = *(int*)((u8*)o + i * 12 + SZ); \
     } \
-    fn_8007E154(); \
-    fn_8007E74C(fn_801E2104, &q->r); \
-    fn_8007E720(-1.0f); \
-    fn_8007E164(); \
+    gfxStateBegin(); \
+    gfxSetStateCallback(uiWindowApplyScissor, &q->r); \
+    gfxDepthAdd(-1.0f); \
+    gfxStateEnd(); \
     { \
         t = (int)*(volatile f32*)&q->f; \
         if (q->f < 0.0f) { \
@@ -198,18 +199,18 @@ void fn(LV* o, KB* a) { \
             } \
         } \
         if (at##fn(o, o->v34()) == NULL) { \
-            const char* m = fn_800D0864(MSG); \
+            const char* m = messageTextResolve(MSG); \
             int d = (s16)(b->x16 - b->x12); \
-            d = (d - fn_800CA3DC(m, -1, 1.0f)) >> 1; \
-            fn_8007E154(); \
-            fn_8007E174(0, 0x13); \
-            fn_8007E164(); \
-            fn_800CB278(d + F16(o, XP), y, 0, m); \
+            d = (d - textWidthEscaped(m, -1, 1.0f)) >> 1; \
+            gfxStateBegin(); \
+            gfxStateLoadTexture(0, 0x13); \
+            gfxStateEnd(); \
+            textDrawFormattedSimple(d + F16(o, XP), y, 0, m); \
         } \
     } \
-    fn_8007E154(); \
-    fn_8007E7B4(); \
-    fn_8007E164(); \
+    gfxStateBegin(); \
+    gfxClearStateCallback(); \
+    gfxStateEnd(); \
     { \
         Child* k = b->x4c; \
         FnT g; \
@@ -263,10 +264,10 @@ void fn(LV* o, KB* a) { \
         cur = *(s16*)((u8*)o + i * 2 + 0x58); \
         n = *(int*)((u8*)o + i * 12 + SZ); \
     } \
-    fn_8007E154(); \
-    fn_8007E74C(fn_801E2104, &q->r); \
-    fn_8007E720(-1.0f); \
-    fn_8007E164(); \
+    gfxStateBegin(); \
+    gfxSetStateCallback(uiWindowApplyScissor, &q->r); \
+    gfxDepthAdd(-1.0f); \
+    gfxStateEnd(); \
     { \
         t = (int)*(volatile f32*)&q->f; \
         if (q->f < 0.0f) { \
@@ -296,18 +297,18 @@ void fn(LV* o, KB* a) { \
             } \
         } \
         if (at##fn(o, o->v34()) == NULL) { \
-            const char* m = fn_800D0864(MSG); \
+            const char* m = messageTextResolve(MSG); \
             int d = (s16)(b->x16 - b->x12); \
-            d = (d - fn_800CA3DC(m, -1, 1.0f)) >> 1; \
-            fn_8007E154(); \
-            fn_8007E174(0, 0x13); \
-            fn_8007E164(); \
-            fn_800CB278(d + F16(o, XP), y, 0, m); \
+            d = (d - textWidthEscaped(m, -1, 1.0f)) >> 1; \
+            gfxStateBegin(); \
+            gfxStateLoadTexture(0, 0x13); \
+            gfxStateEnd(); \
+            textDrawFormattedSimple(d + F16(o, XP), y, 0, m); \
         } \
     } \
-    fn_8007E154(); \
-    fn_8007E7B4(); \
-    fn_8007E164(); \
+    gfxStateBegin(); \
+    gfxClearStateCallback(); \
+    gfxStateEnd(); \
     { \
         Child* k = b->x4c; \
         FnT g; \

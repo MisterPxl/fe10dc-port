@@ -1,3 +1,4 @@
+#include "game/names.h"
 #ifndef RC2_8005259C_DECLS_H
 #define RC2_8005259C_DECLS_H
 #include "game/rC2_8005259C/types.h"
@@ -6,7 +7,7 @@
 extern u8 lbl_804CB3F8;
 extern u8 lbl_804CB550;
 
-/* 0x68-byte screen object created by the fn_8005B508 family (base vtable lbl_8038CB1C,
+/* 0x68-byte screen object created by the prepOutfitBackdropWindowBuild family (base vtable lbl_8038CB1C,
  * derived vtable lbl_8038C1C0). Constructed inline after operator new (fn_80079150). */
 #if TARGET_PC && defined(__cplusplus)   /* WF-family window: Wii layout (32-bit vptr word and pointer slots) */
 typedef struct Spr {
@@ -211,7 +212,7 @@ typedef struct UnitPers {
     int wdc;
 } UnitPers;
 
-/* Options returned by fn_80060728. */
+/* Options returned by gameDataSettingsPtr. */
 #if TARGET_PC && defined(__cplusplus)   /* C includers keep the original */
 typedef struct Opt44 {
     u32 pad0b : 13;
@@ -433,227 +434,227 @@ extern u8 lbl_80383F28[];
 
 extern "C" {
 void* fn_80079150(u32 size);
-Spr* fn_801E5640(void* proc, int id, int n);
-void fn_801E5448(void* proc, Spr* s);
-void fn_801E5558(void* proc, Spr* s, int n);
-void fn_801FBE14(void* proc);
-void fn_80083B78(void* proc);
-void fn_80242850(void* proc);
-void fn_80204348(void* proc);
-void fn_80234888(void* proc);
+Spr* uiTaskWindowFindById(void* proc, int id, int n);
+void uiSlideTaskInsertEntry(void* proc, Spr* s);
+void uiTaskWindowRemove(void* proc, Spr* s, int n);
+void procBaseOutfitSpawn(void* proc);
+void nodeUnblock(void* proc);
+void procBaseConversationSpawn(void* proc);
+void procBaseSellShopSpawn(void* proc);
+void procBaseForgeShopSpawn(void* proc);
 #if TARGET_PC
-FE10_PROTO void fn_80221EBC(ptr32<const void>);
-FE10_PROTO void fn_80228D38(ptr32<const void>);
-FE10_PROTO void fn_80216744(ptr32<const void>);
+FE10_PROTO void procBaseEduExpSpawn(ptr32<const void>);
+FE10_PROTO void procBaseAssignSkillSpawn(ptr32<const void>);
+FE10_PROTO void procBaseSupportSpawn(ptr32<const void>);
 #else
-void fn_80221EBC(void* proc);
-void fn_80228D38(void* proc);
-void fn_80216744(void* proc);
+void procBaseEduExpSpawn(void* proc);
+void procBaseAssignSkillSpawn(void* proc);
+void procBaseSupportSpawn(void* proc);
 #endif
-void fn_802889AC(void* proc);
-void fn_80266E3C(void* proc);
-void fn_80266F24(void* proc);
-NamedThing* fn_8010B094(u8 id);
-NamedThing* fn_8006074C(GameData* g);
+void resultReportSpawn(void* proc);
+void dictionaryStartListView(void* proc);
+void dictionaryStartChartView(void* proc);
+NamedThing* chapterDataFind(u8 id);
+NamedThing* gameDataCurrentChapterRecord(GameData* g);
 int fn_80290D04(char* buf, u32 n, const char* fmt, ...);
-void fn_80205778(void* proc, const char* s);
-void fn_80205AE4(void* proc, const char* s);
-int fn_801059B0(void* p);
-void fn_8004559C(UnitCmdState* s, int n);
-void fn_80068A58(void);
-void fn_80089388(int n, void* p);
-int fn_80054D98(void* p, u8 n);
-void fn_8006CCAC(void* a, void* b, u8 c, void* d, int e);
-void fn_8002BCC4(BigState* b);
-void* fn_80081194(void* script, void* parent);
-void fn_800893AC(void* p);
-void fn_8008939C(void* p);
-void fn_801E5880(void* p);
+void procBaseWeaponShopSpawn(void* proc, const char* s);
+void procBaseItemShopSpawn(void* proc, const char* s);
+int convoyListForCurrentArmy(void* p);
+void moveSessionCommit(UnitCmdState* s, int n);
+void bgmMuteFlagClear(void);
+void scriptTableSlotSet(int n, void* p);
+int statusRecoveryTargetsCollect(void* p, u8 n);
+void unitExperienceAwardWithGrowth(void* a, void* b, u8 c, void* d, int e);
+void battleResultsWriteBack(BigState* b);
+void* spriteCreateActive(void* script, void* parent);
+void procChildCountDec(void* p);
+void procChildCountInc(void* p);
+void procLockInc(void* p);
 #if TARGET_PC
-FE10_PROTO void fn_801C6D2C(ptr32<const void>, void* a, int b, ptr32<const void>, ptr32<const void>);
+FE10_PROTO void procXinfoSpawn(ptr32<const void>, void* a, int b, ptr32<const void>, ptr32<const void>);
 #else
-void fn_801C6D2C(Unit* u, void* a, int b, void (*cb)(void*), void* c);
+void procXinfoSpawn(Unit* u, void* a, int b, void (*cb)(void*), void* c);
 #endif
-void fn_80062380(GameData* g, void* p);
-Sys40* fn_8024BCA0(void);
-void fn_80060D68(GameData* g);
+void mapLoadChapterData(GameData* g, void* p);
+Sys40* saveGameBlockAddress(void);
+void chapterStartInit(GameData* g);
 void fn_802910CC(char* d, const char* s, u32 n);
-void fn_8005D624(void* p);
-int fn_80068D74(void);
-void fn_80131DE4(void);
-void fn_80133034(void);
-void fn_80083DC4(void* p, int n);
-void fn_800466B4(UnitCmdState* s, void* p);
-Word* fn_800CFD3C(Word* w);
-u8* fn_800CFB0C(void* p);
+void procLockIncCallback(void* p);
+int mapVisualizeIsUnheld(void);
+void mapCursorUpdate(void);
+void mapCursorAnimateAndPlace(void);
+void procScriptGotoState(void* p, int n);
+void actionResultApplyByKind(UnitCmdState* s, void* p);
+Word* recordListCurrent(Word* w);
+u8* armyUnitRecordFromIndex(void* p);
 #if TARGET_PC
-FE10_PROTO void fn_801038D0(void* p, p32arg);
+FE10_PROTO void muTransformSpawn(void* p, p32arg);
 #else
-void fn_801038D0(void* p, int a);
+void muTransformSpawn(void* p, int a);
 #endif
-void fn_801288D4(void* p);
+void unitSwapToAlternateClass(void* p);
 #if TARGET_PC
-FE10_PROTO void fn_800665E4(void* m, ptr32<const void>);
+FE10_PROTO void mapObjTurnTick(void* m, ptr32<const void>);
 #else
-void fn_800665E4(void* m, void* p);
+void mapObjTurnTick(void* m, void* p);
 #endif
-Obj40* fn_80083B84(void* cls);
-void fn_80081A90(void* p);
-void fn_801B5D30(void);
-void fn_80114D00(void* p);
+Obj40* procFindByScript(void* cls);
+void nodeDestroy(void* p);
+void unitInfoFadeIn(void);
+void mapUnitsAndFogRefresh(void* p);
 #if TARGET_PC
-FE10_PROTO void fn_801484B4(p32arg);
+FE10_PROTO void procMapSightChangedSpawn(p32arg);
 #else
-void fn_801484B4(int n);
+void procMapSightChangedSpawn(int n);
 #endif
-void fn_801A7B20(void* p);
-void* fn_801E5890(void* p);
-void fn_80185720(void* p);
-void fn_801911D4(void* p);
-void* fn_800CD4A4(int n);
-void fn_800CD514(void* p);
-u8 fn_801E71B4(void* p);
-int fn_801A2224(void* p);
+void procJyokyoSpawn(void* p);
+void* procLockDec(void* p);
+void infoPanelsHide(void* p);
+void procConfigModeSpawn(void* p);
+void* gameControllerSetWord60(int n);
+void gameControllerRunStep60(void* p);
+u8 shopPersonLookupForge(void* p);
+int helpWindowIsOpen(void* p);
 #if TARGET_PC
-FE10_PROTO struct Sc * fn_8013B9A8(void);
+FE10_PROTO struct Sc * sceneryRootGet(void);
 #else
-int fn_8013B9A8(void);
+int sceneryRootGet(void);
 #endif
 #if TARGET_PC
-void fn_80138FF8(void* mm);
+void sceneryEntriesApplyOnLoad(void* mm);
 #else
-void fn_80138FF8(void);
+void sceneryEntriesApplyOnLoad(void);
 #endif
-void fn_8012FF30(void);
-u8 fn_801E7164(void* p);
-u8 fn_801E7114(void* p);
-u8 fn_801E70C4(void* p);
-void fn_80140864(s8 x, s8 y);
-void fn_80140880(void);
-void fn_80044E3C(void* p);
-void fn_80193014(void);
-void fn_800310E4(const char* s, int a, int b, int c);
-int fn_8012FCD8(int n);
-void fn_800262D8(void* p);
-void fn_80108E20(void* p, u8 n);
+void cameraSnapFocusAndEye(void);
+u8 shopPersonLookupSell(void* p);
+u8 shopPersonLookupItem(void* p);
+u8 shopPersonLookupWeapon(void* p);
+void cursorPathSelectTileThunk(s8 x, s8 y);
+void cursorPathArrowDrawRegister(void);
+void procBMapMenuSeqSpawn(void* p);
+void ctrlInfoStripStartHideDelayed(void);
+void noticePopupAdd(const char* s, int a, int b, int c);
+int cameraFocusIsOffTarget(int n);
+void eventListEnd(void* p);
+void unitTimersTick(void* p, u8 n);
 #if TARGET_PC
-FE10_PROTO void fn_80102928(void* p, int a, int b, int c, p32arg);
+FE10_PROTO void unitAnimRecordStart(void* p, int a, int b, int c, p32arg);
 #else
-void fn_80102928(void* p, int a, int b, int c, int d);
+void unitAnimRecordStart(void* p, int a, int b, int c, int d);
 #endif
-void fn_80126EB0(void* p, s8 x, s8 y);
-void fn_800F39DC(void* p);
-void* fn_801FBEB0(void* p);
-void fn_801E5860(void* p);
-void* fn_800D4228(const char* s);
-u8* fn_801DFF2C(const char* s);
-void fn_800106AC(int n, void (*cb)(void*), void* p);
-void fn_800599C4(void* p);
-void fn_8019F85C(void* p);
-void fn_801BA544(void (*cb)(void*), void* p);
-void fn_8005D680(void* p, void* u);
-void* fn_8024BC94(void);
-int fn_802450BC(void* p);
-int fn_8006041C(void* p);
+void unitSetTilePosition(void* p, s8 x, s8 y);
+void unitMapPositionRefresh(void* p);
+void* outfitModelStash(void* p);
+void uiWindowsDrawLockInc(void* p);
+void* rectNodeFindByName(const char* s);
+u8* askWindowBuild(const char* s);
+void gCameraRenderCommandAppend(int n, void (*cb)(void*), void* p);
+void sortieTilesDraw(void* p);
+void fileMenuSpawnSave(void* p);
+void prepListSpawnMode1(void (*cb)(void*), void* p);
+void unitDeployToggle(void* p, void* u);
+void* saveSystemBlockAddress(void);
+int saveSystemHeaderIsValid(void* p);
+int warRecordFirstFreeSlot(void* p);
 int fn_802912A4(const char* a, const char* b, u32 n);
-u64 fn_8017FA24(void);
-u8 fn_80092E10(NamedThing* t);
-f32 fn_801142F0(void* map, f32 x, f32 y);
-void* fn_80068E00(void);
-void fn_8013B974(void* p);
+u64 gameTimeElapsedTicks(void);
+u8 chapterAffinityIndex(NamedThing* t);
+f32 mapSurfaceHeightAt(void* map, f32 x, f32 y);
+void* procBMapVisualizeKill(void);
+void sceneryRootFree(void* p);
 #if TARGET_PC
-FE10_PROTO void* fn_800811E4(void* script, void* p);
+FE10_PROTO void* procChildSpawnByPriority(void* script, void* p);
 #else
-void fn_800811E4(void* script, void* p);
+void procChildSpawnByPriority(void* script, void* p);
 #endif
-void fn_8010E7F4(void* p, int n);
-Unit* fn_800677E4(void);
+void armyTeamBytesSet(void* p, int n);
+Unit* unitAtCursor(void);
 #if TARGET_PC
-void fn_800679EC(Unit* u);
+void activeUnitMoveRangeShow(Unit* u);
 #else
-void fn_800679EC(void);
+void activeUnitMoveRangeShow(void);
 #endif
-s8 fn_8012408C(Unit* u);
-void fn_8014083C(s8 x, s8 y, s8 z);
-void fn_80122460(Unit* u);
-void fn_80026CD8(BigState* b, u8* p, int n);
-void fn_8002C170(BigState* b);
-void fn_800E990C(void* p, void (*cb)(void));
-void fn_80054CD8(void);
-void fn_8005556C(void);
-void fn_800620A8(GameData* g, f32 x, f32 y);
-void* fn_801856C8(void);
-void* fn_801930DC(void* p);
-void fn_80280EE0(void* p);
-void fn_8005997C(void* p);
-void fn_80083E18(void* p, void (*cb)(void*));
-void fn_800D3C90(void* p, int n);
-void fn_8012FCC0(void);
-int fn_802428AC(void);
-void* fn_80062A9C(GameData* g, u32 k);
-Color4* fn_800CD204(int n);
+s8 unitEffectiveMovement(Unit* u);
+void cursorPathBegin(s8 x, s8 y, s8 z);
+void unitTeamRefreshFromBlock(Unit* u);
+void battleInitFromTableWithUnit(BigState* b, u8* p, int n);
+void battleActionPrepare(BigState* b);
+void stateRecoverEffect(void* p, void (*cb)(void));
+void listUnitStatusTimersTick(void);
+void equipStaffStatusCureApply(void);
+void mapCursorSetTilePos(GameData* g, f32 x, f32 y);
+void* infoPanelsFadeIn(void);
+void* ctrlInfoStripHideNow(void* p);
+void deadCountHide(void* p);
+void prepSortieTilesDrawHook(void* p);
+void nodeSetFrameHook(void* p, void (*cb)(void*));
+void rectFadeOut(void* p, int n);
+void cameraUnlock(void);
+int conversationAnyAvailable(void);
+void* gameDataArmyOrders(GameData* g, u32 k);
+Color4* textColourGet(int n);
 #if TARGET_PC
-FE10_PROTO void fn_80080508(fe10_rgba);  /* FE10_PROTO: argument convention of the definition (tools/port/byvalfix.py) */
-#define fn_80080508(a0) fn_80080508(*(const fe10_rgba*)(a0))  /* FE10_PROTO */
+FE10_PROTO void gfxSetColourPacked(fe10_rgba);  /* FE10_PROTO: argument convention of the definition (tools/port/byvalfix.py) */
+#define fn_80080508(a0) gfxSetColourPacked(*(const fe10_rgba*)(a0))  /* FE10_PROTO */
 #else
-void fn_80080508(Color4* c);
+void gfxSetColourPacked(Color4* c);
 #endif
-void fn_800454A8(UnitCmdState* s, s8 x, s8 y);
+void moveSessionSetTile(UnitCmdState* s, s8 x, s8 y);
 #if TARGET_PC
-FE10_PROTO struct Unit * fn_80067880(p32arg);
+FE10_PROTO struct Unit * armyNextActionableUnit(p32arg);
 #else
-int fn_80067880(int n);
+int armyNextActionableUnit(int n);
 #endif
-void fn_80103D50(Unit2* u, int n);
-Unit2* fn_8002C590(BigState* b);
-void fn_8011EB4C(Unit2* u, s8* x, s8* y);
+void unitAnimRecordStartOrReset(Unit2* u, int n);
+Unit2* battleDownedCombatant(BigState* b);
+void unitFindDropTile(Unit2* u, s8* x, s8* y);
 #if TARGET_PC
-FE10_PROTO void fn_801037D4(Unit2* u, int a, int b, int c, int d, p32arg);
+FE10_PROTO void muThrowSpawn(Unit2* u, int a, int b, int c, int d, p32arg);
 #else
-void fn_801037D4(Unit2* u, int a, int b, int c, int d, int e);
+void muThrowSpawn(Unit2* u, int a, int b, int c, int d, int e);
 #endif
-void fn_8011E300(Unit2* u, s8 x, s8 y, int n);
-void fn_800392FC(void* l, s8 x, s8 y);
-void fn_80039990(void* l, Unit2* u);
-void fn_8003B298(s8 x, s8 y);
-void fn_800EB3D8(void* p);
-s8 fn_8012E944(Unit2* a, UnitPers* p);
-void fn_8011996C(Unit2* a, Unit2* b, int n);
-void* fn_801FBF08(void* p);
-void fn_801E5870(void* p);
-int fn_800685B0(NamedThing* t);
+void unitDropCarriedPartner(Unit2* u, s8 x, s8 y, int n);
+void neighbourUnitsOpenVisit(void* l, s8 x, s8 y);
+void unitPartnerNotifyIfPresent(void* l, Unit2* u);
+void stoneTargetsScan(s8 x, s8 y);
+void stoneSceneProcSpawn(void* p);
+s8 unitSupportIndexOfPerson(Unit2* a, UnitPers* p);
+void supportPointsAwardPair(Unit2* a, Unit2* b, int n);
+void* outfitModelRestore(void* p);
+void uiWindowsDrawLockDec(void* p);
+int soundMapBgmPrepFind(NamedThing* t);
 #if TARGET_PC
-FE10_PROTO s8 fn_8024F7EC(p32arg);
-FE10_PROTO void fn_80251838(int a, p32arg, f32 v);
+FE10_PROTO s8 soundBgmFindByName(p32arg);
+FE10_PROTO void soundBgmStartInSlot(int a, p32arg, f32 v);
 #else
-s8 fn_8024F7EC(int t);
-void fn_80251838(int a, int t, f32 v);
+s8 soundBgmFindByName(int t);
+void soundBgmStartInSlot(int a, int t, f32 v);
 #endif
-void* fn_801D5EC8(void);
-void* fn_801D5DC4(void* p);
-void fn_8023F1A0(void* p, int n);
+void* baseCardSheetsPreload(void);
+void* basesRectFileNameByLanguage(void* p);
+void filePreloadByName(void* p, int n);
 char* strcpy(char* d, const char* s);
-Opt44* fn_80060728(GameData* g);
-void* fn_800D4188(const char* s, void* p);
-void fn_800D3BCC(void* p, int n);
-void fn_8012FCB0(void);
-void fn_80062454(GameData* g);
-void fn_8012D620(void);
-void fn_8012D908(void);
-int fn_8011B77C(void* list, void* key);
-void fn_800FAFF0(Unit2* u, int n);
+Opt44* gameDataSettingsPtr(GameData* g);
+void* menuObjectSpawn(const char* s, void* p);
+void rectFadeProcSpawnIn(void* p, int n);
+void cameraLock(void);
+void hudPresetPlain(GameData* g);
+void unitsStartModelsActiveArmies(void);
+void unitsRefreshMapPositionsActiveArmies(void);
+int skillTableHasName(void* list, void* key);
+void cursorMoveToUnit(Unit2* u, int n);
 #if TARGET_PC
-FE10_PROTO void * fn_80076F54(const char* s);
+FE10_PROTO void * residentSymbolFind(const char* s);
 #else
-int fn_80076F54(const char* s);
+int residentSymbolFind(const char* s);
 #endif
-int fn_80060914(GameData* g);
-void fn_801E6B64(const char* s, void* m, f32 x, f32 y);
+int gameDataAnyFlagBit3To5(GameData* g);
+void procBasePopupHelpSpawn(const char* s, void* m, f32 x, f32 y);
 #if TARGET_PC
-FE10_PROTO struct Proc * fn_80085708(const char* s);
+FE10_PROTO struct Proc * nodeTableFindByName(const char* s);
 #else
-int fn_80085708(const char* s);
+int nodeTableFindByName(const char* s);
 #endif
-u8 fn_801E7024(void);
+u8 shopPersonLookup(void);
 }
 #endif

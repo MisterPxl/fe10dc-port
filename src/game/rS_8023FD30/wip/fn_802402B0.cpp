@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rS_8023FD30/types.h"
 /* Column headers of the talk list. */
 struct Col4 { u8 r, g, b, a; };
@@ -21,47 +22,47 @@ public:
     u32 flags;
 };
 extern "C" {
-void fn_8007E154(void);
-void fn_8007E174(s32, u16);
-void fn_8007E164(void);
-void fn_800800D4(s32);
-void fn_80080330(f32, f32);
+void gfxStateBegin(void);
+void gfxStateLoadTexture(s32, u16);
+void gfxStateEnd(void);
+void gfxDrawBegin(s32);
+void gfxSetQuadPos(f32, f32);
 #if TARGET_PC
-FE10_PROTO void fn_80080508(fe10_rgba);  /* FE10_PROTO: argument convention of the definition (tools/port/byvalfix.py) */
-#define fn_80080508(a0) fn_80080508(*(const fe10_rgba*)(a0))  /* FE10_PROTO */
+FE10_PROTO void gfxSetColourPacked(fe10_rgba);  /* FE10_PROTO: argument convention of the definition (tools/port/byvalfix.py) */
+#define fn_80080508(a0) gfxSetColourPacked(*(const fe10_rgba*)(a0))  /* FE10_PROTO */
 #else
-void fn_80080508(Col4*);
+void gfxSetColourPacked(Col4*);
 #endif
-void fn_80080ABC(f32, s32);
-void fn_80080A94(f32);
-const char* fn_800D0864(const char*);
-void fn_80080C24(const char*);
-void fn_80080308(void);
+void gfxTextSetOffsetX(f32, s32);
+void gfxSetQuadCorner1Y(f32);
+const char* messageTextResolve(const char*);
+void gfxAppendText(const char*);
+void gfxDrawEnd(void);
 extern char lbl_80372780[];
 }
-static inline void setCol(Col4 c) { fn_80080508(&c); }
-static inline void pos(int x, int y) { fn_80080330(x, y); }
+static inline void setCol(Col4 c) { gfxSetColourPacked(&c); }
+static inline void pos(int x, int y) { gfxSetQuadPos(x, y); }
 static inline void txt(const char* s) {
-    fn_80080ABC(2.0f, 1);
-    fn_80080A94(0.75f);
-    fn_80080C24(fn_800D0864(s));
-    fn_80080308();
+    gfxTextSetOffsetX(2.0f, 1);
+    gfxSetQuadCorner1Y(0.75f);
+    gfxAppendText(messageTextResolve(s));
+    gfxDrawEnd();
 }
 extern "C" {
-void fn_802402B0(DrawW* w, void* a) {
+void conversationListDrawHeader(DrawW* w, void* a) {
     w->v30();
     w->v18(a);
-    fn_8007E154();
-    fn_8007E174(0, (u16)(w->flags | 3));
-    fn_8007E164();
+    gfxStateBegin();
+    gfxStateLoadTexture(0, (u16)(w->flags | 3));
+    gfxStateEnd();
     Col4 c = {0xA2, 0x7A, 0x5C, 0xFF};
     int x = w->x;
     int y0 = w->y;
-    fn_800800D4(5);
+    gfxDrawBegin(5);
     pos(x, y0 + 1);
     setCol(c);
     txt(lbl_80372780);
-    fn_800800D4(5);
+    gfxDrawBegin(5);
     pos(x + 0x108, y0 + 1);
     setCol(c);
     txt(lbl_80372780 + 0x15);

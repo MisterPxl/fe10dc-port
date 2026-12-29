@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rS_8023FD30/types.h"
 
 /* Builds "PID_xxx"-style names from the id tables in the save header into its string. */
@@ -77,7 +78,7 @@ extern "C" {
 
 extern char lbl_80372B4C[];
 u32 strlen(const char*);
-void fn_800250B0(MslString*, u32, u32, const char*, const char*, const Empty&);
+void stringReplaceRange(MslString*, u32, u32, const char*, const char*, const Empty&);
 
 }
 
@@ -92,13 +93,13 @@ static inline const char* strData(MslString* s) {
 static inline void strAssign(MslString* s, const char* p, u32 n, Empty e) {
     u32 len;
     len = strlen(p);
-    fn_800250B0(s, 0, n, p, p + len, e);
+    stringReplaceRange(s, 0, n, p, p + len, e);
 }
 
 static inline void strAppend(MslString* s, const char* p, u32 n, Empty e) {
     u32 len;
     len = strlen(p);
-    fn_800250B0(s, n, 0, p, p + len, e);
+    stringReplaceRange(s, n, 0, p, p + len, e);
 }
 
 static inline void strAssignZ(MslString* s, const char* const& p) {

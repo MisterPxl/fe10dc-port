@@ -1,8 +1,9 @@
-/* 2 of 209 words differ: the original has ori r26 before mr r24,r3 after the fn_800F760C call. Both statement orders and a temporary keep the mr first. */
+#include "game/names.h"
+/* 2 of 209 words differ: the original has ori r26 before mr r24,r3 after the unitAnimLowHpModeCheck call. Both statement orders and a temporary keep the mr first. */
 #include "game/rE_800E5DE4/mapunit.h"
 #pragma auto_inline off
 
-/* Plays an animation on a map unit: fn_80102928(unit, anim, blend, flags, parent). */
+/* Plays an animation on a map unit: unitAnimRecordStart(unit, anim, blend, flags, parent). */
 typedef struct Probe { u8 pad[0x30]; void* a; } Probe;
 typedef struct R2928 {
     u8 pad[0x30];
@@ -19,81 +20,81 @@ typedef struct AE { u8 pad[8]; u8 b8; } AE;
 
 extern u8 lbl_80385050[];
 extern u8 lbl_80385070[];
-extern void fn_80104A70(void* a, void* b);
-extern void fn_80104AA4(void* a, void* b);
-extern void* fn_800893E4(void*, void*, Probe*);
-extern void* fn_800811E4(void*, void*);
-extern void fn_80081A90(void*);
-extern int fn_800FADA0(MapUnit*);
-extern int fn_800F760C(MapUnit*);
-extern int fn_800F4628(MapUnit*, int);
-extern void fn_800F4B94(MapUnit*, int);
-extern AE* fn_800F0AA8(int);
-extern CD* fn_800F43F0(MapUnit*);
-extern void* fn_800F446C(MapUnit*, int);
-extern Anm* fn_8000BD3C(void*);
-extern Anm* fn_80007F10(void*);
-extern void fn_8000BE20(Anm*);
-extern void fn_800F5088(MapUnit*, int);
-extern f32 fn_8001EF30(f32, f32, f32, f32);
-extern void fn_800088B0(void*, Anm*);
-extern void fn_8000866C(void*, f32);
-extern void fn_800FB258(MapUnit*, int);
-extern void fn_800FB228(MapUnit*, int);
-extern void fn_800FB288(MapUnit*, int);
-extern void fn_800F3F14(MapUnit*, f32);
-extern void fn_800FAF78(MapUnit*);
+extern void unitProcNodeSameUnitDestroy(void* a, void* b);
+extern void unitProcNodeSameUnitFind(void* a, void* b);
+extern void* nodeTableFirstResultForScript(void*, void*, Probe*);
+extern void* procChildSpawnByPriority(void*, void*);
+extern void nodeDestroy(void*);
+extern int unitModelIsLoaded(MapUnit*);
+extern int unitAnimLowHpModeCheck(MapUnit*);
+extern int unitAnimRecordHasSlot(MapUnit*, int);
+extern void unitAnimModeApply(MapUnit*, int);
+extern AE* animModeRecordAt(int);
+extern CD* unitAnimRecordForUnit(MapUnit*);
+extern void* unitAnimFilePathLookup(MapUnit*, int);
+extern Anm* gAnimClipOpenDefault(void*);
+extern Anm* gActorOwnerClip(void*);
+extern void gAnimClipClose(Anm*);
+extern void unitAnimModeSetAndRefresh(MapUnit*, int);
+extern f32 lerpFloat(f32, f32, f32, f32);
+extern void gActorBlendCreate(void*, Anm*);
+extern void gAnimSetTime(void*, f32);
+extern void unitModelSetFlag10(MapUnit*, int);
+extern void unitModelSetFlag8(MapUnit*, int);
+extern void unitModelSetFlag20(MapUnit*, int);
+extern void unitModelSetAnimSpeed(MapUnit*, f32);
+extern void unitAnimJumpToEnd(MapUnit*);
 
 static inline void StopCls(u8* cls, MapUnit* u) {
     Probe s;
     s.a = u;
-    fn_800893E4(cls, fn_80104A70, &s);
+    nodeTableFirstResultForScript(cls, unitProcNodeSameUnitDestroy, &s);
 }
 static inline void Cancel(MapUnit* u) {
     Probe s;
     R2928* q;
     s.a = u;
-    q = fn_800893E4(lbl_80385050, fn_80104AA4, &s);
+    q = nodeTableFirstResultForScript(lbl_80385050, unitProcNodeSameUnitFind, &s);
     if (q) {
         q->fl |= 0x100;
-        fn_80081A90(q);
+        nodeDestroy(q);
     }
 }
 
-void* fn_80102928(MapUnit* u, int a, int n, int fl, void* parent) {
+void* unitAnimRecordStart(MapUnit* u, int a, int n, int fl, void* parent) {
     CD* d;
     AE* e;
     u8* m;
     Anm* an;
     f32 f;
     R2928* q;
-    if (fn_800FADA0(u) == 0) return 0;
+    if (unitModelIsLoaded(u) == 0) return 0;
     if (a < 0) {
-        a = fn_800F760C(u), fl |= 0x20;
+        a = unitAnimLowHpModeCheck(u), fl |= 0x20;
     }
-    if (fn_800F4628(u, a) == 0) return 0;
+    if (unitAnimRecordHasSlot(u, a) == 0) return 0;
     if (*(u16*)((u8*)u + 0x110) & 1) return 0;
     if (n == 0) {
         StopCls(lbl_80385050, u);
         StopCls(lbl_80385070, u);
-        fn_800F4B94(u, a);
+        unitAnimModeApply(u, a);
         return 0;
     }
-    e = fn_800F0AA8(a);
-    d = fn_800F43F0(u);
+    e = animModeRecordAt(a);
+    d = unitAnimRecordForUnit(u);
     m = (u8*)u + 0x28;
     {
-        void* x = fn_800F446C(u, a);
+        void* x = unitAnimFilePathLookup(u, a);
         Anm* cur;
         if (x == 0) return 0;
-        an = fn_8000BD3C(x);
-        cur = fn_80007F10(m);
+        an = gAnimClipOpenDefault(x);
+        cur = gActorOwnerClip(m);
         {
         int a14 = an->v14;
         f = (f32)a14;
         if ((fl & 0x20) && an == cur) {
-            fn_8000BE20(an);
-            fn_800F5088(u, a);
+            gAnimClipClose(an);
+            unitAnimModeSetAndRefresh(u, a);
             return 0;
         }
         if (d) {
@@ -103,29 +104,29 @@ void* fn_80102928(MapUnit* u, int a, int n, int fl, void* parent) {
         if (e->b8 && (d->v10->b10 & 4) && cur) {
             f32 c14 = (f32)cur->v14;
             f32 c18 = (f32)cur->v18;
-            f = fn_8001EF30((f32)a14, (f32)an->v18, c18 - c14, *(f32*)(m + 0x58) - c14);
+            f = lerpFloat((f32)a14, (f32)an->v18, c18 - c14, *(f32*)(m + 0x58) - c14);
         }
         }
     }
     Cancel(u);
     StopCls(lbl_80385070, u);
-    fn_800088B0(m, an);
-    fn_8000866C(m, f);
-    fn_800F5088(u, a);
+    gActorBlendCreate(m, an);
+    gAnimSetTime(m, f);
+    unitAnimModeSetAndRefresh(u, a);
     if (fl & 8) {
-        fn_800FB258(u, 1);
-        fn_800FB228(u, 1);
+        unitModelSetFlag10(u, 1);
+        unitModelSetFlag8(u, 1);
     }
     if (fl & 0x10) {
-        fn_800FB288(u, 1);
+        unitModelSetFlag20(u, 1);
     }
     if (fl & 0x200) {
-        fn_800F3F14(u, 0.5f);
+        unitModelSetAnimSpeed(u, 0.5f);
     }
     if (fl & 4) {
-        fn_800FAF78(u);
+        unitAnimJumpToEnd(u);
     }
-    q = fn_800811E4(lbl_80385050, parent);
+    q = procChildSpawnByPriority(lbl_80385050, parent);
     q->u = u;
     q->a = a;
     q->n = n;

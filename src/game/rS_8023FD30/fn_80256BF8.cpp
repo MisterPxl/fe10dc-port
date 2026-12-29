@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rS_8023FD30/audio.h"
 
 extern "C" {
@@ -24,7 +25,7 @@ void* fn_8030E344(void*, u32, s32);
 extern void* lbl_804CBFDC;
 extern void* lbl_804CBFE0;
 #if TARGET_PC
-/* the effect objects fn_8024CF54 builds and appends at lbl_8042E798 + 0x38C / + 0x524
+/* the effect objects soundSystemInit builds and appends at lbl_8042E798 + 0x38C / + 0x524
    (sndmgr.h sEffA/sEffB; audio.h SND_AT) */
 #define lbl_8042EB24 (&SND_AT(u8, 0x38C))
 #define lbl_8042ECBC (&SND_AT(u8, 0x524))
@@ -52,7 +53,7 @@ static inline void heapFree(void* old) {
 }
 
 #pragma use_lmw_stmw on
-int fn_80256BF8(u32 a) {
+int soundReverbHiDpl2Setup(u32 a) {
     SndLock l(lbl_8042E798);
     fn_8029D3E8(fn_8029C7D8(), 0, 0);
     u32 before = fn_802A63E0(lbl_8042EB24);
@@ -67,7 +68,7 @@ int fn_80256BF8(u32 a) {
     return fn_8029D1E4(fn_8029C7D8(), 0, lbl_8042EB24);
 }
 
-int fn_80256D70(u32 a) {
+int soundChorusSetup(u32 a) {
     SndLock l(lbl_8042E798);
     fn_8029D3E8(fn_8029C7D8(), 1, 0);
     u32 before = fn_802A5FB8(lbl_8042ECBC);
@@ -91,7 +92,7 @@ struct SndParams {
     f32 j, k;
 };
 
-void fn_80256EE8(SndParams* out) {
+void soundFxBus0ValuesGet(SndParams* out) {
     SndMutex& m = lbl_8042E798;
     m.lock();
     SndParams* p = (SndParams*)(lbl_8042EB24 + 0x18);
@@ -114,7 +115,7 @@ struct SndVec5 {
 };
 SndVec5* fn_802A62B0(void*);
 
-void fn_80256FA4(SndVec5* out) {
+void soundFxBus1ValuesGet(SndVec5* out) {
     SndLock l(lbl_8042E798);
     SndVec5* p = fn_802A62B0(lbl_8042ECBC);
     out->a = p->a;
@@ -133,7 +134,7 @@ void fn_802ACC94(void*, void*);
 extern u8 lbl_8042E830[];
 
 #pragma use_lmw_stmw on
-void fn_80257948(
+void soundListenerLookAtSet(
 #if TARGET_PC
 void* a, void* b, void* c
 #else
@@ -151,12 +152,12 @@ s32 a, s32 b, s32 c
 }
 #pragma use_lmw_stmw off
 
-void fn_8025704C(f32 ms) {
+void soundFxBus0Clear(f32 ms) {
     SndLock l(lbl_8042E798);
     fn_8029D3E8(fn_8029C7D8(), 0, ms);
 }
 
-void fn_802570D0(f32 ms) {
+void soundFxBus1Clear(f32 ms) {
     SndLock l(lbl_8042E798);
     fn_8029D3E8(fn_8029C7D8(), 1, ms);
 }

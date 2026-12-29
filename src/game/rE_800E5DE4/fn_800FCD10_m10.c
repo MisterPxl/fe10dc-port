@@ -1,4 +1,5 @@
-/* fn_800FCD10: exact (round m10). Sine sway of a map unit's draw offset.
+#include "game/names.h"
+/* mapUnitQuakeUpdate: exact (round m10). Sine sway of a map unit's draw offset.
  * Lever: the zero is a named local assigned right before the call (`z = 0.0f; SetOff(u, k * s, z, z);`) and the
  * locals are declared `f32 k, s; f32 z;`: that puts k in f0, the sine in f1 and the zero in f2.
  * Helpers from fn_800FCA40.c (exported bodies removed). Kept apart from fn_800FCD10.cpp, which holds other
@@ -52,22 +53,22 @@ typedef struct NameEnt {
 } NameEnt;
 
 extern u8 lbl_80367D50[];
-extern CharDesc* fn_800F43F0(MapUnit*);
-extern NameEnt* fn_800F0AA8(int);
-extern int fn_800F0994(char*);
-extern int fn_800F4628(MapUnit*, int);
-extern void fn_800F651C(MapUnit*, int);
-extern BOOL fn_800F66F8(MapUnit*, int);
-extern void fn_80102928(MapUnit*, s32, s32, s32, s32);
-extern void fn_80083B78(void*);
+extern CharDesc* unitAnimRecordForUnit(MapUnit*);
+extern NameEnt* animModeRecordAt(int);
+extern int animModeIndexByName(char*);
+extern int unitAnimRecordHasSlot(MapUnit*, int);
+extern void unitAnimFilesPreload(MapUnit*, int);
+extern BOOL unitAnimFilesReady(MapUnit*, int);
+extern void unitAnimRecordStart(MapUnit*, s32, s32, s32, s32);
+extern void nodeUnblock(void*);
 extern double fn_80295940(double);
-extern f32 fn_8001EF44(f32, f32, int, int);
-extern f32 fn_8001EF30(f32, f32, f32, f32);
-extern u32 fn_80175E7C(GXColor, GXColor, f32);
-extern void fn_80008F10(void*, u8, u8, u8);
-extern void fn_800F3EB0(MapUnit*, GXColor);
-extern void fn_800F3F08(MapUnit*, int);
-extern void fn_80081A90(void*);
+extern f32 lerpPingPongFloat(f32, f32, int, int);
+extern f32 lerpFloat(f32, f32, f32, f32);
+extern u32 colourRgbaLerp(GXColor, GXColor, f32);
+extern void gActorSetRgb(void*, u8, u8, u8);
+extern void unitFigureTintSet(MapUnit*, GXColor);
+extern void unitModelSetAlpha(MapUnit*, int);
+extern void nodeDestroy(void*);
 
 static inline void SetOff(MapUnit* m, f32 x, f32 y, f32 z) {
     m->offX = x;
@@ -81,57 +82,57 @@ static inline void ColorFromU32(GXColor* c, u32 v) {
     c->g = v >> 16;
     c->b = v >> 8;
 }
-void fn_800FCA40(UProc* p, MapUnit* m, u16 f);
+void procMuRotateInit(UProc* p, MapUnit* m, u16 f);
 
-BOOL fn_800FCB30(UProc* p);
+BOOL procMuRotateFilesReadyCond(UProc* p);
 
-void fn_800FCB74(UProc* p);
+void procMuRotateWalkAnimStart(UProc* p);
 
-void fn_800FCBD0(UProc* p);
+void procMuRotateEnd(UProc* p);
 
-void fn_800FCCFC(UProc* p);
+void procUnitQuakeInit(UProc* p);
 
-void fn_800FCD90(UProc* p);
+void procUnitQuakeEnd(UProc* p);
 
-void fn_800FCDA8(UProc* p);
+void muFlashSaveColour(UProc* p);
 
-void fn_800FCEBC(UProc* p);
+void procMuFlashEnd(UProc* p);
 
-void fn_800FCED8(UProc* p);
+void procUnitTintInit(UProc* p);
 
-void fn_800FCFEC(UProc* p);
+void unitFigureTintSetFromRecord(UProc* p);
 
-void fn_800FD034(UProc* p);
+void procMuBounceInit(UProc* p);
 
-void fn_800FD0CC(UProc* p);
+void procMuBounceEnd(UProc* p);
 
-void fn_800FD0EC(UProc* p);
+void procPositionTweenInit(UProc* p);
 
-void fn_800FD330(UProc* p);
+void procPositionTweenEnd(UProc* p);
 
-void fn_800FD358(UProc* p);
+void procMuTraceInit(UProc* p);
 
-void fn_800FD4D4(UProc* p);
+void muTraceDestroy(UProc* p);
 
-void fn_800FD768(UProc* p);
+void procMuStepInit(UProc* p);
 
-void fn_800FD774(UProc* p);
+void procMuStepUpdate(UProc* p);
 
-void fn_800FD7B0(UProc* p);
+void procMuStepRestart(UProc* p);
 
-void fn_800FD7D8(UProc* p);
+void procMuStepEnd(UProc* p);
 
 
 /* ---- from rE_800E5DE4/wip/fn_800FCD10.c ---- */
 /* Near misses from the map-unit effect processes in ../fn_800FCA40.c
  * (UProc/PSlot structs and externs live there).
- * fn_800FCD10: 6-7 of 32 words, FP register choice only (frsp f1,f1; zero in f2).
- * fn_800FCDD8 / fn_800FCEE4: the u32 colour is split into stack bytes with the
+ * mapUnitQuakeUpdate: 6-7 of 32 words, FP register choice only (frsp f1,f1; zero in f2).
+ * procMuFlashUpdate / procUnitTintUpdate: the u32 colour is split into stack bytes with the
  *   shift result reused in one register and interleaved stb (a, r, g, b). The
  *   source form is unknown; a GXColor-writing inline gets within 7 of 66 words
  *   for 800FCEE4, and 800FCDD8 still forwards the bytes (size 0xD0 vs 0xE4).
- * fn_800FD05C: 17 of 28 words, FP register allocation of the bounce formula. */
-void fn_800FCD10(UProc* p) {
+ * procMuBounceUpdate: 17 of 28 words, FP register allocation of the bounce formula. */
+void mapUnitQuakeUpdate(UProc* p) {
     f32 k, s;
     f32 z;
     p->s44.f += p->s34.f;
@@ -141,6 +142,6 @@ void fn_800FCD10(UProc* p) {
     z = 0.0f;
     SetOff(p->unit, k * s, z, z);
     if (p->s40.i >= p->s38.i) {
-        fn_80083B78(p);
+        nodeUnblock(p);
     }
 }

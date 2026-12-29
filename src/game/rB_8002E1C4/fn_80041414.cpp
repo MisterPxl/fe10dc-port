@@ -1,8 +1,9 @@
+#include "game/names.h"
 #include "game/rB_8002E1C4/actwin.h"
 
 extern "C" {
-void fn_80034B28(MapUnit* u);
+void unitInfoCardHpOnlyPanelDraw(MapUnit* u);
 
-TILE_FN(fn_80041414)
-DRAW_FN(fn_800414CC, fn_80034B28)
+TILE_FN(previewFriendlyArrowSpawnSlot0CMarkInit)
+DRAW_FN(previewDispatchC, unitInfoCardHpOnlyPanelDraw)
 }

@@ -1,14 +1,15 @@
-/* fn_8002DDD4 (r16): differs only in the first combatant block: original addresses it as lis r3 / addi r31 / sth lo(r3) and keeps the loop end in r0, ours uses sthu and shares r3. Blocks 2 and 3 match (const& params give the r29 pattern). */
+#include "game/names.h"
+/* battleUnitsStaticInit (r16): differs only in the first combatant block: original addresses it as lis r3 / addi r31 / sth lo(r3) and keeps the loop end in r0, ours uses sthu and shares r3. Blocks 2 and 3 match (const& params give the r29 pattern). */
 /* Static constructor of the battle context lbl_803C8E80 (three combatants). */
 #include "game/rT_80026898/types.h"
 
 extern "C" {
-extern void fn_80111B34(void*);
-extern void fn_80111C24(void*, int);
+extern void itemSlotClearReturnSelf(void*);
+extern void itemSlotDtor(void*, int);
 extern void fn_8028BFD8(void*, void*, void*, u32, u32);
-extern void fn_80129150(void*);
-extern void fn_8002E3D4(void*);
-extern void fn_8002E26C(void*, int);
+extern void unitEffectHandleClear(void*);
+extern void battleFieldsReset(void*);
+extern void battleUnitsDtor(void*, int);
 extern void __register_global_object(void*, void*, void*);
 extern u8 lbl_80379438[];
 extern u8 lbl_803C8E70[];
@@ -89,7 +90,7 @@ static inline void unitCtor(CUnit* const& u) {
             s++;
         } while (s < (SSlot*)u->inv);
     }
-    fn_8028BFD8(u->inv, (void*)fn_80111B34, (void*)fn_80111C24, 0x28, 7);
+    fn_8028BFD8(u->inv, (void*)itemSlotClearReturnSelf, (void*)itemSlotDtor, 0x28, 7);
     *(u16*)((u8*)u + 0x382) = 0;
 #if TARGET_PC
     *(u32*)((u8*)u + 0x2ec) = fe10_c32((const void*)(lbl_80379438));
@@ -118,13 +119,13 @@ static inline void unitCtor(CUnit* const& u) {
     *(u16*)((u8*)u + 0x38c) = 0;
     *((u8*)u + 0x38e) = 0;
     *((u8*)u + 0x38f) = 0;
-    fn_80129150((u8*)u + 0x3c4);
+    unitEffectHandleClear((u8*)u + 0x3c4);
 }
 
 static inline void combCtor(CUnit* const& c) {
     unitCtor(c);
-    fn_80111B34((u8*)c + 0x3f4);
-    fn_80111B34((u8*)c + 0x41c);
+    itemSlotClearReturnSelf((u8*)c + 0x3f4);
+    itemSlotClearReturnSelf((u8*)c + 0x41c);
     *(u16*)((u8*)c + 0x45e) = 0;
     *((u8*)c + 0x49a) = 0;
     *((u8*)c + 0x499) = 0;
@@ -134,7 +135,7 @@ static inline void combCtor(CUnit* const& c) {
     *((u8*)c + 0x495) = 0;
     *((u8*)c + 0x494) = 0;
     *((u8*)c + 0x493) = 0;
-    fn_8002E3D4(c);
+    battleFieldsReset(c);
 }
 
 struct BattleCtx {
@@ -144,12 +145,12 @@ struct BattleCtx {
 };
 
 
-void fn_8002DDD4(void) {
+void battleUnitsStaticInit(void) {
     BattleCtx* b = (BattleCtx*)lbl_803C8E80;
     CUnit* c0 = &b->c[0]; combCtor(c0);
     CUnit* c1 = &b->c[1]; combCtor(c1);
     CUnit* c2 = &b->c[2]; combCtor(c2);
     b->f15ec = 0;
-    __register_global_object(lbl_803C8E80, (void*)fn_8002E26C, lbl_803C8E70);
+    __register_global_object(lbl_803C8E80, (void*)battleUnitsDtor, lbl_803C8E70);
 }
 }

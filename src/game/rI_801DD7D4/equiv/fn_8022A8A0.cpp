@@ -1,28 +1,29 @@
-/* fn_8022A8A0: draw of a scrolling text grid (rows x columns of strings from fn_8022B6DC),
+#include "game/names.h"
+/* baseCharGridDraw: draw of a scrolling text grid (rows x columns of strings from nameEntryRowKeyAt),
    with the selected cell drawn 1.5x and re-centred, and the vertical scroll offset eased to 0. */
 #include "game/rI_801DD7D4/types.h"
 #pragma auto_inline off
 extern "C" {
-void fn_8007E154(void);
-void fn_8007E164(void);
+void gfxStateBegin(void);
+void gfxStateEnd(void);
 #if TARGET_PC
-FE10_PROTO void fn_8007E174(p32arg, u32);
-FE10_PROTO void fn_8007E74C(ptr32<const void>, ptr32<const void>);
+FE10_PROTO void gfxStateLoadTexture(p32arg, u32);
+FE10_PROTO void gfxSetStateCallback(ptr32<const void>, ptr32<const void>);
 #else
-void fn_8007E174(int, u32);
-void fn_8007E74C(void*, void*);
+void gfxStateLoadTexture(int, u32);
+void gfxSetStateCallback(void*, void*);
 #endif
-void fn_8007E7B4(void);
-int fn_800CB0FC(f32, int);
-int fn_800CA3DC(f32, const char*, int);
-int fn_800CABA0(f32, const char*, int);
-void fn_800CB3A8(f32, f32, s16, s16, int, int, int, const char*, ...);
-u32* fn_801E2204(void*, s16*, s16*);
-void fn_801E2104(void* p, void* arg);
+void gfxClearStateCallback(void);
+int textLineHeightScaled(f32, int);
+int textWidthEscaped(f32, const char*, int);
+int textCharWidthScaled(f32, const char*, int);
+void textDrawFormattedSized(f32, f32, s16, s16, int, int, int, const char*, ...);
+u32* uiNodeMapPoint(void*, s16*, s16*);
+void uiWindowApplyScissor(void* p, void* arg);
 #if TARGET_PC
-FE10_PROTO const char* fn_8022B6DC(ptr32<const void>, s16, s16);
+FE10_PROTO const char* nameEntryRowKeyAt(ptr32<const void>, s16, s16);
 #else
-const char* fn_8022B6DC(void*, s16, s16);
+const char* nameEntryRowKeyAt(void*, s16, s16);
 #endif
 }
 struct Par { u8 p[0x70]; int x70; };
@@ -46,7 +47,7 @@ class MG { public:
 #endif
 static inline void setR(MG* o, s16 a, s16 b, s16 c, s16 d) { o->a54 = a; o->a56 = b; o->a58 = c; o->a5a = d; }
 static inline int sgn(s16 v) { if (v < 0) return -1; return v > 0; }
-extern "C" void fn_8022A8A0(MG* o, void* c) {
+extern "C" void baseCharGridDraw(MG* o, void* c) {
     s16 rowH;
     int dy;
     int sc;
@@ -65,14 +66,14 @@ extern "C" void fn_8022A8A0(MG* o, void* c) {
     o->v50();
     o->v18(c);
     setR(o, 0, 0, o->ix1 - o->ix0, o->iy1 - o->iy0);
-    fn_801E2204(o, &o->a54, &o->a54);
-    fn_801E2204(o, &o->a58, &o->a58);
-    fn_8007E154();
-    fn_8007E74C(fn_801E2104, &o->a54);
-    fn_8007E174(0, (u16)(o->flags | 3));
-    fn_8007E164();
+    uiNodeMapPoint(o, &o->a54, &o->a54);
+    uiNodeMapPoint(o, &o->a58, &o->a58);
+    gfxStateBegin();
+    gfxSetStateCallback(uiWindowApplyScissor, &o->a54);
+    gfxStateLoadTexture(0, (u16)(o->flags | 3));
+    gfxStateEnd();
     rowH = o->v34();
-    dy = (rowH - fn_800CB0FC(1.0f, -1)) >> 1;
+    dy = (rowH - textLineHeightScaled(1.0f, -1)) >> 1;
     sc = (int)((const MG*)o)->a5c;
     if (o->a5c < 0.0f) {
         o->a5c += (s16)o->v34() * 0.25f;
@@ -99,21 +100,21 @@ extern "C" void fn_8022A8A0(MG* o, void* c) {
             if (sel) k = 1.5f; else k = 1.0f;
             {
                 void* g = o->a40;
-                t = fn_8022B6DC(g, col, row + o->v38());
+                t = nameEntryRowKeyAt(g, col, row + o->v38());
             }
             if ((int)*(u8*)t == 9) continue;
-            x = ((s16)o->v30() - fn_800CABA0(1.0f, t, -1)) >> 1;
+            x = ((s16)o->v30() - textCharWidthScaled(1.0f, t, -1)) >> 1;
             x = x + col * o->v30();
             ox = 0.0f;
             oy = ox;
             if (sel) {
-                ox = 0.5f * (fn_800CA3DC(1.0f, t, -1) - fn_800CA3DC(k, t, -1));
-                oy = 0.5f * (fn_800CB0FC(1.0f, -1) - fn_800CB0FC(k, -1));
+                ox = 0.5f * (textWidthEscaped(1.0f, t, -1) - textWidthEscaped(k, t, -1));
+                oy = 0.5f * (textLineHeightScaled(1.0f, -1) - textLineHeightScaled(k, -1));
             }
-            fn_800CB3A8(k, 0.0f, (int)(x + ox), (int)(y + oy), 1, 0, 0, t);
+            textDrawFormattedSized(k, 0.0f, (int)(x + ox), (int)(y + oy), 1, 0, 0, t);
         }
     }
-    fn_8007E154();
-    fn_8007E7B4();
-    fn_8007E164();
+    gfxStateBegin();
+    gfxClearStateCallback();
+    gfxStateEnd();
 }

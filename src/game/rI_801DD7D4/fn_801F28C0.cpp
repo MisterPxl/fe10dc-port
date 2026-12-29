@@ -1,21 +1,22 @@
+#include "game/names.h"
 #include "game/rI_801DD7D4/types.h"
 #include "game/rI_801DD7D4/vobj.h"
 extern "C" {
 #pragma auto_inline off
 struct E { E() {} char c; };
-void fn_802248B4(void*, E);
-u32* fn_801E2204(void*, s16*, s16*);
-void fn_802236D8(u8* o) { fn_802248B4(o + 0x74, E()); }
+void listSortByByte33(void*, E);
+u32* uiNodeMapPoint(void*, s16*, s16*);
+void eduSkillPanesSortList(u8* o) { listSortByByte33(o + 0x74, E()); }
 
-u32 fn_8012B120(void*, void*);
+u32 unitItemUseGateWithPrecheck(void*, void*);
 #if TARGET_PC   /* a: list slot (32-bit) -> item (first word 32-bit) */
-u8 fn_801F28C0(void*** a, void* b) { return fn_8012B120(b, fe10_p32(*(const u32*)fe10_p32(*(const u32*)(const void*)a))); }
+u8 outfitItemUsable(void*** a, void* b) { return unitItemUseGateWithPrecheck(b, fe10_p32(*(const u32*)fe10_p32(*(const u32*)(const void*)a))); }
 #else
-u8 fn_801F28C0(void*** a, void* b) { return fn_8012B120(b, **a); }
+u8 outfitItemUsable(void*** a, void* b) { return unitItemUseGateWithPrecheck(b, **a); }
 #endif
 
 typedef struct LMenu { u8 p[0x1e]; s16 x1e, x20; u8 p2[0x2e]; s16 x50; u8 p3[6]; s16 x58; } LMenu;
-u32 fn_802228B8(const LMenu* o) {
+u32 eduUnitListCursorPoint(const LMenu* o) {
     s16 q[2];
     s16 p[2];
     int s = o->x50;
@@ -30,7 +31,7 @@ u32 fn_802228B8(const LMenu* o) {
     }
     p[0] = s;
     p[1] = y;
-    return *fn_801E2204((void*)o, q, p);
+    return *uiNodeMapPoint((void*)o, q, p);
 }
 
 #if TARGET_PC
@@ -48,7 +49,7 @@ struct RV { uint32_t fe10_vt; /* MWCC vptr (fe10/vcall.h, tools/port/vconv.py) *
 #else
 struct RV { virtual void v08(); virtual void v0c(); virtual void v10(); virtual void v14(); virtual void v18(); virtual void v1c(); virtual void v20(); virtual void v24(); virtual void v28(); virtual void v2c(); virtual void v30(); virtual void v34(); virtual void v38(); virtual void v3c(); virtual void v40(); virtual int v44(); };
 #endif
-void fn_802124D8(s16* o) {
+void supportRowFrameLayout(s16* o) {
     s16 w = o[7] - o[5];
     s16 h = o[8] - o[6];
     s16 a = w - 2;
@@ -62,7 +63,7 @@ void fn_802124D8(s16* o) {
     o[0x2a] = 0x11;
     o[0x2b] = 0;
 }
-void fn_80213310(s16* o) {
+void supportUnitRowLayout(s16* o) {
     s16 w = o[7] - o[5];
     s16 h = o[8] - o[6];
     s16 a = w - 2;

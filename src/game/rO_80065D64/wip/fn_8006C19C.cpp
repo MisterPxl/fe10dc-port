@@ -1,4 +1,5 @@
-/* fn_8006C19C: static initialiser of the choice/text box unit
+#include "game/names.h"
+/* dialogMenuTablesStaticInit: static initialiser of the choice/text box unit
    (fn_8006AA70.cpp). Hand-written stand-in, level `other`: 76 instructions
    against 77. Every store, the store order and the __construct_array call are
    the original's; the one missing instruction is `addi r27,r29,0`: the
@@ -16,7 +17,7 @@
        static MenuB m10(sList);              // +0x10, vtable lbl_8037FA70+0x404
        static MenuC m24(sList);              // +0x24, vtable +0x370
        static MenuD m38(sList);              // +0x38, vtable +0x2dc
-       static MsgEnt sEnt[4];                // +0x50, constructor fn_8006C2D0
+       static MsgEnt sEnt[4];                // +0x50, constructor menuDescInitPlateTable
        static MsgEnt* sTab[6];               // +0x70
        static BoxA b88(sTab, 0, 0x46);       // +0x88, vtable +0x1ac
        static BoxB b98(sTab, 0, 0x46);       // +0x98, vtable +0x118
@@ -27,7 +28,7 @@
 
    Port caveats: `VT(off)` stands for the five pooled vtables, and the o..
    statics are the objects above with their fields reduced to what the
-   initialiser writes. Needs fn_8006C19C.symbols.json for the two pools. */
+   initialiser writes. Needs dialogMenuTablesStaticInit.symbols.json for the two pools. */
 #include "game/rO_80065D64/types.h"
 #if TARGET_PC
 /* Host: the objects are the real window statics (Wii layout), not file statics:
@@ -38,7 +39,7 @@
    8-byte words, so a vtable whose header is at Wii offset w of it has slot 0 at host offset 2w. */
 extern "C" {
 void fn_8028BFD8(void*, void*, void*, u32, u32);   /* __construct_array */
-void fn_8006C2D0(void*);
+void menuDescInitPlateTable(void*);
 extern u8 lbl_80383F28[];
 extern u8 lbl_8037FA70[];
 extern u8 lbl_8037FA80[];
@@ -59,7 +60,7 @@ struct PVw { FE10_P32(void) p; FE10_P32(void) vt; };          /* pointer, then v
 struct PVHw { FE10_P32(void) p; FE10_P32(void) vt; u8 pad[4]; s16 xc; s16 xe; };
 inline void* VTw(u32 off) { return lbl_8037FAD8 + 2 * (off - 0x68); }
 }
-extern "C" void fn_8006C19C(void) {
+extern "C" void dialogMenuTablesStaticInit(void) {
     VPw* ia = (VPw*)lbl_804CB570;
     VPw* ib = (VPw*)lbl_804CB578;
     PVw* o00 = (PVw*)lbl_803CB7B8;
@@ -82,7 +83,7 @@ extern "C" void fn_8006C19C(void) {
     o24->vt = VTw(0x370);
     o38->p = lbl_8037FA70;
     o38->vt = VTw(0x2dc);
-    fn_8028BFD8(sEnt, (void*)fn_8006C2D0, 0, 8, 4);
+    fn_8028BFD8(sEnt, (void*)menuDescInitPlateTable, 0, 8, 4);
     o88->p = sTab;
     o88->vt = VTw(0x1ac);
     o88->xc = 0;
@@ -109,7 +110,7 @@ struct PVH { void* p; void* vt; u8 pad[4]; s16 xc; s16 xe; };
 
 extern "C" {
 void fn_8028BFD8(void*, void*, void*, u32, u32);   /* __construct_array */
-void fn_8006C2D0(void*);
+void menuDescInitPlateTable(void*);
 extern u8 lbl_80383F28[];
 extern u8 lbl_8037FA80[];
 extern u8 lbl_8037FAD8[];
@@ -149,7 +150,7 @@ static Ent* sTab[6];    /* +0x70 */
 static PVH o88;         /* +0x88 */
 static PVH o98;         /* +0x98 */
 
-void fn_8006C19C(void) {
+void dialogMenuTablesStaticInit(void) {
     lbl_804CB570.vt = lbl_8037FF08;
     lbl_804CB578.vt = lbl_8037FF08;
     o00.vt = lbl_80383F28;
@@ -168,7 +169,7 @@ void fn_8006C19C(void) {
     o24.vt = VT(0x370);
     o38.p = sList;
     o38.vt = VT(0x2dc);
-    fn_8028BFD8(sEnt, fn_8006C2D0, 0, 8, 4);
+    fn_8028BFD8(sEnt, menuDescInitPlateTable, 0, 8, 4);
     o88.vt = lbl_80383F28;
     o98.vt = lbl_80383F28;
     o88.p = sTab;

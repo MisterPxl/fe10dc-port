@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 #pragma use_lmw_stmw on
 #if TARGET_PC
@@ -7,7 +8,7 @@ s32 fn_80291188();
 #endif
 extern u8 lbl_803680E8[0x678];
 
-s32 fn_801112A8(s8 *arg0) {
+s32 weaponRankFromName(s8 *arg0) {
     if (arg0 == NULL) {
         return 0;
     }

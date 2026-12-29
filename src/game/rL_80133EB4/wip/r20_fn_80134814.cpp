@@ -1,4 +1,5 @@
-/* fn_80134814 (0x178, round 20): `other`. Complete and correct draft: resets the map-model environment state
+#include "game/names.h"
+/* sceneryStateReset (0x178, round 20): `other`. Complete and correct draft: resets the map-model environment state
  * (two 4-entry colour tables, fade colour, scroll and weather variables; names guessed). Compiles on its own.
  * What differs: 98 instructions against 94, all in one basic block. The template byte loads and every store are
  * the original's. The original keeps the constants 0, -0x5A, -1 and &lbl_804CB834 in saved registers loaded in the
@@ -23,7 +24,7 @@ extern s8 lbl_804CB846;
 extern s16 lbl_804CB848, lbl_804CB84A;
 extern u8 lbl_804CB84C, lbl_804CB84D, lbl_804CB84E, lbl_804CB84F, lbl_804CB850, lbl_804CB851, lbl_804CB852;
 
-void fn_80134814(void) {
+void sceneryStateReset(void) {
     Clr f = {0xFF, 0xFF, 0xFF, 0xFF};
     Clr a = {0x80, 0x80, 0x80, 0xFF};
     Clr b = {0xFF, 0xFF, 0xFF, 0xFF};

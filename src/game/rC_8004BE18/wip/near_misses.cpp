@@ -1,11 +1,12 @@
+#include "game/names.h"
 /* Near misses for region rC_8004BE18. Not part of the matched build.
  * Compile against ../decls.h; each block says how close it got. */
 #include "game/rC_8004BE18/helpbox.h"
 #pragma use_lmw_stmw on
 
-/* fn_8004CB40: "if (flag & 4) return 2; return 0;" compiles branchless; target keeps branches */
-extern "C" int fn_8004CB40(void) {
-    ItemSlot* s = fn_80044FD0(&lbl_803CA870);
+/* menuIsActiveUnequip: "if (flag & 4) return 2; return 0;" compiles branchless; target keeps branches */
+extern "C" int menuIsActiveUnequip(void) {
+    ItemSlot* s = selectedItemSlotAddress(&lbl_803CA870);
     if (!s->f7) {
         return 3;
     }
@@ -16,30 +17,30 @@ extern "C" int fn_8004CB40(void) {
     }
 }
 
-/* fn_8004DB80: final "s8 < 0x1e" compare: target materialises 0x1e in a register (xoris/addc), 5 words */
+/* menuIsActiveMetamor: final "s8 < 0x1e" compare: target materialises 0x1e in a register (xoris/addc), 5 words */
 static inline bool lessThan(int a, int b) { return a < b; }
-static inline bool lessThan2(Unit* u, int b) { return fn_801284C4(lbl_803CA870.unit) < 0x1e ? 0 : 3; }
-extern "C" int fn_8004DB80(void) {
+static inline bool lessThan2(Unit* u, int b) { return unitGetTransformGauge(lbl_803CA870.unit) < 0x1e ? 0 : 3; }
+extern "C" int menuIsActiveMetamor(void) {
     if (lbl_803CA870.b16) {
         return 3;
     }
-    if (fn_8011B77C(lbl_803CA870.unit->x12c, lbl_804CA4EC)) {
+    if (skillTableHasName(lbl_803CA870.unit->x12c, lbl_804CA4EC)) {
         return 3;
     }
-    if (fn_8011B77C(lbl_803CA870.unit->x12c, lbl_804CA4F0)) {
+    if (skillTableHasName(lbl_803CA870.unit->x12c, lbl_804CA4F0)) {
         return 3;
     }
-    if (fn_8011B77C(lbl_803CA870.unit->x12c, lbl_804CA4F4)) {
+    if (skillTableHasName(lbl_803CA870.unit->x12c, lbl_804CA4F4)) {
         return 3;
     }
-    if (fn_8011B77C(lbl_803CA870.unit->x12c, lbl_804CA5E0)) {
+    if (skillTableHasName(lbl_803CA870.unit->x12c, lbl_804CA5E0)) {
         return 0;
     }
-    return fn_801284C4(lbl_803CA870.unit) < 0x1e ? 0 : 3;
+    return unitGetTransformGauge(lbl_803CA870.unit) < 0x1e ? 0 : 3;
 }
 
-/* fn_8004DE70: u held in r28 instead of r29 (2 words) */
-extern "C" int fn_8004DE70(void) {
+/* menuIsActiveHeaven: u held in r28 instead of r29 (2 words) */
+extern "C" int menuIsActiveHeaven(void) {
     Unit* u;
     if (lbl_803CA870.b16) {
         return 3;
@@ -51,12 +52,12 @@ extern "C" int fn_8004DE70(void) {
         return 3;
     }
     u = lbl_803CA870.unit;
-    fn_8003A3BC(u, fn_8010B228(lbl_8037D458));
+    reachScanForWounded(u, itemRecordByName(lbl_8037D458));
     return lbl_803E7320.i0 == 0 ? 3 : 0;
 }
 
-/* fn_8004E0A0: u held in r28 instead of r29 (2 words) */
-extern "C" int fn_8004E0A0(void) {
+/* menuIsActiveEarth: u held in r28 instead of r29 (2 words) */
+extern "C" int menuIsActiveEarth(void) {
     Unit* u;
     if (lbl_803CA870.b16) {
         return 3;
@@ -68,12 +69,12 @@ extern "C" int fn_8004E0A0(void) {
         return 3;
     }
     u = lbl_803CA870.unit;
-    fn_8003A664(u, fn_8010B228(lbl_8037D470));
+    reachScanForAfflicted(u, itemRecordByName(lbl_8037D470));
     return lbl_803E7320.i0 == 0 ? 3 : 0;
 }
 
-/* fn_8004FC10: register allocation of b0/b1/u differs (7 words) */
-extern "C" int fn_8004FC10(void) {
+/* menuBallistaOverlayStart: register allocation of b0/b1/u differs (7 words) */
+extern "C" int menuBallistaOverlayStart(void) {
     Unit* u;
     u8 v1;
     MapThing* r;
@@ -81,24 +82,24 @@ extern "C" int fn_8004FC10(void) {
     s8 b0;
     ItemData* x;
     u8 v2;
-    fn_80114B44(lbl_803EC898, 6, -1);
-    fn_80114B44(lbl_803EC898, 9, 0);
-    fn_80114888(lbl_803EC898, 7);
-    r = fn_80066130(lbl_803CB770, lbl_803CA870.x11, lbl_803CA870.y12, 7);
-    x = fn_8010B204(r->b4);
+    mapPlaneFill(lbl_803EC898, 6, -1);
+    mapPlaneFill(lbl_803EC898, 9, 0);
+    mapPlaneSelect(lbl_803EC898, 7);
+    r = mapObjFindAt(lbl_803CB770, lbl_803CA870.x11, lbl_803CA870.y12, 7);
+    x = itemRecordById(r->b4);
     u = lbl_803CA870.unit;
     b1 = r->b1;
     b0 = r->b0;
-    v1 = fn_801107C0(x, u);
-    v2 = fn_801107A0(x, u);
-    fn_80115DEC(lbl_803EC898, b0, b1, v2, v1);
-    fn_80117E30(lbl_803EC898, r->b0, r->b1, r->b3);
-    fn_8013F1C4();
+    v1 = itemMaxRangeWithSkill(x, u);
+    v2 = itemMinRangeBase(x, u);
+    mapRangeFillFrom(lbl_803EC898, b0, b1, v2, v1);
+    mapRangeClipToSide(lbl_803EC898, r->b0, r->b1, r->b3);
+    moveLimitViewStart();
     return 0;
 }
 
-/* fn_8004FFF8: item loop: register allocation differs; inline version adds bool conversion */
-extern "C" int fn_8004FFF8(void) {
+/* menuIsActiveWarmup: item loop: register allocation differs; inline version adds bool conversion */
+extern "C" int menuIsActiveWarmup(void) {
     if (lbl_803CA870.b16) {
         return 3;
     }
@@ -114,8 +115,8 @@ extern "C" int fn_8004FFF8(void) {
     return tryUseItems() ? 0 : 3;
 }
 
-/* fn_80050248: same as fn_8004FFF8 */
-extern "C" int fn_80050248(void) {
+/* menuIsActiveAttack: same as menuIsActiveWarmup */
+extern "C" int menuIsActiveAttack(void) {
     if (lbl_803CA870.b16) {
         return 3;
     }
@@ -125,8 +126,8 @@ extern "C" int fn_80050248(void) {
     return tryUseItems() ? 0 : 3;
 }
 
-/* fn_800504AC: same as fn_8004FFF8 */
-extern "C" int fn_800504AC(void) {
+/* menuIsActiveFairness: same as menuIsActiveWarmup */
+extern "C" int menuIsActiveFairness(void) {
     if (lbl_803CA870.b16) {
         return 3;
     }
@@ -142,8 +143,8 @@ extern "C" int fn_800504AC(void) {
     return tryUseItems() ? 0 : 3;
 }
 
-/* fn_80050744: same as fn_8004FFF8 */
-extern "C" int fn_80050744(void) {
+/* menuIsActiveGamble: same as menuIsActiveWarmup */
+extern "C" int menuIsActiveGamble(void) {
     if (lbl_803CA870.b16) {
         return 3;
     }
@@ -159,61 +160,61 @@ extern "C" int fn_80050744(void) {
     return tryUseItems() ? 0 : 3;
 }
 
-/* fn_8005211C: register allocation of u vs CSE of lbl_803EC898 */
-extern "C" void fn_8005211C(MenuProc* p) {
+/* cursorTargetsScanMark: register allocation of u vs CSE of lbl_803EC898 */
+extern "C" void cursorTargetsScanMark(MenuProc* p) {
     Unit* u = lbl_803CA870.unit;
     u8* m = lbl_803EC898;
     CursorRef* c;
     s8 x;
     s8 y;
-    fn_80114B44(m, 9, 0);
-    fn_80114888(m, 6);
-    fn_801151BC(m, u);
-    fn_8011567C(m, 0);
-    fn_80115764(m, u->x102, u->y103, 200);
-    fn_8013F1C4();
+    mapPlaneFill(m, 9, 0);
+    mapPlaneSelect(m, 6);
+    mapMoveCostGridBuildForUnit(m, u);
+    mapMoveCostArmyFlagsSet(m, 0);
+    mapMoveRangeFloodFill(m, u->x102, u->y103, 200);
+    moveLimitViewStart();
     c = p->cursor;
     p->saved = *c;
     if ((x = c->x) < 0 || (y = c->y) < 0 || ((s16*)(m + 0x710e))[x + (y << 6)] < 0) {
         x = u->x102;
         y = u->y103;
     }
-    fn_800620A8(&lbl_803CAB38, x, y);
+    mapCursorSetTilePos(&lbl_803CAB38, x, y);
 }
 
-/* fn_8004C820: 14 words. Same help box twice (lbl_804CA1E0, lbl_804CA1D8) with helpBoxY from ../helpbox.h.
+/* menuSelectTrade: 14 words. Same help box twice (lbl_804CA1E0, lbl_804CA1D8) with helpBoxY from ../helpbox.h.
  * The original uses r26..r31 (c in r26) and different registers in each branch; ours uses r27..r31.
  * 576 declaration orders across the two copies reached 11 words at best. */
-extern "C" int fn_8004C820(void* a, Menu* b, MenuEntry* c) {
+extern "C" int menuSelectTrade(void* a, Menu* b, MenuEntry* c) {
     if (c->active) {
-        if (fn_801116B8(fn_80044FD0(&lbl_803CA870))->flags4 & 4) {
+        if (itemSlotAttrsPtr(selectedItemSlotAddress(&lbl_803CA870))->flags4 & 4) {
             helpBoxY(b, c, lbl_804CA1E0);
         } else {
             helpBoxY(b, c, lbl_804CA1D8);
         }
         return 0;
     }
-    fn_800453B4(&lbl_803CA870, 0x29);
+    actionStateSet(&lbl_803CA870, 0x29);
     return 6;
 }
 
-/* fn_8004CA34: 2 words (no use_lmw_stmw, it uses _savegpr_27). refreshProc's saved a6 is in r29; the original has r31.
+/* menuSelectUnequip: 2 words (no use_lmw_stmw, it uses _savegpr_27). refreshProc's saved a6 is in r29; the original has r31.
  * The bit clear only matches through s8: "*((s8*)slot + 5) &= ~0x80". */
-extern "C" int fn_8004CA34(void* a, Menu* b, MenuEntry* c) {
+extern "C" int menuSelectUnequip(void* a, Menu* b, MenuEntry* c) {
     if (c->active) {
         helpBoxY(b, c, lbl_804CA1E8);
         return 0;
     }
-    fn_80253EE4(lbl_8037D330, 0.0f);
-    *((s8*)fn_80044FD0(&lbl_803CA870) + 5) &= ~0x80;
-    if (fn_801116B8(fn_80044FD0(&lbl_803CA870))->flags0 & 0x100) {
-        fn_80081194(lbl_8037B348, b->proc);
+    soundSfxStart(lbl_8037D330, 0.0f);
+    *((s8*)selectedItemSlotAddress(&lbl_803CA870) + 5) &= ~0x80;
+    if (itemSlotAttrsPtr(selectedItemSlotAddress(&lbl_803CA870))->flags0 & 0x100) {
+        spriteCreateActive(lbl_8037B348, b->proc);
     }
     refreshProc(b->proc);
     return 5;
 }
 
-/* fn_80051FF4: 12 words. Only the &lbl_803CAB38 materialisation order and i/b registers differ. */
+/* ordersMenuOpen: 12 words. Only the &lbl_803CAB38 materialisation order and i/b registers differ. */
 
 class CmdV {
 public:
@@ -237,7 +238,7 @@ typedef struct MCEntry {
     u8 b3b;
 } MCEntry;
 #endif
-extern "C" MCEntry* fn_80085EF8(u8 id);
+extern "C" MCEntry* nodeTableAt(u8 id);
 extern char lbl_80361B38[];
 extern u8 lbl_804CB3F8;
 extern u8 lbl_804CB410[8];
@@ -248,22 +249,22 @@ static inline int slotKind(void) {
     }
     return k;
 }
-extern "C" void fn_80051FF4(void* parent) {
+extern "C" void ordersMenuOpen(void* parent) {
     int i;
     u8* p;
     CursorRef* slot;
     lbl_804CB3F8 = lbl_803CA870.b0c;
     if (lbl_804CB3F8 == 0x33) {
-        fn_800310E4((void*)fn_800D0864(lbl_80361B38), 0, 0x28, 0);
+        noticePopupAdd((void*)messageTextResolve(lbl_80361B38), 0, 0x28, 0);
     } else {
-        fn_800310E4((void*)fn_800D0864(lbl_80361B38 + 0xa), 0, 0x28, 0);
+        noticePopupAdd((void*)messageTextResolve(lbl_80361B38 + 0xa), 0, 0x28, 0);
     }
-    p = (u8*)fn_800D5448(lbl_804CB410, parent, 0);
+    p = (u8*)menuNodeCreate(lbl_804CB410, parent, 0);
     if (p) {
-        slot = fn_80062A9C(&lbl_803CAB38, slotKind());
+        slot = gameDataArmyOrders(&lbl_803CAB38, slotKind());
         if (slot) {
             for (i = 0; i < *(s8*)(p + 0xa4); i++) {
-                MCEntry* e = fn_80085EF8(p[0x40 + i]);
+                MCEntry* e = nodeTableAt(p[0x40 + i]);
                 u8 b = slot->b4;
                 if (b == (u8)e->cmd->v58()) {
                     p[0xa6] = p[0xa7] = e->b3b;

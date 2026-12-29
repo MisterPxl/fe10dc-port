@@ -1,4 +1,5 @@
-/* fn_8023DC38: class `sched` (round 19): same instructions per basic block as the original, a few of them
+#include "game/names.h"
+/* fileNodeDtor: class `sched` (round 19): same instructions per basic block as the original, a few of them
    (independent loads, constants or stores) in another order; checked with tools/equiv/dd.py. */
 #include "game/rI_801DD7D4/fn_fe.h"
 extern "C" {
@@ -19,7 +20,7 @@ static inline void feInit(FE* e) {
     e->a4 = 0;
     e->a8 = 0;
 }
-FE* fn_8023DC38(FE* e, int del) {
+FE* fileNodeDtor(FE* e, int del) {
     if (e != NULL) {
         feInit(e);
         if (del > 0) fn_80079210(e);

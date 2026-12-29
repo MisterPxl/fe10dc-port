@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rG_800A3D88/types.h"
 extern "C" {
 #if TARGET_PC   /* face data record: big-endian file data */
@@ -42,8 +43,8 @@ struct Fp { u8 p[0x30]; FE10_P32(Fc) m30; u8 p34[8]; Ey e[2]; };
 struct Fp { u8 p[0x30]; Fc* m30; u8 p34[8]; Ey e[2]; };
 #endif
 extern const f32 lbl_804CD588, lbl_804CD564;
-void fn_800C5A34(f32, Fc*, int, int, int, int, int, int);
-void fn_800C6634(Fp* f, int w, int k) {
+void faceEyeDraw(f32, Fc*, int, int, int, int, int, int);
+void portraitEyeStep(Fp* f, int w, int k) {
     Ey* e = w == 0 ? &f->e[0] : &f->e[1];
     switch (k) {
     case 0: e->b--; break;
@@ -67,30 +68,30 @@ void fn_800C6634(Fp* f, int w, int k) {
     if (fl & 0x20000) v -= lbl_804CD564;
     if (fl & 0x40000) v += lbl_804CD564;
     Ey* e2 = w == 0 ? &f->e[0] : &f->e[1];
-    fn_800C5A34(v, c, (int)c->m38, (int)c->m3c, c->m42, w, e2->a, 1);
+    faceEyeDraw(v, c, (int)c->m38, (int)c->m3c, c->m42, w, e2->a, 1);
 }
 extern Fc* lbl_803E50D0[8];
 extern u8 lbl_803827A8[];
 extern char lbl_80365E0C[];
 #if TARGET_PC
-FE10_PROTO Fc* fn_80081050(void*, p32arg);
+FE10_PROTO Fc* procCreate(void*, p32arg);
 #else
-Fc* fn_80081050(void*, int);
+Fc* procCreate(void*, int);
 #endif
-FR* fn_80076F54(const char*);
+FR* residentSymbolFind(const char*);
 #if TARGET_PC
 FE10_PROTO char * fn_80291480(const char*, const char*);
 #else
 int fn_80291480(const char*, const char*);
 #endif
-void* fn_800C79A0(void*);
+void* sheetCacheAcquire(void*);
 static inline FR* FontGet(const char* name) {
-    FR* r = fn_80076F54(name);
+    FR* r = residentSymbolFind(name);
     if (r != NULL) return r;
-    return fn_80076F54(lbl_80365E0C + 0x3A);
+    return residentSymbolFind(lbl_80365E0C + 0x3A);
 }
 #pragma use_lmw_stmw on
-Fc* fn_800C6210(const char* name, u32 fl) {
+Fc* portraitCardCreate(const char* name, u32 fl) {
     char* base;
     int off;
     int s;
@@ -109,7 +110,7 @@ Fc* fn_800C6210(const char* name, u32 fl) {
 #else
     if (*(Fc**)(base + off) != NULL) return NULL;
 #endif
-    f = fn_80081050(lbl_803827A8, 3);
+    f = procCreate(lbl_803827A8, 3);
     r = FontGet(name);
     f->m34 = r;
     f->m40 = s;
@@ -125,9 +126,9 @@ Fc* fn_800C6210(const char* name, u32 fl) {
     *(Fc**)(base + off) = f;
 #endif
 #if TARGET_PC   /* face record +0: big-endian relocated pointer */
-    f->m30 = fn_800C79A0(fe10_p32(fe10_ld32((void*)f->m34)));
+    f->m30 = sheetCacheAcquire(fe10_p32(fe10_ld32((void*)f->m34)));
 #else
-    f->m30 = fn_800C79A0(*(void**)f->m34);
+    f->m30 = sheetCacheAcquire(*(void**)f->m34);
 #endif
     return f;
 }

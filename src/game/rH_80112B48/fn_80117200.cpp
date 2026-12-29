@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Height step between a tile and its neighbour across an edge, 80117200. */
 #include "game/rH_80112B48/map.h"
 #pragma auto_inline off
@@ -11,7 +12,7 @@ static inline f32 H2(Map* m, s8 x, s8 y, int k) {
 static inline f32 Avg(Map* m, s8 x, s8 y, int i, int j) { f32 p = H2(m, x, y, i); f32 q = H2(m, x, y, j); return (p + q) / 2.0f; }
 static inline f32 Avg2(Map* m, s8 x, s8 y, int i, int j) { return (H2(m, x, y, i) + H2(m, x, y, j)) / 2.0f; }
 #define RET(xx, yy, i, j, k, l) { f32 a = Avg(m, xx, yy, i, j); return a - Avg2(m, x, y, k, l); }
-f32 fn_80117200(Map* m, int x, int y, int dir) {
+f32 mapTileEdgeSlope(Map* m, int x, int y, int dir) {
     switch (dir) {
     case 8:
         RET(x, (s8)y - 1, 2, 3, 0, 1)

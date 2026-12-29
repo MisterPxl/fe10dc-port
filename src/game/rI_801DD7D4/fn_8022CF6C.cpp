@@ -1,24 +1,25 @@
+#include "game/names.h"
 #include "game/rI_801DD7D4/types.h"
 #include "game/rI_801DD7D4/rlist.h"
 extern "C" {
-void fn_8007E154(void);
-void fn_8007E164(void);
-void fn_8007E720(f32);
-void fn_8007E7E8(int);
+void gfxStateBegin(void);
+void gfxStateEnd(void);
+void gfxDepthAdd(f32);
+void gfxSetRgbScale(int);
 #if TARGET_PC
-FE10_PROTO void fn_8007E174(p32arg, u32);
+FE10_PROTO void gfxStateLoadTexture(p32arg, u32);
 #else
-void fn_8007E174(int, u32);
+void gfxStateLoadTexture(int, u32);
 #endif
-int fn_800CB0FC(f32, int);
-void fn_800712E8(int, int, int);
+int textLineHeightScaled(f32, int);
+void cursorArrowBounceDraw(int, int, int);
 int fn_8028DB44(int);
-void fn_80216F84(void*, void*);
-void fn_801E4F50(void*, void*, int);
-void fn_801E2F40(void*, void*);
-void fn_801E4D1C(void*, void*, int);
-void fn_801E5734(void*, void*);
-void fn_801E1CC0(void*, s16);
+void shopListWindowMoveCursor(void*, void*);
+void uiFadeTaskCreateOut(void*, void*, int);
+void uiWindowAddChild(void*, void*);
+void uiFadeTaskCreate(void*, void*, int);
+void uiSlideTaskMoveEntryToEnd(void*, void*);
+void uiPagedWindowSetPage(void*, s16);
 typedef void (RObj::*MF)(void*);
 #if TARGET_PC
 struct FnT { MF f; FE10_P32(void) arg; };
@@ -34,11 +35,11 @@ static inline FnT forEach(LNode*& n, LNode* e, FnT f) {
     return f;
 }
 struct KB;
-const char* fn_800D0864(const char*);
-int fn_800CA3DC(const char*, int, f32);
-void fn_800CB278(int, int, int, const char*, ...);
-void fn_801DA230(int, int, int);
-void fn_801DA2C0(int, int, int);
+const char* messageTextResolve(const char*);
+int textWidthEscaped(const char*, int, f32);
+void textDrawFormattedSimple(int, int, int, const char*, ...);
+void forgeCaptionRuleDraw(int, int, int);
+void forgeCaptionRuleAltDraw(int, int, int);
 extern const char* lbl_803904A8[];
 extern char lbl_80372034[];
 extern MF lbl_803904B8;
@@ -65,7 +66,7 @@ struct KB { u8 p[0x1e]; s16 x1e, x20; u8 p2[0x22]; FE10_P32(LNode) x44; FE10_P32
 struct KB { u8 p[0x1e]; s16 x1e, x20; u8 p2[0x22]; LNode* x44; LNode* x48; s16 p4c; u8 p3[2]; s16 x50, x52, x54; u8 p4[6]; f32 x5c; u8 p5[0x10]; int x70; void* x74; u8 p6[4]; void* x7c[2]; };
 #endif
 struct KL { u8 p[0x40]; s16 x40, x42, x44; };
-void fn_8022CF6C(KB* o, Ctx* a) {
+void nameEntryCommandListDrawCursor(KB* o, Ctx* a) {
     ((KV*)o)->v18(a);
         int hl;
     LNode* n;
@@ -107,16 +108,16 @@ void fn_8022CF6C(KB* o, Ctx* a) {
             if (t == o) f = 1;
         }
         if (f && o->x70 == 0) hl = 1;
-        fn_8007E154();
-        fn_8007E720(-2.0f);
-        fn_8007E164();
+        gfxStateBegin();
+        gfxDepthAdd(-2.0f);
+        gfxStateEnd();
         h = o->x54;
-        h = (h - fn_800CB0FC(1.0f, -1)) >> 1;
-        fn_800712E8(o->x50, o->x52 + h, hl);
+        h = (h - textLineHeightScaled(1.0f, -1)) >> 1;
+        cursorArrowBounceDraw(o->x50, o->x52 + h, hl);
     }
-    fn_8007E154();
-    fn_8007E7E8(0x80);
-    fn_8007E164();
+    gfxStateBegin();
+    gfxSetRgbScale(0x80);
+    gfxStateEnd();
     {
         FnT ft;
         ft.f = lbl_803904C4;
@@ -125,9 +126,9 @@ void fn_8022CF6C(KB* o, Ctx* a) {
         forEach((n = o->x48), sent, ft);
     }
 }
-void fn_8022D1CC(KB* o, void* p) {
+void nameEntryCommandListMoveCursor(KB* o, void* p) {
     int prev = ((KV*)o)->v34();
-    fn_80216F84(o, p);
+    shopListWindowMoveCursor(o, p);
     if ((s16)prev != (s16)((KV*)o)->v34()) {
         prev = -1;
         switch ((s16)((KV*)o)->v34()) {
@@ -137,10 +138,10 @@ void fn_8022D1CC(KB* o, void* p) {
             KB* c = ((KV*)o)->v10(0x81, 0);
             KB* q = (KB*)((u8*)o + prev * 4);
             if (c != q->x7c[0]) {
-                if (c) fn_801E4F50(p, c, 0);
-                fn_801E2F40(o, q->x7c[0]);
-                fn_801E4D1C(p, q->x7c[0], 1);
-                fn_801E5734(p, o);
+                if (c) uiFadeTaskCreateOut(p, c, 0);
+                uiWindowAddChild(o, q->x7c[0]);
+                uiFadeTaskCreate(p, q->x7c[0], 1);
+                uiSlideTaskMoveEntryToEnd(p, o);
             }
         }
     }
@@ -150,7 +151,7 @@ void fn_8022D1CC(KB* o, void* p) {
             int m = ((KV*)c)->v38();
             int s = (int)c->x5c;
             int h = ((KV*)c)->v34();
-            fn_801E1CC0(o->x74, m * h - s);
+            uiPagedWindowSetPage(o->x74, m * h - s);
         }
     }
 }

@@ -1,4 +1,5 @@
-/* EQUIVALENT (regs, round 19b): fn_8006436C, input handler of the two-column item exchange screen (object O made by fn_800656BC). 
+#include "game/names.h"
+/* EQUIVALENT (regs, round 19b): tradePickSourceInput, input handler of the two-column item exchange screen (object O made by mapMenuTradeOpen). 
  * Strings are the function's own pool lbl_80362168 ("MW_IPTR", "MW_ISTR", "SFX_SYS_SELECT1", "SFX_SYS_CANCEL1").
  * prevOn/nextOn (fixed column) and prevIn/nextIn (current column) are the same search written two ways only to reproduce the addressing; a port can merge them. */
 #pragma pool_strings on
@@ -38,15 +39,15 @@ struct Pad { uint32_t fe10_vt; /* MWCC vptr (fe10/vcall.h, tools/port/vconv.py) 
 struct Pad { virtual void v08(); virtual void v0C(); virtual void v10(); virtual void v14(); virtual void v18(); virtual void v1C(); virtual void v20(); virtual void v24(); virtual void v28(); virtual void v2C(); virtual void v30(); virtual void v34(); virtual void v38(); virtual u32 v3C(); virtual void v40(); virtual void v44(); virtual u32 v48(); };
 #endif
 extern Pad* lbl_804CB5B8;
-void fn_80253EE4(const char*, f32);
-const char* fn_800D0864(const char*);
-int fn_801A2224(void*);
-void fn_801A1F64(void*, void*, f32, f32);
-void fn_801A1BE0(void*, void*, void*, f32, f32);
-void fn_801A23E0(int, int, const char*, void*);
-void fn_801A1CFC(void*);
-void fn_80083DC4(void* p, int n);
-F* fn_801116B8(void*);
+void soundSfxStart(const char*, f32);
+const char* messageTextResolve(const char*);
+int helpWindowIsOpen(void*);
+void helpWindowShowItem(void*, void*, f32, f32);
+void helpWindowOpenForItem(void*, void*, void*, f32, f32);
+void helpWindowOpenForMessage(int, int, const char*, void*);
+void helpWindowClose(void*);
+void procScriptGotoState(void* p, int n);
+F* itemSlotAttrsPtr(void*);
 
 static inline int prevOn(int row, int i) {
     Slot* p = &lbl_803CB4D0[0][i];
@@ -81,17 +82,17 @@ static inline int nextIn(int row, int i) {
     return i;
 }
 static inline void ask(O* o, int index, int side, const char* key) {
-    fn_801A23E0(lbl_803CB4D0[side][index].x, lbl_803CB4D0[side][index].y + 0x28, fn_800D0864(key), o);
+    helpWindowOpenForMessage(lbl_803CB4D0[side][index].x, lbl_803CB4D0[side][index].y + 0x28, messageTextResolve(key), o);
 }
 static inline BOOL usable(Slot* s) {
     BOOL c = 1;
-    F* f = fn_801116B8(s->item);
+    F* f = itemSlotAttrsPtr(s->item);
     if (!(f->f0 & 0x1000000)) { if (!((s->item[5] >> 2) & 1)) c = 0; }
     return c;
 }
 static inline Slot* cur(O* o) { return &lbl_803CB4D0[o->side][o->index]; }
 
-void fn_8006436C(O* o) {
+void tradePickSourceInput(O* o) {
     u32 btn = lbl_804CB5B8->v3C();
     u32 rep = lbl_804CB5B8->v48();
     int side;
@@ -130,22 +131,22 @@ void fn_8006436C(O* o) {
         o->index = i;
     }
     if (side != o->side || index != o->index) {
-        fn_80253EE4(lbl_8037F8F8, 0.0f);
-        if (fn_801A2224(&lbl_8041EB20)) {
+        soundSfxStart(lbl_8037F8F8, 0.0f);
+        if (helpWindowIsOpen(&lbl_8041EB20)) {
             Slot* s = cur(o);
-            fn_801A1F64(&lbl_8041EB20, s->item, s->x, s->y + 0x28);
+            helpWindowShowItem(&lbl_8041EB20, s->item, s->x, s->y + 0x28);
         }
     }
 end:
     rep = lbl_804CB5B8->v48();
-    if (fn_801A2224(&lbl_8041EB20)) {
+    if (helpWindowIsOpen(&lbl_8041EB20)) {
         if (rep & 0x2800) {
-            fn_801A1CFC(&lbl_8041EB20);
+            helpWindowClose(&lbl_8041EB20);
         }
     } else if (rep & 0x400) {
         BOOL a = 0;
         Slot* s = cur(o);
-        if (ITEMP(s->item) && (fn_801116B8(s->item)->flags & 4)) {
+        if (ITEMP(s->item) && (itemSlotAttrsPtr(s->item)->flags & 4)) {
             a = 1;
         }
         if (a) {
@@ -159,16 +160,16 @@ end:
             if (b) {
                 ask(o, o->index, o->side, "MW_ISTR");
             } else {
-                fn_80083DC4(o, 1);
-                fn_80253EE4("SFX_SYS_SELECT1", 0.0f);
+                procScriptGotoState(o, 1);
+                soundSfxStart("SFX_SYS_SELECT1", 0.0f);
             }
         }
     } else if (rep & 0x800) {
-        fn_80083DC4(o, 2);
-        fn_80253EE4("SFX_SYS_CANCEL1", 0.0f);
+        procScriptGotoState(o, 2);
+        soundSfxStart("SFX_SYS_CANCEL1", 0.0f);
     } else if (rep & 0x2000) {
         Slot* s = cur(o);
-        fn_801A1BE0(&lbl_8041EB20, o, s->item, s->x, s->y + 0x28);
+        helpWindowOpenForItem(&lbl_8041EB20, o, s->item, s->x, s->y + 0x28);
         lbl_8041EB20.flags |= 2;
     }
 }

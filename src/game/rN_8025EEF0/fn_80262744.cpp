@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Relation chart: per-frame input, zoom, scroll and cursor */
 #include "game/rN_8025EEF0/calls.h"
 #include "game/rN_8025EEF0/dict.h"
@@ -10,13 +11,13 @@ extern FE10_BEF32 lbl_80391930[];
 extern f32 lbl_80391920[];
 extern f32 lbl_80391930[];
 #endif
-f32 fn_8017F68C(f32 a, f32 b, f32 c, f32 d, int e);
-int fn_800C7F90(void);
-void fn_80253EE4(const char* s, f32 v);
+f32 easeValue(f32 a, f32 b, f32 c, f32 d, int e);
+int fadeOverlayIsRunning(void);
+void soundSfxStart(const char* s, f32 v);
 f64 fn_80295CF0(f64 v);
-void fn_80036654(int a, int b, int c, int d);
-void fn_80264034(int i);
-void fn_80039030(void);
+void noticeFrameCreateTeal(int a, int b, int c, int d);
+void glossaryListSelectEntry(int i);
+void scriptDeleteNoticeFrame(void);
 }
 #if TARGET_PC
 class P2 {
@@ -83,7 +84,7 @@ struct Node { u8 pad0[0xC]; s16 xC; s16 xE; };
 #endif
 #define CH ((ChS*)lbl_804CC008)
 
-extern "C" void fn_80262744(void) {
+extern "C" void glossaryRelationUpdate(void) {
 /*P*/
     f32 k;
     int i;
@@ -131,19 +132,19 @@ extern "C" void fn_80262744(void) {
     c = CH;
     if (c->x88 > 0) {
         c->x88 = c->x88 - 1;
-        CH->f5C = fn_8017F68C(CH->f78, CH->f7C, 20 - CH->x88, 20.0f, 1);
-        CH->f60 = fn_8017F68C(CH->f80, CH->f84, 20 - CH->x88, 20.0f, 1);
+        CH->f5C = easeValue(CH->f78, CH->f7C, 20 - CH->x88, 20.0f, 1);
+        CH->f60 = easeValue(CH->f80, CH->f84, 20 - CH->x88, 20.0f, 1);
         CH->f64 = (CH->f5C - 0.34862384f) / 0.6513761f;
         CH->f68 = (CH->f60 - 0.3478261f) / 0.6521739f;
     }
     if ((pr & 0x800) && CH->x88 == 0) {
-        if (fn_800C7F90()) return;
-        fn_80083DC4(lbl_804CC000, 3);
-        fn_80253EE4(lbl_80372C90 + 0x133, 0.0f);
+        if (fadeOverlayIsRunning()) return;
+        procScriptGotoState(lbl_804CC000, 3);
+        soundSfxStart(lbl_80372C90 + 0x133, 0.0f);
         return;
     }
     if ((pr & 0x2000) && CH->x88 == 0) {
-        if (fn_800C7F90()) return;
+        if (fadeOverlayIsRunning()) return;
         if (CH->x4C == 0) {
             CH->x4C = 1;
         } else {
@@ -268,16 +269,16 @@ extern "C" void fn_80262744(void) {
                 if (cx >= nx && (f32)cx <= (f32)nx + 68.0f * e3->f5C
                     && (f32)cy >= (f32)ny - 16.0f * e3->f60
                     && (f32)cy <= (f32)ny + 70.0f * e3->f60) {
-                    fn_80036654(nx, ny, (int)(68.0f * e3->f5C), (int)(83.0f * e3->f60));
+                    noticeFrameCreateTeal(nx, ny, (int)(68.0f * e3->f5C), (int)(83.0f * e3->f60));
                     if (CH->x4E == 0) {
                         CH->x4E = 1;
                         CH->x52 = 0;
                     }
                     CH->m0 = n;
-                    if ((pr & 0x400) && CH->x88 == 0 && fn_800C7F90() == 0) {
-                        fn_80264034(i);
-                        fn_80083DC4(lbl_804CC000, 2);
-                        fn_80253EE4(lbl_80372C90 + 0x123, 0.0f);
+                    if ((pr & 0x400) && CH->x88 == 0 && fadeOverlayIsRunning() == 0) {
+                        glossaryListSelectEntry(i);
+                        procScriptGotoState(lbl_804CC000, 2);
+                        soundSfxStart(lbl_80372C90 + 0x123, 0.0f);
                     }
                     break;
                 }
@@ -290,9 +291,9 @@ extern "C" void fn_80262744(void) {
             CH->x52 = 0;
         }
         CH->m0 = 0;
-        fn_80039030();
+        scriptDeleteNoticeFrame();
     }
     if ((old == 0 && CH->m0 != 0) || (CH->m0 != 0 && old != CH->m0)) {
-        fn_80253EE4(lbl_80372C90 + 0x15F, 0.0f);
+        soundSfxStart(lbl_80372C90 + 0x15F, 0.0f);
     }
 }

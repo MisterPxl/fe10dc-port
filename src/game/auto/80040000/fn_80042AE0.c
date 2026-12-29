@@ -1,4 +1,5 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
-void fn_80042AE0(void) {
+void previewCursorSlot1CNop(void) {
 
 }

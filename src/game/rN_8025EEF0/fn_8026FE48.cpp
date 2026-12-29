@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Text box proc: step the message script, one character or the whole page */
 #include "game/rN_8025EEF0/calls.h"
 
@@ -35,13 +36,13 @@ struct TBProc { u8 pad0[0x40]; int idx; u8 pad44[0x1C]; FE10_P32(TB) d[1]; };
 #else
 struct TBProc { u8 pad0[0x40]; int idx; u8 pad44[0x1C]; TB* d[1]; };
 #endif
-u8* fn_8024BCA0(void);
+u8* saveGameBlockAddress(void);
 #if TARGET_PC
-FE10_PROTO unsigned char * fn_80148728(char** p);
+FE10_PROTO unsigned char * messageReadToken(char** p);
 #else
-int fn_80148728(char** p);
+int messageReadToken(char** p);
 #endif
-int fn_800CAB40(char* s);
+int escapeCodeLength(char* s);
 }
 
 static inline BOOL isSjis(u8 c, const char* p) {
@@ -71,16 +72,16 @@ static inline void skip(TB* d, char* s) {
     case 2: d->cur = s + 3; break;
     case 3: d->cur = s + 4; break;
 #if TARGET_PC
-    case 4: d->cur = s + 1; fn_80148728(fe10_slot(&d->cur)); break;
+    case 4: d->cur = s + 1; messageReadToken(fe10_slot(&d->cur)); break;
 #else
-    case 4: d->cur = s + 1; fn_80148728(&d->cur); break;
+    case 4: d->cur = s + 1; messageReadToken(&d->cur); break;
 #endif
     case 5:
         d->cur = s + 1;
 #if TARGET_PC
-        while (fn_80148728(fe10_slot(&d->cur))) {}
+        while (messageReadToken(fe10_slot(&d->cur))) {}
 #else
-        while (fn_80148728(&d->cur)) {}
+        while (messageReadToken(&d->cur)) {}
 #endif
         break;
     case 7: case 12: d->cur = s + 3; break;
@@ -136,7 +137,7 @@ static inline int step(TB* d) {
     case 4:
     default:
         if ((s32)*(u8*)d->cur == 0x23) {
-            int n = fn_800CAB40(d->cur);
+            int n = escapeCodeLength(d->cur);
             for (int i = 0; i < n; i++) emit(d);
         } else {
             emit(d);
@@ -148,7 +149,7 @@ static inline int step(TB* d) {
 
 extern "C" {
 #pragma use_lmw_stmw on
-void fn_8026FE48(TBProc* p) {
+void epilogueMessageUpdate(TBProc* p) {
 /*P*/
     int lim;
     int i;
@@ -159,12 +160,12 @@ void fn_8026FE48(TBProc* p) {
     d = p->d[p->idx];
     pr = lbl_804CB5B8->v48();
     sk = 0;
-    if (fn_8024BCA0()[0x34] > 1) {
+    if (saveGameBlockAddress()[0x34] > 1) {
         if (pr & 0xC00) {
             sk = 1;
-            fn_80083DC4(p, 3);
+            procScriptGotoState(p, 3);
         } else if (pr & 0x4000) {
-            fn_80083DC4(p, 4);
+            procScriptGotoState(p, 4);
             return;
         }
     }
@@ -182,6 +183,6 @@ void fn_8026FE48(TBProc* p) {
         d->m24 = 0;
     }
 tail:
-    if (sk == 0 && d->m20) fn_80083B78(p);
+    if (sk == 0 && d->m20) nodeUnblock(p);
 }
 }

@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rS_8023FD30/types.h"
 /* List window draw. */
 #if TARGET_PC
@@ -82,17 +83,17 @@ struct LW {
 };
 #endif
 extern "C" {
-void fn_801E2204(LW*, void*, void*);
-void fn_801E2104(void* p, void* arg);
-void fn_8007E154(void);
-void fn_8007E164(void);
-void fn_8007E720(f32);
+void uiNodeMapPoint(LW*, void*, void*);
+void uiWindowApplyScissor(void* p, void* arg);
+void gfxStateBegin(void);
+void gfxStateEnd(void);
+void gfxDepthAdd(f32);
 #if TARGET_PC
-FE10_PROTO void fn_8007E74C(ptr32<const void>, ptr32<const void>);
+FE10_PROTO void gfxSetStateCallback(ptr32<const void>, ptr32<const void>);
 #else
-void fn_8007E74C(void (*)(void*, void*), void*);
+void gfxSetStateCallback(void (*)(void*, void*), void*);
 #endif
-void fn_8007E7B4(void);
+void gfxClearStateCallback(void);
 }
 static inline LN* adv(LN* it, const int& n) { s16 k = n; if ((s16)n >= 0) { for (; k > 0; k--) it = it->next; } else { for (; k < 0; k++) it = it->prev; } return it; }
 static inline int gtop(LW* w) { return w->top; }
@@ -112,7 +113,7 @@ static inline FnT forEach(LN* n, LN* e, FnT f) {
 }
 extern MF lbl_80390EE8;
 extern "C" {
-void fn_80240CD8(LW* w, void* in) {
+void conversationListDraw(LW* w, void* in) {
     /*P*/
     int off;
     LN* it;
@@ -130,12 +131,12 @@ void fn_80240CD8(LW* w, void* in) {
     w->rect.b = 0;
     w->rect.c = ww;
     w->rect.d = hh;
-    fn_801E2204(w, &w->rect, &w->rect);
-    fn_801E2204(w, &w->rect.c, &w->rect.c);
-    fn_8007E154();
-    fn_8007E720(-1.0f);
-    fn_8007E74C(fn_801E2104, &w->rect);
-    fn_8007E164();
+    uiNodeMapPoint(w, &w->rect, &w->rect);
+    uiNodeMapPoint(w, &w->rect.c, &w->rect.c);
+    gfxStateBegin();
+    gfxDepthAdd(-1.0f);
+    gfxSetStateCallback(uiWindowApplyScissor, &w->rect);
+    gfxStateEnd();
     off = (int)((const LW*)w)->scroll;
     top = gtop(w);
     if (w->scroll < 0.0f) {
@@ -157,9 +158,9 @@ void fn_80240CD8(LW* w, void* in) {
         yy += 0x1E;
         top++;
     }
-    fn_8007E154();
-    fn_8007E7B4();
-    fn_8007E164();
+    gfxStateBegin();
+    gfxClearStateCallback();
+    gfxStateEnd();
     setR(w->scr, w->count * 0x1E, 0xD2, w->top * 0x1E - off);
     {
         FnT f;

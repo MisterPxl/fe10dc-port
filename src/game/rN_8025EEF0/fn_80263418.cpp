@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Dictionary menu: relation chart draw and teardown */
 #include "game/rN_8025EEF0/dict.h"
 #include "game/rN_8025EEF0/prim2d.h"
@@ -6,21 +7,21 @@
 
 extern "C" {
 
-void fn_8007E5C0(f32 x, f32 y, f32 z, f32 a, f32 b, f32 sx, f32 sy, f32 c);
-void fn_80266024(void);
-void fn_802652DC(void* e, int a);
-void fn_80265574(void* e);
-void fn_80265840(void* a, void* b, int c);
-void fn_8026654C(void);
-void fn_8026697C(void);
-void fn_802662EC(void);
-void fn_800712E8(int x, int y, int a);
-void fn_800C4AA8(void* p);
-void fn_800C4240(void* p);
-void fn_80263B64(void);
-void fn_800763E0(const char* s);
-void fn_801C6EAC(const char* a, const char* b, char* out);
-void fn_80068C08(void);
+void transformApply2D(f32 x, f32 y, f32 z, f32 a, f32 b, f32 sx, f32 sy, f32 c);
+void tiledFrameDraw(void);
+void relationChartPersonBoxDraw(void* e, int a);
+void relationChartLinkDraw(void* e);
+void relationChartGroupFrameDraw(void* a, void* b, int c);
+void relationChartCornersDraw(void);
+void relationChartPersonCardDraw(void);
+void relationChartHintLineDraw(void);
+void cursorArrowBounceDraw(int x, int y, int a);
+void faceTplRelease(void* p);
+void faceRelease(void* p);
+void glossaryNodesDestroy(void);
+void fileEntryReleaseInternal(const char* s);
+void pathBuildLanguage(const char* a, const char* b, char* out);
+void mapVisualizeHoldDrop(void);
 extern int* lbl_804CC00C;
 
 
@@ -41,14 +42,14 @@ public:
 };
 #endif
 
-void fn_802636F0(void) {
+void procDictionaryDtor(void) {
     char buf[0x84];
     int ofs;
     int ofs2;
     int i2;
     int i;
 
-    u8* save = fn_8024BC94();
+    u8* save = saveSystemBlockAddress();
     *(s16*)(save + 0x18EE) = lbl_804CC008->m2A;
     *(s16*)(save + 0x18F0) = lbl_804CC008->m2C;
     *(s16*)(save + 0x18EE) = lbl_804CC008->m44;
@@ -59,9 +60,9 @@ void fn_802636F0(void) {
     if (o != 0) {
         o->dtor(1);
     }
-    fn_80006A2C(lbl_804CC004);
-    fn_80006A2C(lbl_804CC008->m20);
-    fn_800C4AA8(lbl_804CC008->m24);
+    tplRelease(lbl_804CC004);
+    tplRelease(lbl_804CC008->m20);
+    faceTplRelease(lbl_804CC008->m24);
     i = 0;
     ofs = 0;
     do {
@@ -72,9 +73,9 @@ void fn_802636F0(void) {
 #endif
         {
 #if TARGET_PC
-            fn_80078E24(((void*)fe10_p32(*(u32*)((u8*)lbl_804CC004->lines + ofs))));
+            gameHeapFree(((void*)fe10_p32(*(u32*)((u8*)lbl_804CC004->lines + ofs))));
 #else
-            fn_80078E24(*(void**)((u8*)lbl_804CC004->lines + ofs));
+            gameHeapFree(*(void**)((u8*)lbl_804CC004->lines + ofs));
 #endif
 #if TARGET_PC
             *(u32*)((u8*)lbl_804CC004->lines + ofs) = fe10_c32((const void*)(0));
@@ -101,9 +102,9 @@ void fn_802636F0(void) {
 #endif
         {
 #if TARGET_PC
-            fn_80078E24(((void*)fe10_p32(*(u32*)((u8*)lbl_804CC008->lines + ofs2))));
+            gameHeapFree(((void*)fe10_p32(*(u32*)((u8*)lbl_804CC008->lines + ofs2))));
 #else
-            fn_80078E24(*(void**)((u8*)lbl_804CC008->lines + ofs2));
+            gameHeapFree(*(void**)((u8*)lbl_804CC008->lines + ofs2));
 #endif
 #if TARGET_PC
             *(u32*)((u8*)lbl_804CC008->lines + ofs2) = fe10_c32((const void*)(0));
@@ -120,38 +121,38 @@ void fn_802636F0(void) {
         ofs2 += 4;
     } while (i2 < 4);
     FREE_FIELD(lbl_804CC008, lines);
-    fn_80078E24(lbl_804CC008->m6C);
+    gameHeapFree(lbl_804CC008->m6C);
     lbl_804CC008->m6C = 0;
-    fn_80078E24(lbl_804CC008->m70);
+    gameHeapFree(lbl_804CC008->m70);
     lbl_804CC008->m70 = 0;
-    fn_80078E24(lbl_804CC008->m74);
+    gameHeapFree(lbl_804CC008->m74);
     lbl_804CC008->m74 = 0;
-    fn_80263B64();
+    glossaryNodesDestroy();
     if (lbl_804CC00C != 0) {
-        fn_800761F0(lbl_804CC00C);
+        residentFileReleaseRef(lbl_804CC00C);
         lbl_804CC00C = 0;
     }
-    fn_800763E0(lbl_80372C90 + 0x58);
-    fn_801C6EAC(lbl_80372C90 + 0x65, lbl_80372C90 + 0x8A, buf);
-    fn_800763E0(buf);
-    fn_801C6EAC(lbl_80372C90 + 0x8F, lbl_80372C90 + 0x8A, buf);
-    fn_800763E0(buf);
-    fn_800763E0(lbl_80372C90 + 0xBC);
-    fn_800763E0(lbl_80372C90 + 0xDC);
-    fn_800763E0(lbl_80372C90 + 0xFD);
+    fileEntryReleaseInternal(lbl_80372C90 + 0x58);
+    pathBuildLanguage(lbl_80372C90 + 0x65, lbl_80372C90 + 0x8A, buf);
+    fileEntryReleaseInternal(buf);
+    pathBuildLanguage(lbl_80372C90 + 0x8F, lbl_80372C90 + 0x8A, buf);
+    fileEntryReleaseInternal(buf);
+    fileEntryReleaseInternal(lbl_80372C90 + 0xBC);
+    fileEntryReleaseInternal(lbl_80372C90 + 0xDC);
+    fileEntryReleaseInternal(lbl_80372C90 + 0xFD);
     if (lbl_804CC004->m74 != 0) {
-        fn_800C4240(lbl_804CC004->m74);
+        faceRelease(lbl_804CC004->m74);
         lbl_804CC004->m74 = 0;
     }
     FREE_FIELD(lbl_804CC004, list);
-    fn_80078E24(lbl_804CC000->m34);
+    gameHeapFree(lbl_804CC000->m34);
     lbl_804CC000->m34 = 0;
-    fn_80078E24(lbl_804CC000->m38);
+    gameHeapFree(lbl_804CC000->m38);
     lbl_804CC000->m38 = 0;
     lbl_804CC000 = 0;
     lbl_804CC004 = 0;
     lbl_804CC008 = 0;
-    fn_80068C08();
+    mapVisualizeHoldDrop();
 }
 
 }

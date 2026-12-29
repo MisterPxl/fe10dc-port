@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Text/pad command list (names guessed): a list of up to 511 4-byte entries
    {code, pad, value} with a count, a mark, a "current group" pointer and a
    layout mode that swaps two blocks of the code translation. */
@@ -22,12 +23,12 @@ struct Seq {
 #endif
 
 extern "C" {
-u32 fn_8002607C(Seq* s, u32 code);
+u32 eventTypeResolve(Seq* s, u32 code);
 
 /* Appends an entry and writes a zero terminator after it. */
-void fn_8002600C(Seq* s, u32 code, s16 val) {
+void eventPushValue(Seq* s, u32 code, s16 val) {
     Ent* e;
-    u8 c = fn_8002607C(s, code);
+    u8 c = eventTypeResolve(s, code);
     e = &s->e[s->n];
     e->code = c;
     e->val = val;

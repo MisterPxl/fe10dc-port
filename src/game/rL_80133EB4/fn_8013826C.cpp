@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Rebuilds the mesh quadtree: resets the root, grows it around every mesh, then splits. */
 #include "game/rL_80133EB4/map3d.h"
 #pragma use_lmw_stmw off
@@ -48,9 +49,9 @@ struct MM2 {
 extern "C" {
 extern Vec lbl_80369450;
 extern Vec lbl_8036945C;
-extern void fn_80133EB4(QTN*);
-extern void fn_80134140(QTN*);
-extern int fn_80134024(QTN*);
+extern void sceneryQuadNodeReset(QTN*);
+extern void sceneryQuadNodeDistribute(QTN*);
+extern int sceneryQuadNodeHeightRange(QTN*);
 
 static inline void SetMin(QTN* n) { Vec a = lbl_80369450; n->min = a; }
 static inline void SetMax(QTN* n) { Vec b = lbl_8036945C; n->max = b; }
@@ -74,7 +75,7 @@ static inline void QTReset(QTN* n) {
     n->visible = 0;
     { Vec a = lbl_80369450; n->min = a; } SetMax(n);
     if (n->split) {
-        for (i = 0; i < 4; i++) fn_80133EB4(n->kid[i]);
+        for (i = 0; i < 4; i++) sceneryQuadNodeReset(n->kid[i]);
     }
 }
 static inline void QTReset0(QTN* n, int& i, QTN*& k) {
@@ -88,7 +89,7 @@ static inline void QTReset0(QTN* n, int& i, QTN*& k) {
     }
 }
 
-void fn_8013826C(MM2* mm) {
+void sceneryQuadTreeBuild(MM2* mm) {
     if (mm->quad) {
         int oi;
         QTN* k;
@@ -109,8 +110,8 @@ void fn_8013826C(MM2* mm) {
         mm->quad->count = mm->nMesh;
         mm->quad->head = mm->mesh;
         mm->quad->tail = 0;
-        fn_80134140(mm->quad);
-        fn_80134024(mm->quad);
+        sceneryQuadNodeDistribute(mm->quad);
+        sceneryQuadNodeHeightRange(mm->quad);
     }
 }
 }

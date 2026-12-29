@@ -1,15 +1,16 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 #if TARGET_PC
-FE10_PROTO void fn_8015F65C(void *);
+FE10_PROTO void procCpDecideSpawn(void *);
 #else
-M2C_UNK fn_8015F65C(s32);
+M2C_UNK procCpDecideSpawn(s32);
 #endif
 
 #if TARGET_PC
-void fn_8016589C(s8 *arg0) /* host: the running Proc* (process-script callback) */
+void procCpDecideSpawnThunk(s8 *arg0) /* host: the running Proc* (process-script callback) */
 #else
-void fn_8016589C(s32 arg0)
+void procCpDecideSpawnThunk(s32 arg0)
 #endif
 {
-    fn_8015F65C(arg0);
+    procCpDecideSpawn(arg0);
 }

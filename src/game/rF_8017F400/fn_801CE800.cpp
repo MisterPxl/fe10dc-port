@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rF_8017F400/types.h"
 #pragma auto_inline off
 extern "C" {
@@ -18,12 +19,12 @@ typedef struct UQ { u8 pad[0x3F0]; FE10_P32(void) x3F0; u8 pad2[0x97]; u8 x48B; 
 #else
 typedef struct UQ { u8 pad[0x3F0]; void* x3F0; u8 pad2[0x97]; u8 x48B; } UQ;
 #endif
-extern void fn_80026000(void*);
-extern void fn_801CE6A0(EC*, void*);
-extern int fn_801CEAE0(SKC*);
-extern void fn_801CF040(SKC*);
-extern void fn_801CF270(SKC*);
-extern void fn_801CF3E4(SKC*);
+extern void eventListRewind(void*);
+extern void fighterRecordInitFromUnit(EC*, void*);
+extern int battleEventNextSection(SKC*);
+extern void battleEventRecordClassify(SKC*);
+extern void battleEventNextSectionSameFighter(SKC*);
+extern void scriptSeqCollectTokens(SKC*);
 static inline BOOL Is1(int k) {
  switch (k) {
  case 0x42: case 0x43: case 0x44: case 0x48: case 0x4A: case 0x4B: case 0x4C: case 0x4D: case 0x4E: case 0x4F: case 0x50: case 0x51: case 0x52: case 0x53: case 0x54: case 0x55: case 0x56: case 0x63: return 1;
@@ -37,15 +38,15 @@ static inline int Side(UQ* u, int i) {
     }
     return i;
 }
-void fn_801CE800(SKC* d) {
+void battleEventSequenceBuild(SKC* d) {
     EC* e1;
     BQ* q;
     u8* b = lbl_803C8E80;
     q = (BQ*)(b + 0xDE0);
-    fn_80026000(q);
-    fn_801CE6A0(&d->x50[0], b);
+    eventListRewind(q);
+    fighterRecordInitFromUnit(&d->x50[0], b);
     e1 = &d->x50[1];
-    fn_801CE6A0(e1, b + 0x4A0);
+    fighterRecordInitFromUnit(e1, b + 0x4A0);
     d->x50[0].x5 = 0;
     e1->x5 = 1;
     d->x50[2].x5 = 2;
@@ -59,7 +60,7 @@ void fn_801CE800(SKC* d) {
     d->xB0 = 0;
     d->x8 = 0;
     d->x9 = 0;
-    fn_801CF3E4(d);
+    scriptSeqCollectTokens(d);
     for (;;) {
         BQ* p = (BQ*)((u8*)q + q->i * 4);
         switch (p->e[0].k) {
@@ -90,7 +91,7 @@ void fn_801CE800(SKC* d) {
 done:
     {
     s16 save = Q->i;
-    fn_801CEAE0(d);
+    battleEventNextSection(d);
     Q->i = save;
     d->xB0 = save;
     }
@@ -125,7 +126,7 @@ done:
     Q->i = save;
     return k;
 }
-int fn_801CEAE0(SKC* d) {
+int battleEventNextSection(SKC* d) {
     BQ* q = Q;
     for (;;) {
         switch (q->e[q->i].k) {
@@ -149,8 +150,8 @@ found:
     }
     case 0x27: d->x0 = 2; break;
     }
-    fn_801CF040(d);
-    fn_801CF270(d);
+    battleEventRecordClassify(d);
+    battleEventNextSectionSameFighter(d);
     d->xB0 = Q->i;
     return 1;
 }
@@ -192,7 +193,7 @@ static inline int Prio(SKC* s, int k) {
     if (Owner(s, k) == Mine(s)) return 0x14;
     return Owner(s, k) == Theirs(s) ? 0xA : 0;
 }
-void fn_801CF3E4(SKC* s) {
+void scriptSeqCollectTokens(SKC* s) {
     s16 save;
     int k;
     BQ* q;

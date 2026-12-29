@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rI_801DD7D4/fn_wf.h"
 #pragma auto_inline off
 struct XY { s16 x, y; };
@@ -16,18 +17,18 @@ static inline L6C* newL6C(s16 x0, s16 a26) {
     return o;
 }
 extern "C" {
-void fn_80215490(S48* s) {
-    void* x = fn_801E7A28(s->a48);
+void supportPartnerHeaderBuild(S48* s) {
+    void* x = unitListWindowEntryAtCursor(s->a48);
     L6C* o = newL6C(0x18c, 0x1cc);
     o->w.id = 0x85;
     o->w.a28 = 8;
     o->a40 = x;
-    fn_801E5448(s, o);
+    uiSlideTaskInsertEntry(s, o);
     {
         XY p;
         p.x = 0x138;
         p.y = 0x45;
-        fn_801E459C(s, o, &p, 1);
+        uiSlideTaskCreateModeB(s, o, &p, 1);
     }
 }
 }

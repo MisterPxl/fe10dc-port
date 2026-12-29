@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rS_8023FD30/types.h"
 /* Root save data: one constructor, written out in three places. The point and functor spellings
    differ per function only to get the original stack slots. */
@@ -132,8 +133,8 @@ extern SaveR lbl_80427820;
 extern SaveS lbl_80429400;
 extern void* lbl_804CBFD0;
 extern s32 lbl_804CBFCC;
-void* fn_80079940(u32, u32);
-void fn_8017F44C(void*, s32, u32);
+void* heapAllocAligned(u32, u32);
+void wordFill(void*, s32, u32);
 extern const char* lbl_804CAAB0;
 extern const char* lbl_804CAAB4;
 extern const char* lbl_804CAAB8;
@@ -142,8 +143,8 @@ s32 fn_80315C6C(void*);
 s32 fn_80315A5C(void*);
 int fn_80290D04(char*, u32, const char*, ...);
 s32 fn_80313B24(char*);
-void fn_801E74CC(void);
-u8 fn_80244D88(void);
+void conversationFlagsRegisterAll(void);
+u8 languageSlotFromSystemConfig(void);
 }
 struct MF {
     void (LogE::*pm)();
@@ -207,29 +208,29 @@ static inline void setP(Pt* d, Pt v) { *d = v; }
     (X).v18EC = -1; \
     PTS(X) \
     (X).v18F6 = -1; \
-    fn_801E74CC(); \
+    conversationFlagsRegisterAll(); \
     FOR(X) \
-    (X).v1BC8 = fn_80244D88(); \
+    (X).v1BC8 = languageSlotFromSystemConfig(); \
     (X).v1BC9 = -1;
 
 extern "C" {
-void fn_80244D90(SaveR* s) {
+void saveSystemDataInit(SaveR* s) {
     ROOT_INIT(*s, PTS_A, FOR_A)
 }
 
-void fn_80246100(void) {
+void saveGlobalsInit(void) {
     ROOT_INIT(lbl_80427820, PTS_B, FOR_B)
     SYS_RESET(lbl_80429400)
-    fn_8017F44C(lbl_80429400.a70, -1, 0x1000);
-    lbl_804CBFD0 = fn_80079940(0x18000, 0x40);
+    wordFill(lbl_80429400.a70, -1, 0x1000);
+    lbl_804CBFD0 = heapAllocAligned(0x18000, 0x40);
     lbl_804CBFCC = 0;
 }
-int fn_80247578(void) {
+int saveJobEraseAll(void) {
     SaveR* s = &lbl_80427820;
     SaveS* y = &lbl_80429400;
     ROOT_INIT(*s, PTS_B, FOR_B)
     SYS_RESET(*y)
-    fn_8017F44C(y->a70, -1, 0x1000);
+    wordFill(y->a70, -1, 0x1000);
     s32 err;
     do {
         char tmp[0x40];

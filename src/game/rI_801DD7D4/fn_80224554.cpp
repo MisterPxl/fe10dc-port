@@ -1,22 +1,23 @@
-/* fn_80224554: d-pad navigation of a scrolling item grid (wraps on a fresh press, scrolls a row
+#include "game/names.h"
+/* uiGridCursorPadMove: d-pad navigation of a scrolling item grid (wraps on a fresh press, scrolls a row
    at a time and starts the row-scroll animation), then updates the scroll bar.
-   Same body as fn_801E8680 (fn_801E8680.cpp) for a class whose grid fields sit 4 bytes later.
+   Same body as uiGridCursorMove (fn_801E8680.cpp) for a class whose grid fields sit 4 bytes later.
    Exact (round m13): the BODY macro written out, every block local at the top (hill-climbed order), the
    inputBlocked() inline expanded with function-level f1/f2/bb, `cr = o->cur; row = cr / cols; col = cr % cols;`,
    `o->cur = c = o->cur - cols;`, and the top clamp `(rows - (s16)vis) > 0 ? (rows - (s16)vis) : 0` without a local. */
 #include "game/rI_801DD7D4/types.h"
 #pragma auto_inline off
 extern "C" {
-void fn_80253EE4(const char*, f32);
-void fn_801E1CC0(void*, int);
+void soundSfxStart(const char*, f32);
+void uiPagedWindowSetPage(void*, int);
 extern char lbl_80371DE8[];
 }
 class Pad { public: virtual void v08(); virtual void v0C(); virtual void v10(); virtual void v14(); virtual void v18(); virtual void v1C(); virtual void v20(); virtual void v24(); virtual void v28(); virtual void v2C(); virtual void v30(); virtual void v34(); virtual void v38(); virtual int v3C(); virtual void v40(); virtual void v44(); virtual int v48(); };
 extern "C" Pad* lbl_804CB5B8;
 class Grid { public: virtual void v08(); virtual void v0C(); virtual void v10(); virtual void v14(); virtual void v18(); virtual void v1C(); virtual void v20(); virtual void v24(); virtual void v28(); virtual void v2C(); virtual void v30(); virtual void v34(); virtual void v38(); virtual void v3C(); virtual void v40(); virtual void v44(); virtual void v48(); virtual int v4C();
     u8 p4[0x48]; void* bar; u8 p50[6]; s16 cur; u8 p54[6]; s16 top; s16 cols; s16 rowH; f32 scroll; u8 p64[0xc]; int n; };
-#define SND fn_80253EE4(lbl_80371DE8, 0.0f)
-extern "C" void fn_80224554(Grid* o) {
+#define SND soundSfxStart(lbl_80371DE8, 0.0f)
+extern "C" void uiGridCursorPadMove(Grid* o) {
         s16 col;
     BOOL bb;
     s16 c;
@@ -112,6 +113,6 @@ extern "C" void fn_80224554(Grid* o) {
         }
         if (old != o->cur) SND;
     }
-    fn_801E1CC0(o->bar, (s16)(o->top * o->rowH - (int)o->scroll));
+    uiPagedWindowSetPage(o->bar, (s16)(o->top * o->rowH - (int)o->scroll));
 }
 

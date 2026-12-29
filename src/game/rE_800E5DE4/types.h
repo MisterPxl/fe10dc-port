@@ -177,8 +177,8 @@ typedef struct EvAnimCtl {
 } EvAnimCtl;
 #endif
 
-/* Effect/animation command spawned by an event process (fn_800E3A10 /
- * fn_800E3810 create these); callbacks receive it. */
+/* Effect/animation command spawned by an event process (effectSpawnByName /
+ * effectNodeCreateByName create these); callbacks receive it. */
 #if TARGET_PC && defined(__cplusplus)   /* C includers keep the original */
 typedef struct EvCmd {
     u8 pad0[0x18];

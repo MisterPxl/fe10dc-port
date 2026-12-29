@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rG_800A3D88/types.h"
 
 // Battle body: load the camera model and reset the view state.
@@ -33,33 +34,33 @@ struct Body {
 };
 extern char lbl_80365064[];
 int fn_80290DDC(char*, const char*, ...);
-void* fn_80006E1C();
+void* gActorCreate();
 #if TARGET_PC
-FE10_PROTO void* fn_8017F37C(const char*, const char*, p32arg);
+FE10_PROTO void* stringConcatShared(const char*, const char*, p32arg);
 #else
-void* fn_8017F37C(const char*, const char*, int);
+void* stringConcatShared(const char*, const char*, int);
 #endif
-void fn_80009030(void*, void*);
-void fn_80009090(void*, void*);
-void fn_80006F20(void*);
-void fn_80007A00(void*, int);
+void gActorMaterialsReplace(void*, void*);
+void gActorSkeletonReplace(void*, void*);
+void gActorBuffersAllocate(void*);
+void gActorBonesSetFlags(void*, int);
 #if TARGET_PC
-FE10_PROTO Cm* fn_8027E824(p32arg);
+FE10_PROTO Cm* procGViewCameraSpawn(p32arg);
 #else
-Cm* fn_8027E824(int);
+Cm* procGViewCameraSpawn(int);
 #endif
 #define Z(v) *(u32*)&v.x = 0; *(u32*)&v.y = 0; *(u32*)&v.z = 0
-void fn_800A5B84(Body* b) {
+void fxSeqActorCreate(Body* b) {
     char buf[0x40];
     Vec v0, v1, v2, v3;
     const char* s = lbl_80365064;
     fn_80290DDC(buf, s + 0xDE);
-    b->m78 = fn_80006E1C();
-    fn_80009030(b->m78, fn_8017F37C(buf, s + 0xE7, 0));
-    fn_80009090(b->m78, fn_8017F37C(buf, s + 0xEB, 0));
-    fn_80006F20(b->m78);
-    fn_80007A00(b->m78, 0x8000000);
-    b->m80 = fn_8027E824(4);
+    b->m78 = gActorCreate();
+    gActorMaterialsReplace(b->m78, stringConcatShared(buf, s + 0xE7, 0));
+    gActorSkeletonReplace(b->m78, stringConcatShared(buf, s + 0xEB, 0));
+    gActorBuffersAllocate(b->m78);
+    gActorBonesSetFlags(b->m78, 0x8000000);
+    b->m80 = procGViewCameraSpawn(4);
     b->m80->m30 = 0;
     b->m6c = 1;
     b->m6d = 0;

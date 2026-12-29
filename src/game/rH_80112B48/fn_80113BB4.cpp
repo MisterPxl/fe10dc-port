@@ -1,9 +1,10 @@
+#include "game/names.h"
 /* Reset the wall flags of the whole map, 80113BB4. */
 #include "game/rH_80112B48/map.h"
 #pragma auto_inline off
 extern "C" {
-extern void fn_8017F464(void*, int, int);
-void fn_80113BB4(Map* m) {
+extern void wordFill8(void*, int, int);
+void mapGridEdgeFlagsInit(Map* m) {
     int x;
     int y;
     
@@ -18,6 +19,6 @@ void fn_80113BB4(Map* m) {
             m->flags[(s8)x + ((s8)y << 6)] = v;
         }
     }
-    fn_8017F464(m->border, 0xF000F0, 0x80);
+    wordFill8(m->border, 0xF000F0, 0x80);
 }
 }

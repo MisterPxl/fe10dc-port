@@ -1,10 +1,11 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 #if TARGET_PC
-FE10_PROTO int fn_801092C4(unsigned short *);
-FE10_PROTO int fn_8011B77C(void *, void *);
+FE10_PROTO int unitStatusAnyActiveAlt(unsigned short *);
+FE10_PROTO int skillTableHasName(void *, void *);
 #else
-s32 fn_801092C4();
-s32 fn_8011B77C();
+s32 unitStatusAnyActiveAlt();
+s32 skillTableHasName();
 #endif
 #if TARGET_PC
 FE10_PROTO extern void *lbl_804CA5A8;
@@ -12,15 +13,15 @@ FE10_PROTO extern void *lbl_804CA5A8;
 extern s32 lbl_804CA5A8;
 #endif
 
-void fn_800B5344(s8 *arg0, s8 *arg1) {
+void fxEntityFlagsFromSkills(s8 *arg0, s8 *arg1) {
     s32 var_r3;
     u8 temp_r0;
 
     if (arg1 != NULL) {
-        if (fn_8011B77C(arg1 + 0x12C, lbl_804CA5A8) != 0) {
+        if (skillTableHasName(arg1 + 0x12C, lbl_804CA5A8) != 0) {
             M2C_FIELD(arg0, s32 *, 0x50) = (s32) (M2C_FIELD(arg0, s32 *, 0x50) | 0x20000);
         }
-        if (fn_801092C4(arg1 + 0x110) != 0) {
+        if (unitStatusAnyActiveAlt(arg1 + 0x110) != 0) {
             M2C_FIELD(arg0, s32 *, 0x50) = (s32) (M2C_FIELD(arg0, s32 *, 0x50) | 0x40000);
         }
         temp_r0 = M2C_FIELD(arg1, u8 *, 0xFE);

@@ -99,7 +99,7 @@ models, all made from the player's own `files/`. Like the HD pack they are game 
 
 ## Fixes in shared game code found on Linux
 
-- `fn_800C2DFC` (`rG fn_800C1220.cpp`) was defined `void` but `fn_800AB734` uses its result (the new
+- `statCardPanelsSpawn` (`rG fn_800C1220.cpp`) was defined `void` but `battleSceneNameWindowsStart` uses its result (the new
   process). On the Wii `r3` still held it, arm64 happened to keep it in `x0`; on x86-64 `rax` was
   garbage and 1-1's first battle aborted in `fe10_c32`. It returns the process under `TARGET_PC` now.
 - The `FE10_HOST_FILE_DEFS` entries of `sources.cmake` joined several options with `;`, which split

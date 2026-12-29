@@ -1,7 +1,8 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 M2C_UNK memcpy();
 
-void fn_8008A780(
+void streamWriteBytes(
 #if TARGET_PC
 s8 *arg0, s32 arg1, void *arg2
 #else

@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Tiled textured quad through the GX FIFO. */
 #include "game/rJ_800799AC/types.h"
 #if TARGET_PC
@@ -15,7 +16,7 @@ extern "C" {
 
 void fn_80304314(int prim, int fmt, int n);
 
-void fn_80080CD4(u8* c, u8 r, u8 g, u8 b, u8 a) {
+void renderTiledQuadDraw(u8* c, u8 r, u8 g, u8 b, u8 a) {
 #if TARGET_PC
     auto* gx = &fe10_wgpipe;
 #else

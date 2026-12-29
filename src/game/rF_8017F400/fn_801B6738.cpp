@@ -1,4 +1,5 @@
-/* fn_801B6738: unit list: draw each visible row's 3D unit model (tilted, scaled, greyed by the sort column state). */
+#include "game/names.h"
+/* modelListDraw: unit list: draw each visible row's 3D unit model (tilted, scaled, greyed by the sort column state). */
 #include "game/rF_8017F400/types.h"
 #if TARGET_PC
 #include "fe10/calm.h"   /* decoration at normal tempo in turbo */
@@ -37,42 +38,42 @@ extern void fn_80312654(Mtx34*, int, f32);
 extern void fn_8031292C(Mtx34*, f32, f32, f32);
 extern void fn_80312378(Mtx34*, Mtx34*, void*);
 extern void fn_803128AC(Mtx34*, f32, f32, f32);
-extern void fn_8007E154(void);
-extern void fn_8007E164(void);
-extern void fn_8007E4E4(f32, f32, f32, f32);
+extern void gfxStateBegin(void);
+extern void gfxStateEnd(void);
+extern void transformSetTranslateScale(f32, f32, f32, f32);
 #if TARGET_PC
-extern FE10_PROTO void fn_8007E174(p32arg, int);
+extern FE10_PROTO void gfxStateLoadTexture(p32arg, int);
 #else
-extern void fn_8007E174(int, int);
+extern void gfxStateLoadTexture(int, int);
 #endif
-extern void fn_8007E7DC(int);
-extern void fn_8007E7B4(void);
+extern void gfxSetAlphaScale(int);
+extern void gfxClearStateCallback(void);
 #if TARGET_PC
-extern FE10_PROTO void fn_8007E74C(ptr32<const void>, ptr32<const void>);
+extern FE10_PROTO void gfxSetStateCallback(ptr32<const void>, ptr32<const void>);
 #else
-extern void fn_8007E74C(void*, void*);
+extern void gfxSetStateCallback(void*, void*);
 #endif
-extern void fn_800800D4(int);
+extern void gfxDrawBegin(int);
 #if TARGET_PC
-extern void fn_80080910(const void*, const void*);   /* host definition takes pointers (rJ fn_8007DEE4.cpp) */
+extern void drawStateCallbackSet(const void*, const void*);   /* host definition takes pointers (rJ fn_8007DEE4.cpp) */
 #else
-extern void fn_80080910(void*, void*);
+extern void drawStateCallbackSet(void*, void*);
 #endif
-extern void fn_80080308(void);
-extern Vec3 fn_800FB178(u8*, f32);
-extern void fn_80008F10(void*, u8, u8, u8);
-extern void fn_80008F20(void*, u8);
-extern void fn_80008F64(void*, u8);
-extern void fn_800081D4(void*);
-extern void fn_80007C58(void*);
-extern void fn_800F629C(void*, void*);
-extern void fn_800F7E40(int);
-extern void fn_801B5E78(void);
-extern void fn_801B5E8C(void);
-extern void fn_801B5EA0(void);
-extern void fn_801B6698(void);
-extern void fn_801B66E8(void);
-extern void fn_8001A4DC(void*);
+extern void gfxDrawEnd(void);
+extern Vec3 unitModelCardOffset(u8*, f32);
+extern void gActorSetRgb(void*, u8, u8, u8);
+extern void gActorSetAlpha(void*, u8);
+extern void gActorSetAltAlpha(void*, u8);
+extern void gAnimClockAdvance(void*);
+extern void gActorPoseUpdate(void*);
+extern void unitModelHideListedParts(void*, void*);
+extern void modelGlowRender(int);
+extern void unitListSetScissorLeftBand(void);
+extern void unitListSetScissorLeftNarrow(void);
+extern void unitListSetScissorLeftFull(void);
+extern void modelListClearOverlayDraw(void);
+extern void modelListFillBlackDraw(void);
+extern void gModelDrawAllLayers(void*);
 static inline BOOL RowVis(LView* p, int k) {
     int a = p->x6A / 32;
     int b = a + 8;
@@ -80,7 +81,7 @@ static inline BOOL RowVis(LView* p, int k) {
     if (k >= a && k <= b) return TRUE;
     return FALSE;
 }
-void fn_801B6738(LView* p) {
+void modelListDraw(LView* p) {
     Mtx34 t;
     Mtx34 rx;
     Mtx34 ry;
@@ -95,63 +96,63 @@ void fn_801B6738(LView* p) {
     fn_80312378(&rx, &s, &s);
     fn_80312378(&ry, &s, &s);
     fn_80312378(&rx2, &s, &s);
-    fn_8007E154();
-    fn_8007E4E4(0.0f, 0.0f, 201.0f, 1.0f);
-    fn_8007E174(0, 0x410);
-    fn_8007E7DC(0xFF);
-    fn_8007E74C((void*)fn_801B5EA0, 0);
-    fn_8007E164();
-    fn_800800D4(0xB);
-    fn_80080910((void*)fn_801B6698, 0);
-    fn_80080308();
+    gfxStateBegin();
+    transformSetTranslateScale(0.0f, 0.0f, 201.0f, 1.0f);
+    gfxStateLoadTexture(0, 0x410);
+    gfxSetAlphaScale(0xFF);
+    gfxSetStateCallback((void*)unitListSetScissorLeftFull, 0);
+    gfxStateEnd();
+    gfxDrawBegin(0xB);
+    drawStateCallbackSet((void*)modelListClearOverlayDraw, 0);
+    gfxDrawEnd();
     sc = 0.625f;
     for (k = p->n - 1; k >= 0; k--) {
         u8* u = p->ents[k].u;
         u8* h = p->ents[k].h;
-        Vec3 v = fn_800FB178(u, sc);
+        Vec3 v = unitModelCardOffset(u, sc);
         f32 x = 56.0f + v.x;
         f32 y = 20.0f + (v.y + (k * 32 + 0x68 - p->x6A));
         if (RowVis(p, k)) {
-            fn_80008F10(h, 0x80, 0x80, 0x80);
+            gActorSetRgb(h, 0x80, 0x80, 0x80);
             switch (p->x6C) {
             case 1:
-                if (*(u32*)(u + 0x10C) & 0x10) fn_80008F10(h, 0x40, 0x40, 0x40);
+                if (*(u32*)(u + 0x10C) & 0x10) gActorSetRgb(h, 0x40, 0x40, 0x40);
                 break;
             case 2:
-                if (!(*(u32*)(u + 0x10C) & 0x400000)) fn_80008F10(h, 0x40, 0x40, 0x40);
+                if (!(*(u32*)(u + 0x10C) & 0x400000)) gActorSetRgb(h, 0x40, 0x40, 0x40);
                 break;
             }
             fn_803128AC(&t, x, y, 200.0f);
             fn_80312378(&t, &s, h + 0x10);
-            fn_80008F20(h, 0xFF);
-            fn_80008F64(h, 0xFF);
+            gActorSetAlpha(h, 0xFF);
+            gActorSetAltAlpha(h, 0xFF);
 #if TARGET_PC
             fe10_calm_step(h);   /* units standing in the unit list */
 #else
-            fn_800081D4(h);
+            gAnimClockAdvance(h);
 #endif
-            fn_80007C58(h);
-            fn_800F629C(u, h);
-            fn_8007E154();
-            fn_8007E4E4(0.0f, 0.0f, 200.0f, 1.0f);
-            fn_8007E174(0, 0x410);
-            fn_8007E7DC(0xFF);
-            if (p->x6A % 32 != 0) fn_8007E74C((void*)fn_801B5E78, 0);
-            fn_8007E164();
-            fn_800800D4(0xB);
-            fn_80080910((void*)fn_8001A4DC, h);
-            fn_80080308();
-            fn_800800D4(0xB);
-            fn_80080910((void*)fn_801B66E8, 0);
-            fn_80080308();
+            gActorPoseUpdate(h);
+            unitModelHideListedParts(u, h);
+            gfxStateBegin();
+            transformSetTranslateScale(0.0f, 0.0f, 200.0f, 1.0f);
+            gfxStateLoadTexture(0, 0x410);
+            gfxSetAlphaScale(0xFF);
+            if (p->x6A % 32 != 0) gfxSetStateCallback((void*)unitListSetScissorLeftBand, 0);
+            gfxStateEnd();
+            gfxDrawBegin(0xB);
+            drawStateCallbackSet((void*)gModelDrawAllLayers, h);
+            gfxDrawEnd();
+            gfxDrawBegin(0xB);
+            drawStateCallbackSet((void*)modelListFillBlackDraw, 0);
+            gfxDrawEnd();
         }
     }
-    fn_8007E154();
-    fn_8007E74C((void*)fn_801B5E8C, 0);
-    fn_8007E164();
-    fn_800F7E40(100);
-    fn_8007E154();
-    fn_8007E7B4();
-    fn_8007E164();
+    gfxStateBegin();
+    gfxSetStateCallback((void*)unitListSetScissorLeftNarrow, 0);
+    gfxStateEnd();
+    modelGlowRender(100);
+    gfxStateBegin();
+    gfxClearStateCallback();
+    gfxStateEnd();
 }
 }

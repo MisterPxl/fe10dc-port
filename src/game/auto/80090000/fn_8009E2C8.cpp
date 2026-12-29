@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 #pragma use_lmw_stmw on
 #if TARGET_PC
@@ -22,22 +23,22 @@ public:
 #endif
 extern "C" {
 #if TARGET_PC
-FE10_PROTO void fn_80081194(u8*, p32arg);
+FE10_PROTO void spriteCreateActive(u8*, p32arg);
 #else
-void fn_80081194(u8*, s32);
+void spriteCreateActive(u8*, s32);
 #endif
 extern u8 lbl_80381B58[0x28];
 extern VObj *lbl_804CB5B8;
 extern s32 lbl_804CB700;
 
 #if TARGET_PC
-void fn_8009E2C8(s8 *arg0) /* host: the running Proc* (process-script callback) */
+void eventSkipProcSpawnOnInput(s8 *arg0) /* host: the running Proc* (process-script callback) */
 #else
-void fn_8009E2C8(s32 arg0)
+void eventSkipProcSpawnOnInput(s32 arg0)
 #endif
 {
     if (!(lbl_804CB700 & 0x84) && (lbl_804CB5B8->v16() & 0x4000)) {
-        fn_80081194(lbl_80381B58, arg0);
+        spriteCreateActive(lbl_80381B58, arg0);
     }
 }
 }

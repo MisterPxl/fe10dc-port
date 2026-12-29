@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rS_8023FD30/types.h"
 #pragma auto_inline off
 struct Col4 { u8 r, g, b, a; };
@@ -52,74 +53,74 @@ struct LW {
 #endif
 extern "C" {
 extern char lbl_80372780[];
-void fn_8007E154(void);
+void gfxStateBegin(void);
 #if TARGET_PC
-FE10_PROTO void fn_8007E174(p32arg, u16);
+FE10_PROTO void gfxStateLoadTexture(p32arg, u16);
 #else
-void fn_8007E174(s32, u16);
+void gfxStateLoadTexture(s32, u16);
 #endif
-void fn_8007E164(void);
-void fn_800800D4(s32);
-void fn_80080330(f32, f32);
+void gfxStateEnd(void);
+void gfxDrawBegin(s32);
+void gfxSetQuadPos(f32, f32);
 #if TARGET_PC
-FE10_PROTO void fn_80080508(fe10_rgba);  /* FE10_PROTO: argument convention of the definition (tools/port/byvalfix.py) */
-#define fn_80080508(a0) fn_80080508(*(const fe10_rgba*)(a0))  /* FE10_PROTO */
+FE10_PROTO void gfxSetColourPacked(fe10_rgba);  /* FE10_PROTO: argument convention of the definition (tools/port/byvalfix.py) */
+#define fn_80080508(a0) gfxSetColourPacked(*(const fe10_rgba*)(a0))  /* FE10_PROTO */
 #else
-void fn_80080508(Col4*);
+void gfxSetColourPacked(Col4*);
 #endif
-void fn_80080ABC(f32, s32);
-void fn_80080A94(f32);
-const char* fn_800D0864(const char*);
-void fn_80080C24(const char*);
-void fn_80080308(void);
-void fn_8007E720(f32);
-int fn_800CB0FC(int, f32);
-void fn_800CB278(int, s16, u8, const char*, ...);
-void fn_801D8ADC(int, s16, s16, int);
+void gfxTextSetOffsetX(f32, s32);
+void gfxSetQuadCorner1Y(f32);
+const char* messageTextResolve(const char*);
+void gfxAppendText(const char*);
+void gfxDrawEnd(void);
+void gfxDepthAdd(f32);
+int textLineHeightScaled(int, f32);
+void textDrawFormattedSimple(int, s16, u8, const char*, ...);
+void scrollListRowFrameDraw(int, s16, s16, int);
 }
-static inline void setCol(Col4 c) { fn_80080508(&c); }
-static inline void pos(int x, int y) { fn_80080330(x, y); }
+static inline void setCol(Col4 c) { gfxSetColourPacked(&c); }
+static inline void pos(int x, int y) { gfxSetQuadPos(x, y); }
 extern "C" {
-void fn_802409E4(LW* w, int x, int y, Item* it) {
-    fn_8007E154();
-    fn_8007E174(0, (u16)(w->flags | 3));
-    fn_8007E164();
-int d = (0x1E - fn_800CB0FC(-1, 1.0f)) >> 1; bool off = it->v20() == 0; int yy = y + d; fn_800CB278(x, yy, off, fn_800D0864(it->v0C()));
+void conversationListDrawEntry(LW* w, int x, int y, Item* it) {
+    gfxStateBegin();
+    gfxStateLoadTexture(0, (u16)(w->flags | 3));
+    gfxStateEnd();
+int d = (0x1E - textLineHeightScaled(-1, 1.0f)) >> 1; bool off = it->v20() == 0; int yy = y + d; textDrawFormattedSimple(x, yy, off, messageTextResolve(it->v0C()));
     Col4 c = {0xFF, 0xBC, 0x75, 0xFF};
     switch (it->kind) {
     case 0:
-        fn_800800D4(5);
+        gfxDrawBegin(5);
         pos(x + 0x12A, yy);
         setCol(c);
-        fn_80080ABC(2.0f, 1);
-        fn_80080C24(fn_800D0864(lbl_80372780 + 0x4F));
-        fn_80080308();
+        gfxTextSetOffsetX(2.0f, 1);
+        gfxAppendText(messageTextResolve(lbl_80372780 + 0x4F));
+        gfxDrawEnd();
         break;
     case 1:
-        fn_800800D4(5);
+        gfxDrawBegin(5);
         pos(x + 0x12A, yy);
         setCol(c);
-        fn_80080ABC(2.0f, 1);
+        gfxTextSetOffsetX(2.0f, 1);
         switch (it->v18()) {
         case 1:
-            fn_80080C24(fn_800D0864(lbl_80372780 + 0x61));
+            gfxAppendText(messageTextResolve(lbl_80372780 + 0x61));
             break;
         case 2:
-            fn_80080C24(fn_800D0864(lbl_80372780 + 0x74));
+            gfxAppendText(messageTextResolve(lbl_80372780 + 0x74));
             break;
         case 3:
-            fn_80080C24(fn_800D0864(lbl_80372780 + 0x87));
+            gfxAppendText(messageTextResolve(lbl_80372780 + 0x87));
             break;
         }
-        fn_80080308();
+        gfxDrawEnd();
         break;
     }
-    fn_8007E154();
-    fn_8007E720(1.8f);
-    fn_8007E164();
-    fn_801D8ADC(x, y + 0x16, (s16)(w->v16 - w->v12) - 0x40, 0x10);
-    fn_8007E154();
-    fn_8007E720(-1.8f);
-    fn_8007E164();
+    gfxStateBegin();
+    gfxDepthAdd(1.8f);
+    gfxStateEnd();
+    scrollListRowFrameDraw(x, y + 0x16, (s16)(w->v16 - w->v12) - 0x40, 0x10);
+    gfxStateBegin();
+    gfxDepthAdd(-1.8f);
+    gfxStateEnd();
 }
 }

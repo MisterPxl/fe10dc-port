@@ -1,21 +1,22 @@
+#include "game/names.h"
 /* Round 16 one attempt: 36 words (from 52). Storing w->y0 before w->id = -1 in wfInit gives the original li order (0x190 in r0 before -1). Store order and the shared 0 for b->a60 / third argument remain. Size still 0x18C vs 0x188. */
-/* NEAR MISS: fn_8005B508 family (15 copies), 36 of 98 words here because the string base is a label; 25 with the real "" literal under pool_strings. Size now matches via the third argument of fn_801E5448 (b->a60). Only the registers of -1 and 0x190 are left: want 0x190 in r0, -1 in r5, 0 in r11. No effect at all (IR stays identical): int/s16/const-ref parameters, -1 and 0x190 as locals, inline results, computing 0x190 as 0x1C0-0x30, rect structs by value, returning this, local copies of vtables and floats, chained stores. Redundant if (w) guards around any run of stores: none help. rA fn_80023360 has the same ctor and is unmatched too (mnuAdd in rA is unused). */
-/* The fn_8005B508 family: fifteen identical functions that add one screen object, then end the proc.
+/* NEAR MISS: prepOutfitBackdropWindowBuild family (15 copies), 36 of 98 words here because the string base is a label; 25 with the real "" literal under pool_strings. Size now matches via the third argument of uiSlideTaskInsertEntry (b->a60). Only the registers of -1 and 0x190 are left: want 0x190 in r0, -1 in r5, 0 in r11. No effect at all (IR stays identical): int/s16/const-ref parameters, -1 and 0x190 as locals, inline results, computing 0x190 as 0x1C0-0x30, rect structs by value, returning this, local copies of vtables and floats, chained stores. Redundant if (w) guards around any run of stores: none help. rA reinforceProcInit has the same ctor and is unmatched too (mnuAdd in rA is unused). */
+/* The prepOutfitBackdropWindowBuild family: fifteen identical functions that add one screen object, then end the proc.
  * Constructor written as in rA_800068A0/fn_800235B8.cpp. The base's values arrive as s16 inline parameters,
  * and a60 is passed on as a third argument, which the old near miss lacked. */
 #ifndef RC2_WB_H
 #define RC2_WB_H
-/* Widget base (see rI_801DD7D4/fn_wf.h) and the 0x68-byte derived object made by the fn_8005B508 family.
- * Standalone from decls.h, whose fn_801E5448 prototype has only two parameters. */
+/* Widget base (see rI_801DD7D4/fn_wf.h) and the 0x68-byte derived object made by the prepOutfitBackdropWindowBuild family.
+ * Standalone from decls.h, whose uiSlideTaskInsertEntry prototype has only two parameters. */
 #include "game/rC2_8005259C/types.h"
 extern "C" {
 extern char lbl_8038CB1C[];
 extern char lbl_8038C1C0[];
 extern char lbl_80361F9C[];
 void* fn_80079150(u32);
-void fn_801E5448(void*, void*, int);
-void* fn_801E5640(void*, int, int);
-void fn_80083B78(void*);
+void uiSlideTaskInsertEntry(void*, void*, int);
+void* uiTaskWindowFindById(void*, int, int);
+void nodeUnblock(void*);
 }
 struct WF {
     void* vt; int rc; s16 id; s16 x0, y0, x1, y1; s16 ix0, iy0, ix1, iy1;
@@ -61,8 +62,8 @@ static inline void wbAdd(void* p) {
     b->w.flags |= 0x10;
     b->a60 = 0;
     b->w.a28 = 8;
-    fn_801E5448(p, b, b->a60);
-    x = (WB*)fn_801E5640(p, -0x1000, 0);
+    uiSlideTaskInsertEntry(p, b, b->a60);
+    x = (WB*)uiTaskWindowFindById(p, -0x1000, 0);
     if (x != 0) {
         x->a60 = 1;
     }
@@ -74,7 +75,7 @@ static inline void wbAdd(void* p) {
 #define ADD_ITEM_FN(name) \
     extern "C" void name(void* proc) { \
         wbAdd(proc); \
-        fn_80083B78(proc); \
+        nodeUnblock(proc); \
     }
 
-ADD_ITEM_FN(fn_8005B508)
+ADD_ITEM_FN(prepOutfitBackdropWindowBuild)

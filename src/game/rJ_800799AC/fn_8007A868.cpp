@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Per-frame controller probing: replaces each slot's object when the attached device changes. */
 #include "game/rJ_800799AC/pad.h"
 
@@ -10,7 +11,7 @@ struct WiiData {
 
 /* The file statics at lbl_803D7918 */
 #if TARGET_PC
-/* host: the Wii object lbl_803D7918, declared as PadData by fn_8007A528/fn_8007B2F4/fn_8007B594 */
+/* host: the Wii object lbl_803D7918, declared as PadData by inputSystemInit/fn_8007B2F4/fn_8007B594 */
 struct PadData { FE10_P32(Pad) pads[4]; u8 status[4][0xC]; u8 data[4][0x840]; };  /* 32-bit slots as in fn_8007A528.cpp */
 extern "C" PadData lbl_803D7918;
 static ptr32<Pad> (&pads)[4] = lbl_803D7918.pads;
@@ -34,7 +35,7 @@ extern void* lbl_80380F00[];
 extern const u32 lbl_80362560[4];
 int OSDisableInterrupts(void);
 void OSRestoreInterrupts(int level);
-void* fn_80079940(int size, int align);
+void* heapAllocAligned(int size, int align);
 s8 fn_80336D18(int i, u32* type);
 int fn_8030CBF8(int i, void* data, int n);
 void fn_8030D66C(int i);
@@ -43,8 +44,8 @@ void fn_803231C0(PadStatus* s);
 void fn_80322E50(u32 mask);
 extern int lbl_804CB5BC;
 extern Pad* lbl_804CB5B8;
-void* fn_8007A4FC(int size);
-int fn_8007A504(void* p);
+void* inputBufferAlloc(int size);
+int inputBufferFree(void* p);
 void fn_80323064(void);
 void* memset(void* p, int v, u32 n);
 void SISetSamplingRate(int r);
@@ -74,7 +75,7 @@ static inline void REPLACE(Pad*& slot, int i, void** vtbl, int kind) {
     if (slot != 0) {
         slot->v08(1);
     }
-    p = (Pad*)fn_80079940(0x5C, 0x40);
+    p = (Pad*)heapAllocAligned(0x5C, 0x40);
     if (p != 0) {
 #if TARGET_PC
         FE10_SETVT(p, lbl_80380E14);
@@ -169,7 +170,7 @@ static inline void mkPad(Pad*& slot, int i) {
             slot->v08(1);
         }
     }
-    p = (Pad*)fn_80079940(0x5C, 0x40);
+    p = (Pad*)heapAllocAligned(0x5C, 0x40);
     if (p != 0) {
 #if TARGET_PC
         FE10_SETVT(p, lbl_80380E14);
@@ -191,13 +192,13 @@ static inline void mkPad(Pad*& slot, int i) {
     }
     slot = p;
 }
-void fn_8007A528(void) {
+void inputSystemInit(void) {
     int i;
     fn_80323064();
     memset(status, 0, 0x30);
     SISetSamplingRate(1);
     fn_8032FAD0();
-    fn_80335A94(fn_8007A4FC, fn_8007A504);
+    fn_80335A94(inputBufferAlloc, inputBufferFree);
     fn_8030D310();
     memset(data, 0, 0x2100);
     for (i = 0; i < 4; i++) {
@@ -214,7 +215,7 @@ void fn_8007A528(void) {
     lbl_804CB5B8 = pads[0];
 }
 
-void fn_8007A868(void) {
+void inputPadUpdate(void) {
 u32 conn = 0;
 u32 reset;
 #if TARGET_PC
@@ -361,9 +362,9 @@ int i;
     }
 }
 
-void fn_8007B2F4(void) {
+void inputSlotsUpdate(void) {
     int i;
-    fn_8007A868();
+    inputPadUpdate();
     for (i = 0; i < 4; i++) {
         Pad* p = pads[i];
         if (p->v14() != 4) {
@@ -393,9 +394,9 @@ void fn_8007B2F4(void) {
     }
 }
 
-void fn_8007B458(void) {
+void discErrorInputSlotsUpdate(void) {
     int i;
-    fn_8007A868();
+    inputPadUpdate();
     for (i = 0; i < 4; i++) {
         Pad* p = pads[i];
         if (p->v14() != 4) {

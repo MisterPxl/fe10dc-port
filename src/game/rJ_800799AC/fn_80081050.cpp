@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rJ_800799AC/proc.h"
 
 extern "C" {
@@ -12,12 +13,12 @@ extern Proc lbl_803D9A58[0x100];
 extern Proc* lbl_803E4A58[0x101];
 extern void* lbl_803E4EA8[8];
 extern u8 lbl_80380FB0[];
-Proc* fn_800831C4(void);
-void fn_80085F0C(Proc* p);
+Proc* nodeAllocSlot(void);
+void nodeRunOpcodes(Proc* p);
 
 /* Proc_InitSystem. The object at lbl_803E4EA8 holds the eight command table
  * pointers; its first word starts as the base table lbl_80380FB0. */
-void fn_80080F18(void) {
+void procPoolInit(void) {
     Proc* p = lbl_803D9A58;
     Proc** s = lbl_803E4A58;
     int i;
@@ -57,9 +58,9 @@ void fn_80080F18(void) {
 }
 
 /* Proc_Create */
-Proc* fn_80081050(void* script, Proc* parent) {
+Proc* procCreate(void* script, Proc* parent) {
     ProcLock* lock;
-    Proc* p = fn_800831C4();
+    Proc* p = nodeAllocSlot();
 #if TARGET_PC   /* callers declared with an int parent pass the proc's 32-bit window offset */
     if ((uintptr_t)parent >= 10 && ((uintptr_t)parent < 0x100000000ull || ((uintptr_t)parent >> 32) == 0xFFFFFFFFu))
         parent = (Proc*)fe10_p32((u32)(uintptr_t)parent);   /* also sign-extended (an int parent) */
@@ -100,14 +101,14 @@ Proc* fn_80081050(void* script, Proc* parent) {
         parent->child = p;
         p->parent = parent;
     }
-    fn_80085F0C(p);
+    nodeRunOpcodes(p);
     p->flags &= ~0x10;
     return p;
 }
 
 /* Proc_CreateBlocking */
-Proc* fn_80081194(void* script, Proc* parent) {
-    Proc* p = fn_80081050(script, parent);
+Proc* spriteCreateActive(void* script, Proc* parent) {
+    Proc* p = procCreate(script, parent);
     if (p->script == 0) {
         return 0;
     }
@@ -116,21 +117,21 @@ Proc* fn_80081194(void* script, Proc* parent) {
     return p;
 }
 
-Proc* fn_800811E4(void* script, Proc* parent) {
+Proc* procChildSpawnByPriority(void* script, Proc* parent) {
     if (parent == 0) {
         parent = (Proc*)3;
     }
     if ((int)parent < 0) {
-        return fn_80081194(script, parent);
+        return spriteCreateActive(script, parent);
     }
-    return fn_80081050(script, parent);
+    return procCreate(script, parent);
 }
 
-void fn_80081250(Proc* p) {
+void procTimer60Clear(Proc* p) {
     *(int*)((u8*)p + 0x60) = 0;
 }
 
-void fn_8008125C(Proc* p) {
+void procTimer60StepStop(Proc* p) {
     int n = *(int*)((u8*)p + 0x60) + 1;
     *(int*)((u8*)p + 0x60) = n;
     if (n >= *(int*)((u8*)p + 0x64)) {
@@ -138,15 +139,15 @@ void fn_8008125C(Proc* p) {
     }
 }
 
-void fn_80081280(int v, Proc* parent) {
+void procFrameTimerSpawn(int v, Proc* parent) {
     if (parent == 0) {
         parent = (Proc*)3;
     }
     Proc* p;
     if ((int)parent < 0) {
-        p = fn_80081194(lbl_80380F90, parent);
+        p = spriteCreateActive(lbl_80380F90, parent);
     } else {
-        p = fn_80081050(lbl_80380F90, parent);
+        p = procCreate(lbl_80380F90, parent);
     }
     *(int*)((u8*)p + 0x64) = v;
 }
@@ -156,12 +157,12 @@ void fn_80081280(int v, Proc* parent) {
 #pragma push
 #pragma inline_depth(3)
 /* Proc_MarkEnded */
-void fn_8008130C(Proc* p) {
+void procTreeMarkForDestroy(Proc* p) {
     if (p->prev != 0) {
-        fn_8008130C(p->prev);
+        procTreeMarkForDestroy(p->prev);
     }
     if (p->child != 0) {
-        fn_8008130C(p->child);
+        procTreeMarkForDestroy(p->child);
     }
     p->flags |= PROC_ENDED;
 }
@@ -171,13 +172,13 @@ void fn_8008130C(Proc* p) {
 #pragma push
 #pragma inline_depth(2)
 /* Proc_Free */
-void fn_800815A8(Proc* p) {
+void procTreeQueueFree(Proc* p) {
     int lvl = OSDisableInterrupts();
     if (p->prev != 0) {
-        fn_800815A8(p->prev);
+        procTreeQueueFree(p->prev);
     }
     if (p->child != 0) {
-        fn_800815A8(p->child);
+        procTreeQueueFree(p->child);
     }
     if (!(p->flags & PROC_FREED)) {
         p->flags |= PROC_FREED;
@@ -193,12 +194,12 @@ void fn_800815A8(Proc* p) {
 #pragma push
 #pragma inline_depth(1)
 /* Proc_RunEndCallbacks */
-void fn_80081948(Proc* p) {
+void procTreeDetach(Proc* p) {
     if (p->prev != 0) {
-        fn_80081948(p->prev);
+        procTreeDetach(p->prev);
     }
     if (p->child != 0) {
-        fn_80081948(p->child);
+        procTreeDetach(p->child);
     }
     if (p->onEnd != 0) {
         p->onEnd(p);

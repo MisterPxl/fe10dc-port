@@ -1,5 +1,6 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
-s32 fn_8001CD54(s8 *arg0) {
+s32 gActorSkinBufferSize(s8 *arg0) {
     if (arg0 == NULL) {
         return 0;
     }

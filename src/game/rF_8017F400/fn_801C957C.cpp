@@ -1,4 +1,5 @@
-/* fn_801C957C: is any tile in the unit's range (by the move-range stat) free and passable? */
+#include "game/names.h"
+/* itemCanUseRewarp: is any tile in the unit's range (by the move-range stat) free and passable? */
 #include "game/rF_8017F400/types.h"
 #pragma use_lmw_stmw on
 #define ABS(a) ((a) < 0 ? -(a) : (a))
@@ -24,10 +25,10 @@ typedef struct BMap {
 } BMap;
 #endif
 extern BMap lbl_803EC898;
-extern u32 fn_80110940(MUnit*);
-extern void fn_801213D0(MUnit*, int);
-extern int fn_801658E4(MUnit*, s8, s8);
-int fn_801C957C(MUnit* u) {
+extern u32 magicRangeClampedWide(MUnit*);
+extern void unitWarpRangeMark(MUnit*, int);
+extern int aiTileClosedToArmy2Unit(MUnit*, s8, s8);
+int itemCanUseRewarp(MUnit* u) {
     /*P*/
     int r;
     int found;
@@ -35,8 +36,8 @@ int fn_801C957C(MUnit* u) {
     int x0, y0, x1, y1;
     int yy, xx;
     /*E*/
-    r = (u8)fn_80110940(u);
-    fn_801213D0(u, r);
+    r = (u8)magicRangeClampedWide(u);
+    unitWarpRangeMark(u, r);
     ux = u->x;
     uy = u->y;
     found = 0;
@@ -51,7 +52,7 @@ int fn_801C957C(MUnit* u) {
     for (yy = y0; yy <= y1; yy++) {
         for (xx = x0; xx <= x1; xx++) {
             if (r >= ABS(ux - xx) + ABS(uy - yy)) {
-                if (lbl_803EC898.curS[(s8)xx + (s8)yy * 0x40] >= 0 && lbl_803EC898.b5S[(s8)xx + (s8)yy * 0x40] == 0 && !fn_801658E4(0, (s8)xx, (s8)yy)) {
+                if (lbl_803EC898.curS[(s8)xx + (s8)yy * 0x40] >= 0 && lbl_803EC898.b5S[(s8)xx + (s8)yy * 0x40] == 0 && !aiTileClosedToArmy2Unit(0, (s8)xx, (s8)yy)) {
                     found = 1;
                     goto out;
                 }

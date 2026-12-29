@@ -1,11 +1,12 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 #if TARGET_PC
-FE10_PROTO short fn_801237EC(void *);
+FE10_PROTO short unitEffectiveMaxHp(void *);
 #else
-s16 fn_801237EC();
+s16 unitEffectiveMaxHp();
 #endif
 
-void fn_801CE6A0(s8 *arg0, s8 *arg1) {
+void fighterRecordInitFromUnit(s8 *arg0, s8 *arg1) {
 #if TARGET_PC
     M2C_FIELD(arg0, u32 *, 0) = fe10_c32((const void*)(arg1));
 #else
@@ -16,7 +17,7 @@ void fn_801CE6A0(s8 *arg0, s8 *arg1) {
             M2C_FIELD(arg0, s16 *, 6) = (s16) (s8) M2C_FIELD(arg1, u8 *, 0x114);
             M2C_FIELD(arg0, s16 *, 8) = (s16) (s8) M2C_FIELD(arg1, u8 *, 0x114);
             M2C_FIELD(arg0, s16 *, 0xA) = (s16) (s8) M2C_FIELD(arg1, u8 *, 0x114);
-            M2C_FIELD(arg0, s16 *, 0xC) = fn_801237EC(arg1);
+            M2C_FIELD(arg0, s16 *, 0xC) = unitEffectiveMaxHp(arg1);
             M2C_FIELD(arg0, s16 *, 0xE) = 0;
         } else {
             M2C_FIELD(arg0, s16 *, 6) = 0;

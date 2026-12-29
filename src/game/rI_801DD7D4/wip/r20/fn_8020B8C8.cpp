@@ -1,4 +1,5 @@
-/* fn_8020B8C8, zero-idiom family, round 20 copy: complete self-contained draft, class `other`.
+#include "game/names.h"
+/* shopStockListBuildSecond, zero-idiom family, round 20 copy: complete self-contained draft, class `other`.
  * Source: wip/r19zero/fn_8020B8C8.cpp (unchanged). 579 of 579 instructions.
  * Is the mr/li instruction the only difference? NO: besides `li r28,0; mr r31,r28` (original) vs two `li`,
  * this uses one more saved register (_savegpr_25; the constant for ix1 sits in r26 instead of r7, and
@@ -12,14 +13,14 @@
 extern "C" {
 #include "game/rI_801DD7D4/fn_shop.h"
 extern u8 lbl_8038E8D0[], lbl_8038CFA8[], lbl_8038E8A0[], lbl_8038E870[], lbl_8038E198[];
-void fn_802109D8(void*);
-void* fn_801EEEEC(void*, int);
+void shopRowListInit(void*);
+void* pageScrollListNodesFreeDtor(void*, int);
 void fn_8028BFD8(void*, void*, void*, int, int);
 void* memset(void*, int, u32);
-void fn_801E2F40(void*, void*);
-void fn_80210F10(void*, void*);
-void fn_8014BED4(int, void*);
-void* fn_800D4188(const char*, void*);
+void uiWindowAddChild(void*, void*);
+void shopRowListMergeSortSecond(void*, void*);
+void talkOpenById(int, void*);
+void* menuObjectSpawn(const char*, void*);
 #if TARGET_PC
 class RL0 { public: int size; FE10_P32(void) p; FE10_P32(void) n; };
 #else
@@ -96,7 +97,7 @@ static inline LSH* newS(LN*& s44, RL0*& rb, RL0*& re) {
         o->a6c = 0.0f;
         o->a70 = 0;
         o->a72 = 0;
-        fn_8028BFD8(o->ls, fn_802109D8, fn_801EEEEC, 0xc, 6);
+        fn_8028BFD8(o->ls, shopRowListInit, pageScrollListNodesFreeDtor, 0xc, 6);
         o->aa0 = 0;
         memset(o->a58, 0, 0xc);
         memset(o->a5e, 0, 0xc);
@@ -113,7 +114,7 @@ static inline LSH* newS(LN*& s44, RL0*& rb, RL0*& re) {
             o->aac->w.x1 = o->aac->w.x0 + (s16)(o->w.x1 - o->w.x0);
             o->aac->w.flags |= 0x10;
             ((VC2*)o->aac)->v2C(lbl_8038F44C);
-            fn_801E2F40(o, o->aac);
+            uiWindowAddChild(o, o->aac);
             o->w.tx = 0x12;
             o->w.ty = 8;
             o->a6a = 7;
@@ -134,7 +135,7 @@ static inline L44* newU() {
 #define X4C ((LSH*)o->x4c)
 #define X54 ((L44*)o->x54)
 struct EC { u8 c; EC(u8 x=0) { c = x; } };
-void fn_8020B8C8(Sc* o) {
+void shopStockListBuildSecond(Sc* o) {
     /*P*/
     LS* n;
     LS* e;
@@ -166,10 +167,10 @@ void fn_8020B8C8(Sc* o) {
         }
     }
     {
-        s = (u8*)o->x4c; i = 0; while (1) { EC e; fn_80210F10(s + i * 0xc + 0x80, &e); if (++i == 6) break; }
+        s = (u8*)o->x4c; i = 0; while (1) { EC e; shopRowListMergeSortSecond(s + i * 0xc + 0x80, &e); if (++i == 6) break; }
     }
     X4C->a51 = 0;
-    fn_801E5448(o, o->x4c);
+    uiSlideTaskInsertEntry(o, o->x4c);
     {
         L44* u = newU();
         o->x54 = (W*)u;
@@ -186,8 +187,8 @@ void fn_8020B8C8(Sc* o) {
             X54->a40 = v;
         }
     }
-    fn_8014BED4(*(int*)o->x64, o);
-    o->x68 = fn_800D4188(lbl_803711E8 + 0x5c, o);
-    fn_800D3BCC(o->x68, 0xc);
+    talkOpenById(*(int*)o->x64, o);
+    o->x68 = menuObjectSpawn(lbl_803711E8 + 0x5c, o);
+    rectFadeProcSpawnIn(o->x68, 0xc);
 }
 }

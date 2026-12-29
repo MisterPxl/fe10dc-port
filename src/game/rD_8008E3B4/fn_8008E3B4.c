@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rD_8008E3B4/types.h"
 
 /* The original uses stmw/lmw for multi-register saves, not _savegpr calls. */
@@ -6,130 +7,130 @@
 extern u8* lbl_804CB810;
 extern u8* lbl_804CB814;
 
-void fn_80126B80(void* u, int v);
-void fn_80128558(void* u, s8 v);
-void fn_80126D9C(void* u, int v);
-void fn_8011FF10(void* u, u8 v);
-u8 fn_8010E2F4(void* p);
-void* fn_8012CE54(void* pid);
-s8 fn_8012E9B4(void* a, void* b);
-void fn_8012E8A0(void* a, int i);
-int fn_8012E8BC(void* a, s8 i);
-void* fn_8024BC94(void);
-int fn_802457BC(void* p);
-void* fn_8024BCA0(void);
-int fn_80118098(void* map, s8 x, s8 y);
-void fn_801151BC(void* map, void* u);
-void* fn_8010B23C(void* x);
-int fn_8011B680(void* list, void* skill);
-int fn_8011AB30(void* list);
-int fn_80127A90(void* u);
-int fn_8011B8A4(void* list);
-void fn_8011B32C(void* list, void* skill);
-void fn_8011A36C(void* list);
+void unitSetExperience(void* u, int v);
+void unitSetTransformGauge(void* u, s8 v);
+void unitSetHp(void* u, int v);
+void unitSetBelong(void* u, u8 v);
+u8 unitLinkChainLength(void* p);
+void* unitFindByPersonName(void* pid);
+s8 unitSupportIndexOfUnit(void* a, void* b);
+void unitGetSupportPoints(void* a, int i);
+int unitSupportRankAt(void* a, s8 i);
+void* saveSystemBlockAddress(void);
+int saveGetRoundCount(void* p);
+void* saveGameBlockAddress(void);
+int mapCellTerrainId(void* map, s8 x, s8 y);
+void mapMoveCostGridBuildForUnit(void* map, void* u);
+void* skillRecordByName(void* x);
+int skillTableHasKey(void* list, void* skill);
+int skillTableCountRestricted(void* list);
+int unitSkillCapacityMax(void* u);
+int skillTableCapacityUsed(void* list);
+void skillTableRemoveKey(void* list, void* skill);
+void skillTableCompact(void* list);
 #if TARGET_PC
-FE10_PROTO void fn_8011AEA0(void* p, void *, int a, int b);
+FE10_PROTO void skillTableAddByName(void* p, void *, int a, int b);
 #else
-void fn_8011AEA0(void* p, int v, int a, int b);
+void skillTableAddByName(void* p, int v, int a, int b);
 #endif
-void fn_8011FF20(void* u, u8 v);
-void fn_80111B34(void* item);
-void fn_80111C24(void* item, int flag);
-void* fn_8010599C(u8 army);
-int fn_80060754(void* p);
-void* fn_801059B0(void);
-void fn_801053EC(void* p, void* item);
-void fn_80110D00(void* item, u8 v);
-int fn_801116F4(void* item);
-void* fn_801116B8(void* item);
-s8 fn_80127520(void* u);
-s8 fn_80127640(void* u);
-int fn_8012B35C(void* u, void* data);
-void fn_8012A088(void* u, int v);
-void fn_80103D50(void* u, int v);
+void unitSetTeamByte(void* u, u8 v);
+void itemSlotClearReturnSelf(void* item);
+void itemSlotDtor(void* item, int flag);
+void* convoyListForArmy(u8 army);
+int gameDataHasConvoy(void* p);
+void* convoyListForCurrentArmy(void);
+void itemListStoreDiscardingCheapest(void* p, void* item);
+void itemSlotSetUses(void* item, u8 v);
+int itemSlotWorth(void* item);
+void* itemSlotAttrsPtr(void* item);
+s8 unitEquippedWeaponIndex(void* u);
+s8 unitAccessorySlotIndexNone(void* u);
+int unitCanActOnItem(void* u, void* data);
+void unitEquipItem(void* u, int v);
+void unitAnimRecordStartOrReset(void* u, int v);
 #if TARGET_PC
-FE10_PROTO void fn_80110BFC(void* item, char *);
+FE10_PROTO void itemSlotInitByName(void* item, char *);
 #else
-void fn_80110BFC(void* item, int v);
+void itemSlotInitByName(void* item, int v);
 #endif
-int fn_8012BE78(void* u);
-int fn_8012BEF4(void* u);
+int unitWeaponCount(void* u);
+int unitUsableItemCount(void* u);
 #if TARGET_PC
-FE10_PROTO void fn_8012A440(void* u, void *);
+FE10_PROTO void unitAddItemByName(void* u, void *);
 #else
-void fn_8012A440(void* u, int v);
+void unitAddItemByName(void* u, int v);
 #endif
-void fn_8012A80C(void* u, s8 v);
-void fn_80110D38(void* item);
-void fn_8012A850(void* u);
-void* fn_8010B228(void* x);
-int fn_8012BD30(void* u, void* item);
-void fn_8010E41C(u8* mask, int v);
-int fn_8011F5B4(void* u);
-int fn_8011F6F8(void* u);
+void unitRemoveItemSlot(void* u, s8 v);
+void itemSlotClear(void* item);
+void unitCompactItems(void* u);
+void* itemRecordByName(void* x);
+int unitFindItemSlotById(void* u, void* item);
+void armyRelationTableBuild(u8* mask, int v);
+int unitIsScriptMovable(void* u);
+int unitIsUnderScenery(void* u);
 #if TARGET_PC
-FE10_PROTO void fn_801293F0(void* u, void *);
-FE10_PROTO void fn_80129438(void* u, void *);
-FE10_PROTO void fn_80129480(void* u, void *);
-FE10_PROTO void fn_801294C8(void* u, void *);
-FE10_PROTO void fn_80129510(void* u, void *);
-FE10_PROTO void fn_8011FE74(void* u, unsigned int);
+FE10_PROTO void unitSetAiAttackSeq(void* u, void *);
+FE10_PROTO void unitSetAiMoveSeq(void* u, void *);
+FE10_PROTO void unitSetAiTwiceMoveSeq(void* u, void *);
+FE10_PROTO void unitSetAiHealSeq(void* u, void *);
+FE10_PROTO void unitSetAiMoveTypeTable(void* u, void *);
+FE10_PROTO void unitMoveToStateList(void* u, unsigned int);
 #else
-void fn_801293F0(void* u, int v);
-void fn_80129438(void* u, int v);
-void fn_80129480(void* u, int v);
-void fn_801294C8(void* u, int v);
-void fn_80129510(void* u, int v);
-void fn_8011FE74(void* u, void* x);
-#endif
-#if TARGET_PC
-FE10_PROTO int * fn_8010B180(int v);
-#else
-int fn_8010B180(int v);
+void unitSetAiAttackSeq(void* u, int v);
+void unitSetAiMoveSeq(void* u, int v);
+void unitSetAiTwiceMoveSeq(void* u, int v);
+void unitSetAiHealSeq(void* u, int v);
+void unitSetAiMoveTypeTable(void* u, int v);
+void unitMoveToStateList(void* u, void* x);
 #endif
 #if TARGET_PC
-FE10_PROTO void fn_8006234C(void* p, int a, char *);
+FE10_PROTO int * groupRecordAt(int v);
 #else
-void fn_8006234C(void* p, int a, int b);
+int groupRecordAt(int v);
 #endif
-void fn_80061584(void* p, u8 v);
-void fn_80061A78(void* p, u8 a, u8 b, u8 c, u8 d);
-void fn_800615DC(void* p, int v);
-void fn_800626E0(void* p);
-void fn_80061808(void* p, f32 v);
-void fn_80062780(void* p);
 #if TARGET_PC
-FE10_PROTO void fn_80062318(void* p, int a, char *);
+FE10_PROTO void chapterLoseTermSet(void* p, int a, char *);
 #else
-void fn_80062318(void* p, int a, int b);
+void chapterLoseTermSet(void* p, int a, int b);
 #endif
-void fn_800453B4(void* p, u8 id);
+void gameDataChapterSet(void* p, u8 v);
+void gameDataTantoSet(void* p, u8 a, u8 b, u8 c, u8 d);
+void gameDataMoneySet(void* p, int v);
+void gameDataMoneyGet(void* p);
+void gameDataBonusExpSet(void* p, f32 v);
+void gameDataBonusExpGetInt(void* p);
+#if TARGET_PC
+FE10_PROTO void chapterWinTermSet(void* p, int a, char *);
+#else
+void chapterWinTermSet(void* p, int a, int b);
+#endif
+void actionStateSet(void* p, u8 id);
 extern void* lbl_804CA4E8;
-int fn_8011F428(void* u);
-void* fn_8012CECC(void* pid);
-void* fn_8010B200(void* x);
+int unitCanJoinParty(void* u);
+void* unitFindByPersonId(void* pid);
+void* jobRecordByName(void* x);
 extern u32 lbl_804CB700;
-void* fn_8009E898(void);
-void fn_80186F3C(void* u, void* x);
-void* fn_800C3558(void);
-void fn_80126EB0(void* u, s8 x, s8 y);
-void fn_8011E294(void* a, void* b);
-void fn_80114D00(void* p);
+void* eventParentGet(void);
+void classChangeSpawnKind5(void* u, void* x);
+void* scriptVmGetCurrent(void);
+void unitSetTilePosition(void* u, s8 x, s8 y);
+void unitLinkCarryPair(void* a, void* b);
+void mapUnitsAndFogRefresh(void* p);
 extern u8 lbl_803EC898[];
 extern void* lbl_804CA594;
-void fn_8011FFD0(void* u);
-void fn_800F74D0(void* u, int x);
-void fn_800F39DC(void* u);
-void fn_8011E300(void* u, s8 x, s8 y, int z);
-void* fn_8002C590(void* x);
+void unitApplyClassChange(void* u);
+void unitModelRestartIfChanged(void* u, int x);
+void unitMapPositionRefresh(void* u);
+void unitDropCarriedPartner(void* u, s8 x, s8 y, int z);
+void* battleDownedCombatant(void* x);
 extern u8 lbl_803C8E80[];
-void* fn_8010B1D8(void* x);
-void* fn_8012CF28(int x, int y);
-void* fn_8012D2B0(int x);
+void* personRecordByName(void* x);
+void* unitFindAtTile(int x, int y);
+void* armyFindHeroUnit(int x);
 #if TARGET_PC
-FE10_PROTO void* fn_8012D290(int);
+FE10_PROTO void* armyFirstUnitGroupLeader(int);
 #else
-void* fn_8012D290(void* x);
+void* armyFirstUnitGroupLeader(void* x);
 #endif
 
 static inline u8* GetUnit(u8 id)
@@ -142,26 +143,26 @@ static inline u8* GetUnit(u8 id)
 
 extern f32 lbl_804CD1B8;
 extern void* lbl_804CA4EC;
-u8 fn_80126B0C(void* u);
-int fn_8011B77C(void* p, void* q);
-s8 fn_801284C4(void* u);
-f32 fn_8012786C(void* u);
-u8 fn_801278F8(void* u);
-s16 fn_801237EC(void* u);
-s16 fn_8012386C(void* u);
-s16 fn_80123998(void* u);
-s16 fn_80123AC4(void* u);
-s16 fn_80123BF0(void* u);
-s16 fn_80123D1C(void* u);
-s16 fn_80123DC4(void* u);
-s16 fn_80123EF0(void* u);
-s8 fn_8012401C(void* u);
-s8 fn_8012408C(void* u);
-s8 fn_801241F4(void* u);
-u8 fn_80106E30(void* p);
-s16 fn_8012C250(void* u, int stat);
+u8 unitGetExperience(void* u);
+int skillTableHasName(void* p, void* q);
+s8 unitGetTransformGauge(void* u);
+f32 unitBiorhythmRatio(void* u);
+u8 unitStat3WithBiorhythm(void* u);
+s16 unitEffectiveMaxHp(void* u);
+s16 unitEffectiveStrength(void* u);
+s16 unitEffectiveMagic(void* u);
+s16 unitEffectiveSkill(void* u);
+s16 unitEffectiveSpeed(void* u);
+s16 unitEffectiveLuck(void* u);
+s16 unitEffectiveDefense(void* u);
+s16 unitEffectiveResistance(void* u);
+s8 unitWeightBase(void* u);
+s8 unitEffectiveMovement(void* u);
+s8 unitEffectiveVision(void* u);
+u8 unitControlMode(void* p);
+s16 unitWeaponRankFor(void* u, int stat);
 
-int fn_8008E3B4(int id, u32 field)
+int scriptUnitGet(int id, u32 field)
 {
     u8* unit = GetUnit(id);
     u8* pid;
@@ -231,43 +232,43 @@ int fn_8008E3B4(int id, u32 field)
     case 6:
         return *(s8*)(unit + 0xfe);
     case 7:
-        return fn_80126B0C(unit);
+        return unitGetExperience(unit);
     case 8:
-        b = fn_8011B77C(unit + 0x12c, lbl_804CA4EC) ? 100 : 0;
-        c = fn_801284C4(unit);
+        b = skillTableHasName(unit + 0x12c, lbl_804CA4EC) ? 100 : 0;
+        c = unitGetTransformGauge(unit);
         return c + b;
     case 9:
         return *(s8*)(unit + 0x102);
     case 10:
         return *(s8*)(unit + 0x103);
     case 0xb:
-        return lbl_804CD1B8 * fn_8012786C(unit);
+        return lbl_804CD1B8 * unitBiorhythmRatio(unit);
     case 0xc:
-        return fn_801278F8(unit);
+        return unitStat3WithBiorhythm(unit);
     case 0xd:
-        return fn_801237EC(unit);
+        return unitEffectiveMaxHp(unit);
     case 0xe:
         return *(s8*)(unit + 0x114);
     case 0xf:
-        return fn_8012386C(unit);
+        return unitEffectiveStrength(unit);
     case 0x10:
-        return fn_80123998(unit);
+        return unitEffectiveMagic(unit);
     case 0x11:
-        return fn_80123AC4(unit);
+        return unitEffectiveSkill(unit);
     case 0x12:
-        return fn_80123BF0(unit);
+        return unitEffectiveSpeed(unit);
     case 0x13:
-        return fn_80123D1C(unit);
+        return unitEffectiveLuck(unit);
     case 0x14:
-        return fn_80123DC4(unit);
+        return unitEffectiveDefense(unit);
     case 0x15:
-        return fn_80123EF0(unit);
+        return unitEffectiveResistance(unit);
     case 0x16:
-        return fn_8012401C(unit);
+        return unitWeightBase(unit);
     case 0x17:
-        return fn_8012408C(unit);
+        return unitEffectiveMovement(unit);
     case 0x18:
-        return fn_801241F4(unit);
+        return unitEffectiveVision(unit);
     case 0x19:
         return *(u16*)(unit + 0x382);
     case 0x1a:
@@ -283,7 +284,7 @@ int fn_8008E3B4(int id, u32 field)
     case 0x23:
         return unit[0x38f];
     case 0x24:
-        return fn_80106E30(unit + 0x390);
+        return unitControlMode(unit + 0x390);
     case 0x25:
         return *(u16*)(pid + 0x1c);
     case 0x26:
@@ -295,29 +296,29 @@ int fn_8008E3B4(int id, u32 field)
     case 0x27:
         return unit[0xfd];
     case 0x28:
-        return fn_8012C250(unit, 0);
+        return unitWeaponRankFor(unit, 0);
     case 0x29:
-        return fn_8012C250(unit, 1);
+        return unitWeaponRankFor(unit, 1);
     case 0x2a:
-        return fn_8012C250(unit, 2);
+        return unitWeaponRankFor(unit, 2);
     case 0x2b:
-        return fn_8012C250(unit, 3);
+        return unitWeaponRankFor(unit, 3);
     case 0x2c:
-        return fn_8012C250(unit, 6);
+        return unitWeaponRankFor(unit, 6);
     case 0x2d:
-        return fn_8012C250(unit, 7);
+        return unitWeaponRankFor(unit, 7);
     case 0x2e:
-        return fn_8012C250(unit, 8);
+        return unitWeaponRankFor(unit, 8);
     case 0x2f:
-        return fn_8012C250(unit, 0xb);
+        return unitWeaponRankFor(unit, 0xb);
     case 0x30:
-        return fn_8012C250(unit, 9);
+        return unitWeaponRankFor(unit, 9);
     case 0x31:
-        return fn_8012C250(unit, 10);
+        return unitWeaponRankFor(unit, 10);
     case 0x32:
-        return fn_8012C250(unit, 5);
+        return unitWeaponRankFor(unit, 5);
     case 0x33:
-        return fn_8012C250(unit, 4);
+        return unitWeaponRankFor(unit, 4);
     case 0x34:
         c = *(s8*)(unit + 0x118);
         if (c == -1) {
@@ -328,7 +329,7 @@ int fn_8008E3B4(int id, u32 field)
     return 0;
 }
 
-int fn_8008E768(int id, u32 field, int value)
+int scriptUnitSet(int id, u32 field, int value)
 {
     u8* unit = GetUnit(id);
     if (unit == NULL || *(int*)(unit + 0xec) == 0) {
@@ -341,22 +342,22 @@ int fn_8008E768(int id, u32 field, int value)
         *(s8*)(unit + 0xfe) = value;
         break;
     case 7:
-        fn_80126B80(unit, value);
+        unitSetExperience(unit, value);
         break;
     case 8:
-        fn_80128558(unit, (s8)value);
+        unitSetTransformGauge(unit, (s8)value);
         break;
     case 0xb:
         *(s16*)(unit + 0x37c) = value;
         break;
     case 0xe:
-        fn_80126D9C(unit, value);
+        unitSetHp(unit, value);
         break;
     case 0x19:
         *(s16*)(unit + 0x382) = value;
         break;
     case 0x27:
-        fn_8011FF10(unit, (u8)value);
+        unitSetBelong(unit, (u8)value);
         break;
     case 0x34:
         *(s8*)(unit + 0x118) = value;
@@ -365,7 +366,7 @@ int fn_8008E768(int id, u32 field, int value)
     return value;
 }
 
-u8 fn_8008E844(int i)
+u8 scriptForceGetFirst(int i)
 {
     u8* p;
     if (i < 0 || i >= 11) {
@@ -382,20 +383,20 @@ u8 fn_8008E844(int i)
     return p[0xfc];
 }
 
-u8 fn_8008E880(int i)
+u8 scriptForceGetCount(int i)
 {
     if (i < 0 || i >= 11) {
         return 0;
     }
-    return fn_8010E2F4(lbl_804CB814 + i * 0xc);
+    return unitLinkChainLength(lbl_804CB814 + i * 0xc);
 }
 
-u8 fn_8008E8AC(void* pid)
+u8 scriptUnitGetByPID(void* pid)
 {
 #if TARGET_PC
-    u8* p = (u8 *)fn_8012CE54(pid);
+    u8* p = (u8 *)unitFindByPersonName(pid);
 #else
-    u8* p = fn_8012CE54(pid);
+    u8* p = unitFindByPersonName(pid);
 #endif
     if (p == NULL) {
         return 0;
@@ -403,7 +404,7 @@ u8 fn_8008E8AC(void* pid)
     return p[0xfc];
 }
 
-u8 fn_8008E8E0(int id)
+u8 scriptUnitGetParent(int id)
 {
     u8* unit = GetUnit(id);
     if (unit != NULL) {
@@ -419,7 +420,7 @@ u8 fn_8008E8E0(int id)
     return 0;
 }
 
-u8 fn_8008E930(int id)
+u8 scriptUnitGetChild(int id)
 {
     u8* unit = GetUnit(id);
     if (unit != NULL) {
@@ -435,9 +436,9 @@ u8 fn_8008E930(int id)
     return 0;
 }
 
-u8 fn_8008E980(int i, void* x)
+u8 scriptForceUnitGetByPID(int i, void* x)
 {
-    void* key = fn_8010B1D8(x);
+    void* key = personRecordByName(x);
     u8* next;
 #if TARGET_PC
     u8* p = ((u8*)fe10_p32(*(u32*)(lbl_804CB814 + i * 0xc)));
@@ -463,12 +464,12 @@ u8 fn_8008E980(int i, void* x)
     return 0;
 }
 
-u8 fn_8008E9E8(int x, int y)
+u8 scriptUnitGetByPos(int x, int y)
 {
 #if TARGET_PC
-    u8* p = (u8 *)fn_8012CF28(x, y);
+    u8* p = (u8 *)unitFindAtTile(x, y);
 #else
-    u8* p = fn_8012CF28(x, y);
+    u8* p = unitFindAtTile(x, y);
 #endif
     if (p != NULL) {
         return p[0xfc];
@@ -476,18 +477,18 @@ u8 fn_8008E9E8(int x, int y)
     return 0;
 }
 
-u8 fn_8008EA1C(void)
+u8 scriptUnitGetHero(void)
 {
 #if TARGET_PC
-    u8* p = (u8 *)fn_8012D2B0(0);
+    u8* p = (u8 *)armyFindHeroUnit(0);
 #else
-    u8* p = fn_8012D2B0(0);
+    u8* p = armyFindHeroUnit(0);
 #endif
     if (p == NULL) {
 #if TARGET_PC
-        p = (u8 *)fn_8012D290(NULL);
+        p = (u8 *)armyFirstUnitGroupLeader(NULL);
 #else
-        p = fn_8012D290(NULL);
+        p = armyFirstUnitGroupLeader(NULL);
 #endif
     }
     if (p != NULL) {
@@ -496,12 +497,12 @@ u8 fn_8008EA1C(void)
     return 0;
 }
 
-u8 fn_8008EA64(void)
+u8 scriptUnitGetDie(void)
 {
 #if TARGET_PC
-    u8* p = (u8 *)fn_8002C590(lbl_803C8E80);
+    u8* p = (u8 *)battleDownedCombatant(lbl_803C8E80);
 #else
-    u8* p = fn_8002C590(lbl_803C8E80);
+    u8* p = battleDownedCombatant(lbl_803C8E80);
 #endif
 #if TARGET_PC
     if (p != NULL && ((u8*)fe10_p32(*(uint32_t*)(p + 0x3f0))) != NULL)
@@ -518,7 +519,7 @@ u8 fn_8008EA64(void)
     return 0;
 }
 
-u8 fn_8008EAAC(int id)
+u8 scriptUnitGetNext(int id)
 {
     u8* unit = GetUnit(id);
     if (unit == NULL) {
@@ -539,7 +540,7 @@ u8 fn_8008EAAC(int id)
     return 0;
 }
 
-u8 fn_8008EAF8(int id)
+u8 scriptUnitGetForce(int id)
 {
     u8* unit = GetUnit(id);
     if (unit == NULL || *(int*)(unit + 0xec) == 0) {
@@ -552,7 +553,7 @@ u8 fn_8008EAF8(int id)
 #endif
 }
 
-u32 fn_8008EB40(int id)
+u32 scriptUnitGetStatus(int id)
 {
     u8* unit = GetUnit(id);
     if (unit == NULL || *(int*)(unit + 0xec) == 0) {
@@ -561,7 +562,7 @@ u32 fn_8008EB40(int id)
     return *(u32*)(unit + 0x10c);
 }
 
-int fn_8008EB84(int id, int mask)
+int scriptUnitClrStatus(int id, int mask)
 {
     u8* unit = GetUnit(id);
     if (unit == NULL || *(int*)(unit + 0xec) == 0) {
@@ -575,7 +576,7 @@ int fn_8008EB84(int id, int mask)
 #endif
 }
 
-int fn_8008EBE8(int id, int mask)
+int scriptUnitSetStatus(int id, int mask)
 {
     u8* unit = GetUnit(id);
     if (unit == NULL || *(int*)(unit + 0xec) == 0) {
@@ -589,7 +590,7 @@ int fn_8008EBE8(int id, int mask)
 #endif
 }
 
-u32 fn_8008EC44(int id, u32 mask)
+u32 scriptUnitTstStatus(int id, u32 mask)
 {
     u8* unit = GetUnit(id);
     if (unit == NULL || *(int*)(unit + 0xec) == 0) {
@@ -598,7 +599,7 @@ u32 fn_8008EC44(int id, u32 mask)
     return *(u32*)(unit + 0x10c) & mask;
 }
 
-int fn_8008EC8C(int id)
+int scriptUnitBreakup(int id)
 {
     u8* other;
     u8* unit = GetUnit(id);
@@ -625,7 +626,7 @@ int fn_8008EC8C(int id)
 #else
     other = *(u8**)(unit + 0xf8);
 #endif
-    fn_8011E300(unit, *(s8*)(unit + 0x102), *(s8*)(unit + 0x103), 1);
+    unitDropCarriedPartner(unit, *(s8*)(unit + 0x102), *(s8*)(unit + 0x103), 1);
 #if TARGET_PC
     *(u32*)(unit + 0x10c) &= ~1u;
 #else
@@ -639,7 +640,7 @@ int fn_8008EC8C(int id)
     return 1;
 }
 
-int fn_8008ED74(int id1, int id2)
+int scriptUnitPairup(int id1, int id2)
 {
     u8* a = GetUnit(id1);
     u8* b;
@@ -650,9 +651,9 @@ int fn_8008ED74(int id1, int id2)
     if (b == NULL || *(int*)(b + 0xec) == 0) {
         return 0;
     }
-    fn_80126EB0(b, *(s8*)(a + 0x102) + 1, *(s8*)(a + 0x103));
-    fn_8011E294(a, b);
-    fn_80114D00(lbl_803EC898);
+    unitSetTilePosition(b, *(s8*)(a + 0x102) + 1, *(s8*)(a + 0x103));
+    unitLinkCarryPair(a, b);
+    mapUnitsAndFogRefresh(lbl_803EC898);
     return 1;
 }
 
@@ -662,7 +663,7 @@ static inline u8* GetUnitEE50(int id)
     if (unit == NULL || *(int*)(unit + 0xec) == 0) {
         return NULL;
     }
-    if (!fn_8011B77C(unit + 0x12c, lbl_804CA594)) {
+    if (!skillTableHasName(unit + 0x12c, lbl_804CA594)) {
         return NULL;
     }
 #if TARGET_PC
@@ -676,31 +677,31 @@ static inline u8* GetUnitEE50(int id)
     return unit;
 }
 
-int fn_8008EE50(int id)
+int scriptInstantUnitClassChange(int id)
 {
     u8* unit = GetUnitEE50(id);
     if (unit != NULL) {
-        fn_8011FFD0(unit);
-        fn_800F74D0(unit, 0);
-        fn_800F39DC(unit);
+        unitApplyClassChange(unit);
+        unitModelRestartIfChanged(unit, 0);
+        unitMapPositionRefresh(unit);
         return 1;
     }
     return 0;
 }
 
-int fn_8008EF10(int id)
+int scriptUnitClassChange(int id)
 {
     u8* unit;
     if (lbl_804CB700 & 0x8001) {
-        return fn_8008EE50(id);
+        return scriptInstantUnitClassChange(id);
     }
     unit = GetUnitEE50(id);
     if (unit != NULL) {
-        fn_80186F3C(unit, fn_8009E898());
+        classChangeSpawnKind5(unit, eventParentGet());
 #if TARGET_PC
-        unit = (u8 *)fn_800C3558();
+        unit = (u8 *)scriptVmGetCurrent();
 #else
-        unit = fn_800C3558();
+        unit = scriptVmGetCurrent();
 #endif
         unit[0x1c] = 1;
         return 1;
@@ -708,7 +709,7 @@ int fn_8008EF10(int id)
     return 0;
 }
 
-int fn_8008F07C(int id)
+int scriptUnitGetX(int id)
 {
     u8* unit = GetUnit(id);
     if (unit == NULL || *(int*)(unit + 0xec) == 0) {
@@ -717,7 +718,7 @@ int fn_8008F07C(int id)
     return *(s8*)(unit + 0x102);
 }
 
-int fn_8008F0C4(int id)
+int scriptUnitGetY(int id)
 {
     u8* unit = GetUnit(id);
     if (unit == NULL || *(int*)(unit + 0xec) == 0) {
@@ -726,7 +727,7 @@ int fn_8008F0C4(int id)
     return *(s8*)(unit + 0x103);
 }
 
-int fn_8008F10C(int id)
+int scriptUnitGetDispX(int id)
 {
     u8* unit = GetUnit(id);
     if (unit == NULL || *(int*)(unit + 0xec) == 0) {
@@ -735,7 +736,7 @@ int fn_8008F10C(int id)
     return *(f32*)(unit + 0x4);
 }
 
-int fn_8008F164(int id)
+int scriptUnitGetDispY(int id)
 {
     u8* unit = GetUnit(id);
     if (unit == NULL || *(int*)(unit + 0xec) == 0) {
@@ -744,16 +745,16 @@ int fn_8008F164(int id)
     return *(f32*)(unit + 0x8);
 }
 
-int fn_8008F1BC(int id)
+int scriptUnitGetMaxHP(int id)
 {
     u8* unit = GetUnit(id);
     if (unit == NULL || *(int*)(unit + 0xec) == 0) {
         return 0;
     }
-    return fn_801237EC(unit);
+    return unitEffectiveMaxHp(unit);
 }
 
-int fn_8008F21C(int id)
+int scriptUnitGetHP(int id)
 {
     u8* unit = GetUnit(id);
     if (unit == NULL || *(int*)(unit + 0xec) == 0) {
@@ -762,27 +763,27 @@ int fn_8008F21C(int id)
     return *(s8*)(unit + 0x114);
 }
 
-int fn_8008F264(int id, int v)
+int scriptUnitSetHP(int id, int v)
 {
     u8* unit = GetUnit(id);
     if (unit == NULL || *(int*)(unit + 0xec) == 0) {
         return 0;
     }
-    fn_80126D9C(unit, v);
+    unitSetHp(unit, v);
     return 0;
 }
 
-int fn_8008F2C4(int id, int v)
+int scriptUnitSetEXP(int id, int v)
 {
     u8* unit = GetUnit(id);
     if (unit == NULL || *(int*)(unit + 0xec) == 0) {
         return 0;
     }
-    fn_80126B80(unit, v);
+    unitSetExperience(unit, v);
     return 0;
 }
 
-BOOL fn_8008F324(int id, void* x)
+BOOL scriptUnitQueryPID(int id, void* x)
 {
     u8* unit = GetUnit(id);
     void* pid;
@@ -794,10 +795,10 @@ BOOL fn_8008F324(int id, void* x)
     {
         return 0;
     }
-    return pid == fn_8010B1D8(x);
+    return pid == personRecordByName(x);
 }
 
-BOOL fn_8008F398(int id, void* x)
+BOOL scriptUnitQueryJID(int id, void* x)
 {
     u8* unit = GetUnit(id);
     void* job;
@@ -809,7 +810,7 @@ BOOL fn_8008F398(int id, void* x)
 #else
     job = *(void**)(unit + 0xf0);
 #endif
-    return job == fn_8010B200(x);
+    return job == jobRecordByName(x);
 }
 
 #if TARGET_PC
@@ -854,9 +855,9 @@ int name(int id)                                                \
 }
 #endif
 
-UNIT_SET_FLAG_BY_STATE(fn_8008F410, 0x10000)
-UNIT_SET_FLAG_BY_STATE(fn_8008F494, 0x20000)
-UNIT_SET_FLAG_BY_STATE(fn_8008F518, 0x200000)
+UNIT_SET_FLAG_BY_STATE(scriptUnitForcedSally, 0x10000)
+UNIT_SET_FLAG_BY_STATE(scriptUnitDontMoveSally, 0x20000)
+UNIT_SET_FLAG_BY_STATE(scriptUnitNeverSally, 0x200000)
 
 #if TARGET_PC   /* CmdState lbl_803CA870 (Wii layout): 32-bit unit slots, read through FE10_U */
 typedef struct UnitPair803CA870 {
@@ -878,7 +879,7 @@ typedef struct UnitPair803CA870 {
 
 extern UnitPair803CA870 lbl_803CA870;
 
-u8 fn_8008F59C(void)
+u8 scriptMindGetMe(void)
 {
     if (lbl_803CA870.unit0 != NULL) {
         return FE10_U(lbl_803CA870.unit0)[0xfc];
@@ -886,7 +887,7 @@ u8 fn_8008F59C(void)
     return 0;
 }
 
-u8 fn_8008F5BC(void)
+u8 scriptMindGetTarget(void)
 {
     if (lbl_803CA870.unit1 != NULL) {
         return FE10_U(lbl_803CA870.unit1)[0xfc];
@@ -894,44 +895,44 @@ u8 fn_8008F5BC(void)
     return 0;
 }
 
-int fn_8008F5E0(int id)
+int scriptMindSetMind(int id)
 {
-    fn_800453B4(&lbl_803CA870, id);
+    actionStateSet(&lbl_803CA870, id);
     return id;
 }
 
-u8 fn_8008F61C(void)
+u8 scriptMindGetMind(void)
 {
     return lbl_803CA870.unkD;
 }
 
-int fn_8008F62C(int id)
+int scriptUnitGetRace(int id)
 {
     u8* unit = GetUnit(id);
     if (unit == NULL || *(int*)(unit + 0xec) == 0) {
         return 0;
     }
-    if (fn_8011B77C(unit + 0x12c, lbl_804CA4EC)) {
+    if (skillTableHasName(unit + 0x12c, lbl_804CA4EC)) {
         return 2;
     }
-    return fn_8011B77C(unit + 0x12c, lbl_804CA4E8);
+    return skillTableHasName(unit + 0x12c, lbl_804CA4E8);
 }
 
-int fn_8008F6B4(int id)
+int scriptUnitCanParty(int id)
 {
     u8* unit = GetUnit(id);
     if (unit == NULL || *(int*)(unit + 0xec) == 0) {
         return 0;
     }
-    return fn_8011F428(unit);
+    return unitCanJoinParty(unit);
 }
 
-BOOL fn_8008F6F8(void* x)
+BOOL scriptPIDisAlive(void* x)
 {
 #if TARGET_PC
-    u8* unit = (u8 *)fn_8012CECC(fn_8010B1D8(x));
+    u8* unit = (u8 *)unitFindByPersonId(personRecordByName(x));
 #else
-    u8* unit = fn_8012CECC(fn_8010B1D8(x));
+    u8* unit = unitFindByPersonId(personRecordByName(x));
 #endif
     if (unit == NULL) {
         return 0;
@@ -949,95 +950,95 @@ typedef struct Struct803CAB38 {
 
 extern Struct803CAB38 lbl_803CAB38;
 
-void fn_8008F73C(s16 v)
+void scriptBMSetTurn(s16 v)
 {
     lbl_803CAB38.unk12 = v;
 }
 
-int fn_8008F74C(void)
+int scriptBMGetTurn(void)
 {
     return lbl_803CAB38.unk12;
 }
 
-void fn_8008F75C(u8 v)
+void scriptBMSetPhase(u8 v)
 {
     lbl_803CAB38.unk11 = v;
 }
 
-u8 fn_8008F76C(void)
+u8 scriptBMGetPhase(void)
 {
     return lbl_803CAB38.unk11;
 }
 
-int fn_8008F77C(int a, int b, int c, int d)
+int scriptBMSetTanto(int a, int b, int c, int d)
 {
-    fn_80061A78(&lbl_803CAB38, a, b, c, d);
+    gameDataTantoSet(&lbl_803CAB38, a, b, c, d);
     return 1;
 }
 
-u8 fn_8008F7C4(int i)
+u8 scriptBMGetTanto(int i)
 {
     return lbl_803CAB38.unk14[i];
 }
 
-int fn_8008F7D8(int v)
+int scriptBMSetMoney(int v)
 {
-    fn_800615DC(&lbl_803CAB38, v);
+    gameDataMoneySet(&lbl_803CAB38, v);
     return v;
 }
 
-void fn_8008F814(void)
+void scriptBMGetMoney(void)
 {
-    fn_800626E0(&lbl_803CAB38);
+    gameDataMoneyGet(&lbl_803CAB38);
 }
 
-int fn_8008F820(int v)
+int scriptBMSetScore(int v)
 {
-    fn_80061808(&lbl_803CAB38, v);
+    gameDataBonusExpSet(&lbl_803CAB38, v);
     return v;
 }
 
-void fn_8008F874(void)
+void scriptBMGetScore(void)
 {
-    fn_80062780(&lbl_803CAB38);
+    gameDataBonusExpGetInt(&lbl_803CAB38);
 }
 
-int fn_8008F880(int a, int b) {
+int scriptBMSetWinTerm(int a, int b) {
 #if TARGET_PC
-    fn_80062318(&lbl_803CAB38, a, (char*)fe10_i2p(b));
+    chapterWinTermSet(&lbl_803CAB38, a, (char*)fe10_i2p(b));
 #else
-    fn_80062318(&lbl_803CAB38, a, b);
+    chapterWinTermSet(&lbl_803CAB38, a, b);
 #endif
     return 1;
 }
 
-int fn_8008F8B8(int a, int b) {
+int scriptBMSetLoseTerm(int a, int b) {
 #if TARGET_PC
-    fn_8006234C(&lbl_803CAB38, a, (char*)fe10_i2p(b));
+    chapterLoseTermSet(&lbl_803CAB38, a, (char*)fe10_i2p(b));
 #else
-    fn_8006234C(&lbl_803CAB38, a, b);
+    chapterLoseTermSet(&lbl_803CAB38, a, b);
 #endif
     return 1;
 }
 
-int fn_8008F8F0(int i)
+int scriptBMGetValue(int i)
 {
     return lbl_803CAB38.unk0[i];
 }
 
-int fn_8008F904(int i, int v)
+int scriptBMSetValue(int i, int v)
 {
     lbl_803CAB38.unk0[i] = v;
     return v;
 }
 
-int fn_8008F91C(int v)
+int scriptBMSetChapter(int v)
 {
-    fn_80061584(&lbl_803CAB38, v);
+    gameDataChapterSet(&lbl_803CAB38, v);
     return v;
 }
 
-u8 fn_8008F958(void)
+u8 scriptBMGetChapter(void)
 {
     return lbl_803CAB38.unk10;
 }
@@ -1055,7 +1056,7 @@ static inline void AddClamp803E9288(u8 i, s16 amt)
     }
 }
 
-int fn_8008F968(int i)
+int scriptBMAddForgeLevel(int i)
 {
     if (i >= 0 && i < 6) {
         AddClamp803E9288(i, 50);
@@ -1065,12 +1066,12 @@ int fn_8008F968(int i)
 
 extern s16 lbl_803E50B0[];
 
-int fn_8008F9C0(void)
+int scriptEventGetX(void)
 {
     return lbl_803E50B0[0];
 }
 
-int fn_8008F9CC(void)
+int scriptEventGetY(void)
 {
     return lbl_803E50B0[1];
 }
@@ -1081,7 +1082,7 @@ int fn_8008F9CC(void)
 #define UNIT_FLAGS(u) (*(unsigned long long*)((u) + 0x108))
 #endif
 
-int fn_8008F9DC(int id, void* x)
+int scriptUnitTransferToForce(int id, void* x)
 {
     u8* unit = GetUnit(id);
     u8* other;
@@ -1089,25 +1090,25 @@ int fn_8008F9DC(int id, void* x)
         return 0;
     }
 #if TARGET_PC
-    other = (u8 *)fn_8012D290((int)fe10_c32(x));
+    other = (u8 *)armyFirstUnitGroupLeader((int)fe10_c32(x));
 #else
-    other = fn_8012D290(x);
+    other = armyFirstUnitGroupLeader(x);
 #endif
     if (other != NULL) {
         UNIT_FLAGS(unit) &= ~0x100ULL;
-        fn_8011FF10(unit, other[0xfd]);
+        unitSetBelong(unit, other[0xfd]);
     }
 #if TARGET_PC
-    fn_8011FE74(unit, fe10_c32(x));
+    unitMoveToStateList(unit, fe10_c32(x));
 #else
-    fn_8011FE74(unit, x);
+    unitMoveToStateList(unit, x);
 #endif
-    fn_800F74D0(unit, 0);
-    fn_800F39DC(unit);
+    unitModelRestartIfChanged(unit, 0);
+    unitMapPositionRefresh(unit);
     return 1;
 }
 
-int fn_8008FAAC(int id, int set)
+int scriptUnitSetLeader(int id, int set)
 {
     u8* unit = GetUnit(id);
     if (unit == NULL || *(int*)(unit + 0xec) == 0) {
@@ -1121,41 +1122,41 @@ int fn_8008FAAC(int id, int set)
     return 1;
 }
 
-int fn_8008FB28(int id, int v)
+int scriptUnitSetBelong(int id, int v)
 {
     u8* unit = GetUnit(id);
     if (unit == NULL || *(int*)(unit + 0xec) == 0) {
         return 0;
     }
-    if (!fn_8010B180(v)) {
+    if (!groupRecordAt(v)) {
         return 0;
     }
-    fn_8011FF10(unit, v);
+    unitSetBelong(unit, v);
     return 1;
 }
 
-int fn_8008FBBC(int v)
+int scriptUnitGetBelongCount(int v)
 {
     u8 mask[16];
     int count = 0;
     int i;
     u8* unit;
-    fn_8010E41C(mask, 3);
+    armyRelationTableBuild(mask, 3);
     for (i = 1; i <= 0xfe; i++) {
         unit = GetUnit(i);
 #if TARGET_PC
-        if (*(int*)(unit + 0xec) != 0 && mask[(((u8*)fe10_p32(*(uint32_t*)(unit + 0xf4))))[8]] && fn_8011F5B4(unit) &&
+        if (*(int*)(unit + 0xec) != 0 && mask[(((u8*)fe10_p32(*(uint32_t*)(unit + 0xf4))))[8]] && unitIsScriptMovable(unit) &&
 #else
-        if (*(int*)(unit + 0xec) != 0 && mask[(*(u8**)(unit + 0xf4))[8]] && fn_8011F5B4(unit) &&
+        if (*(int*)(unit + 0xec) != 0 && mask[(*(u8**)(unit + 0xf4))[8]] && unitIsScriptMovable(unit) &&
 #endif
-            !fn_8011F6F8(unit) && v == unit[0xfd]) {
+            !unitIsUnderScenery(unit) && v == unit[0xfd]) {
             count++;
         }
     }
     return count;
 }
 
-int fn_8008FC7C(int id, u8 v)
+int scriptUnitSetOrigin(int id, u8 v)
 {
     u8* unit = GetUnit(id);
     if (unit == NULL || *(int*)(unit + 0xec) == 0) {
@@ -1195,13 +1196,13 @@ int name(int id, int v)                                         \
 }
 #endif
 
-UNIT_CALL_IF_STATE(fn_8008FCC4, fn_801293F0)
-UNIT_CALL_IF_STATE(fn_8008FD3C, fn_80129438)
-UNIT_CALL_IF_STATE(fn_8008FDB4, fn_80129480)
-UNIT_CALL_IF_STATE(fn_8008FE2C, fn_801294C8)
-UNIT_CALL_IF_STATE(fn_8008FEA4, fn_80129510)
+UNIT_CALL_IF_STATE(scriptUnitSetCpAttackSeq, unitSetAiAttackSeq)
+UNIT_CALL_IF_STATE(scriptUnitSetCpMoveSeq, unitSetAiMoveSeq)
+UNIT_CALL_IF_STATE(scriptUnitSetCpTwiceMoveSeq, unitSetAiTwiceMoveSeq)
+UNIT_CALL_IF_STATE(scriptUnitSetCpHealSeq, unitSetAiHealSeq)
+UNIT_CALL_IF_STATE(scriptUnitSetCpMTypeID, unitSetAiMoveTypeTable)
 
-int fn_8008FF1C(int id, int set)
+int scriptUnitSetCpForceNoMoveFlag(int id, int set)
 {
     u8* unit = GetUnit(id);
     if (unit == NULL || *(int*)(unit + 0xec) == 0) {
@@ -1242,50 +1243,50 @@ int fn_8008FF1C(int id, int set)
     }
 #endif
 
-u32 fn_8008FF9C(int id, u32 mask)
+u32 scriptUnitSetCpFlag(int id, u32 mask)
 {
     u8* unit = GetUnit(id);
     UNIT_STATE_CHECK(unit)
     return *(u32*)(unit + 0x3b4) |= mask;
 }
 
-u32 fn_80090000(int id, u32 mask)
+u32 scriptUnitTstCpFlag(int id, u32 mask)
 {
     u8* unit = GetUnit(id);
     UNIT_STATE_CHECK(unit)
     return *(u32*)(unit + 0x3b4) & mask;
 }
 
-u32 fn_80090060(int id, u32 mask)
+u32 scriptUnitClrCpFlag(int id, u32 mask)
 {
     u8* unit = GetUnit(id);
     UNIT_STATE_CHECK(unit)
     return *(u32*)(unit + 0x3b4) &= ~mask;
 }
 
-int fn_800900C4(int id, void* x)
+int scriptUnitSearchItem(int id, void* x)
 {
     u8* unit = GetUnit(id);
     if (unit == NULL || *(int*)(unit + 0xec) == 0) {
         return 0;
     }
-    return fn_8012BD30(unit, fn_8010B228(x));
+    return unitFindItemSlotById(unit, itemRecordByName(x));
 }
 
-int fn_80090138(int id, int v) {
+int scriptUnitAddItem(int id, int v) {
     u8* unit = GetUnit(id);
     if (unit == NULL || *(int*)(unit + 0xec) == 0) {
         return 0;
     }
 #if TARGET_PC
-    fn_8012A440(unit, (char*)fe10_i2p(v));
+    unitAddItemByName(unit, (char*)fe10_i2p(v));
 #else
-    fn_8012A440(unit, v);
+    unitAddItemByName(unit, v);
 #endif
     return 1;
 }
 
-int fn_80090198(int id, int v)
+int scriptUnitDelItem(int id, int v)
 {
     u8* unit = GetUnit(id);
     if (unit == NULL || *(int*)(unit + 0xec) == 0) {
@@ -1294,7 +1295,7 @@ int fn_80090198(int id, int v)
     if (v < 0) {
         return 0;
     }
-    fn_8012A80C(unit, v);
+    unitRemoveItemSlot(unit, v);
     return 1;
 }
 
@@ -1328,7 +1329,7 @@ typedef struct UnitItem {
 } UnitItem;
 #endif
 
-int fn_8009020C(int id)
+int scriptUnitDelAllItems(int id)
 {
     u8* unit = GetUnit(id);
     int i;
@@ -1336,44 +1337,44 @@ int fn_8009020C(int id)
         return 0;
     }
     for (i = 0; i < 7; i++) {
-        fn_80110D38(&((UnitItem*)(unit + 0x1bc))[i]);
+        itemSlotClear(&((UnitItem*)(unit + 0x1bc))[i]);
     }
-    fn_8012A850(unit);
+    unitCompactItems(unit);
     return 1;
 }
 
-int fn_800902A8(int id, int slot, int v) {
+int scriptUnitReplaceItem(int id, int slot, int v) {
     u8* unit = GetUnit(id);
     if (unit == NULL || *(int*)(unit + 0xec) == 0) {
         return 0;
     }
 #if TARGET_PC
-    fn_80110BFC(&((UnitItem*)(unit + 0x1bc))[slot], (char*)fe10_i2p(v));
+    itemSlotInitByName(&((UnitItem*)(unit + 0x1bc))[slot], (char*)fe10_i2p(v));
 #else
-    fn_80110BFC(&((UnitItem*)(unit + 0x1bc))[slot], v);
+    itemSlotInitByName(&((UnitItem*)(unit + 0x1bc))[slot], v);
 #endif
     return 1;
 }
 
-u8 fn_80090318(int id)
+u8 scriptUnitGetWeaponCount(int id)
 {
     u8* unit = GetUnit(id);
     if (unit == NULL || *(int*)(unit + 0xec) == 0) {
         return 0;
     }
-    return fn_8012BE78(unit);
+    return unitWeaponCount(unit);
 }
 
-int fn_80090378(int id)
+int scriptUnitGetItemCount(int id)
 {
     u8* unit = GetUnit(id);
     if (unit == NULL || *(int*)(unit + 0xec) == 0) {
         return 0;
     }
-    return (u8)fn_8012BE78(unit) + (u8)fn_8012BEF4(unit);
+    return (u8)unitWeaponCount(unit) + (u8)unitUsableItemCount(unit);
 }
 
-BOOL fn_800903FC(int id, int slot)
+BOOL scriptUnitQueryEquip(int id, int slot)
 {
     u8* unit = GetUnit(id);
     if (unit == NULL || *(int*)(unit + 0xec) == 0) {
@@ -1382,7 +1383,7 @@ BOOL fn_800903FC(int id, int slot)
     return ((UnitItem*)(unit + 0x1bc))[slot].flag80 != 0;
 }
 
-int fn_80090458(int id, int slot)
+int scriptUnitCanUseIt(int id, int slot)
 {
     u8* unit = GetUnit(id);
     void* data;
@@ -1391,71 +1392,71 @@ int fn_80090458(int id, int slot)
     }
     data = ((UnitItem*)(unit + 0x1bc))[slot].data;
     if (data != NULL) {
-        return fn_8012B35C(unit, data);
+        return unitCanActOnItem(unit, data);
     }
     return 0;
 }
 
-int fn_800904B4(int id, int v)
+int scriptUnitSetEquip(int id, int v)
 {
     u8* unit = GetUnit(id);
     if (unit == NULL || *(int*)(unit + 0xec) == 0) {
         return 0;
     }
-    fn_8012A088(unit, v);
+    unitEquipItem(unit, v);
     if (v >= 0 && v <= 3) {
-        fn_80103D50(unit, -1);
+        unitAnimRecordStartOrReset(unit, -1);
     }
     return 1;
 }
 
-int fn_8009054C(int id)
+int scriptUnitGetEquipWepI(int id)
 {
     u8* unit = GetUnit(id);
     if (unit == NULL || *(int*)(unit + 0xec) == 0) {
         return 0;
     }
-    return fn_80127520(unit);
+    return unitEquippedWeaponIndex(unit);
 }
 
-int fn_800905AC(int id)
+int scriptUnitGetEquipAccI(int id)
 {
     u8* unit = GetUnit(id);
     if (unit == NULL || *(int*)(unit + 0xec) == 0) {
         return 0;
     }
-    return fn_80127640(unit);
+    return unitAccessorySlotIndexNone(unit);
 }
 
-int fn_8009060C(int id)
+int scriptUnitSetWeaponAway(int id)
 {
     u8* unit = GetUnit(id);
     int slot;
     if (unit == NULL || *(int*)(unit + 0xec) == 0) {
         return 0;
     }
-    if (fn_8011B77C(unit + 0x12c, lbl_804CA4E8)) {
+    if (skillTableHasName(unit + 0x12c, lbl_804CA4E8)) {
         return -1;
     }
-    slot = fn_80127520(unit);
+    slot = unitEquippedWeaponIndex(unit);
     if (slot < 0) {
         return -1;
     }
     ((UnitItem*)(unit + 0x1bc))[slot].flag80 = 0;
     if (slot >= 0 && slot <= 7) {
-        fn_80103D50(unit, -1);
+        unitAnimRecordStartOrReset(unit, -1);
     }
     return slot;
 }
 
-int fn_800906D8(int id)
+int scriptUnitSetAccAway(int id)
 {
     u8* unit = GetUnit(id);
     int slot;
     if (unit == NULL || *(int*)(unit + 0xec) == 0) {
         return 0;
     }
-    slot = fn_80127640(unit);
+    slot = unitAccessorySlotIndexNone(unit);
     if (slot < 0) {
         return -1;
     }
@@ -1463,7 +1464,7 @@ int fn_800906D8(int id)
     return slot;
 }
 
-int fn_80090764(int id, int slot)
+int scriptUnitItemSetDrop(int id, int slot)
 {
     u8* unit = GetUnit(id);
     UnitItem* item;
@@ -1485,7 +1486,7 @@ int fn_80090764(int id, int slot)
     return 1;
 }
 
-int fn_8009081C(int id, int slot)
+int scriptUnitItemSetSealSteal(int id, int slot)
 {
     u8* unit = GetUnit(id);
     UnitItem* item;
@@ -1500,7 +1501,7 @@ int fn_8009081C(int id, int slot)
     return 1;
 }
 
-int fn_80090890(int id, int slot)
+int scriptUnitItemGetValuation(int id, int slot)
 {
     u8* unit = GetUnit(id);
     UnitItem* item;
@@ -1511,10 +1512,10 @@ int fn_80090890(int id, int slot)
     if (item != NULL && item->data == NULL) {
         return 0;
     }
-    return fn_801116F4(item);
+    return itemSlotWorth(item);
 }
 
-int fn_800908F8(int id, int slot)
+int scriptUnitItemSetBless(int id, int slot)
 {
     u8* unit = GetUnit(id);
     UnitItem* item;
@@ -1528,14 +1529,14 @@ int fn_800908F8(int id, int slot)
     if (item != NULL && item->data == NULL) {
         return 0;
     }
-    if (!(*(u32*)((u8*)fn_801116B8(item) + 4) & 1)) {
+    if (!(*(u32*)((u8*)itemSlotAttrsPtr(item) + 4) & 1)) {
         return 0;
     }
     item->flag10 = 1;
     return 1;
 }
 
-int fn_800909C0(int id)
+int scriptUnitItemClrAllSubItems(int id)
 {
     u8* unit = GetUnit(id);
     UnitItem* item;
@@ -1553,7 +1554,7 @@ int fn_800909C0(int id)
     return 1;
 }
 
-int fn_80090B1C(int id, int slot, int v)
+int scriptUnitItemSetEndurance(int id, int slot, int v)
 {
     u8* unit = GetUnit(id);
     UnitItem* item;
@@ -1567,20 +1568,20 @@ int fn_80090B1C(int id, int slot, int v)
     if (item != NULL && item->data == NULL) {
         return 0;
     }
-    fn_80110D00(item, v);
+    itemSlotSetUses(item, v);
     return 1;
 }
 
 static inline BOOL ItemIsKept(UnitItem* item)
 {
     BOOL kept = 1;
-    if (!(*(u32*)fn_801116B8(item) & 0x1000000) && item->flag04 == 0) {
+    if (!(*(u32*)itemSlotAttrsPtr(item) & 0x1000000) && item->flag04 == 0) {
         kept = 0;
     }
     return kept;
 }
 
-int fn_80090BBC(int id)
+int scriptUnitItemSendtoCurrentWarehouseAll(int id)
 {
     u8* unit = GetUnit(id);
     UnitItem* item;
@@ -1590,20 +1591,20 @@ int fn_80090BBC(int id)
     }
     item = (UnitItem*)(unit + 0x1bc);
     for (i = 0; i < 7; i++, item++) {
-        if (item != NULL && item->data != NULL && !(*(u32*)((u8*)fn_801116B8(item) + 4) & 4)) {
+        if (item != NULL && item->data != NULL && !(*(u32*)((u8*)itemSlotAttrsPtr(item) + 4) & 4)) {
             if (!ItemIsKept(item)) {
-                if (fn_80060754(&lbl_803CAB38)) {
-                    fn_801053EC(fn_801059B0(), item);
+                if (gameDataHasConvoy(&lbl_803CAB38)) {
+                    itemListStoreDiscardingCheapest(convoyListForCurrentArmy(), item);
                 }
-                fn_80110D38(item);
+                itemSlotClear(item);
             }
         }
     }
-    fn_8012A850(unit);
+    unitCompactItems(unit);
     return 1;
 }
 
-int fn_80090CC0(int id, int slot)
+int scriptUnitItemSendtoCurrentWarehouse(int id, int slot)
 {
     u8* unit = GetUnit(id);
     UnitItem* item;
@@ -1611,61 +1612,61 @@ int fn_80090CC0(int id, int slot)
     if (unit == NULL || *(int*)(unit + 0xec) == 0) {
         return 0;
     }
-    if (!fn_80060754(&lbl_803CAB38)) {
+    if (!gameDataHasConvoy(&lbl_803CAB38)) {
         return 0;
     }
     item = &((UnitItem*)(unit + 0x1bc))[slot];
     if (item->data == NULL) {
         return 0;
     }
-    if (*(u32*)((u8*)fn_801116B8(item) + 4) & 4) {
+    if (*(u32*)((u8*)itemSlotAttrsPtr(item) + 4) & 4) {
         return 0;
     }
     kept = 1;
-    if (!(*(u32*)fn_801116B8(item) & 0x1000000) && item->flag04 == 0) {
+    if (!(*(u32*)itemSlotAttrsPtr(item) & 0x1000000) && item->flag04 == 0) {
         kept = 0;
     }
     if (kept) {
         return 0;
     }
-    if (fn_80060754(&lbl_803CAB38)) {
-        fn_801053EC(fn_801059B0(), item);
+    if (gameDataHasConvoy(&lbl_803CAB38)) {
+        itemListStoreDiscardingCheapest(convoyListForCurrentArmy(), item);
     }
-    fn_8012A80C(unit, slot);
+    unitRemoveItemSlot(unit, slot);
     return 1;
 }
 
-/* Uses a stack UnitItem with C++ ctor (fn_80111B34) / dtor (fn_80111C24(this, -1)). */
-int fn_80090DFC(int v) {
+/* Uses a stack UnitItem with C++ ctor (itemSlotClearReturnSelf) / dtor (itemSlotDtor(this, -1)). */
+int scriptAddToCurrentWarehouseWhatever(int v) {
     UnitItem item;
     BOOL kept;
-    if (!fn_80060754(&lbl_803CAB38)) {
+    if (!gameDataHasConvoy(&lbl_803CAB38)) {
         return 0;
     }
-    fn_80111B34(&item);
+    itemSlotClearReturnSelf(&item);
 #if TARGET_PC
-    fn_80110BFC(&item, (char*)fe10_i2p(v));
+    itemSlotInitByName(&item, (char*)fe10_i2p(v));
 #else
-    fn_80110BFC(&item, v);
+    itemSlotInitByName(&item, v);
 #endif
-    if (*(u32*)((u8*)fn_801116B8(&item) + 4) & 4) {
-        fn_80111C24(&item, -1);
+    if (*(u32*)((u8*)itemSlotAttrsPtr(&item) + 4) & 4) {
+        itemSlotDtor(&item, -1);
         return 0;
     }
     kept = 1;
-    if (!(*(u32*)fn_801116B8(&item) & 0x1000000) && item.flag04 == 0) {
+    if (!(*(u32*)itemSlotAttrsPtr(&item) & 0x1000000) && item.flag04 == 0) {
         kept = 0;
     }
     if (kept) {
-        fn_80111C24(&item, -1);
+        itemSlotDtor(&item, -1);
         return 0;
     }
-    fn_801053EC(fn_801059B0(), &item);
-    fn_80111C24(&item, -1);
+    itemListStoreDiscardingCheapest(convoyListForCurrentArmy(), &item);
+    itemSlotDtor(&item, -1);
     return 1;
 }
 
-int fn_80090EDC(int army, int id)
+int scriptUnitItemSendtoWarehouseAll(int army, int id)
 {
     u8* unit = GetUnit(id);
     UnitItem* item;
@@ -1678,18 +1679,18 @@ int fn_80090EDC(int army, int id)
     }
     item = (UnitItem*)(unit + 0x1bc);
     for (i = 0; i < 7; i++, item++) {
-        if (item != NULL && item->data != NULL && !(*(u32*)((u8*)fn_801116B8(item) + 4) & 4)) {
+        if (item != NULL && item->data != NULL && !(*(u32*)((u8*)itemSlotAttrsPtr(item) + 4) & 4)) {
             if (!ItemIsKept(item)) {
-                fn_801053EC(fn_8010599C(army), item);
-                fn_80110D38(item);
+                itemListStoreDiscardingCheapest(convoyListForArmy(army), item);
+                itemSlotClear(item);
             }
         }
     }
-    fn_8012A850(unit);
+    unitCompactItems(unit);
     return 1;
 }
 
-int fn_80090FEC(int army, int id, int slot)
+int scriptUnitItemSendtoWarehouse(int army, int id, int slot)
 {
     u8* unit = GetUnit(id);
     UnitItem* item;
@@ -1697,7 +1698,7 @@ int fn_80090FEC(int army, int id, int slot)
     if (unit == NULL || *(int*)(unit + 0xec) == 0) {
         return 0;
     }
-    if (!fn_80060754(&lbl_803CAB38)) {
+    if (!gameDataHasConvoy(&lbl_803CAB38)) {
         return 0;
     }
     if (army <= 0 || army >= 6) {
@@ -1707,53 +1708,53 @@ int fn_80090FEC(int army, int id, int slot)
     if (item->data == NULL) {
         return 0;
     }
-    if (*(u32*)((u8*)fn_801116B8(item) + 4) & 4) {
+    if (*(u32*)((u8*)itemSlotAttrsPtr(item) + 4) & 4) {
         return 0;
     }
     kept = 1;
-    if (!(*(u32*)fn_801116B8(item) & 0x1000000) && item->flag04 == 0) {
+    if (!(*(u32*)itemSlotAttrsPtr(item) & 0x1000000) && item->flag04 == 0) {
         kept = 0;
     }
     if (kept) {
         return 0;
     }
-    fn_801053EC(fn_8010599C(army), item);
-    fn_8012A80C(unit, slot);
+    itemListStoreDiscardingCheapest(convoyListForArmy(army), item);
+    unitRemoveItemSlot(unit, slot);
     return 1;
 }
 
-int fn_8009111C(int army, int v) {
+int scriptAddToWarehouseWhatever(int army, int v) {
     UnitItem item;
     BOOL kept;
     if (army <= 0 || army >= 6) {
         return 0;
     }
-    fn_80111B34(&item);
+    itemSlotClearReturnSelf(&item);
 #if TARGET_PC
-    fn_80110BFC(&item, (char*)fe10_i2p(v));
+    itemSlotInitByName(&item, (char*)fe10_i2p(v));
 #else
-    fn_80110BFC(&item, v);
+    itemSlotInitByName(&item, v);
 #endif
-    if (*(u32*)((u8*)fn_801116B8(&item) + 4) & 4) {
-        fn_80111C24(&item, -1);
+    if (*(u32*)((u8*)itemSlotAttrsPtr(&item) + 4) & 4) {
+        itemSlotDtor(&item, -1);
         return 0;
     }
     kept = 1;
-    if (!(*(u32*)fn_801116B8(&item) & 0x1000000) && item.flag04 == 0) {
+    if (!(*(u32*)itemSlotAttrsPtr(&item) & 0x1000000) && item.flag04 == 0) {
         kept = 0;
     }
     if (kept) {
-        fn_80111C24(&item, -1);
+        itemSlotDtor(&item, -1);
         return 0;
     }
-    fn_801053EC(fn_8010599C(army), &item);
-    fn_80111C24(&item, -1);
+    itemListStoreDiscardingCheapest(convoyListForArmy(army), &item);
+    itemSlotDtor(&item, -1);
     return 1;
 }
 
-int fn_80091208(int army, void* x)
+int scriptDelItemsFromForce(int army, void* x)
 {
-    void* key = fn_8010B228(x);
+    void* key = itemRecordByName(x);
     u8* next;
     UnitItem* item;
     int found;
@@ -1782,13 +1783,13 @@ int fn_80091208(int army, void* x)
                 break;
             }
             if (key == item->data) {
-                fn_80110D38(item);
+                itemSlotClear(item);
                 found = 1;
                 changed = 1;
             }
         }
         if (changed) {
-            fn_8012A850(unit);
+            unitCompactItems(unit);
         }
         unit = next;
     }
@@ -1807,9 +1808,9 @@ typedef struct ItemList {
 } ItemList;
 #endif
 
-int fn_800912CC(void* x)
+int scriptDelItemsFromCurrentWarehouse(void* x)
 {
-    void* key = fn_8010B228(x);
+    void* key = itemRecordByName(x);
     ItemList* list;
     UnitItem* item;
     int found;
@@ -1817,13 +1818,13 @@ int fn_800912CC(void* x)
     if (key == NULL) {
         return 0;
     }
-    if (!fn_80060754(&lbl_803CAB38)) {
+    if (!gameDataHasConvoy(&lbl_803CAB38)) {
         return 0;
     }
 #if TARGET_PC
-    list = (ItemList *)fn_801059B0();
+    list = (ItemList *)convoyListForCurrentArmy();
 #else
-    list = fn_801059B0();
+    list = convoyListForCurrentArmy();
 #endif
     if (list == NULL) {
         return 0;
@@ -1832,14 +1833,14 @@ int fn_800912CC(void* x)
     for (i = 0; i < list->count; i++) {
         item = &list->items[i];
         if (item != NULL && item->data != NULL && key == item->data) {
-            fn_80110D38(item);
+            itemSlotClear(item);
             found = 1;
         }
     }
     return found;
 }
 
-u8 fn_800913A4(int id)
+u8 scriptUnitGetTeam(int id)
 {
     u8* unit = GetUnit(id);
     if (unit == NULL || *(int*)(unit + 0xec) == 0) {
@@ -1848,17 +1849,17 @@ u8 fn_800913A4(int id)
     return unit[0x117];
 }
 
-int fn_800913E8(int id, int v)
+int scriptUnitSetTeam(int id, int v)
 {
     u8* unit = GetUnit(id);
     if (unit == NULL || *(int*)(unit + 0xec) == 0) {
         return 0;
     }
-    fn_8011FF20(unit, v);
+    unitSetTeamByte(unit, v);
     return 1;
 }
 
-int fn_8009144C(int v)
+int scriptUnitGetTeamCommander(int v)
 {
     u8 mask[16];
     int i;
@@ -1866,13 +1867,13 @@ int fn_8009144C(int v)
     if (v == 0) {
         return -1;
     }
-    fn_8010E41C(mask, 3);
+    armyRelationTableBuild(mask, 3);
     for (i = 1; i <= 0xfe; i++) {
         unit = GetUnit(i);
 #if TARGET_PC
-        if (*(int*)(unit + 0xec) != 0 && mask[(((u8*)fe10_p32(*(uint32_t*)(unit + 0xf4))))[8]] && fn_8011F5B4(unit) &&
+        if (*(int*)(unit + 0xec) != 0 && mask[(((u8*)fe10_p32(*(uint32_t*)(unit + 0xf4))))[8]] && unitIsScriptMovable(unit) &&
 #else
-        if (*(int*)(unit + 0xec) != 0 && mask[(*(u8**)(unit + 0xf4))[8]] && fn_8011F5B4(unit) &&
+        if (*(int*)(unit + 0xec) != 0 && mask[(*(u8**)(unit + 0xf4))[8]] && unitIsScriptMovable(unit) &&
 #endif
             (*(u32*)(unit + 0x10c) & 0x4000000) && !(*(u32*)(unit + 0x10c) & 8) && v == unit[0x117]) {
             return unit[0xfc];
@@ -1881,7 +1882,7 @@ int fn_8009144C(int v)
     return -1;
 }
 
-int fn_80091538(int v)
+int scriptUnitGetTeamCount(int v)
 {
     u8 mask[16];
     int count = 0;
@@ -1890,13 +1891,13 @@ int fn_80091538(int v)
     if (v <= 0) {
         return -1;
     }
-    fn_8010E41C(mask, 3);
+    armyRelationTableBuild(mask, 3);
     for (i = 1; i <= 0xfe; i++) {
         unit = GetUnit(i);
 #if TARGET_PC
-        if (*(int*)(unit + 0xec) != 0 && mask[(((u8*)fe10_p32(*(uint32_t*)(unit + 0xf4))))[8]] && fn_8011F5B4(unit) &&
+        if (*(int*)(unit + 0xec) != 0 && mask[(((u8*)fe10_p32(*(uint32_t*)(unit + 0xf4))))[8]] && unitIsScriptMovable(unit) &&
 #else
-        if (*(int*)(unit + 0xec) != 0 && mask[(*(u8**)(unit + 0xf4))[8]] && fn_8011F5B4(unit) &&
+        if (*(int*)(unit + 0xec) != 0 && mask[(*(u8**)(unit + 0xf4))[8]] && unitIsScriptMovable(unit) &&
 #endif
             v == unit[0x117] && !(UNIT_FLAGS(unit) & 8)) {
             count++;
@@ -1905,15 +1906,15 @@ int fn_80091538(int v)
     return count;
 }
 
-int fn_80091610(int id, int v) {
+int scriptUnitAddSkill(int id, int v) {
     u8* unit = GetUnit(id);
     if (unit == NULL || *(int*)(unit + 0xec) == 0) {
         return 0;
     }
 #if TARGET_PC
-    fn_8011AEA0(unit + 0x12c, fe10_i2p(v), 2, 0);
+    skillTableAddByName(unit + 0x12c, fe10_i2p(v), 2, 0);
 #else
-    fn_8011AEA0(unit + 0x12c, v, 2, 0);
+    skillTableAddByName(unit + 0x12c, v, 2, 0);
 #endif
     return 1;
 }
@@ -1950,16 +1951,16 @@ typedef struct SkillEntry {
 } SkillEntry;
 #endif
 
-int fn_80091854(int id, void* x)
+int scriptUnitTstSkill(int id, void* x)
 {
     u8* unit = GetUnit(id);
     if (unit == NULL || *(int*)(unit + 0xec) == 0) {
         return 0;
     }
-    return fn_8011B680(unit + 0x12c, fn_8010B23C(x));
+    return skillTableHasKey(unit + 0x12c, skillRecordByName(x));
 }
 
-int fn_800918C8(int id, s8* name)
+int scriptUnitClrSkill(int id, s8* name)
 {
     u8* unit = GetUnit(id);
     SkillEntry* e;
@@ -1971,32 +1972,32 @@ int fn_800918C8(int id, s8* name)
         e = (SkillEntry*)(unit + 0x12c);
         for (i = 0; i < 18; i++, e++) {
             if (e != NULL && e->skill != NULL && e->kind == 2) {
-                fn_8011B32C(unit + 0x12c, e->skill);
+                skillTableRemoveKey(unit + 0x12c, e->skill);
             }
         }
     } else {
-        fn_8011B32C(unit + 0x12c, fn_8010B23C(name));
+        skillTableRemoveKey(unit + 0x12c, skillRecordByName(name));
     }
-    fn_8011A36C(unit + 0x12c);
+    skillTableCompact(unit + 0x12c);
     return 1;
 }
 
-int fn_800919B0(int id)
+int scriptUnitReorderSkill(int id)
 {
     u8* unit = GetUnit(id);
     if (unit == NULL || *(int*)(unit + 0xec) == 0) {
         return 0;
     }
-    fn_8011A36C(unit + 0x12c);
+    skillTableCompact(unit + 0x12c);
     return 1;
 }
 
-u16 fn_80091A14(void* x)
+u16 scriptItemGetIndex(void* x)
 {
 #if TARGET_PC
-    u8* item = (u8 *)fn_8010B228(x);
+    u8* item = (u8 *)itemRecordByName(x);
 #else
-    u8* item = fn_8010B228(x);
+    u8* item = itemRecordByName(x);
 #endif
     if (item == NULL) {
         return 0;
@@ -2004,24 +2005,24 @@ u16 fn_80091A14(void* x)
     return *(u16*)(item + 0xe);
 }
 
-u8 fn_80091A48(s8 x, s8 y)
+u8 scriptMapGetTerrain(s8 x, s8 y)
 {
-    return fn_80118098(lbl_803EC898, x, y);
+    return mapCellTerrainId(lbl_803EC898, x, y);
 }
 
-u8 fn_80091A84(s8 x, s8 y)
+u8 scriptMapGetSight(s8 x, s8 y)
 {
     return (lbl_803EC898 + 0x200d)[x + y * 64];
 }
 
-int fn_80091AA8(int id, int i)
+int scriptUnitGetMoveCost(int id, int i)
 {
     u8* unit = GetUnit(id);
     int d;
     if (unit == NULL || *(int*)(unit + 0xec) == 0) {
         return 0;
     }
-    fn_801151BC(lbl_803EC898, unit);
+    mapMoveCostGridBuildForUnit(lbl_803EC898, unit);
     d = ((s16*)(lbl_803EC898 + 0x15294))[i];
     if (d > 30000) {
         d = -1;
@@ -2029,33 +2030,33 @@ int fn_80091AA8(int id, int i)
     return d;
 }
 
-u32 fn_80091B40(void)
+u32 scriptGCST(void)
 {
     return lbl_804CB700;
 }
 
-u32 fn_80091B48(void)
+u32 scriptGetBattleType(void)
 {
     return *(u32*)(lbl_803C8E80 + 0x15ec);
 }
 
-int fn_80091B58(void)
+int scriptSysGetRound(void)
 {
-    return fn_802457BC(fn_8024BC94()) + 1;
+    return saveGetRoundCount(saveSystemBlockAddress()) + 1;
 }
 
-int fn_80091B80(void)
+int scriptSysGetEventFlag(void)
 {
     return 1;
 }
 
-u8 fn_80091B88(void)
+u8 scriptGameGetRound(void)
 {
-    return ((u8*)fn_8024BCA0())[0x34];
+    return ((u8*)saveGameBlockAddress())[0x34];
 }
 
 
-u32 fn_80091DC4(int id)
+u32 scriptCpClrNoMoveFlag(int id)
 {
     u8* unit = GetUnit(id);
     if (unit == NULL || *(int*)(unit + 0xec) == 0) {
@@ -2064,7 +2065,7 @@ u32 fn_80091DC4(int id)
     return *(u32*)(unit + 0x3b4) &= ~0x7000000;
 }
 
-int fn_80091E10(void)
+int scriptGetLanguage(void)
 {
-    return *(s8*)((u8*)fn_8024BC94() + 0x1bc8);
+    return *(s8*)((u8*)saveSystemBlockAddress() + 0x1bc8);
 }

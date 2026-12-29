@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rG_800A3D88/types.h"
 
 // Anim-set lookup for a unit: by three derived names, then by weapon class.
@@ -21,9 +22,9 @@ struct UnitA { u8 p[0xF4]; struct { u8 p[8]; u8 m8; }* f4; };
 extern char lbl_803651B0[];
 #define S(a) (lbl_803651B0 + ((a) - 0x803651B0))
 int fn_80291188(const char*, const char*);
-const char* fn_800F416C(UnitA*);
-const char* fn_801283C0(UnitA*);
-const char* fn_801283DC(UnitA*);
+const char* unitAnimSetName(UnitA*);
+const char* unitGetPersonId(UnitA*);
+const char* unitGetClassId(UnitA*);
 static inline int FindN(E154* e, const char* name) {
 int n;
 int k;
@@ -37,14 +38,14 @@ const char* nm;
     return -1;
 }
 #pragma use_lmw_stmw on
-int fn_800A6F98(E154* e, UnitA* u) {
+int fxEntryIndexForUnit(E154* e, UnitA* u) {
     int k;
     if (u != NULL) {
-        k = FindN(e, fn_800F416C(u));
+        k = FindN(e, unitAnimSetName(u));
         if (k >= 0) return k;
-        k = FindN(e, fn_801283C0(u));
+        k = FindN(e, unitGetPersonId(u));
         if (k >= 0) return k;
-        k = FindN(e, fn_801283DC(u));
+        k = FindN(e, unitGetClassId(u));
         if (k >= 0) return k;
         switch (u->f4->m8) {
         case 0: return FindN(e, S(0x803651E1));

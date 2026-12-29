@@ -1,2 +1,3 @@
-void fn_8003CA18(void) {}
-void fn_8003CA1C(void) {}
+#include "game/names.h"
+void aiFilterSlot08Nop(void) {}
+void aiFilterSlot0CNop(void) {}

@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rS_8023FD30/types.h"
 
 extern "C" {
@@ -181,11 +182,11 @@ static inline void push_back(PVec* v, T const& x) {
 
 extern "C" {
 #pragma use_lmw_stmw on
-void fn_80242E50(PVec* v, T const& x) {
+void nameRegistryPushPid(PVec* v, T const& x) {
     push_back(v, x);
 }
 }
 /* WIP: vector<T*>::push_back, family of 8 at 0x2C4 (each a member at a different offset, so a macro
-   over the offset once this matches) plus the reserve fn_8024CB10. Head and cc/nc registers now fit
+   over the offset once this matches) plus the reserve u32VectorReserve. Head and cc/nc registers now fit
    with named locals. Left: in the slow path size/cap/&cap/zero want r4/r5/r6/r7 with n in r4; the
    zero and &cap temporaries get coloured first here. The t1 and t2 slots also need swapping. */

@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Map camera view update, 8012F800. */
 #include "game/rH_80112B48/types.h"
 #pragma auto_inline off
@@ -67,10 +68,10 @@ public:
 extern Cam* lbl_804CB81C;
 struct Fl { u8 pad[0x93c]; f32 x; f32 y; u8 pad2[8]; f32 z; };
 #if TARGET_PC
-extern Vec fn_8012F1F4(const Vec*, f32);  /* by value on the host (tools/port/sretfix.py) */
-#define fn_8012F1F4(o, ...) ((void)(*(o) = fn_8012F1F4(__VA_ARGS__)))
+extern Vec cameraClampToMapBounds(const Vec*, f32);  /* by value on the host (tools/port/sretfix.py) */
+#define fn_8012F1F4(o, ...) ((void)(*(o) = cameraClampToMapBounds(__VA_ARGS__)))
 #else
-extern void fn_8012F1F4(Vec*, const Vec*, f32);
+extern void cameraClampToMapBounds(Vec*, const Vec*, f32);
 #endif
 struct W3 { u32 a, b, c; };
 #define WC(d,s) *(W3*)&(d) = *(W3*)&(s)
@@ -78,13 +79,13 @@ extern void fn_80312654(void*, int, f32);
 extern void fn_80312378(void*, void*, void*);
 extern void fn_80312DB4(void*, void*, void*);
 extern void fn_80313460(void*, void*, void*);
-extern void fn_8000FA98(View*);
-extern void fn_800106AC(int, void*, void*);
-extern int fn_801D09F0(void);
-extern void fn_8012F070(Cam*);
-static inline void Rot(Cam* c, Vec* o) { Vec in = c->cur; fn_8012F1F4(o, &in, c->b.z); }
+extern void gCameraViewMatrixRebuild(View*);
+extern void gCameraRenderCommandAppend(int, void*, void*);
+extern int widescreenFlagGet(void);
+extern void cameraComputeScreenBounds(Cam*);
+static inline void Rot(Cam* c, Vec* o) { Vec in = c->cur; cameraClampToMapBounds(o, &in, c->b.z); }
 static inline void Tail(Cam* c) { Vec t = c->view->d4; c->v50 = t; }
-void fn_8012F800(Cam* c) {
+void cameraBuildViewMatrices(Cam* c) {
     u8 m1[0x30];
     u8 m2[0x30];
     u8 m3[0x30];
@@ -115,10 +116,10 @@ void fn_8012F800(Cam* c) {
     fn_80312DB4(m3, &c->view->d4, &c->view->d4);
     fn_80312DB4(m3, &c->view->ec, &c->view->ec);
     fn_80313460(&c->view->d4, &c->view->e0, &c->view->d4);
-    fn_8000FA98(c->view);
-    fn_800106AC(1, (void*)fn_8012F070, c);
+    gCameraViewMatrixRebuild(c->view);
+    gCameraRenderCommandAppend(1, (void*)cameraComputeScreenBounds, c);
     c->v1();
-    if (fn_801D09F0()) {
+    if (widescreenFlagGet()) {
         c->view->flags |= 4;
     } else {
         c->view->flags &= ~4;

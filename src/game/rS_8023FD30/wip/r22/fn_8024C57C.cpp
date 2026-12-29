@@ -1,25 +1,26 @@
+#include "game/names.h"
 /*
- * fn_8024C57C (round 22 draft, `other`). Static initialiser (__sinit) of the save-worker file: it
+ * saveObjectStaticInit (round 22 draft, `other`). Static initialiser (__sinit) of the save-worker file: it
  * constructs the two big file statics of the pool at lbl_80427810 (see fn_8024B450.cpp for the pool
  * layout: sHeader +0x0, sData0 +0x10, sData1 +0x1BF0) and registers both for destruction.
  *
- * Object A (SaveWork, at pool +0x10 = lbl_80427820, 0x1BCC bytes; destructor fn_8024CCB8, record at
+ * Object A (SaveWork, at pool +0x10 = lbl_80427820, 0x1BCC bytes; destructor saveRecordFreeDtor, record at
  * lbl_80427810):
- *   - embedded serialisable values: vtable lbl_80391160 ({vt, 8 bytes}: save/load fn_8024CC5C /
- *     fn_8024CC70, which call fn_8008A780 with size 8) at +0x1C, +0x18C4, +0x18D0, +0x18DC; vtable
- *     lbl_8037F7E0 ({vt, 16 bytes}: fn_80063BE0 / fn_80063C08, size 0x10) at +0x28, +0x189C, +0x18B0;
- *   - an array of 30 elements of 0x18 bytes at +0x18F8 whose constructor and Reset() (fn_8024CCAC)
+ *   - embedded serialisable values: vtable lbl_80391160 ({vt, 8 bytes}: save/load saveRecordWrite8 /
+ *     saveRecordRead8, which call streamWriteBytes with size 8) at +0x1C, +0x18C4, +0x18D0, +0x18DC; vtable
+ *     lbl_8037F7E0 ({vt, 16 bytes}: saveBlock16Write / saveBlock16Read, size 0x10) at +0x28, +0x189C, +0x18B0;
+ *   - an array of 30 elements of 0x18 bytes at +0x18F8 whose constructor and Reset() (clearRecordMarkEmpty)
  *     both set byte +8 to -1;
  *   - then the constructor body (an inlined Clear()): four -1 words at +0, zeroes, two arrays of
  *     0x300 words at +0x3C and +0xC3C, 0x60 bytes at +0x183C, the value payloads, -1 halfwords and a
  *     {-1,-1,-1,-1} halfword quad at +0x18E8..+0x18F6 (the four 0xFFFF halfwords at
  *     lbl_804D0018..lbl_804D001E, copied through a stack temporary: a local aggregate), a call to
- *     fn_801E74CC(), Reset() on every element through a pointer to member (the {0, -1, fn_8024CCAC}
+ *     conversationFlagsRegisterAll(), Reset() on every element through a pointer to member (the {0, -1, clearRecordMarkEmpty}
  *     constant lbl_80391170 and __ptmf_scall fn_8028C178, i.e. std::for_each with mem_fun_ref),
- *     byte +0x1BC8 = fn_80244D88(), byte +0x1BC9 = -1.
- * Object B (at pool +0x1BF0 = lbl_80429400, 0x1070 bytes; destructor fn_8019FAC8, record at pool
- *   +0x1BE0): vtable lbl_80391150 at +0x3C, member at +0x44 constructed by fn_801095FC, -1 in the
- *   words at +0..+0xC and byte +0x32, zero at +0x10, +0x14, +0x40, then fn_8017F44C(B + 0x70, -1, 0x1000).
+ *     byte +0x1BC8 = languageSlotFromSystemConfig(), byte +0x1BC9 = -1.
+ * Object B (at pool +0x1BF0 = lbl_80429400, 0x1070 bytes; destructor saveBufferFreeIfPositive, record at pool
+ *   +0x1BE0): vtable lbl_80391150 at +0x3C, member at +0x44 constructed by optionsResetDefaults, -1 in the
+ *   words at +0..+0xC and byte +0x32, zero at +0x10, +0x14, +0x40, then wordFill(B + 0x70, -1, 0x1000).
  *
  * What differs from the original code: the original is compiler-generated from the class
  * definitions (constructor stores scheduled together, the peeled first element, the 8x unrolled
@@ -56,7 +57,7 @@ struct Elem18 {
     s8 x8;                  /* +0x08: -1 = unused */
     u8 pad9[0xF];
     Elem18() { x8 = -1; }
-    void Reset();           /* fn_8024CCAC: x8 = -1 */
+    void Reset();           /* clearRecordMarkEmpty: x8 = -1 */
 };
 
 struct Quad16 { s16 a, b, c, d; };
@@ -99,8 +100,8 @@ struct SaveB {              /* 0x1070 bytes */
     const void* vt;         /* +0x3C */
 #endif
     u32 w40;                /* +0x40 */
-    u8 m44[0x70 - 0x44];    /* +0x44: constructed by fn_801095FC */
-    u8 m70[0x1070 - 0x70];  /* +0x70: fn_8017F44C(m70, -1, 0x1000) */
+    u8 m44[0x70 - 0x44];    /* +0x44: constructed by optionsResetDefaults */
+    u8 m70[0x1070 - 0x70];  /* +0x70: wordFill(m70, -1, 0x1000) */
 };
 
 #if TARGET_PC
@@ -123,16 +124,16 @@ extern "C" {
 extern SavePool lbl_80427810;
 extern const u8 lbl_80391150[], lbl_80391160[], lbl_8037F7E0[];
 extern const s16 lbl_804D0018, lbl_804D001A, lbl_804D001C, lbl_804D001E;
-void fn_801E74CC(void);
-s32 fn_80244D88(void);
-void fn_801095FC(void* o);
-void fn_8017F44C(void* p, int a, int size);
+void conversationFlagsRegisterAll(void);
+s32 languageSlotFromSystemConfig(void);
+void optionsResetDefaults(void* o);
+void wordFill(void* p, int a, int size);
 #if TARGET_PC
-FE10_PROTO int * fn_8024CCB8(void* p, s32 del);
+FE10_PROTO int * saveRecordFreeDtor(void* p, s32 del);
 #else
-s32 fn_8024CCB8(void* p, s32 del);
+s32 saveRecordFreeDtor(void* p, s32 del);
 #endif
-void* fn_8019FAC8(void* p, int del);
+void* saveBufferFreeIfPositive(void* p, int del);
 void* __register_global_object(void* obj, void* dtor, void* rec);
 }
 
@@ -179,11 +180,11 @@ static inline void Clear(SaveWork* w)
     w->h18ec = -1;
     w->q18ee = q;
     w->h18f6 = -1;
-    fn_801E74CC();
+    conversationFlagsRegisterAll();
     for (Elem18* e = w->elems; e != w->elems + 30; e++) {
         (e->*reset)();
     }
-    w->b1bc8 = fn_80244D88();
+    w->b1bc8 = languageSlotFromSystemConfig();
     w->b1bc9 = -1;
 }
 
@@ -198,7 +199,7 @@ static inline void Value16Ctor(Value16* v)
     v->v[3] = 0;
 }
 
-extern "C" void fn_8024C57C(void)
+extern "C" void saveObjectStaticInit(void)
 {
     SaveWork* w = &lbl_80427810.a;
     SaveB* b = &lbl_80427810.b;
@@ -223,10 +224,10 @@ extern "C" void fn_8024C57C(void)
     }
     /* constructor body */
     Clear(w);
-    __register_global_object(w, (void*)fn_8024CCB8, &lbl_80427810.recA);
+    __register_global_object(w, (void*)saveRecordFreeDtor, &lbl_80427810.recA);
 
     b->vt = lbl_80391150;
-    fn_801095FC(b->m44);
+    optionsResetDefaults(b->m44);
     b->w0[1] = -1;
     b->w0[0] = -1;
     b->w0[2] = -1;
@@ -235,6 +236,6 @@ extern "C" void fn_8024C57C(void)
     b->w10 = 0;
     b->b32 = -1;
     b->w40 = 0;
-    fn_8017F44C(b->m70, -1, 0x1000);
-    __register_global_object(b, (void*)fn_8019FAC8, &lbl_80427810.recB);
+    wordFill(b->m70, -1, 0x1000);
+    __register_global_object(b, (void*)saveBufferFreeIfPositive, &lbl_80427810.recB);
 }

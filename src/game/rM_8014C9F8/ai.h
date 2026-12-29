@@ -1,3 +1,4 @@
+#include "game/names.h"
 #ifndef RM_AI_H
 #define RM_AI_H
 #include "game/rM_8014C9F8/types.h"
@@ -207,21 +208,21 @@ extern "C" {
 extern Unit* lbl_804CB810;
 extern Map lbl_803EC898;
 void* memset(void*, int, u32);
-int fn_8012BA20(Unit*, u8*);
-void fn_8010E41C(u8*, int);
+int unitCanUseWeaponItem(Unit*, u8*);
+void armyRelationTableBuild(u8*, int);
 int fn_8028DB44(int);
-int fn_801107C0(u8*, Unit*);
-int fn_801107A0(u8*, Unit*);
-s8 fn_8012408C(Unit*);
-int fn_8011F1A8(Unit*, Unit*);
-void fn_801663E0(int, int, u8, u8, int);
-void fn_8012A088(Unit*, u16);
-int fn_8016D070(void);
-int fn_8016D090(void);
-u8* fn_80158C98(void);
-void fn_80114B44(Map*, int, int);
-void fn_80114888(Map*, int);
-void fn_80165F94(Unit*, int, int);
+int itemMaxRangeWithSkill(u8*, Unit*);
+int itemMinRangeBase(u8*, Unit*);
+s8 unitEffectiveMovement(Unit*);
+int unitPairNotInRelationList(Unit*, Unit*);
+void aiMarkAttackDiamond(int, int, u8, u8, int);
+void unitEquipItem(Unit*, u16);
+int aiModeFlag1Set(void);
+int aiVersusModeActive(void);
+u8* aiActiveSeqRecordGet(void);
+void mapPlaneFill(Map*, int, int);
+void mapPlaneSelect(Map*, int);
+void aiBuildMoveRangeOwnArmy(Unit*, int, int);
 extern AiAct lbl_803CA870;
 extern AiCfg lbl_804183F0;
 #if TARGET_PC
@@ -240,31 +241,31 @@ extern u8 lbl_80387248[];
 extern u8 lbl_80387308[];
 extern u8 lbl_80387338[];
 #if TARGET_PC
-FE10_PROTO ptr32<void> fn_80106F54(void*);
+FE10_PROTO ptr32<void> gameDataTeamRecordGetWord0(void*);
 #else
-void* fn_80106F54(void*);
+void* gameDataTeamRecordGetWord0(void*);
 #endif
-s8 fn_80106ECC(void*);
-s8 fn_80106F10(void*);
+s8 gameDataTeamRecordGetTileCol(void*);
+s8 gameDataTeamRecordGetTileRow(void*);
 #if TARGET_PC
-FE10_PROTO int fn_801699C8(Unit*, ptr32<const void>, ptr32<const void>);
+FE10_PROTO int aiRunStaffHandlerOtherKinds(Unit*, ptr32<const void>, ptr32<const void>);
 #else
-int fn_801699C8(Unit*, void*, void*);
+int aiRunStaffHandlerOtherKinds(Unit*, void*, void*);
 #endif
-int fn_8016CD04(Unit*, void*);
-u32 fn_8016E50C(void*, Unit*, s16*, s16*);
-void fn_8016F94C(Unit*, int, int, int, u16, int, int, int);
+int aiSearchStealTarget(Unit*, void*);
+u32 aiFindNearestUnitTile(void*, Unit*, s16*, s16*);
+void aiFillAndMoveToward(Unit*, int, int, int, u16, int, int, int);
 #if TARGET_PC
-FE10_PROTO void fn_8016F9C0(ptr32<const void>, int, int, int, u16, int, int, int);
-FE10_PROTO s8 fn_80172748(ptr32<const void>);
+FE10_PROTO void aiFillAndMoveTowardFlood(ptr32<const void>, int, int, int, u16, int, int, int);
+FE10_PROTO s8 aiPickMetamorphoseKind(ptr32<const void>);
 #else
-void fn_8016F9C0(Unit*, int, int, int, u16, int, int, int);
-s8 fn_80172748(Unit*);
+void aiFillAndMoveTowardFlood(Unit*, int, int, int, u16, int, int, int);
+s8 aiPickMetamorphoseKind(Unit*);
 #endif
-void fn_80160610(u8, int, int, Unit*, int, int, int, int, int);
-void fn_800453B4(AiAct*, u8);
-int fn_800A05B0(int, int, int);
-u32 fn_8016DC30(Unit*, u16, s16*, s16*);
+void aiStartMove(u8, int, int, Unit*, int, int, int, int, int);
+void actionStateSet(AiAct*, u8);
+int kind5NodeExists(int, int, int);
+u32 aiFindNearestSafeTile(Unit*, u16, s16*, s16*);
 }
 
 static inline Unit* UnitGet(int id) {

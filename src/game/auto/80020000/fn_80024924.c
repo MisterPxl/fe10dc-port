@@ -1,11 +1,12 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 #if TARGET_PC
-FE10_PROTO char * fn_800D0864(char *);
+FE10_PROTO char * messageTextResolve(char *);
 #else
-M2C_UNK fn_800D0864();
+M2C_UNK messageTextResolve();
 #endif
 extern u8 lbl_80378E68[0xd];
 
-void fn_80024924(void) {
-    fn_800D0864(lbl_80378E68);
+void menuCaptionReinforceOptions(void) {
+    messageTextResolve(lbl_80378E68);
 }

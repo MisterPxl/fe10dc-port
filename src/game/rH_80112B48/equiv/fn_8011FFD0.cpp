@@ -1,10 +1,11 @@
-/* fn_8011FFD0 (0x3A8): `sched` (round 21, tools/check_regs.py; 234 of 234 instructions, 14 words differ).
+#include "game/names.h"
+/* unitApplyClassChange (0x3A8): `sched` (round 21, tools/check_regs.py; 234 of 234 instructions, 14 words differ).
  * Moved lines (dd.py): all inside the one straight-line block of the two stat additions: the original zero-extends
  * the 4th..8th intermediate sums (clrlwi) just before the second addition, ours does the 4th right after its
  * store, and the byte loads of the by-value copy (0x10..0x17(r1)) and the final adds/stb are interleaved in
  * another order. Stores, values and their order per stat are the same.
- * symcheck --anon: 30 blocks, 1 differs: "terminator differs" at `bl fn_8011B77C` because r6..r10 hold
- * different leftover temporaries of the additions. fn_8011B77C takes two arguments (r3, r4, both equal), so the
+ * symcheck --anon: 30 blocks, 1 differs: "terminator differs" at `bl skillTableHasName` because r6..r10 hold
+ * different leftover temporaries of the additions. skillTableHasName takes two arguments (r3, r4, both equal), so the
  * flag is an artefact of dead scratch registers.
  * Port notes: the JobC/UnitC/Slot structs describe the same memory as unit.h's Job/Unit (use one definition);
  * `Sub` copies its first operand bytewise before subtracting (the original keeps four dead byte stores of it);
@@ -13,7 +14,7 @@
  * class), copies that class's skill list, adds the class's promotion gains (job +0x114) to the eight stats,
  * then adds (old class bases - new class bases) so that the visible totals do not drop, makes sure the unit has
  * skill lbl_804CA5BC (adding lbl_804CA6F8 if not), raises the twelve weapon ranks to the new class minimums
- * (job +0xB8), sets the level byte (+0xFE) to 1, and refreshes HP (fn_80126B80, fn_80126D9C(fn_801237EC)).
+ * (job +0xB8), sets the level byte (+0xFE) to 1, and refreshes HP (unitSetExperience, unitSetHp(unitEffectiveMaxHp)).
  */
 #include "game/rH_80112B48/types.h"
 #pragma use_lmw_stmw on
@@ -96,15 +97,15 @@ struct UnitC {
 #endif
 extern void* lbl_804CA5BC;
 extern void* lbl_804CA6F8;
-int fn_8011B77C(Slot*, void*);
-void fn_8011B32C(Slot*, u8*);
-void fn_8011B958(Slot*, Slot*);
-void fn_8011A36C(Slot*);
-void fn_8011B430(Slot*, void*);
-void fn_80126B80(UnitC*, int);
-int fn_801237EC(UnitC*);
-void fn_80126D9C(UnitC*, s16);
-void fn_8011FFD0(UnitC* u);
+int skillTableHasName(Slot*, void*);
+void skillTableRemoveKey(Slot*, u8*);
+void skillTableMerge(Slot*, Slot*);
+void skillTableCompact(Slot*);
+void skillTableRemoveByName(Slot*, void*);
+void unitSetExperience(UnitC*, int);
+int unitEffectiveMaxHp(UnitC*);
+void unitSetHp(UnitC*, s16);
+void unitApplyClassChange(UnitC* u);
 }
 static inline void Add(Stat8* a, const Stat8& b) {
     a->v[0] += b.v[0];
@@ -131,23 +132,23 @@ static inline Stat8 Sub(const Stat8& a, const Stat8& b) {
     t.v[7] -= b.v[7];
     return t;
 }
-extern "C" void fn_8011FFD0(UnitC* u) {
+extern "C" void unitApplyClassChange(UnitC* u) {
     JobC* old = u->job;
     Slot* q;
     int i;
     for (i = 0, q = u->skills; i < 18; i++, q++) {
         if (q && q->item && q->kind == 1) {
-            fn_8011B32C(u->skills, q->item);
+            skillTableRemoveKey(u->skills, q->item);
         }
     }
     u->job = u->job->next;
-    fn_8011B958(u->skills, u->job->skills);
-    fn_8011A36C(u->skills);
+    skillTableMerge(u->skills, u->job->skills);
+    skillTableCompact(u->skills);
     Add(&u->stat, u->job->gain);
     AddV(&u->stat, Sub(old->base, u->job->base));
-    if (!fn_8011B77C(u->skills, lbl_804CA5BC)) {
-        fn_8011B430(u->skills, lbl_804CA6F8);
-        fn_8011A36C(u->skills);
+    if (!skillTableHasName(u->skills, lbl_804CA5BC)) {
+        skillTableRemoveByName(u->skills, lbl_804CA6F8);
+        skillTableCompact(u->skills);
     }
     {
         u8 k;
@@ -160,7 +161,7 @@ extern "C" void fn_8011FFD0(UnitC* u) {
         }
     }
     u->level = 1;
-    fn_80126B80(u, 0);
+    unitSetExperience(u, 0);
     u->flags &= ~(u64)0x40000;
-    fn_80126D9C(u, fn_801237EC(u));
+    unitSetHp(u, unitEffectiveMaxHp(u));
 }

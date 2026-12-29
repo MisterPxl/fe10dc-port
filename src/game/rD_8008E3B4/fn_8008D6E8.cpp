@@ -1,3 +1,4 @@
+#include "game/names.h"
 #if TARGET_PC
 #include "fe10/vcall.h"
 #endif
@@ -21,7 +22,7 @@ struct Object {
 #endif
 
 // Restore this class's vtable, dispatch cleanup, then optionally free storage.
-Object* fn_8008D6E8(Object* object, int deleting) {
+Object* arrowSpriteBaseDtor(Object* object, int deleting) {
     if (object) {
 #if TARGET_PC
         *(uint32_t*)(object) = fe10_c32((const void*)(lbl_8038C294));

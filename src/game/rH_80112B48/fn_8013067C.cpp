@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Add missing start keys to a camera script and start it, 8013067C. */
 #include "game/rH_80112B48/types.h"
 #pragma auto_inline off
@@ -105,9 +106,9 @@ struct Evs {
 #endif
 extern u8 lbl_8041349C[];
 extern u32 lbl_804CB700;
-extern void fn_801301DC(Evs*);
-extern void fn_80130BB4(Evs*, f32);
-extern void fn_80083DC4(Evs*, int);
+extern void eventCameraSortKeys(Evs*);
+extern void eventCameraStep(Evs*, f32);
+extern void procScriptGotoState(Evs*, int);
 static inline BOOL Has(Evs* s, int k, f32 z) {
     int n = s->cnt[k];
     Ev* p;
@@ -145,12 +146,12 @@ static inline void Rst(Cam* c) {
     c->col.z = 0.0f;
     c->v68 = 1.0f;
 }
-void fn_8013067C(Evs* s, u32 x) {
+void eventCameraBeginMode(Evs* s, u32 x) {
     Vec t2;
     Vec t1;
     Cam* c = lbl_804CB81C;
     s->v30 = x;
-    fn_801301DC(s);
+    eventCameraSortKeys(s);
     Rst((Cam*)lbl_8041349C);
     if (s->cnt[0] == 0) {
         WC(t1, c->cur);
@@ -177,18 +178,18 @@ void fn_8013067C(Evs* s, u32 x) {
     if (s->cnt[1] != 0 && !Has(s, 1, 0.0f)) {
         Add(s, 1, c->v50);
     }
-    fn_801301DC(s);
+    eventCameraSortKeys(s);
     lbl_804CB820 = 3;
     lbl_804CB81C = (Cam*)lbl_8041349C;
     if (lbl_804CB700 & 0x8001) {
         s->t34 = s->maxk;
     }
-    fn_80130BB4(s, (f32)s->t34);
+    eventCameraStep(s, (f32)s->t34);
     if (s->t34 >= s->maxk) {
         s->done = 1;
-        fn_80083DC4(s, 0);
+        procScriptGotoState(s, 0);
     } else {
-        fn_80083DC4(s, 10);
+        procScriptGotoState(s, 10);
     }
 }
 }

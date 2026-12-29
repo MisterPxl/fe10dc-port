@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Set the camera zoom mode, 8012F5CC. */
 #include "game/rH_80112B48/types.h"
 #pragma auto_inline off
@@ -66,7 +67,7 @@ public:
 #endif
 extern Cam* lbl_804CB81C;
 struct Fl { u8 pad[0x93c]; f32 x; f32 y; u8 pad2[8]; f32 z; };
-void fn_8012F5CC(Cam* c, int m) {
+void cameraSetZoomTier(Cam* c, int m) {
     c->mode = m = m & 3;
     c->a.z = c->v4(c->mode);
 }

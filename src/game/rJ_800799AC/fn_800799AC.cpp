@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* CRC32 and the NAND save-file process. */
 #include "game/rJ_800799AC/proc.h"
 
@@ -40,10 +41,10 @@ extern const char lbl_80362390[];
 extern u8 lbl_803808A0[];
 extern u8 lbl_803808F0[];
 
-void fn_80083DC4(Proc* p, int label);
-Proc* fn_80081050(void* script, Proc* parent);
-Proc* fn_80081194(void* script, Proc* parent);
-void fn_80081A90(Proc* p);
+void procScriptGotoState(Proc* p, int label);
+Proc* procCreate(void* script, Proc* parent);
+Proc* spriteCreateActive(void* script, Proc* parent);
+void nodeDestroy(Proc* p);
 int fn_802F55B0(int fd, int index, char* name);
 int fn_80291188(const char* a, const char* b);
 int fn_8028E6E0(const char* a, const char* b, int n);
@@ -58,7 +59,7 @@ int fn_802F4C08(int fd);
 u32 OSGetTick(void);
 
 /* Build the CRC32 table */
-void fn_800799AC(u32* table) {
+void crc32BuildTable(u32* table) {
     int i;
     int j;
     u32 c;
@@ -76,7 +77,7 @@ void fn_800799AC(u32* table) {
 }
 
 /* CRC32 */
-u32 fn_80079A6C(u32* table, const u8* data, int len) {
+u32 crc32Buffer(u32* table, const u8* data, int len) {
     u32 c = 0xFFFFFFFF;
     int i;
     for (i = 0; i < len; i++) {
@@ -87,7 +88,7 @@ u32 fn_80079A6C(u32* table, const u8* data, int len) {
 
 #pragma use_lmw_stmw on
 /* Find a directory entry and open it */
-int fn_80079BE4(int fd, const char* name, void* out) {
+int cardFileFindAndOpen(int fd, const char* name, void* out) {
     struct {
         char name[0x28];
         char kind[4];
@@ -121,7 +122,7 @@ int fn_80079BE4(int fd, const char* name, void* out) {
 }
 #pragma use_lmw_stmw off
 
-int fn_80079D60(void) {
+int cardHasWorkOutstanding(void) {
     int t = 1;
     if (lbl_803CD8E0.result != -1 && lbl_803CD8E0.busy == 0) {
         t = 0;
@@ -129,33 +130,33 @@ int fn_80079D60(void) {
     return t;
 }
 
-void fn_80079D90(int);
+void cardOpDone(int);
 
-void fn_80079DD8(int) {
+void cardDetached(int) {
     lbl_803CD8E0.opened = 0;
     lbl_803CD8E0.dirOpen = 0;
     lbl_803CD8E0.busy = 0;
     lbl_803CD8E0.result = -3;
 }
 
-int fn_80079E00(Proc* p) {
+int cardErrorJump(Proc* p) {
     if (lbl_803CD8E0.result < 0) {
-        fn_80083DC4(p, 0x63);
+        procScriptGotoState(p, 0x63);
         lbl_803CD8E0.busy = 0;
         return 1;
     }
     return 0;
 }
 
-int fn_80079E5C(void) {
+int scriptMCResult(void) {
     return lbl_803CD8E0.result;
 }
 
-void fn_80079E70(int r) {
+void cardWorkSetResult(int r) {
     lbl_803CD8E0.result = r;
 }
 
-int fn_80079E84(const char* s) {
+int cardImageNotPlaceholder(const char* s) {
     return fn_80291188(s, lbl_80362390 + 0x1B2) != 0;
 }
 
@@ -176,7 +177,7 @@ static inline BOOL isOk(void) {
 }
 
 
-int fn_80079EBC(Proc* p) {
+int cardProbe(Proc* p) {
     lbl_803CD8E0.fd = 0;
     lbl_803CD8E0.opened = 0;
     lbl_803CD8E0.dirOpen = 0;
@@ -186,40 +187,40 @@ int fn_80079EBC(Proc* p) {
         return 1;
     }
     if (!isOk()) {
-        fn_80083DC4(p, 0x63);
+        procScriptGotoState(p, 0x63);
         return 1;
     }
     return isDone();
 }
 
-void fn_80079FC8(Proc* p) {
+void cardMount(Proc* p) {
     if (!isOk()) {
-        fn_80083DC4(p, 0x63);
+        procScriptGotoState(p, 0x63);
         return;
     }
     if (lbl_803CD8E0.size != 0x2000) {
         lbl_803CD8E0.result = -0x41;
-        fn_80083DC4(p, 0x63);
+        procScriptGotoState(p, 0x63);
         return;
     }
     lbl_803CD8E0.busy = 1;
-    lbl_803CD8E0.result = fn_802F4A64(lbl_803CD8E0.fd, lbl_803CD8E0.buf, fn_80079DD8, fn_80079D90);
+    lbl_803CD8E0.result = fn_802F4A64(lbl_803CD8E0.fd, lbl_803CD8E0.buf, cardDetached, cardOpDone);
 }
 
-void fn_8007A084(Proc* p) {
+void cardCheckAfterOp(Proc* p) {
     switch (lbl_803CD8E0.result) {
     case 0:
     case -6:
         lbl_803CD8E0.busy = 1;
-        lbl_803CD8E0.result = fn_802F4224(lbl_803CD8E0.fd, fn_80079D90);
+        lbl_803CD8E0.result = fn_802F4224(lbl_803CD8E0.fd, cardOpDone);
         if (lbl_803CD8E0.result < 0) {
-            fn_80083DC4(p, 0x50);
+            procScriptGotoState(p, 0x50);
         }
         break;
     }
 }
 
-void fn_8007A120(void) {
+void cardSetMountedOnResult(void) {
     switch (lbl_803CD8E0.result) {
     case 0:
         lbl_803CD8E0.opened = 1;
@@ -231,27 +232,27 @@ void fn_8007A120(void) {
     }
 }
 
-void fn_8007A174(void) {
+void cardStartTickRecord(void) {
     lbl_803CD8E0.tick = OSGetTick();
 }
 
-Proc* fn_8007A1A4(Proc* parent) {
+Proc* mcMountStart(Proc* parent) {
     if (parent == 0) {
-        return fn_80081050(lbl_803808A0, (Proc*)2);
+        return procCreate(lbl_803808A0, (Proc*)2);
     }
-    return fn_80081194(lbl_803808A0, parent);
+    return spriteCreateActive(lbl_803808A0, parent);
 }
 
 static inline BOOL checkError(Proc* p) {
     if (lbl_803CD8E0.result < 0) {
-        fn_80083DC4(p, 0x63);
+        procScriptGotoState(p, 0x63);
         lbl_803CD8E0.busy = 0;
         return 1;
     }
     return 0;
 }
 
-void fn_8007A2E0(Proc* p) {
+void cardReadFinish(Proc* p) {
     if (checkError(p)) {
         return;
     }
@@ -268,9 +269,9 @@ void fn_8007A2E0(Proc* p) {
     lbl_803CD8E0.tick = OSGetTick() - lbl_803CD8E0.tick;
 }
 
-Proc* fn_8007A3BC(void* data, Proc* parent) {
+Proc* procMcReadSpawn(void* data, Proc* parent) {
     lbl_803CD8E0.data = data;
-    return fn_80081194(lbl_803808F0, parent);
+    return spriteCreateActive(lbl_803808F0, parent);
 }
 
 
@@ -285,21 +286,21 @@ struct Block {
 };
 
 extern u8 lbl_80380940[];
-void fn_80078E24(void* p);
+void gameHeapFree(void* p);
 void fn_80079210(void* p);
 
 static inline void blockDtor(Block* b) {
     if (b != 0) {
         b->vt = lbl_80380940;
         if (b->owns != 0) {
-            fn_80078E24(b->p);
+            gameHeapFree(b->p);
             b->p = 0;
             b->owns = 0;
         }
     }
 }
 
-Block* fn_80079CE0(Block* b, int del) {
+Block* memRegionAltDtor(Block* b, int del) {
     if (b != 0) {
         blockDtor(b);
         if (del > 0) {
@@ -309,11 +310,11 @@ Block* fn_80079CE0(Block* b, int del) {
     return b;
 }
 
-Block* fn_8007A3D8(Block* b, int del) {
+Block* memRegionExtDtor(Block* b, int del) {
     if (b != 0) {
         b->vt = lbl_80380940;
         if (b->owns != 0) {
-            fn_80078E24(b->p);
+            gameHeapFree(b->p);
             b->p = 0;
             b->owns = 0;
         }
@@ -324,11 +325,11 @@ Block* fn_8007A3D8(Block* b, int del) {
     return b;
 }
 
-void* fn_8007A454(Block* b) {
+void* memRegionBegin(Block* b) {
     return b->p;
 }
 
-Block* fn_8007A45C(Block* b, int del) {
+Block* memRegionDtor(Block* b, int del) {
     if (b != 0) {
         blockDtor(b);
         if (del > 0) {
@@ -338,34 +339,34 @@ Block* fn_8007A45C(Block* b, int del) {
     return b;
 }
 
-void* fn_8007A4DC(Block* b) {
+void* memRegionEnd(Block* b) {
     return b->end;
 }
 
-int fn_8007A4E4(Block* b) {
+int memRegionSize(Block* b) {
     return (int)b->end - (int)b->p;
 }
 
-void* fn_8007A4F4(Block* b) {
+void* memRegionExtGetWord08(Block* b) {
     return b->v8;
 }
 
-void* fn_80079940(int size, int align);
-void fn_80079978(void* p);
+void* heapAllocAligned(int size, int align);
+void heapFreeAligned(void* p);
 
-void* fn_8007A4FC(int size) {
-    return fn_80079940(size, 0x40);
+void* inputBufferAlloc(int size) {
+    return heapAllocAligned(size, 0x40);
 }
 
-int fn_8007A504(void* p) {
-    fn_80079978(p);
+int inputBufferFree(void* p) {
+    heapFreeAligned(p);
     return 1;
 }
 
 extern int lbl_804CB5BC;
 
 /* Controller object fields */
-void fn_8007A6A8(u8* o, int v) {
+void controllerReset(u8* o, int v) {
     *(int*)(o + 0xC) = v;
     *(int*)(o + 0x10) = 0;
     *(int*)(o + 0x14) = 0;
@@ -392,27 +393,27 @@ void fn_8007A6A8(u8* o, int v) {
     *(int*)(o + 0x58) = 0;
 }
 
-void fn_8007A71C(u8* o, int v) {
+void controllerSetKind(u8* o, int v) {
     *(int*)(o + 4) = v;
 }
 
-void fn_8007A724(u8* o, int v) {
+void controllerSetLastKind(u8* o, int v) {
     *(int*)(o + 8) = v;
 }
 
-int fn_8007A72C(u8* o) {
+int controllerKind(u8* o) {
     return *(int*)(o + 4);
 }
 
-void fn_8007A83C(int m) {
+void inputGlobalFlagsSet(int m) {
     lbl_804CB5BC |= m;
 }
 
-void fn_8007A84C(int m) {
+void inputGlobalFlagsClear(int m) {
     lbl_804CB5BC &= ~m;
 }
 
-int fn_8007A85C(int m) {
+int inputGlobalFlagsTest(int m) {
     return lbl_804CB5BC & m;
 }
 

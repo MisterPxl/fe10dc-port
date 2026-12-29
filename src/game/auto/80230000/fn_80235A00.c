@@ -1,39 +1,40 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 #if TARGET_PC
-FE10_PROTO void fn_80021860(int, int, unsigned char);
-FE10_PROTO void fn_80021B2C(unsigned char);
-FE10_PROTO void fn_80021BA4(int, int, int, int);
-FE10_PROTO void fn_80021BF4(int);
-FE10_PROTO void fn_80021C34(int);
-FE10_PROTO void fn_80021CB4(int, int, int, int);
+FE10_PROTO void gfxSetDepthModeCached(int, int, unsigned char);
+FE10_PROTO void gfxSetNumChansCached(unsigned char);
+FE10_PROTO void gfxSetBlendModeCached(int, int, int, int);
+FE10_PROTO void gfxSetCombinerStageCountCached(int);
+FE10_PROTO void gfxSetTextureGeneratorCountCached(int);
+FE10_PROTO void gfxSetCombinerOrderCached(int, int, int, int);
 #else
-M2C_UNK fn_80021860();
-M2C_UNK fn_80021B2C();
-M2C_UNK fn_80021BA4();
-M2C_UNK fn_80021BF4();
-M2C_UNK fn_80021C34();
-M2C_UNK fn_80021CB4();
+M2C_UNK gfxSetDepthModeCached();
+M2C_UNK gfxSetNumChansCached();
+M2C_UNK gfxSetBlendModeCached();
+M2C_UNK gfxSetCombinerStageCountCached();
+M2C_UNK gfxSetTextureGeneratorCountCached();
+M2C_UNK gfxSetCombinerOrderCached();
 #endif
-M2C_UNK fn_80021EF8();
+M2C_UNK gfxSetCombinerOpCached();
 #if TARGET_PC
-FE10_PROTO void fn_80022158(int, int, int);
+FE10_PROTO void gfxSetCombinerSwapModeCached(int, int, int);
 #else
-M2C_UNK fn_80022158();
+M2C_UNK gfxSetCombinerSwapModeCached();
 #endif
 M2C_UNK fn_80306FD8();
 
-void fn_80235A00(void) {
-    fn_80021860(1, 7, 0);
-    fn_80021BA4(0, 1, 0, 0xF);
-    fn_80021C34(1);
-    fn_80021B2C(0);
-    fn_80021BF4(1);
-    fn_80021CB4(0, 0, 0, 0xFF);
-    fn_80021EF8(0, 3);
-    fn_80022158(0, 0, 0);
-    fn_80022158(1, 0, 0);
-    fn_80022158(2, 0, 0);
-    fn_80022158(3, 0, 0);
+void movieRestoreTextureState(void) {
+    gfxSetDepthModeCached(1, 7, 0);
+    gfxSetBlendModeCached(0, 1, 0, 0xF);
+    gfxSetTextureGeneratorCountCached(1);
+    gfxSetNumChansCached(0);
+    gfxSetCombinerStageCountCached(1);
+    gfxSetCombinerOrderCached(0, 0, 0, 0xFF);
+    gfxSetCombinerOpCached(0, 3);
+    gfxSetCombinerSwapModeCached(0, 0, 0);
+    gfxSetCombinerSwapModeCached(1, 0, 0);
+    gfxSetCombinerSwapModeCached(2, 0, 0);
+    gfxSetCombinerSwapModeCached(3, 0, 0);
     fn_80306FD8(0, 0, 1, 2, 3);
     fn_80306FD8(1, 0, 0, 0, 3);
     fn_80306FD8(2, 1, 1, 1, 3);

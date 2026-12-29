@@ -1,4 +1,5 @@
-/* Message log: load a script into the text ring, fn_8014F288. */
+#include "game/names.h"
+/* Message log: load a script into the text ring, messageLogBuildFromText. */
 #include "game/rM_8014C9F8/types.h"
 #if TARGET_PC
 struct Msg {
@@ -55,11 +56,11 @@ extern u32 lbl_804CB700;
 extern char lbl_80369FE8[];
 extern CT lbl_80369E70;
 #if TARGET_PC
-FE10_PROTO u8* fn_800D0864(p32arg);
+FE10_PROTO u8* messageTextResolve(p32arg);
 #else
-u8* fn_800D0864(int);
+u8* messageTextResolve(int);
 #endif
-int fn_8014FA18(Msg*, u8**);
+int messageLogParseControlCode(Msg*, u8**);
 int fn_80291188(const char*, const char*);
 
 #define LINE(m, n) ((m)->lines[((n) + 0x100) & 0xFF])
@@ -126,14 +127,14 @@ static inline void Pad(Msg* m) {
 }
 
 #pragma use_lmw_stmw on
-void fn_8014F288(
+void messageLogBuildFromText(
 #if TARGET_PC
 Msg* m, const char* key
 #else
 Msg* m, int key
 #endif
 ) {
-    u8* s = fn_800D0864(key);
+    u8* s = messageTextResolve(key);
     int i;
     int col;
     m->cnt = 2;
@@ -149,7 +150,7 @@ Msg* m, int key
     }
     m->last = -1;
     for (;;) {
-        switch (fn_8014FA18(m, &s)) {
+        switch (messageLogParseControlCode(m, &s)) {
         case 0:
             goto end;
         case 1:

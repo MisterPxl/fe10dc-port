@@ -1,22 +1,23 @@
-/* fn_80204EB4: draw of the weapon-type tab strip (8 icons, the selected one lit) followed by the
+#include "game/names.h"
+/* iconButtonsFramedDraw: draw of the weapon-type tab strip (8 icons, the selected one lit) followed by the
    selected type's name centred in the remaining width. */
 #include "game/rI_801DD7D4/types.h"
 #pragma auto_inline off
 extern "C" {
-void fn_8007E154(void);
-void fn_8007E164(void);
+void gfxStateBegin(void);
+void gfxStateEnd(void);
 #if TARGET_PC
-FE10_PROTO void fn_8007E174(p32arg, u32);
+FE10_PROTO void gfxStateLoadTexture(p32arg, u32);
 #else
-void fn_8007E174(int, u32);
+void gfxStateLoadTexture(int, u32);
 #endif
-void fn_8007E720(f32);
-void fn_801D820C(s16, s16, int, int, int, int);
-void fn_801D855C(s16, s16, s16, int);
-int fn_800CB0FC(f32, int);
-int fn_800CA3DC(f32, const char*, int);
-const char* fn_800D0864(const char*);
-void fn_800CB3A8(f32, f32, s16, s16, int, int, int, const char*, ...);
+void gfxDepthAdd(f32);
+void iconCellDraw(s16, s16, int, int, int, int);
+void windowFrameThreePartDraw(s16, s16, s16, int);
+int textLineHeightScaled(f32, int);
+int textWidthEscaped(f32, const char*, int);
+const char* messageTextResolve(const char*);
+void textDrawFormattedSized(f32, f32, s16, s16, int, int, int, const char*, ...);
 extern char lbl_804CAA00[8], lbl_804CA9F8[8], lbl_804CA9F0[8], lbl_804CA9E8[8], lbl_804CA9E0[8], lbl_804CA9D8[8], lbl_804CA9D0[8], lbl_804CA9C8[8], lbl_804CA9C0[8];
 }
 #if TARGET_PC
@@ -54,7 +55,7 @@ static inline BOOL lit(Tab* o, Ctx* c) {
     }
     return r;
 }
-extern "C" void fn_80204EB4(Tab* o, Ctx* c) {
+extern "C" void iconButtonsFramedDraw(Tab* o, Ctx* c) {
     f32 x, y;
     int i;
     int icon;
@@ -66,9 +67,9 @@ extern "C" void fn_80204EB4(Tab* o, Ctx* c) {
     x = 0.0f;
     y = x;
     for (i = 0; i < 8; i++) {
-        fn_8007E154();
-        fn_8007E720(0.01f);
-        fn_8007E164();
+        gfxStateBegin();
+        gfxDepthAdd(0.01f);
+        gfxStateEnd();
         switch (i) {
         case 0: icon = 0xb; break;
         case 1: icon = 0xc; break;
@@ -80,27 +81,27 @@ extern "C" void fn_80204EB4(Tab* o, Ctx* c) {
         case 7: icon = 0x17; break;
         default: icon = 0xb; break;
         }
-        fn_801D820C((int)x, (int)y, icon, i == o->sel, lit(o, c), 0x10);
+        iconCellDraw((int)x, (int)y, icon, i == o->sel, lit(o, c), 0x10);
         x += 20.0f;
     }
     w = o->x1 - o->x0;
     h = o->iy1 - o->iy0;
     rem = w - x;
-    ty = (h - fn_800CB0FC(1.0f, -1)) >> 1;
-    fn_8007E154();
-    fn_8007E174(0, (u16)(o->flags | 3));
-    fn_8007E164();
+    ty = (h - textLineHeightScaled(1.0f, -1)) >> 1;
+    gfxStateBegin();
+    gfxStateLoadTexture(0, (u16)(o->flags | 3));
+    gfxStateEnd();
     switch (o->sel) {
-    case 0: s = fn_800D0864(lbl_804CAA00); break;
-    case 1: s = fn_800D0864(lbl_804CA9F8); break;
-    case 2: s = fn_800D0864(lbl_804CA9F0); break;
-    case 3: s = fn_800D0864(lbl_804CA9E8); break;
-    case 4: s = fn_800D0864(lbl_804CA9E0); break;
-    case 5: s = fn_800D0864(lbl_804CA9D8); break;
-    case 6: s = fn_800D0864(lbl_804CA9D0); break;
-    case 7: s = fn_800D0864(lbl_804CA9C8); break;
+    case 0: s = messageTextResolve(lbl_804CAA00); break;
+    case 1: s = messageTextResolve(lbl_804CA9F8); break;
+    case 2: s = messageTextResolve(lbl_804CA9F0); break;
+    case 3: s = messageTextResolve(lbl_804CA9E8); break;
+    case 4: s = messageTextResolve(lbl_804CA9E0); break;
+    case 5: s = messageTextResolve(lbl_804CA9D8); break;
+    case 6: s = messageTextResolve(lbl_804CA9D0); break;
+    case 7: s = messageTextResolve(lbl_804CA9C8); break;
     default: s = lbl_804CA9C0; break;
     }
-    fn_800CB3A8(0.8f, 0.0f, (int)(x + ((rem - fn_800CA3DC(0.8f, s, -1)) >> 1)), (int)(y + ty - 1.0f), 1, 1, 0, s);
-    fn_801D855C((int)x, (int)y, rem, 0x10);
+    textDrawFormattedSized(0.8f, 0.0f, (int)(x + ((rem - textWidthEscaped(0.8f, s, -1)) >> 1)), (int)(y + ty - 1.0f), 1, 1, 0, s);
+    windowFrameThreePartDraw((int)x, (int)y, rem, 0x10);
 }

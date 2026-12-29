@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Fades, wallpaper and text panel helpers (0x80175E7C..0x8017F3F0). */
 #include "game/rR_80175E5C/types.h"
 #if TARGET_PC
@@ -55,46 +56,46 @@ extern "C" {
 extern Pad* lbl_804CB5B8;
 extern u8 lbl_803879F8[], lbl_80387A10[], lbl_80387A40[], lbl_80387AC8[], lbl_80387C60[];
 extern char lbl_8036B4C8[];
-void* fn_80081050(void*, void*);
-void* fn_80081194(void*, void*);
-void fn_80083B78(void*);
-void fn_80083DC4(void*, int);
+void* procCreate(void*, void*);
+void* spriteCreateActive(void*, void*);
+void nodeUnblock(void*);
+void procScriptGotoState(void*, int);
 #if TARGET_PC
-FE10_PROTO void fn_800893E4(void*, void*, p32arg);
+FE10_PROTO void nodeTableFirstResultForScript(void*, void*, p32arg);
 #else
-void fn_800893E4(void*, void*, int);
+void nodeTableFirstResultForScript(void*, void*, int);
 #endif
-f32 fn_8007E048();
-int fn_800CA3DC(const char*, int, f32);
-void fn_80080330(f32, f32);
-void fn_80080C24(const char*);
+f32 gfxGetQuadCorner1Y();
+int textWidthEscaped(const char*, int, f32);
+void gfxSetQuadPos(f32, f32);
+void gfxAppendText(const char*);
 f64 fn_80295CF0(f64);
 #if TARGET_PC
-FE10_PROTO void fn_8017735C(void* p, ptr32<const void>);
+FE10_PROTO void procLeafChildEndCheck(void* p, ptr32<const void>);
 #else
-void fn_8017735C(void* p, void* arg);
+void procLeafChildEndCheck(void* p, void* arg);
 #endif
-void* fn_80078CCC(int, const char*, int);
-void fn_8001AAB4(void*, int);
+void* heapAllocActive(int, const char*, int);
+void gSceneCaptureTexturesSize(void*, int);
 #if TARGET_PC
-FE10_PROTO void fn_80020E7C(ptr32<const void>);
+FE10_PROTO void gSceneCaptureBufferReserve(ptr32<const void>);
 #else
-void fn_80020E7C(void*, int);
+void gSceneCaptureBufferReserve(void*, int);
 #endif
-f32 fn_8001EBC8(int, f32, f32, f32, f32);
+f32 easeOutCurve(int, f32, f32, f32, f32);
 void fn_80290DDC(char*, const char*, ...);
-int fn_80007630(void*, const char*);
-void fn_8017794C(void*, void*, const char*, const char*);
-void* fn_8001D3EC(const char*, int);
-void fn_8001D424(void*);
-void fn_80081A90(void*);
-void fn_80078E24(void*);
+int gActorFindBoneByName(void*, const char*);
+void trailRecordInit(void*, void*, const char*, const char*);
+void* sheetLoadWithPalette(const char*, int);
+void sheetHandleRelease(void*);
+void nodeDestroy(void*);
+void gameHeapFree(void*);
 extern u8 lbl_804CA7C0, lbl_804CA7C1, lbl_804CA7C2, lbl_804CA7C3;
 
 
 
-void fn_80176EA8(int x, int y, int align, const char* s) {
-    int w = fn_800CA3DC(s, -1, fn_8007E048());
+void textDrawAligned(int x, int y, int align, const char* s) {
+    int w = textWidthEscaped(s, -1, gfxGetQuadCorner1Y());
     switch (align) {
     case 0:
         x -= w;
@@ -105,8 +106,8 @@ void fn_80176EA8(int x, int y, int align, const char* s) {
     case 1:
         break;
     }
-    fn_80080330(x, y);
-    fn_80080C24(s);
+    gfxSetQuadPos(x, y);
+    gfxAppendText(s);
 }
 
 void
@@ -114,16 +115,16 @@ void
 *
 #endif
 #if TARGET_PC
-fn_80177284(uintptr_t v, void* parent) {
+procAutoSpawn(uintptr_t v, void* parent) {
     /* callers pass the callback either as a 32-bit Wii address (scripts, FE10_PROTO) or as
        a host function pointer (prototypes with a pointer type): keep a 32-bit code handle */
-    void* p = fn_80081050(lbl_803879F8, parent);
+    void* p = procCreate(lbl_803879F8, parent);
     F(p, int, 0x30) = v >> 32 ? fe10_c32((const void*)v) : (u32)v;
     return p;
 }
 #else
-fn_80177284(int v, void* parent) {
-    F(fn_80081050(lbl_803879F8, parent), int, 0x30) = v;
+procAutoSpawn(int v, void* parent) {
+    F(procCreate(lbl_803879F8, parent), int, 0x30) = v;
 }
 #endif
 
@@ -131,8 +132,8 @@ void
 #if TARGET_PC
 *
 #endif
-fn_801772EC(int a, int b, int c, void* parent) {
-    u8* p = (u8*)fn_80081194(lbl_80387A10, parent);
+procDelaySpawn(int a, int b, int c, void* parent) {
+    u8* p = (u8*)spriteCreateActive(lbl_80387A10, parent);
     F(p, int, 0x30) = a;
     F(p, int, 0x34) = b;
     F(p, int, 0x38) = c;
@@ -142,26 +143,26 @@ fn_801772EC(int a, int b, int c, void* parent) {
 }
 
 #if TARGET_PC
-void fn_80177390(s8 *a) /* host: the running Proc* (process-script callback) */
+void procTreeDtor(s8 *a) /* host: the running Proc* (process-script callback) */
 #else
-void fn_80177390(int a)
+void procTreeDtor(int a)
 #endif
 {
-    fn_800893E4(lbl_80387A40, fn_8017735C, a);
+    nodeTableFirstResultForScript(lbl_80387A40, procLeafChildEndCheck, a);
 }
 
 
 
-void fn_80177468(u8* p) {
+void procFrameWaitAnyKeyUpdate(u8* p) {
     if (lbl_804CB5B8->v48() & 0xFFF0) {
-        fn_80083B78(p);
+        nodeUnblock(p);
         return;
     }
     F(p, s16, 0x30) += 1;
-    if (F(p, s16, 0x30) == F(p, s16, 0x32)) fn_80083B78(p);
+    if (F(p, s16, 0x30) == F(p, s16, 0x32)) nodeUnblock(p);
 }
 
-void fn_80177FCC(
+void trailColourSet(
 #if TARGET_PC   /* fe10_rgba: trivially copyable, so it travels in a register like the callers' GXColor (Color has a copy ctor and would be passed by address) */
 u8* p, fe10_rgba c
 #else
@@ -190,14 +191,14 @@ u8* p, const Color& c
 
 
 #pragma use_lmw_stmw on
-void* fn_80179040(void* a, int b, int c, void* parent) {
+void* trailCreateFromBonePair(void* a, int b, int c, void* parent) {
     char buf0[0x10];
     char buf1[0x10];
     fn_80290DDC(buf0, lbl_8036B4C8 + 0x2A, b, c);
     fn_80290DDC(buf1, lbl_8036B4C8 + 0x2A, b, c + 1);
-    if (fn_80007630(a, buf0) >= 0) fn_80007630(a, buf1);
-    void* p = fn_80081050(lbl_80387AC8, parent);
-    fn_8017794C(p, a, buf0, buf1);
+    if (gActorFindBoneByName(a, buf0) >= 0) gActorFindBoneByName(a, buf1);
+    void* p = procCreate(lbl_80387AC8, parent);
+    trailRecordInit(p, a, buf0, buf1);
     return p;
 }
 #pragma use_lmw_stmw off
@@ -212,19 +213,19 @@ static inline void SetCol(u8* p, const Color& c) {
 
 static inline void FreeTex(u8* t) {
     if (t != NULL) {
-        if (F(t, int, 0x34) != 0) fn_8001D424(F(t, void*, 0x34));
+        if (F(t, int, 0x34) != 0) sheetHandleRelease(F(t, void*, 0x34));
         if (F(t, int, 0x30) != 0) {
-            fn_80081A90(F(t, void*, 0x30));
+            nodeDestroy(F(t, void*, 0x30));
             F(t, int, 0x30) = 0;
         }
-        fn_80078E24(t);
+        gameHeapFree(t);
     }
 }
 
-u8* fn_80179710(u8* p, int del) {
+u8* scrollbarDtor(u8* p, int del) {
     if (p != NULL) {
         F(p, void*, 0x28) = lbl_80387C60;
-        fn_8001D424(F(p, void*, 0));
+        sheetHandleRelease(F(p, void*, 0));
         if (F(p, u8*, 0x20) != NULL) {
             FreeTex(F(p, u8*, 0x20));
             F(p, void*, 0x20) = NULL;
@@ -233,39 +234,39 @@ u8* fn_80179710(u8* p, int del) {
             FreeTex(F(p, u8*, 0x24));
             F(p, void*, 0x24) = NULL;
         }
-        if (del > 0) fn_80078E24(p);
+        if (del > 0) gameHeapFree(p);
     }
     return p;
 }
 
-void fn_80179864(u8* p, s16 v) {
+void scrollbarSetPageRows(u8* p, s16 v) {
     if (v < 0) v = F(p, s16, 0x12);
     if (v > F(p, s16, 0x12)) v = F(p, s16, 0x12);
     F(p, s16, 0x14) = v;
 }
 
-void fn_80179888(u8* p, int v) {
+void scrollbarSetScrollRow(u8* p, int v) {
     int m = F(p, s16, 0x12) - F(p, s16, 0x14);
     if (v > m) v = m;
     F(p, s16, 0x16) = v;
 }
 
-void fn_80179A58(u8* p, const u8* c) {
+void scrollbarSetColour(u8* p, const u8* c) {
     p[0x1B] = c[0];
     p[0x1C] = c[1];
     p[0x1D] = c[2];
     p[0x1E] = c[3];
 }
 
-void fn_800E4AD4(void*, f32);
-void fn_800E48AC(void*, f32, f32, f32, f32);
-void fn_800E4A40(void*, f32);
-void fn_800E515C(void*);
-void fn_800E56B8(void*);
+void effectSetUniformSize(void*, f32);
+void effectSetPosition(void*, f32, f32, f32, f32);
+void effectSetAngleZOrRandom(void*, f32);
+void effectUpdate(void*);
+void effectDraw(void*);
 #if TARGET_PC
-FE10_PROTO void* fn_800E4060(const char*, p32arg);
+FE10_PROTO void* effectNodeCreateByNameFlagged(const char*, p32arg);
 #else
-void* fn_800E4060(const char*, int);
+void* effectNodeCreateByNameFlagged(const char*, int);
 #endif
 extern u8 lbl_804CE4B8[4];
 extern u8 lbl_804CE4C0[8];
@@ -276,69 +277,69 @@ extern char lbl_804CA440[8];
 extern u8 lbl_803879E8[], lbl_80387B68[], lbl_80387BE8[];
 extern u8 lbl_804CB8CA;
 extern void* lbl_804CB8CC;
-void* fn_8008580C(void*, void*);
-void fn_80020EEC();
-void fn_80079978(void*);
-void* fn_80010960();
+void* procFindChildByOwner(void*, void*);
+void gSceneCaptureBufferReleaseDeferred();
+void heapFreeAligned(void*);
+void* gFogGetRecord();
 #if TARGET_PC
-FE10_PROTO void* fn_80010B8C(void*, fe10_rgba);  /* FE10_PROTO: argument convention of the definition (tools/port/byvalfix.py) */
-#define fn_80010B8C(a0, a1) fn_80010B8C(a0, *(const fe10_rgba*)&(a1))  /* FE10_PROTO */
+FE10_PROTO void* gFogRecordSetColour(void*, fe10_rgba);  /* FE10_PROTO: argument convention of the definition (tools/port/byvalfix.py) */
+#define fn_80010B8C(a0, a1) gFogRecordSetColour(a0, *(const fe10_rgba*)&(a1))  /* FE10_PROTO */
 #else
-void* fn_80010B8C(void*, const Color&);
+void* gFogRecordSetColour(void*, const Color&);
 #endif
-void fn_80010AE4(void*);
-void* fn_80010BB0(int);
-void* fn_80010DA4(void*, int);
+void gFogApplyBackgroundColour(void*);
+void* gLightAt(int);
+void* gLightFindByKind(void*, int);
 #if TARGET_PC
-FE10_PROTO struct GLight * fn_80010E38(void*, int);
+FE10_PROTO struct GLight * gLightAllocate(void*, int);
 #else
-int fn_80010E38(void*, int);
+int gLightAllocate(void*, int);
 #endif
-void fn_80010F94(void* p, void* arg);
+void gLightRelease(void* p, void* arg);
 int strlen(const char*);
 struct Elem { u8 b; };
-void fn_800250B0(void*, int, int, const char*, const char*, Elem);
+void stringReplaceRange(void*, int, int, const char*, const char*, Elem);
 
-void fn_801772BC(u8* p) {
+void procDelayStep(u8* p) {
     int v = F(p, int, 0x38)--;
     if (v - 1 > 0) return;
-    fn_80083DC4(p, 0x63);
+    procScriptGotoState(p, 0x63);
 }
 
-void fn_801773A8(u8* p) {
+void procTreeUpdate(u8* p) {
     if (F(p, int, 0x30) != 0) return;
-    fn_80083B78(p);
+    nodeUnblock(p);
 }
 
-void* fn_80177260(void* parent) { return fn_80081050(lbl_803879E8, parent); }
-void* fn_8017C288(void* parent) { return fn_8008580C(lbl_80387B68, parent); }
-void* fn_8017E460(void* parent) { return fn_8008580C(lbl_80387BE8, parent); }
+void* procChildSpawn(void* parent) { return procCreate(lbl_803879E8, parent); }
+void* procPostEffectFindByOwner(void* parent) { return procFindChildByOwner(lbl_80387B68, parent); }
+void* procPointLightFindByOwner(void* parent) { return procFindChildByOwner(lbl_80387BE8, parent); }
 
-void fn_8017AFF4(void** p) {
+void postEffectBuffersDestroy(void** p) {
     if (p != NULL && p != NULL) {
-        if (*p != NULL) fn_80079978(*p);
-        fn_80078E24(p);
+        if (*p != NULL) heapFreeAligned(*p);
+        gameHeapFree(p);
     }
 }
 
-void fn_8017C3B0(void* a) {
-    if (fn_80007630(a, lbl_8036B4C8 + 0xC3) >= 0) {
+void waveWaterBuffersRelease(void* a) {
+    if (gActorFindBoneByName(a, lbl_8036B4C8 + 0xC3) >= 0) {
         if ((s8)--lbl_804CB8CA == 0) {
-            fn_80020EEC();
-            fn_80078E24(lbl_804CB8CC);
+            gSceneCaptureBufferReleaseDeferred();
+            gameHeapFree(lbl_804CB8CC);
             lbl_804CB8CC = 0;
         }
     }
 }
 
-void fn_8017F13C(u8* p) {
+void procFogChangeDtor(u8* p) {
     Color c;
-    void* o = fn_80010960();
+    void* o = gFogGetRecord();
     c.r = p[0x42];
     c.g = p[0x43];
     c.b = p[0x44];
     c.a = p[0x45];
-    fn_80010AE4(fn_80010B8C(o, c));
+    gFogApplyBackgroundColour(gFogRecordSetColour(o, c));
 }
 
 

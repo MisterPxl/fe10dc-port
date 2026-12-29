@@ -1,12 +1,13 @@
+#include "game/names.h"
 #include "game/rI_801DD7D4/types.h"
 extern "C" {
-void fn_8007E154(void);
-void fn_8007E164(void);
-void fn_8007E720(f32);
-void fn_8007E7E8(int);
-void fn_8007E7B4(void);
-int fn_800CB0FC(f32, int);
-void fn_800712E8(int, int, int);
+void gfxStateBegin(void);
+void gfxStateEnd(void);
+void gfxDepthAdd(f32);
+void gfxSetRgbScale(int);
+void gfxClearStateCallback(void);
+int textLineHeightScaled(f32, int);
+void cursorArrowBounceDraw(int, int, int);
 int fn_8028DB44(int);
 #if TARGET_PC   /* Wii layout: 32-bit pointer slots */
 struct Ctx { u8 p[0x2d]; u8 x2d, x2e; u8 p2[5]; int x34; struct Ctx_x38_t { u8 p[8]; FE10_P32(void) x8; }; FE10_P32(Ctx_x38_t) x38; };
@@ -20,7 +21,7 @@ struct GV { uint32_t fe10_vt; /* MWCC vptr (fe10/vcall.h, tools/port/vconv.py) *
 struct GV { virtual void v08(); virtual void v0c(); virtual void v10(); virtual void v14(); virtual void v18(void*); virtual void v1c(); virtual void v20(); virtual void v24(); virtual void v28(); virtual void v2c(); virtual void v30(); virtual void v34(); virtual void v38(); virtual void v3c(); virtual void v40(int, int, int, int, int); virtual int v44(); virtual void v48(); virtual void v4c(); virtual void v50(); virtual void v54(); virtual void v58(int, int, int, int, int); virtual void v5c(); virtual void v60(void*); };
 #endif
 struct GR { u8 p[0x12]; s16 x12, x14, x16, x18; u8 p1[4]; s16 x1e, x20; u8 p2[0x2a]; u8 x4c, x4d; u8 p3[2]; union { struct { u8 x50, x51; } b; s16 x50s; }; s16 x52, x54, x56, x58, x5a, x5c, x5e; u8 p4[4]; s16 x64; u8 p5[0xa]; int x70; };
-void fn_801E82D4(GR* o, Ctx* a) {
+void unitListWindowDrawCursor(GR* o, Ctx* a) {
         int cw;
     int rh;
     int px;
@@ -60,36 +61,36 @@ void fn_801E82D4(GR* o, Ctx* a) {
 #if TARGET_PC   /* mouse pointing (port/rvl-extra/mouse.cpp): the cell under the mouse */
         if (hl) {
             extern int fe10_mouse_grid(const void* o, int x0, int y0, int cw, int rh, int cols, int top, int n, int vis, const float* m60);
-            extern f32* fn_8007E4C4(f32*);
-            extern void fn_801E77E8(void*, int);
+            extern f32* drawStateMatrixGet(f32*);
+            extern void gridCursorToCellScrolling(void*, int);
             int vis = o->x5e > 0 ? ((s16)(o->x18 - o->x14) - o->x20) / o->x5e : 0;
             extern void fe10_mouse_grid_defer(const void* o, int t);
             extern int fe10_mouse_grid_stale(const void* o);
-            int t1 = fe10_mouse_grid_stale(o);   /* no input step of fn_801E8680 took it: set it here */
-            if (t1 >= 0 && t1 != o->x52) fn_801E77E8(o, t1);
-            int t2 = fe10_mouse_grid(o, o->x1e, o->x20, cw, o->x5e, o->x5c, o->x5a, o->x70, vis, fn_8007E4C4(0));
+            int t1 = fe10_mouse_grid_stale(o);   /* no input step of uiGridCursorMove took it: set it here */
+            if (t1 >= 0 && t1 != o->x52) gridCursorToCellScrolling(o, t1);
+            int t2 = fe10_mouse_grid(o, o->x1e, o->x20, cw, o->x5e, o->x5c, o->x5a, o->x70, vis, drawStateMatrixGet(0));
             if (t2 >= 0 && t2 != o->x52) fe10_mouse_grid_defer(o, t2);
         }
 #endif
-        fn_8007E154();
-        fn_8007E720(-2.0f);
-        fn_8007E164();
+        gfxStateBegin();
+        gfxDepthAdd(-2.0f);
+        gfxStateEnd();
         h = o->x5e;
-        h = (h - fn_800CB0FC(1.0f, -1)) >> 1;
-        fn_800712E8(o->x56, o->x58 + h, hl);
-        fn_8007E154();
-        fn_8007E720(3.0f);
-        fn_8007E164();
+        h = (h - textLineHeightScaled(1.0f, -1)) >> 1;
+        cursorArrowBounceDraw(o->x56, o->x58 + h, hl);
+        gfxStateBegin();
+        gfxDepthAdd(3.0f);
+        gfxStateEnd();
         ((GV*)o)->v58((s16)(x - o->x1e), y, (s16)cw, rh, hl);
     }
     ((GV*)o)->v60(a);
-    fn_8007E154();
-    fn_8007E7B4();
-    fn_8007E7E8(0x80);
-    fn_8007E164();
+    gfxStateBegin();
+    gfxClearStateCallback();
+    gfxSetRgbScale(0x80);
+    gfxStateEnd();
 }
 struct GS { u8 p[0x12]; s16 x12, x14, x16, x18; u8 p1[4]; s16 x1e, x20; u8 p2[0x32]; struct { u8 x50, x51; } b; s16 x52, x56_, x56, x58, x5a, x5c, x5e; u8 p4[0x10]; int x70; };
-void fn_802241A8(GS* o, Ctx* a) {
+void eduSkillListDrawCursor(GS* o, Ctx* a) {
         int cw;
     int rh;
     int px;
@@ -126,21 +127,21 @@ void fn_802241A8(GS* o, Ctx* a) {
             if (a->x34) t = a->x38->x8; else t = 0;
             if (t == o) hl = 1;
         }
-        fn_8007E154();
-        fn_8007E720(-2.0f);
-        fn_8007E164();
+        gfxStateBegin();
+        gfxDepthAdd(-2.0f);
+        gfxStateEnd();
         h = o->x5e;
-        h = (h - fn_800CB0FC(1.0f, -1)) >> 1;
-        fn_800712E8(o->x56, o->x58 + h, hl);
-        fn_8007E154();
-        fn_8007E720(3.0f);
-        fn_8007E164();
+        h = (h - textLineHeightScaled(1.0f, -1)) >> 1;
+        cursorArrowBounceDraw(o->x56, o->x58 + h, hl);
+        gfxStateBegin();
+        gfxDepthAdd(3.0f);
+        gfxStateEnd();
         ((GV*)o)->v58((s16)(x - o->x1e), y, (s16)cw, rh, hl);
     }
     ((GV*)o)->v60(a);
-    fn_8007E154();
-    fn_8007E7B4();
-    fn_8007E7E8(0x80);
-    fn_8007E164();
+    gfxStateBegin();
+    gfxClearStateCallback();
+    gfxSetRgbScale(0x80);
+    gfxStateEnd();
 }
 }

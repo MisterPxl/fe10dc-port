@@ -1,16 +1,17 @@
-/* Round 20 draft, NOT at a counted level (check_regs.py: other): fn_800C4104. Self-contained, complete source. Instruction count ours 65 orig 67. What differs: the mode test after the float store is a different branch shape (original: beq; bge; b; cmpwi 2; bge; b, i.e. a switch; ours if/else), 65 vs 67 instructions. */
+#include "game/names.h"
+/* Round 20 draft, NOT at a counted level (check_regs.py: other): faceSlotPlace. Self-contained, complete source. Instruction count ours 65 orig 67. What differs: the mode test after the float store is a different branch shape (original: beq; bge; b; cmpwi 2; bge; b, i.e. a switch; ours if/else), 65 vs 67 instructions. */
 #include "game/rG_800A3D88/chr.h"
 extern "C" {
 struct FG { s16 x, y, fl; };
 extern FG lbl_803E50F0[];
 extern const f64 lbl_804CD550;
 struct F43 { u8 p[0x38]; f32 m38, m3c; u8 p40[3]; s8 m43; u8 p44[4]; u32 m48; };
-int fn_8007E9BC(int);
+int screenXWidescreenAdjust(int);
 
-f32 fn_800081B4(Mdl*);
-int fn_800B5AB8(Chr*);
-static inline f32 Frame(Chr* c) { if (c->mdl == NULL) return 0.0f; return fn_800081B4(c->mdl); }
-int fn_800B5D14(Chr* c);
+f32 gAnimGetTime(Mdl*);
+int fxEntityAnimEndFrame(Chr*);
+static inline f32 Frame(Chr* c) { if (c->mdl == NULL) return 0.0f; return gAnimGetTime(c->mdl); }
+int fxEntityAnimDone(Chr* c);
 
 #if TARGET_PC   /* Wii layout: 32-bit pointer slots */
 struct WB_m18 { u8 p[0x40]; f32 x, y; };
@@ -25,7 +26,7 @@ struct WC { u8 p[0x18]; FE10_P32(WC_m18) m18; u8 p1c[0x14]; f32 m30, m34; int m3
 struct WC { u8 p[0x18]; struct { u8 p[0x40]; f32 x, y; }* m18; u8 p1c[0x14]; f32 m30, m34; int m38; f32 m3c, m40, m44; };
 #endif
 f64 fn_80295CF0(f64);
-int fn_8017F990(int, int);
+int timeCycleMs(int, int);
 f64 fn_80295940(f64);
 extern const f32 lbl_804CD270, lbl_804CD280;
 struct T18 { u8 p[0x40]; f32 x, y; };
@@ -38,23 +39,23 @@ struct Ef { u8 p[0x38]; void* m38; int m3c; u8 p40[4]; s16 m44; u16 m46; f32 m48
 extern u8 lbl_803825A8[];
 extern char lbl_80365B64[];
 extern const f32 lbl_804CD470;
-void fn_800829CC(Ef*, void*);
-f32 fn_800A84A4(const char*);
-Ef* fn_80081050(void*, Ef*);
-void fn_800BF148(Ef*);
-void fn_800C0F44(Ef*, int);
+void nodeDestroyChildrenWithScript(Ef*, void*);
+f32 battleSetupValue(const char*);
+Ef* procCreate(void*, Ef*);
+void fxWeaponModelLoad(Ef*);
+void fxWeaponFadeIn(Ef*, int);
 #pragma use_lmw_stmw on
 
-void fn_800BF444(Ef* e, int n, int k);
+void fxWeaponChildrenRebuild(Ef* e, int n, int k);
 
-void fn_800BF608(Ef* e, int n, int k);
+void fxWeaponChildrenRebuildCharged(Ef* e, int n, int k);
 
 #pragma use_lmw_stmw off
 extern FG lbl_dummy;
 struct FadeG { u8 pad[0x32]; u16 m32; u8 m34, m35, m36, m37; s16 m38, m3a, m3c, m3e; };
 extern FadeG* lbl_804CB6D8;
 extern const f32 lbl_804CD5C8;
-void fn_800C86D4(u8 r, u8 g, u8 b, int t0, int t1);
+void colourFlashStart(u8 r, u8 g, u8 b, int t0, int t1);
 
 class VO {
 public:
@@ -65,14 +66,14 @@ public:
     virtual int v12();
     void* m4;
 };
-void fn_80006B84(void*, void*, void*, void*, void*);
+void tplGetCiTextureAndPalette(void*, void*, void*, void*, void*);
 void fn_80305DB4(void*, int, int);
-void fn_80022254(void*, int);
+void gfxLoadTextureObjectCached(void*, int);
 void fn_80306054(void*, void*);
 void fn_8031292C(void*, f32, f32, f32);
 void fn_80307F10(void*, int, int);
 extern const f32 lbl_804CD610;
-void fn_800C986C(VO* o);
+void objectTextureLoad(VO* o);
 
 
 }
@@ -81,13 +82,13 @@ void fn_800C986C(VO* o);
 /* ---- from rG_800A3D88/wip/fn_800B5D14.cpp ---- */
 extern "C" {
 // Near misses, see NOTES.md. Needs declarations from ../fn_800B5D14.cpp.
-void fn_800C4104(F43* f, s8 k, s8 m, int w) {
+void faceSlotPlace(F43* f, s8 k, s8 m, int w) {
     if (k >= 0 && k <= 9) {
         f->m43 = k;
         int x = lbl_803E50F0[k].x;
         if (w != 0) {
-            if (x >= 1000) x = fn_8007E9BC(x - 1000) + 1000;
-            else x = fn_8007E9BC(x);
+            if (x >= 1000) x = screenXWidescreenAdjust(x - 1000) + 1000;
+            else x = screenXWidescreenAdjust(x);
         }
         f->m38 = x;
         f->m3c = lbl_803E50F0[k].y;

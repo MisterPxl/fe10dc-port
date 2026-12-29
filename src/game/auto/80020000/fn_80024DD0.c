@@ -1,4 +1,5 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
-s32 fn_80024DD0(void) {
+s32 menuNodeSlot34ReturnZero(void) {
     return 0;
 }

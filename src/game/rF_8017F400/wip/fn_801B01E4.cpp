@@ -1,4 +1,5 @@
-/* fn_801B01E4 (load check): one branch differs. The original has "bne next; b end" on the second
+#include "game/names.h"
+/* tutorialMenuLoadFilesStep (load check): one branch differs. The original has "bne next; b end" on the second
    existence check, ours "beq end". Everything else, stack layout included, matches. */
 #include "game/rF_8017F400/types.h"
 
@@ -30,14 +31,14 @@ typedef struct Save {
 extern Names1 lbl_8036DA88;
 extern Names2 lbl_8036DC60;
 extern u8 lbl_803CAB38[];
-extern Lang* fn_8024BC94(void);
-extern Save* fn_80060728(void* p);
-extern void fn_8023F1A0(const char* path, int a);
-extern int fn_801D09F0(void);
-extern int fn_8023F880(const char* path);
-extern void* fn_80075D78(const char* path);
-extern void fn_800068A0(void* res, const char* path);
-extern void fn_80083B78(void* p);
+extern Lang* saveSystemBlockAddress(void);
+extern Save* gameDataSettingsPtr(void* p);
+extern void filePreloadByName(const char* path, int a);
+extern int widescreenFlagGet(void);
+extern int fileTableIsReady(const char* path);
+extern void* residentFileLoadLinked(const char* path);
+extern void tplLoadAndBind(void* res, const char* path);
+extern void nodeUnblock(void* p);
 
 /* picture list and shared state */
 struct E { E() {} char c; };
@@ -96,32 +97,32 @@ extern void* lbl_804CB9B8;
 extern int lbl_804CB9C0;
 extern int lbl_804CB9C4;
 extern int lbl_804CB9C8;
-extern void fn_801B3B3C(void* p, E e);
-extern void fn_801B3E68(void* p, E e);
-extern void fn_801B4280(void* p, E e);
-extern void fn_801B05F8(void);
+extern void listSortBySignedId(void* p, E e);
+extern void listSortBySlotThenByte3(void* p, E e);
+extern void listSortByByteAt3(void* p, E e);
+extern void tutorialMenuInit(void);
 
 static inline const char* Name1(void) {
     Names1 t = lbl_8036DA88;
-    int lang = (s8)fn_8024BC94()->lang;
-    return t.a[fn_80060728(lbl_803CAB38)->x11][lang];
+    int lang = (s8)saveSystemBlockAddress()->lang;
+    return t.a[gameDataSettingsPtr(lbl_803CAB38)->x11][lang];
 }
 
 static inline const char* Name2(void) {
     Names2 t = lbl_8036DC60;
-    int w = fn_801D09F0();
-    return t.a[(s8)fn_8024BC94()->lang][w];
+    int w = widescreenFlagGet();
+    return t.a[(s8)saveSystemBlockAddress()->lang][w];
 }
 
-void fn_801B01E4(void) {
-    if (!fn_8023F880(Name1())) {
+void tutorialMenuLoadFilesStep(void) {
+    if (!fileTableIsReady(Name1())) {
         return;
     }
-    if (!fn_8023F880(Name2())) {
+    if (!fileTableIsReady(Name2())) {
     } else {
-        lbl_804CB9BC->x4 = fn_80075D78(Name1());
-        fn_800068A0(lbl_804CB9BC, Name2());
-        fn_80083B78(lbl_804CB9B8);
+        lbl_804CB9BC->x4 = residentFileLoadLinked(Name1());
+        tplLoadAndBind(lbl_804CB9BC, Name2());
+        nodeUnblock(lbl_804CB9B8);
     }
 }
 

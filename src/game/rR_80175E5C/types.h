@@ -1,3 +1,4 @@
+#include "game/names.h"
 #ifndef RR_TYPES_H
 #define RR_TYPES_H
 typedef signed char s8;
@@ -49,28 +50,28 @@ struct Color {
 
 extern "C" {
 /* Prim2D */
-void fn_8007E154();
-void fn_8007E164();
-void fn_8007E174(void* tex, u16 flags);
-void fn_8007E244(void* a, void* b, int c, u16 flags);
-void fn_800800D4(int mode);
-void fn_80080308();
-void fn_80080388(f32 x, f32 y, f32 w, f32 h);
-void fn_800803C8(f32 u, f32 v, f32 w, f32 h);
-void fn_800803F0(f32 x, f32 y, f32 w, f32 h);
-void fn_80080430(f32 x, f32 y, f32 u, f32 v, f32 w, f32 h);
-void fn_80080494();
-void fn_800804B4();
-void fn_80080508(Color c);
-void fn_80080578(int);
-void fn_80080690();
-void fn_800806E0();
-void fn_80080940(Color a, Color b, Color c, Color d);
+void gfxStateBegin();
+void gfxStateEnd();
+void gfxStateLoadTexture(void* tex, u16 flags);
+void gfxStateLoadTextureAndPalette(void* a, void* b, int c, u16 flags);
+void gfxDrawBegin(int mode);
+void gfxDrawEnd();
+void gfxSetQuadRect(f32 x, f32 y, f32 w, f32 h);
+void gfxSetQuadUvRect(f32 u, f32 v, f32 w, f32 h);
+void gfxSetQuadCorners(f32 x, f32 y, f32 w, f32 h);
+void gfxSetQuadRectOffset(f32 x, f32 y, f32 u, f32 v, f32 w, f32 h);
+void gfxQuadFlipU();
+void gfxQuadFlipV();
+void gfxSetColourPacked(Color c);
+void drawStateQuadFinish(int);
+void gfxQuadRotateUvBackward();
+void gfxQuadRotateUvForward();
+void gfxSetVertexColours(Color a, Color b, Color c, Color d);
 /* Save/restore of a Prim2D float state. */
-void* fn_8007E4C4(f32* out);
-void fn_8007E478(void* p, f32 v);
-void fn_8007E720(f32 v);
+void* drawStateMatrixGet(f32* out);
+void drawStateMatrixSetDepth(void* p, f32 v);
+void gfxDepthAdd(f32 v);
 
-void fn_80006A64(void* tex, void* out, int idx);
+void tplGetTextureObject(void* tex, void* out, int idx);
 }
 #endif

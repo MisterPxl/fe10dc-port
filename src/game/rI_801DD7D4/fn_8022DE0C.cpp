@@ -1,16 +1,17 @@
+#include "game/names.h"
 #include "game/rI_801DD7D4/types.h"
 extern "C" {
 u32 strlen(const char*);
-void* fn_80081194(void*, void*);
-void fn_801E4094(void*);
-void fn_800453B4(void*, int);
+void* spriteCreateActive(void*, void*);
+void uiWindowTaskInit(void*);
+void actionStateSet(void*, int);
 void* fn_80079150(u32);
-void fn_802167C8(void*, int, int, int, int, int, int);
-void fn_801E5448(void*, void*);
-void* fn_801E5640(void*, int, int);
-void fn_8022B758(void*, const char*);
+void shopListWindowCtor(void*, int, int, int, int, int, int);
+void uiSlideTaskInsertEntry(void*, void*);
+void* uiTaskWindowFindById(void*, int, int);
+void nameEntryBufferSet(void*, const char*);
 struct E { E() {} char c; };
-void fn_800250B0(void*, int, u32, const char*, const char*, E);
+void stringReplaceRange(void*, int, u32, const char*, const char*, E);
 extern u8 lbl_803904D0[], lbl_803CA870[], lbl_80390540[];
 #if TARGET_PC
 struct V { uint32_t fe10_vt; /* MWCC vptr (fe10/vcall.h, tools/port/vconv.py) */
@@ -29,20 +30,20 @@ struct P1 { u8 p[0x40]; FE10_P32(const char) x40; union { struct { u8 b0; }; u32
 #else
 struct P1 { u8 p[0x40]; const char* x40; union { struct { u8 b0; }; u32 u; } x44; u32 x48; u32 x4c; };
 #endif
-P1* fn_8022DE0C(const char* a, const char* b, int c, void* d) {
-    P1* o = (P1*)fn_80081194(lbl_803904D0, d);
+P1* procBaseStringEditorSpawn(const char* a, const char* b, int c, void* d) {
+    P1* o = (P1*)spriteCreateActive(lbl_803904D0, d);
     W80* w;
     if (o) {
-        fn_801E4094(o);
+        uiWindowTaskInit(o);
         o->x40 = 0;
         o->x44.u = 0;
         o->x48 = 0;
         o->x4c = 0;
     }
-    fn_800453B4(lbl_803CA870, 0);
+    actionStateSet(lbl_803CA870, 0);
     w = (W80*)fn_80079150(0x80);
     if (w) {
-        fn_802167C8(w, 0x7a, 0x5e, 0x1ce, 0x11c, 0x1f4, 0);
+        shopListWindowCtor(w, 0x7a, 0x5e, 0x1ce, 0x11c, 0x1f4, 0);
         w->vt = lbl_80390540;
         w->x70 = 0;
         w->x74 = 0;
@@ -54,18 +55,18 @@ P1* fn_8022DE0C(const char* a, const char* b, int c, void* d) {
     w->x28 = 8;
     w->x30 = 0.0f;
     ((V*)w)->v38(0);
-    fn_801E5448(o, w);
-    ((W80*)((V*)fn_801E5640(o, 0, 0))->v10(0x80, 0))->x7c = c;
+    uiSlideTaskInsertEntry(o, w);
+    ((W80*)((V*)uiTaskWindowFindById(o, 0, 0))->v10(0x80, 0))->x7c = c;
     {
-    V* q = (V*)fn_801E5640(o, 0, 0);
+    V* q = (V*)uiTaskWindowFindById(o, 0, 0);
     o->x40 = a;
-    fn_8022B758(q->v10(0x80, 0), a);
+    nameEntryBufferSet(q->v10(0x80, 0), a);
     }
     {
     u32 sz;
     if ((o->x44.u >> 31) == 0) sz = o->x44.b0 & 0x7f; else sz = o->x48;
 
-    fn_800250B0(&o->x44, 0, sz, b, b + strlen(b), E());
+    stringReplaceRange(&o->x44, 0, sz, b, b + strlen(b), E());
     }
     return o;
 }

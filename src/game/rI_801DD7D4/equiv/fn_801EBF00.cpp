@@ -1,7 +1,8 @@
-/* symcheck: r21 review, flag was an artefact. fn_801EBF00: (a) stale store temporaries in r5-r10 at a `this`-only
-   virtual call (vtable lbl_8038C294 slot 0xC = fn_801DD7D4, which reads r3 only); all stores equal. See
+#include "game/names.h"
+/* symcheck: r21 review, flag was an artefact. scrollListLayout: (a) stale store temporaries in r5-r10 at a `this`-only
+   virtual call (vtable lbl_8038C294 slot 0xC = arrowSpriteLoad, which reads r3 only); all stores equal. See
    docs/SCHED_REVIEW.md. */
-/* fn_801EBF00: class `sched` (round 19): same instructions per basic block as the original, a few of them
+/* scrollListLayout: class `sched` (round 19): same instructions per basic block as the original, a few of them
    (independent loads, constants or stores) in another order; checked with tools/equiv/dd.py. */
 // Round 8 near miss: 19 of 239 words. See NOTES_round8_a.md.
 #pragma auto_inline off
@@ -9,7 +10,7 @@
 extern "C" {
 #include "game/rI_801DD7D4/fn_shop.h"
 extern u8 lbl_8038CD64[], lbl_8038C294[], lbl_8038CD98[], lbl_8038CA88[];
-void fn_801E2F40(void*, void*);
+void uiWindowAddChild(void*, void*);
 struct Col { u8 r, g, b, a; Col& operator=(const Col& o) { if (this != &o) { r = o.r; g = o.g; b = o.b; a = o.a; } return *this; } };
 #if TARGET_PC   /* WF-family window: Wii layout (32-bit vptr word and pointer slots) */
 struct Eff { FE10_P32(void) vt; int a4; int a8; u8 ac, ad; s16 ae, b0, b2; s16 a14; u8 p16[2]; f32 a18, a1c; Col c; f32 a24; };
@@ -88,10 +89,10 @@ static inline SB* newB(SO* s) {
     return o;
 }
 static inline void setI(WF* w, s16 a, s16 b, s16 c, s16 d) { w->ix0 = a; w->iy0 = b; w->ix1 = c; w->iy1 = d; }
-void fn_801EBF00(SO* s) {
+void scrollListLayout(SO* s) {
     setI(&s->w, 4, 4, (s16)(s->w.x1 - s->w.x0) - 4, (s16)(s->w.y1 - s->w.y0) - 4);
     if (s->a4c != NULL) ((VO*)s)->v0C((int)s->a4c, 0);
     s->a4c = newB(s);
-    fn_801E2F40(s, s->a4c);
+    uiWindowAddChild(s, s->a4c);
 }
 }

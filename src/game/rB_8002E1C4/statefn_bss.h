@@ -3,7 +3,7 @@
 #include "game/rB_8002E1C4/statefn.h"
 
 /* The .bss block of the unit 0x8003CD54..0x80042AC4 starts with the lazily
- * constructed state objects of fn_8003CD54 .. fn_8003DCAC (0xA0 bytes,
+ * constructed state objects of actionEnterHealStaff .. actionEnterAdjacentHurtOrStatusSelect (0xA0 bytes,
  * lbl_803CA720 .. lbl_803CA7B0); the static initialiser's own objects
  * (fn_8004288C.cpp, sObjA = lbl_803CA7C0 ..) follow. In the original they
  * are C++ function-local statics; here they are file statics in function

@@ -1,12 +1,13 @@
-/* fn_8025EBF0: static initialiser of the sound manager unit (the statics at
+#include "game/names.h"
+/* soundManagerObjectsStaticInit: static initialiser of the sound manager unit (the statics at
    lbl_8042E798; full layout in equiv/fn_8024CF54.cpp). Round 21, exact (needs
-   fn_8025EBF0.symbols.json: "...bss.0" = lbl_8042E798). Hand-written; the
+   soundManagerObjectsStaticInit.symbols.json: "...bss.0" = lbl_8042E798). Hand-written; the
    original is the compiler's __sinit for the static objects named in the
    comments below: a lockable (vtable lbl_80380888 + OSMutex), the heap, three
    library objects with their destructors, the effect object (vtables
    lbl_80391840 / +0x14, three floats 1, 0, 0), two effect blocks, the faders
    (the default one at 1.0, the rest 0.0), four arrays of eight channel faders
-   (constructor fn_8025F398) and the command mutex.
+   (constructor soundFxParamsInit) and the command mutex.
    The statics are defined once for the unit in sndmgr.h (included here).
    Port caveats: the sChain... arrays are the compiler's destructor-chain
    records; the byte arrays stand for library objects whose classes are not
@@ -32,16 +33,16 @@ void fn_802B1670(void*, int);
 void fn_802ACE64(void*);
 void fn_8025EEF0(void*, int);
 void fn_802ACC2C(void*);
-void fn_8025EF50(void*, int);
+void soundNodeFreeDtor(void*, int);
 void fn_802A47F4(void*);
 void fn_802A4840(void*, int);
 void fn_802AEFEC(void*);
-void fn_8025F1D4(void*, int);
+void soundArchivePlayerDeletingDtor(void*, int);
 void fn_802A6310(void*);
 void fn_8025F2A0(void*, int);
 void fn_802A5F28(void*);
 void fn_8025F31C(void*, int);
-void fn_8025F398(void*);
+void soundFxParamsInit(void*);
 extern u8 lbl_80380888[];
 extern u8 lbl_80391840[];
 extern u8 lbl_80391150[];
@@ -59,14 +60,14 @@ static inline void lockInit(SndLockRaw& l) {
     fn_8031DD0C(l.mutex);
 }
 
-void fn_8025EBF0(void) {
+void soundManagerObjectsStaticInit(void) {
     lockInit(sMutexRaw);
     fn_802B1628(sHeap);
     __register_global_object(sHeap, fn_802B1670, sChain01C);
     fn_802ACE64(sMember60);
     __register_global_object(sMember60, fn_8025EEF0, sChain054);
     fn_802ACC2C(sPad098);
-    __register_global_object(sPad098, fn_8025EF50, sChain088);
+    __register_global_object(sPad098, soundNodeFreeDtor, sChain088);
     fn_802A47F4(sGroups);
     __register_global_object(sGroups, fn_802A4840, sChain0F0);
     fn_802AEFEC(&sEffectObj);
@@ -75,7 +76,7 @@ void fn_8025EBF0(void) {
     sEffectObj.xe0 = 1.0f;
     sEffectObj.xe4 = 0.0f;
     sEffectObj.xe8 = 0.0f;
-    __register_global_object(&sEffectObj, fn_8025F1D4, sChain288);
+    __register_global_object(&sEffectObj, soundArchivePlayerDeletingDtor, sChain288);
     fn_802A6310(sEffA);
     __register_global_object(sEffA, fn_8025F2A0, sChain380);
     fn_802A5F28(sEffB);
@@ -91,10 +92,10 @@ void fn_8025EBF0(void) {
     finit(sFader71C, 0.0f);
     finit(sFader730, 0.0f);
     finit(sFader744, 0.0f);
-    fn_8028BFD8(sChanA, fn_8025F398, 0, 0x14, 8);
-    fn_8028BFD8(sChanB, fn_8025F398, 0, 0x14, 8);
-    fn_8028BFD8(sChanC, fn_8025F398, 0, 0x14, 8);
-    fn_8028BFD8(sChanD, fn_8025F398, 0, 0x14, 8);
+    fn_8028BFD8(sChanA, soundFxParamsInit, 0, 0x14, 8);
+    fn_8028BFD8(sChanB, soundFxParamsInit, 0, 0x14, 8);
+    fn_8028BFD8(sChanC, soundFxParamsInit, 0, 0x14, 8);
+    fn_8028BFD8(sChanD, soundFxParamsInit, 0, 0x14, 8);
     finit(sFader9D8, 0.0f);
     finit(sFader9EC, 0.0f);
     finit(sFaderA00, 0.0f);

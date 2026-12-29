@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rS_8023FD30/audio.h"
 
 /* Sound player pools of the sound manager at lbl_8042E798. Each pool is a table of
@@ -137,27 +138,27 @@ static inline SndObj* slotGetG(SndObj** tbl, int n, int i) {
 
 extern "C" {
 
-SndObj* fn_8024F3FC(s8 i) {
+SndObj* soundBgmSlotGet(s8 i) {
     return slotGetG(lbl_8042ED88, 4, i);
 }
 
-SndObj* fn_8024F484(s8 i) {
+SndObj* soundEnvSlotGet(s8 i) {
     return slotGetG(lbl_8042ED98, 16, i);
 }
 
-SndObj* fn_8024F50C(s8 i) {
+SndObj* soundSfxSlotGet(s8 i) {
     return slotGetG(lbl_8042EDD8, 16, i);
 }
 
-SndObj* fn_8024F594(s8 i) {
+SndObj* soundVoiceSlotGet(s8 i) {
     return slotGetG(lbl_8042EE18, 4, i);
 }
 
-int fn_8024F7EC(const char*);
-SndObj* fn_8024F61C(const char* name) {
+int soundBgmFindByName(const char*);
+SndObj* soundBgmObjectByName(const char* name) {
     SndLock l(lbl_8042E798);
     SndObj* s;
-    s32 i = fn_8024F7EC(name);
+    s32 i = soundBgmFindByName(name);
     if ((s8)i >= 0) {
         s = slotGetG(lbl_8042ED88, 4, i);
     } else {
@@ -166,11 +167,11 @@ SndObj* fn_8024F61C(const char* name) {
     return s;
 }
 
-int fn_8024F92C(const char*);
-SndObj* fn_8024F704(const char* name) {
+int soundSfxFindByName(const char*);
+SndObj* soundSfxObjectByName(const char* name) {
     SndLock l(lbl_8042E798);
     SndObj* s;
-    s32 i = fn_8024F92C(name);
+    s32 i = soundSfxFindByName(name);
     if ((s8)i >= 0) {
         s = slotGetG(lbl_8042EDD8, 16, i);
     } else {
@@ -179,7 +180,7 @@ SndObj* fn_8024F704(const char* name) {
     return s;
 }
 
-int fn_8024F7EC(const char* name) {
+int soundBgmFindByName(const char* name) {
     SndMutex* m;
     SndLock l(lbl_8042E798);
     s32 found = -1;
@@ -196,7 +197,7 @@ int fn_8024F7EC(const char* name) {
     return found;
 }
 
-int fn_8024F92C(const char* name) {
+int soundSfxFindByName(const char* name) {
     SndMutex* m;
     SndLock l(lbl_8042E798);
     s32 found = -1;
@@ -213,7 +214,7 @@ int fn_8024F92C(const char* name) {
     return found;
 }
 
-int fn_8024FA6C(const char* name) {
+int soundVoiceFindByName(const char* name) {
     SndMutex* m;
     SndLock l(lbl_8042E798);
     s32 found = -1;
@@ -230,7 +231,7 @@ int fn_8024FA6C(const char* name) {
     return found;
 }
 
-int fn_8024FBAC(const char* name) {
+int soundEnvOldestPlaying(const char* name) {
     SndMutex* m;
     SndLock l(lbl_8042E798);
     s32 found = -1;
@@ -250,7 +251,7 @@ loop:
     return found;
 }
 
-int fn_8024FD40(const char* name) {
+int soundSfxOldestPlaying(const char* name) {
     SndMutex* m;
     SndLock l(lbl_8042E798);
     s32 found = -1;
@@ -270,7 +271,7 @@ loop:
     return found;
 }
 
-int fn_8024FED4(const char* name) {
+int soundVoiceOldestPlaying(const char* name) {
     SndMutex* m;
     SndLock l(lbl_8042E798);
     s32 found = -1;
@@ -290,7 +291,7 @@ loop:
     return found;
 }
 
-s8 fn_80250068(const char* name) {
+s8 soundEnvCountPlaying(const char* name) {
     SndMutex* m;
     s32 count;
     {
@@ -311,7 +312,7 @@ s8 fn_80250068(const char* name) {
     return count;
 }
 
-s8 fn_802501A4(const char* name) {
+s8 soundSfxCountPlaying(const char* name) {
     SndMutex* m;
     s32 count;
     {
@@ -332,7 +333,7 @@ s8 fn_802501A4(const char* name) {
     return count;
 }
 
-s8 fn_802502E0(const char* name) {
+s8 soundVoiceCountPlaying(const char* name) {
     SndMutex* m;
     s32 count;
     {
@@ -353,7 +354,7 @@ s8 fn_802502E0(const char* name) {
     return count;
 }
 
-int fn_8025041C(void) {
+int soundEnvFreeSlot(void) {
     SndMutex* m;
     SndMutex* m2;
     SndLock l(lbl_8042E798);
@@ -384,7 +385,7 @@ int fn_8025041C(void) {
     return found;
 }
 
-int fn_802505DC(void) {
+int soundSfxFreeSlot(void) {
     SndMutex* m;
     SndMutex* m2;
     SndLock l(lbl_8042E798);
@@ -415,7 +416,7 @@ int fn_802505DC(void) {
     return found;
 }
 
-int fn_8025079C(void) {
+int soundVoiceFreeSlot(void) {
     SndMutex* m;
     SndMutex* m2;
     SndLock l(lbl_8042E798);
@@ -446,13 +447,13 @@ int fn_8025079C(void) {
     return found;
 }
 
-void fn_80252418(const char* name, f32 ms) {
+void soundBgmStopByName(const char* name, f32 ms) {
     s32 i;
     SndObj* s;
     SndMutex* m = &lbl_8042E798;
     SndMutex* m2;
     SndLock l(*m);
-    i = fn_8024F7EC(name);
+    i = soundBgmFindByName(name);
     if ((s8)i >= 0) {
         s = slotGetS(*m, lbl_8042ED88, 4, i);
         s->stop(ms);
@@ -470,13 +471,13 @@ void fn_80252418(const char* name, f32 ms) {
     }
 }
 
-void fn_80255060(const char* name, f32 ms) {
+void soundSfxStopByName(const char* name, f32 ms) {
     s32 i;
     SndObj* s;
     SndMutex* m = &lbl_8042E798;
     SndMutex* m2;
     SndLock l(*m);
-    i = fn_8024F92C(name);
+    i = soundSfxFindByName(name);
     if ((s8)i >= 0) {
         s = slotGetS(*m, lbl_8042EDD8, 16, i);
         s->stop(ms);
@@ -494,13 +495,13 @@ void fn_80255060(const char* name, f32 ms) {
     }
 }
 
-void fn_802568F0(const char* name, f32 ms) {
+void soundVoiceStopByName(const char* name, f32 ms) {
     s32 i;
     SndObj* s;
     SndMutex* m = &lbl_8042E798;
     SndMutex* m2;
     SndLock l(*m);
-    i = fn_8024FA6C(name);
+    i = soundVoiceFindByName(name);
     if ((s8)i >= 0) {
         s = slotGetS(*m, lbl_8042EE18, 4, i);
         s->stop(ms);
@@ -518,7 +519,7 @@ void fn_802568F0(const char* name, f32 ms) {
     }
 }
 
-void fn_802525A0(s32 i, f32 ms) {
+void soundBgmStopInSlot(s32 i, f32 ms) {
     SndObj* s;
     SndMutex* m = &lbl_8042E798;
     SndMutex* m2;
@@ -540,7 +541,7 @@ void fn_802525A0(s32 i, f32 ms) {
     }
 }
 
-void fn_80252738(s32 i, f32 ms) {
+void soundBgmSlotMute(s32 i, f32 ms) {
     SndObj* s;
     SndMutex* m = &lbl_8042E798;
     SndLock l(*m);
@@ -550,7 +551,7 @@ void fn_80252738(s32 i, f32 ms) {
     }
 }
 
-void fn_80252850(s32 i, f32 ms) {
+void soundBgmSlotUnmute(s32 i, f32 ms) {
     SndObj* s;
     SndMutex* m = &lbl_8042E798;
     SndLock l(*m);
@@ -560,7 +561,7 @@ void fn_80252850(s32 i, f32 ms) {
     }
 }
 
-void fn_80252984(f32 ms) {
+void soundBgmStopAll(f32 ms) {
     SndMutex* m;
     SndLock l(lbl_8042E798);
     s32 i = 0;
@@ -584,7 +585,7 @@ loop:
     if (i < 4) goto loop;
 }
 
-void fn_802551E8(f32 ms) {
+void soundSfxStopAll(f32 ms) {
     SndMutex* m;
     SndLock l(lbl_8042E798);
     s32 i = 0;
@@ -608,7 +609,7 @@ loop:
     if (i < 16) goto loop;
 }
 
-void fn_80256A78(f32 ms) {
+void soundVoiceStopAll(f32 ms) {
     SndMutex* m;
     SndLock l(lbl_8042E798);
     s32 i = 0;
@@ -632,16 +633,16 @@ loop:
     if (i < 4) goto loop;
 }
 
-int fn_80251838(s32, void*, f32);
-int fn_80252C38(void*, f32);
-int fn_80253848(void*, void*, f32);
-int fn_802549C4(void*, void*, f32);
+int soundBgmStartInSlot(s32, void*, f32);
+int soundEnvStart(void*, f32);
+int soundEnvStartAt(void*, void*, f32);
+int soundSfxStartAt(void*, void*, f32);
 
-int fn_802522E0(s32 i, void* b, f32 vol, f32 ms) {
+int soundBgmStartInSlotWithLevels(s32 i, void* b, f32 vol, f32 ms) {
     SndObj* s;
     SndMutex* m = &lbl_8042E798;
     SndLock l(*m);
-    i = fn_80251838((s8)i, b, ms);
+    i = soundBgmStartInSlot((s8)i, b, ms);
     if ((s8)i >= 0) {
         s = slotGetS(*m, lbl_8042ED88, 4, i);
         s->fadeTo(vol, 0.0f);
@@ -649,11 +650,11 @@ int fn_802522E0(s32 i, void* b, f32 vol, f32 ms) {
     return i;
 }
 
-int fn_80253718(void* a, f32 vol, f32 ms) {
+int soundEnvStartWithLevels(void* a, f32 vol, f32 ms) {
     SndObj* s;
     SndMutex* m = &lbl_8042E798;
     SndLock l(*m);
-    s32 i = fn_80252C38(a, ms);
+    s32 i = soundEnvStart(a, ms);
     if ((s8)i >= 0) {
         s = slotGetS(*m, lbl_8042ED98, 16, i);
         s->fadeTo(vol, 0.0f);
@@ -661,11 +662,11 @@ int fn_80253718(void* a, f32 vol, f32 ms) {
     return i;
 }
 
-int fn_80253DAC(void* a, void* b, f32 vol, f32 ms) {
+int soundEnvStartWithArgAndLevels(void* a, void* b, f32 vol, f32 ms) {
     SndObj* s;
     SndMutex* m = &lbl_8042E798;
     SndLock l(*m);
-    s32 i = fn_80253848(a, b, ms);
+    s32 i = soundEnvStartAt(a, b, ms);
     if ((s8)i >= 0) {
         s = slotGetS(*m, lbl_8042ED98, 16, i);
         s->fadeTo(vol, 0.0f);
@@ -673,11 +674,11 @@ int fn_80253DAC(void* a, void* b, f32 vol, f32 ms) {
     return i;
 }
 
-int fn_80254F28(void* a, void* b, f32 vol, f32 ms) {
+int soundSfxStartWithArgAndLevels(void* a, void* b, f32 vol, f32 ms) {
     SndObj* s;
     SndMutex* m = &lbl_8042E798;
     SndLock l(*m);
-    s32 i = fn_802549C4(a, b, ms);
+    s32 i = soundSfxStartAt(a, b, ms);
     if ((s8)i >= 0) {
         s = slotGetS(*m, lbl_8042EDD8, 16, i);
         s->fadeTo(vol, 0.0f);

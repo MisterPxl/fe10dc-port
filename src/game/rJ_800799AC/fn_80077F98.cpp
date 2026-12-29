@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Game heaps: a table of 16 named heaps, each a sorted free list of 32-byte-aligned blocks. */
 #include "game/rJ_800799AC/types.h"
 #if TARGET_PC
@@ -8,7 +9,7 @@
 struct Heap;
 
 #if TARGET_PC
-/* Host: the heap keeps the Wii layout (32-byte block header, fn_80078484 walks it by
+/* Host: the heap keeps the Wii layout (32-byte block header, heapBlockListsWalk walks it by
    raw offset), so the links are 32-bit window offsets. */
 struct Block {
     u32 v0;
@@ -74,13 +75,13 @@ void fn_8031DD44(void* m);
 void fn_8031DE20(void* m);
 void* OSGetArenaLo(void);
 void* OSGetArenaHi(void);
-void fn_8023FC18(int i);
-void fn_8023F19C(void);
-void fn_8023FBEC(int i);
-void fn_8023F7B0(int i);
-int fn_8023FBF4(void);
-void fn_800C7B14(void* p, u32 n);
-void fn_80078484(Heap* h);
+void fileCachePurgeGroup(int i);
+void fileTableDebugDumpThunk(void);
+void fileGroupSet(int i);
+void fileTableReleaseGroupThunk(int i);
+int fileGroupGet(void);
+void heapReleaseHookNop(void* p, u32 n);
+void heapBlockListsWalk(Heap* h);
 char* fn_802910CC(char* d, const char* s, int n);
 int fn_80291188(const char* a, const char* b);
 #if TARGET_PC
@@ -89,7 +90,7 @@ FE10_PROTO void* fn_8030E344(u32 h, u32 size, int align);
 void fn_8030E344(u32 h, u32 size, int align);
 #endif
 void fn_8030E3F4(u32 h, void* p);
-Block* fn_80078218(Heap* h, int size);
+Block* heapAllocFromTail(Heap* h, int size);
 
 static inline int heapIndex(Heap* h) {
     Heap** p = lbl_803CD868;
@@ -137,7 +138,7 @@ void fe10_trace_alloc(void* blk, int n);   /* gx_aurora.cpp: FE10_TRACE_ALLOC=AD
 extern "C" void* fe10_heap_overflow_alloc(void* heap, u32 size);
 extern "C" int fe10_heap_overflow_free(void* header);
 #endif
-Block* fn_80077F98(Heap* h, int n) {
+Block* heapAllocBestFit(Heap* h, int n) {
     u32 best;
     Block* b;
     u32 sz;
@@ -146,12 +147,12 @@ Block* fn_80077F98(Heap* h, int n) {
     u32 size;
     Block* s;
     if (n < 0) {
-        return fn_80078218(h, -n);
+        return heapAllocFromTail(h, -n);
     }
     size = (n + 0x3F) & ~0x1F;
     BESTFIT(h, size, b)
     if (b == 0) {
-        fn_8023FC18(heapIndex(h));
+        fileCachePurgeGroup(heapIndex(h));
         BESTFIT(h, size, b)
         if (b == 0) {
 #if TARGET_PC   /* port: overflow region instead of the fatal out-of-memory (port/rvl-extra/heapover.cpp) */
@@ -161,7 +162,7 @@ Block* fn_80077F98(Heap* h, int n) {
                 return b;
             }
 #endif
-            fn_8023F19C();
+            fileTableDebugDumpThunk();
         }
     }
     rest = b->size - size;
@@ -197,7 +198,7 @@ Block* fn_80077F98(Heap* h, int n) {
 }
 
 /* Allocate from the top */
-Block* fn_80078218(Heap* h, int n) {
+Block* heapAllocFromTail(Heap* h, int n) {
     Block* q;
     u32 best;
     u32 sz;
@@ -210,7 +211,7 @@ Block* fn_80078218(Heap* h, int n) {
     size = (n + 0x3F) & ~0x1F;
     BESTFIT(h, size, b)
     if (b == 0) {
-        fn_8023FC18(heapIndex(h));
+        fileCachePurgeGroup(heapIndex(h));
         BESTFIT(h, size, b)
         if (b == 0) {
 #if TARGET_PC   /* port: overflow region instead of the fatal out-of-memory (port/rvl-extra/heapover.cpp) */
@@ -220,7 +221,7 @@ Block* fn_80078218(Heap* h, int n) {
                 return b;
             }
 #endif
-            fn_8023F19C();
+            fileTableDebugDumpThunk();
         }
     }
     rest = b->size - size;
@@ -256,7 +257,7 @@ Block* fn_80078218(Heap* h, int n) {
     return b;
 }
 
-void fn_800784E0(void) {
+void heapSystemInit(void) {
     fn_8031DD44(lbl_803CD8A8 + 4);
     lbl_804CB5A0 = (u8*)OSGetArenaLo();
     lbl_804CB5A4 = (u8*)OSGetArenaHi();
@@ -268,7 +269,7 @@ void fn_800784E0(void) {
     fn_8031DE20(lbl_803CD8A8 + 4);
 }
 
-u32 fn_8007857C(void) {
+u32 heapArenaFreeSize(void) {
     u8* lo;
     u8* hi;
     fn_8031DD44(lbl_803CD8A8 + 4);
@@ -278,7 +279,7 @@ u32 fn_8007857C(void) {
     return hi - lo;
 }
 
-void fn_80078C2C(const char* name) {
+void heapSelectByName(const char* name) {
     int i;
     Heap** p;
     fn_8031DD44(lbl_803CD8A8 + 4);
@@ -294,7 +295,7 @@ void fn_80078C2C(const char* name) {
 }
 
 #define h ((Heap*)p)
-void fn_80078E24(void* p) {
+void gameHeapFree(void* p) {
     Block* b;
     Block* t;
     Block* q;
@@ -307,7 +308,7 @@ void fn_80078E24(void* p) {
     if (p != 0 && fe10_heap_overflow_free((Block*)p - 1)) return;   /* heapover.cpp */
     if (p != 0) {
         /* a block header whose heap is no game heap address: the pointer is no live block (3-2
-           end, rE fn_800FFC58 frees a map-unit move buffer). Report it and leave it alone
+           end, rE muWalkFinish frees a map-unit move buffer). Report it and leave it alone
            instead of unlinking through the garbage. */
         uint32_t hw = *(uint32_t*)((u8*)p - 0x20 + 0x14);
         if (!((hw >= 0x80000000u && hw < 0x81800000u) || (hw >= 0x90000000u && hw < 0x94000000u))) {
@@ -336,7 +337,7 @@ void fn_80078E24(void* p) {
         fn_8031DD44(lbl_803CD8A8 + 4);
         b = (Block*)p - 1;
         p = ((Block*)p - 1)->heap;
-        fn_80078484(h);
+        heapBlockListsWalk(h);
         if (b->size < 0) {
             b->size = -b->size;
             UNLINK(h->used, b)
@@ -428,19 +429,19 @@ void* fn_80079150(u32 n) {
     n = n < 0x400 ? n * 2 : n + (n >> 2);
 #endif
     fn_8031DD44(lbl_803CD8A8 + 4);
-    b = fn_80077F98(lbl_803CD868[0], n);
+    b = heapAllocBestFit(lbl_803CD868[0], n);
     fn_8031DE20(lbl_803CD8A8 + 4);
     return b + 1;
 }
 
-void* fn_800791B0(u32 n) {
+void* heapAllocMain(u32 n) {
     Block* b;
 #if TARGET_PC   /* operator new: objects are sized with Wii sizeof by MWCC-era callers but laid out by
                    host classes (8-byte vptrs/pointers: WF windows, nodes) -> room for the host layout */
     n = n < 0x400 ? n * 2 : n + (n >> 2);
 #endif
     fn_8031DD44(lbl_803CD8A8 + 4);
-    b = fn_80077F98(lbl_803CD868[0], n);
+    b = heapAllocBestFit(lbl_803CD868[0], n);
     fn_8031DE20(lbl_803CD8A8 + 4);
     return b + 1;
 }
@@ -458,7 +459,7 @@ void fn_80079210(void* p) {
         fn_8031DD44(lbl_803CD8A8 + 4);
         b = (Block*)p - 1;
         h = b->heap;
-        fn_80078484(h);
+        heapBlockListsWalk(h);
         if (b->size < 0) {
             b->size = -b->size;
             UNLINK(h->used, b)
@@ -542,7 +543,7 @@ void fn_80079210(void* p) {
     }
 }
 
-void fn_80079474(void* p) {
+void heapFreeMainTwin(void* p) {
     Block* t2;
     Heap* h;
     Block* q;
@@ -555,7 +556,7 @@ void fn_80079474(void* p) {
         fn_8031DD44(lbl_803CD8A8 + 4);
         b = (Block*)p - 1;
         h = b->heap;
-        fn_80078484(h);
+        heapBlockListsWalk(h);
         if (b->size < 0) {
             b->size = -b->size;
             UNLINK(h->used, b)
@@ -653,7 +654,7 @@ void fn_800796D8(void* p) {
         fn_8031DD44(lbl_803CD8A8 + 4);
         b = (Block*)p - 1;
         p = ((Block*)p - 1)->heap;
-        fn_80078484(h);
+        heapBlockListsWalk(h);
         if (b->size < 0) {
             b->size = -b->size;
             UNLINK(h->used, b)
@@ -743,7 +744,7 @@ void
 #if TARGET_PC
 *
 #endif
-fn_80079958(u32 size, u32 align) {
+heapAllocAlignedTail(u32 size, u32 align) {
     size = (size + 0x1F) & ~0x1F;
     align = (align + 0x1F) & ~0x1F;
 #if TARGET_PC
@@ -753,7 +754,7 @@ fn_80079958(u32 size, u32 align) {
 #endif
 }
 
-void fn_80079978(void* p) {
+void heapFreeAligned(void* p) {
     if (p != 0) {
         fn_8030E3F4(lbl_804CBF40, p);
     }

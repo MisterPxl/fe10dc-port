@@ -1,11 +1,12 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 #if TARGET_PC
-FE10_PROTO int fn_801092C4(unsigned short *);
+FE10_PROTO int unitStatusAnyActiveAlt(unsigned short *);
 #else
-s32 fn_801092C4();
+s32 unitStatusAnyActiveAlt();
 #endif
 
-s32 fn_801CE540(s8 *arg0) {
+s32 fighterHpBelowTwentyPercentOrStatus(s8 *arg0) {
     s32 var_r5;
     s8 *temp_r4;
 
@@ -24,9 +25,9 @@ s32 fn_801CE540(s8 *arg0) {
             return 1;
         }
 #if TARGET_PC
-        if (fn_801092C4(fe10_i2p(var_r5 + 0x110)) != 0) {
+        if (unitStatusAnyActiveAlt(fe10_i2p(var_r5 + 0x110)) != 0) {
 #else
-        if (fn_801092C4(var_r5 + 0x110) != 0) {
+        if (unitStatusAnyActiveAlt(var_r5 + 0x110) != 0) {
 #endif
             return 1;
         }

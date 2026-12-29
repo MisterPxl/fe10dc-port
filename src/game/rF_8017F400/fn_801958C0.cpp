@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rF_8017F400/types.h"
 #if TARGET_PC
 #include "fe10/calm.h"   /* decoration at normal tempo in turbo */
@@ -196,8 +197,8 @@ typedef struct FMGlobal {
 
 extern FMGlobal* lbl_804CB934;
 extern char lbl_80388864[0xF]; /* "EID_DRAGONBALL" */
-extern Model* fn_800E3C04(const char* name, void* archive);
-extern void fn_800E4AD4(Model* m, f32 v);
+extern Model* effectNodeCreateByNameOnScreen(const char* name, void* archive);
+extern void effectSetUniformSize(Model* m, f32 v);
 extern void* memset(void* p, int c, u32 n);
 
 /* u8 tween (alpha) */
@@ -212,42 +213,42 @@ typedef struct Tween8 {
     int dur; /* 0xc */
 } Tween8;
 
-extern f32 fn_8017F68C(int mode, f32 from, f32 to, f32 t, f32 d); /* interpolate */
-extern void* fn_801947D4(void);
-extern void* fn_801947E0(void);
-extern void* fn_801947EC(int i);
-extern void* fn_80194800(int i);
-extern void* fn_80194814(void);
-extern void* fn_80194820(int i);
-extern void fn_80194644(void);
-extern void fn_80194840(void);
-extern void fn_8019467C(int a, int b, int c, f32 x, f32 y);
-extern void fn_8019555C(void* c);
+extern f32 easeValue(int mode, f32 from, f32 to, f32 t, f32 d); /* interpolate */
+extern void* fileMenuFadeRecord(void);
+extern void* fileMenuTitleRecord(void);
+extern void* fileMenuCardRecord(int i);
+extern void* fileMenuSlotRecord(int i);
+extern void* fileMenuRankPromptRecord(void);
+extern void* fileMenuArrowRecord(int i);
+extern void fileMenuBackdropTransform(void);
+extern void fileMenuSetHelpText(void);
+extern void fileMenuIconQuadDraw(int a, int b, int c, f32 x, f32 y);
+extern void fileMenuRankBoxStep(void* c);
 
-void fn_80197DF0(Tween8* p);
-void fn_80197EA0(Fade2* f);
-void fn_80197FC8(WinAnim* m);
-void fn_80198180(Mover2* m);
-void fn_80198338(Mover* m);
+void fileMenuFadeStep(Tween8* p);
+void fileMenuTitleStep(Fade2* f);
+void fileMenuCardStep(WinAnim* m);
+void fileMenuSlotStep(Mover2* m);
+void fileMenuArrowStep(Mover* m);
 
 
 
-extern void fn_8019846C(void* p);
-void fn_801985DC(Tween8* p);
-extern void fn_801986C4(void* p);
-extern void fn_80198CC0(void* p);
-extern void fn_8019A82C(void* p);
-void fn_8019AD58(FMMarker* m);
-extern void fn_801BCA5C(f32 z);
-extern void fn_801BCA94(void);
-extern void fn_800800D4(int x);
-extern void fn_80080330(f32 x, f32 y);
-extern void fn_800804D4(int r, int g, int b, int a);
-extern void fn_80080A94(f32 s);
-extern char* fn_800D0864(const char* id);
-extern void fn_80080C24(char* s);
-extern void fn_80080308(void);
-extern void fn_801C6D9C(char* s, int a, int b, int c);
+extern void fileMenuTitleDraw(void* p);
+void fileMenuFadeDraw(Tween8* p);
+extern void fileMenuCardDraw(void* p);
+extern void fileMenuDrawSlots(void* p);
+extern void fileMenuDrawRankPrompt(void* p);
+void fileMenuArrowDraw(FMMarker* m);
+extern void gfxDepthAddInState(f32 z);
+extern void gfxSelectScreenMatrix(void);
+extern void gfxDrawBegin(int x);
+extern void gfxSetQuadPos(f32 x, f32 y);
+extern void gfxSetColour(int r, int g, int b, int a);
+extern void gfxSetQuadCorner1Y(f32 s);
+extern char* messageTextResolve(const char* id);
+extern void gfxAppendText(char* s);
+extern void gfxDrawEnd(void);
+extern void textDrawWithShadowThunk(char* s, int a, int b, int c);
 typedef s64 OSTime;
 extern OSTime OSGetTime(void);
 #if TARGET_PC
@@ -257,43 +258,43 @@ extern OSTime OSGetTime(void);
 #endif
 #define OS_TIMER_CLOCK (OS_BUS_CLOCK / 4)
 extern double fn_80295940(double x); /* sin */
-extern void fn_800E57B4(Model* m, int x, int y);
-extern void fn_800712E8(int x, int y, int a);
+extern void effectSetPositionOnGround(Model* m, int x, int y);
+extern void cursorArrowBounceDraw(int x, int y, int a);
 #if TARGET_PC
-extern FE10_PROTO void fn_8007E174(p32arg, int b);
+extern FE10_PROTO void gfxStateLoadTexture(p32arg, int b);
 #else
-extern void fn_8007E174(int a, int b);
+extern void gfxStateLoadTexture(int a, int b);
 #endif
-extern void fn_80080388(f32 x0, f32 y0, f32 x1, f32 y1);
-extern void fn_8007E154(void);
-extern void fn_8007E164(void);
-extern void fn_8007E4E4(f32 x, f32 y, f32 z, f32 w);
+extern void gfxSetQuadRect(f32 x0, f32 y0, f32 x1, f32 y1);
+extern void gfxStateBegin(void);
+extern void gfxStateEnd(void);
+extern void transformSetTranslateScale(f32 x, f32 y, f32 z, f32 w);
 extern s16 lbl_804CB93C;
 extern s16 lbl_804CB93E;
 extern int lbl_804CB940;
 extern u8 lbl_803886EC[0x34];
 extern u8 lbl_80388798[0x34];
-extern void* fn_80081194(void* cls, void* parent);
+extern void* spriteCreateActive(void* cls, void* parent);
 #if TARGET_PC
 extern FE10_PROTO int fn_802F4318(int a, int b, p32arg);
 #else
 extern int fn_802F4318(int a, int b, int c);
 #endif
-extern void fn_80283AC0(void);
+extern void sysMessWinDestroy(void);
 
-void* fn_801958C0(void* parent)
+void* procRankSeleWinSpawn(void* parent)
 {
-    return fn_80081194(lbl_803886EC, parent);
+    return spriteCreateActive(lbl_803886EC, parent);
 }
 
 static inline void FM_CardChanged(void)
 {
     lbl_804CB93C = 100;
     lbl_804CB934->flags &= ~8;
-    fn_80283AC0();
+    sysMessWinDestroy();
 }
 
-void fn_801958D0(void)
+void procFmInheritDraw(void)
 {
     if (lbl_804CB934->flags & 4) {
         int r = fn_802F4318(0, 0, 0);
@@ -311,12 +312,12 @@ void fn_801958D0(void)
     }
 }
 
-void fn_80196DC8(Mover* m)
+void fileMenuSlotFlagsClear(Mover* m)
 {
     m->flags = 0;
 }
 
-void fn_80196DD4(Mover* m, s16 x, s16 y, s16 t)
+void fileMenuBoxSlideSet(Mover* m, s16 x, s16 y, s16 t)
 {
     m->fromX = m->x;
     m->fromY = m->y;
@@ -331,7 +332,7 @@ void fn_80196DD4(Mover* m, s16 x, s16 y, s16 t)
     m->flags |= 1;
 }
 
-void fn_801977E0(Mover2* m, s16 x, s16 y, s16 t, s16 mode)
+void fileMenuSlotSlideStart(Mover2* m, s16 x, s16 y, s16 t, s16 mode)
 {
     m->fromX = m->x;
     m->fromY = m->y;
@@ -349,7 +350,7 @@ void fn_801977E0(Mover2* m, s16 x, s16 y, s16 t, s16 mode)
     m->flags |= 1;
 }
 
-void fn_8019782C(Mover2* m, int t)
+void fileMenuSlotFadeIn(Mover2* m, int t)
 {
     m->a0 = 0;
     m->a1 = 0;
@@ -361,7 +362,7 @@ void fn_8019782C(Mover2* m, int t)
     }
 }
 
-void fn_80197858(Mover2* m, BOOL on)
+void fileMenuBoxSetHighlight(Mover2* m, BOOL on)
 {
     if (on) {
         m->flags |= 2;
@@ -370,36 +371,36 @@ void fn_80197858(Mover2* m, BOOL on)
     }
 }
 
-void fn_80197880(Mover* m, Mover2* ref, s16 t)
+void fileMenuBoxMoveBesideBox(Mover* m, Mover2* ref, s16 t)
 {
-    fn_80196DD4(m, ref->x - 0x10, ref->y + 0x1A, t);
+    fileMenuBoxSlideSet(m, ref->x - 0x10, ref->y + 0x1A, t);
 }
 
-s16 fn_801978D8(Mover2* m)
+s16 fileMenuBoxGetX(Mover2* m)
 {
     return m->x;
 }
 
-s16 fn_801978E0(Mover2* m)
+s16 fileMenuBoxGetY(Mover2* m)
 {
     return m->y;
 }
 
-void fn_801978E8(void)
+void procFmInheritStep(void)
 {
     lbl_804CB93C = 0;
     lbl_804CB93E = 1;
     lbl_804CB940 = 0xFFFF;
 }
 
-void fn_80197908(void)
+void procFmInheritDtor(void)
 {
     lbl_804CB934->mode = 2;
 }
 
-void* fn_80197918(void* parent)
+void* procFmInheritSpawn(void* parent)
 {
-    return fn_80081194(lbl_80388798, parent);
+    return spriteCreateActive(lbl_80388798, parent);
 }
 
 static inline void Fade2_Out(Fade2* f, s16 t)
@@ -441,9 +442,9 @@ static inline void FM_InitMarker(FMMarker* e, int idx, s16 hidden)
     e->hidden = hidden;
     e->idx = idx;
     if (!e->hidden && e->model == NULL) {
-        e->model = fn_800E3C04(lbl_80388864, NULL);
+        e->model = effectNodeCreateByNameOnScreen(lbl_80388864, NULL);
         e->model->node->x8 = 0x71;
-        fn_800E4AD4(e->model, 0.1f);
+        effectSetUniformSize(e->model, 0.1f);
         e->model->node->flags |= 0x1004;
     }
     e->x8 = e->xc = e->x10 = -1000;
@@ -452,7 +453,7 @@ static inline void FM_InitMarker(FMMarker* e, int idx, s16 hidden)
     e->x14 = 0;
 }
 
-void fn_80197928(void)
+void fileMenuWorkReset(void)
 {
     int i;
     lbl_804CB934->x4 = 0;
@@ -486,12 +487,12 @@ void fn_80197928(void)
     }
 }
 
-void fn_80197BAC(Fade2* f, s16 v)
+void fileMenuTitleSetKind(Fade2* f, s16 v)
 {
     f->x10 = v;
 }
 
-void fn_80197BB4(Fade2* f, s16 t)
+void fileMenuTitleSlideIn(Fade2* f, s16 t)
 {
     f->fromA = f->a;
     f->fromB = f->b;
@@ -505,140 +506,140 @@ void fn_80197BB4(Fade2* f, s16 t)
     }
 }
 
-void fn_80197BF0(void)
+void fileMenuUpdateAndDraw(void)
 {
     int i;
-    fn_80197DF0((Tween8*)fn_801947D4());
-    fn_80197EA0((Fade2*)fn_801947E0());
+    fileMenuFadeStep((Tween8*)fileMenuFadeRecord());
+    fileMenuTitleStep((Fade2*)fileMenuTitleRecord());
     for (i = 0; i < 6; i++) {
-        fn_80197FC8((WinAnim*)fn_801947EC(i));
+        fileMenuCardStep((WinAnim*)fileMenuCardRecord(i));
     }
     for (i = 0; i < 6; i++) {
-        fn_80198180((Mover2*)fn_80194800(i));
+        fileMenuSlotStep((Mover2*)fileMenuSlotRecord(i));
     }
-    fn_8019555C(fn_80194814());
+    fileMenuRankBoxStep(fileMenuRankPromptRecord());
     for (i = 0; i < 2; i++) {
-        fn_80198338((Mover*)fn_80194820(i));
+        fileMenuArrowStep((Mover*)fileMenuArrowRecord(i));
     }
-    fn_80194644();
+    fileMenuBackdropTransform();
     if (lbl_804CB934->flags & 2) {
-        fn_8019467C(1, 0xFF, 1, 0.0f, 0.0f);
-        fn_801BCA5C(-1.0f);
+        fileMenuIconQuadDraw(1, 0xFF, 1, 0.0f, 0.0f);
+        gfxDepthAddInState(-1.0f);
     } else {
-        fn_8019467C(1, 0xFF, 0, 0.0f, 0.0f);
-        fn_801BCA5C(-1.0f);
-        fn_8019846C(fn_801947E0());
+        fileMenuIconQuadDraw(1, 0xFF, 0, 0.0f, 0.0f);
+        gfxDepthAddInState(-1.0f);
+        fileMenuTitleDraw(fileMenuTitleRecord());
     }
-    fn_801985DC((Tween8*)fn_801947D4());
+    fileMenuFadeDraw((Tween8*)fileMenuFadeRecord());
     for (i = 0; i < 6; i++) {
-        fn_801986C4(fn_801947EC(i));
+        fileMenuCardDraw(fileMenuCardRecord(i));
     }
     for (i = 0; i < 6; i++) {
-        fn_80198CC0(fn_80194800(i));
+        fileMenuDrawSlots(fileMenuSlotRecord(i));
     }
-    fn_8019A82C(fn_80194814());
+    fileMenuDrawRankPrompt(fileMenuRankPromptRecord());
     for (i = 0; i < 2; i++) {
-        fn_8019AD58((FMMarker*)fn_80194820(i));
+        fileMenuArrowDraw((FMMarker*)fileMenuArrowRecord(i));
     }
     if (lbl_804CB934->msg != NULL) {
-        fn_80194644();
-        fn_801BCA5C(-4.0f);
-        fn_801BCA94();
-        fn_800800D4(5);
-        fn_80080330(270.0f, 30.0f);
-        fn_800804D4(0xD9, 0xC5, 0x93, 0xFF);
-        fn_80080A94(0.8f);
-        fn_80080C24(fn_800D0864(lbl_804CB934->msg));
-        fn_80080308();
-        fn_801BCA5C(4.0f);
+        fileMenuBackdropTransform();
+        gfxDepthAddInState(-4.0f);
+        gfxSelectScreenMatrix();
+        gfxDrawBegin(5);
+        gfxSetQuadPos(270.0f, 30.0f);
+        gfxSetColour(0xD9, 0xC5, 0x93, 0xFF);
+        gfxSetQuadCorner1Y(0.8f);
+        gfxAppendText(messageTextResolve(lbl_804CB934->msg));
+        gfxDrawEnd();
+        gfxDepthAddInState(4.0f);
     }
-    fn_80194840();
+    fileMenuSetHelpText();
     if (lbl_804CB934->text[0] != 0) {
-        fn_80194644();
-        fn_801BCA5C(-10.0f);
-        fn_801C6D9C(lbl_804CB934->text, 0xFF, 0xFF, 0);
-        fn_801BCA5C(10.0f);
+        fileMenuBackdropTransform();
+        gfxDepthAddInState(-10.0f);
+        textDrawWithShadowThunk(lbl_804CB934->text, 0xFF, 0xFF, 0);
+        gfxDepthAddInState(10.0f);
     }
 }
 
-void fn_80197DF0(Tween8* p)
+void fileMenuFadeStep(Tween8* p)
 {
     if (p->t > 0) {
         p->t--;
-        p->cur = fn_8017F68C(0, p->from, p->to, p->dur - p->t, p->dur);
+        p->cur = easeValue(0, p->from, p->to, p->dur - p->t, p->dur);
     }
 }
 
-void fn_80197EA0(Fade2* f)
+void fileMenuTitleStep(Fade2* f)
 {
     if (f->t > 0) {
         f->t--;
-        f->a = fn_8017F68C(4, f->fromA, f->toA, f->dur - f->t, f->dur);
-        f->b = fn_8017F68C(4, f->fromB, f->toB, f->dur - f->t, f->dur);
+        f->a = easeValue(4, f->fromA, f->toA, f->dur - f->t, f->dur);
+        f->b = easeValue(4, f->fromB, f->toB, f->dur - f->t, f->dur);
     }
 }
 
-void fn_80197FC8(WinAnim* m)
+void fileMenuCardStep(WinAnim* m)
 {
     if (m->flags & 1) {
         if (m->t > 0) {
             m->t--;
-            m->x = fn_8017F68C(m->mode, m->fromX, m->toX, m->dur - m->t, m->dur);
-            m->y = fn_8017F68C(m->mode, m->fromY, m->toY, m->dur - m->t, m->dur);
+            m->x = easeValue(m->mode, m->fromX, m->toX, m->dur - m->t, m->dur);
+            m->y = easeValue(m->mode, m->fromY, m->toY, m->dur - m->t, m->dur);
         }
         if (m->at > 0) {
             m->at--;
-            m->a0 = fn_8017F68C(0, m->a1, m->a2, m->adur - m->at, m->adur);
+            m->a0 = easeValue(0, m->a1, m->a2, m->adur - m->at, m->adur);
         }
     }
 }
 
-void fn_80198180(Mover2* m)
+void fileMenuSlotStep(Mover2* m)
 {
     if (m->flags & 1) {
         if (m->t > 0) {
             m->t--;
-            m->x = fn_8017F68C(m->mode, m->fromX, m->toX, m->dur - m->t, m->dur);
-            m->y = fn_8017F68C(m->mode, m->fromY, m->toY, m->dur - m->t, m->dur);
+            m->x = easeValue(m->mode, m->fromX, m->toX, m->dur - m->t, m->dur);
+            m->y = easeValue(m->mode, m->fromY, m->toY, m->dur - m->t, m->dur);
         }
         if (m->at > 0) {
             m->at--;
-            m->a0 = fn_8017F68C(0, m->a1, m->a2, m->adur - m->at, m->adur);
+            m->a0 = easeValue(0, m->a1, m->a2, m->adur - m->at, m->adur);
         }
     }
 }
 
-void fn_80198338(Mover* m)
+void fileMenuArrowStep(Mover* m)
 {
     if (m->flags & 1) {
         if (m->t > 0) {
             m->t--;
-            m->x = fn_8017F68C(4, m->fromX, m->toX, m->dur - m->t, m->dur);
-            m->y = fn_8017F68C(4, m->fromY, m->toY, m->dur - m->t, m->dur);
+            m->x = easeValue(4, m->fromX, m->toX, m->dur - m->t, m->dur);
+            m->y = easeValue(4, m->fromY, m->toY, m->dur - m->t, m->dur);
         }
     }
 }
 
 static inline void FM_Ortho(void)
 {
-    fn_8007E154();
-    fn_8007E4E4(0.0f, 0.0f, 120.0f, 1.0f);
-    fn_8007E164();
+    gfxStateBegin();
+    transformSetTranslateScale(0.0f, 0.0f, 120.0f, 1.0f);
+    gfxStateEnd();
 }
 
-void fn_801985DC(Tween8* p)
+void fileMenuFadeDraw(Tween8* p)
 {
     FM_Ortho();
     if (p->cur != 0) {
-        fn_801BCA5C(p->z);
-        fn_8007E154();
-        fn_8007E174(0, 0x12);
-        fn_8007E164();
-        fn_800800D4(1);
-        fn_80080388(0.0f, 0.0f, 608.0f, 480.0f);
-        fn_800804D4(0, 0, 0, p->cur);
-        fn_80080308();
-        fn_801BCA5C(-p->z);
+        gfxDepthAddInState(p->z);
+        gfxStateBegin();
+        gfxStateLoadTexture(0, 0x12);
+        gfxStateEnd();
+        gfxDrawBegin(1);
+        gfxSetQuadRect(0.0f, 0.0f, 608.0f, 480.0f);
+        gfxSetColour(0, 0, 0, p->cur);
+        gfxDrawEnd();
+        gfxDepthAddInState(-p->z);
     }
 }
 
@@ -647,10 +648,10 @@ void fn_801985DC(Tween8* p)
 #else
 #define FE10_ORB_TIME OSGetTime
 #endif
-void fn_8019AD58(FMMarker* m)
+void fileMenuArrowDraw(FMMarker* m)
 {
     if (m->model != NULL) {
-        fn_800E57B4(m->model, -1000, -1000);
+        effectSetPositionOnGround(m->model, -1000, -1000);
     }
     if (m->flags & 1) {
         FM_Ortho();
@@ -664,14 +665,14 @@ void fn_8019AD58(FMMarker* m)
 #endif
             f32 off = 6.0f * (f32)fn_80295940(3.141592f * (2.0f * ((f32)((FE10_ORB_TIME() / (OS_TIMER_CLOCK / 1000)) % 2000) / 2000.0f)));
             if (m->model != NULL) {
-                fn_800E57B4(m->model, m->x6, m->x8 + off);
+                effectSetPositionOnGround(m->model, m->x6, m->x8 + off);
             }
             break;
         }
         case 1:
-            fn_801BCA5C(-20.0f);
-            fn_800712E8(m->x6, m->x8, 1);
-            fn_801BCA5C(20.0f);
+            gfxDepthAddInState(-20.0f);
+            cursorArrowBounceDraw(m->x6, m->x8, 1);
+            gfxDepthAddInState(20.0f);
             break;
         }
     }

@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Archive/file entry manager: DVD read callback. Reads the rest of the file in chunks of at most
    lbl_804CAA98 bytes and posts a "loaded" message to the loader thread when done. */
 #include "game/rI_801DD7D4/fn_fe.h"
@@ -28,11 +29,11 @@ static inline u32 rem3(const u32& a, const u32& b) { return a - b; }
 static inline u32 const& mn2(u32 const& a, u32 const& b) { return a < b ? a : b; }
 static inline u32 const& mn(u32 const& a, u32 const& b) { return b < a ? b : a; }
 static inline int const& mx(int const& a, int const& b) { return a < b ? b : a; }
-extern "C" void fn_8023BB70(int res, FI* fi);
-static inline void rd(FI* fi, u32 a, u32 n, u32 o, int p) { fn_802F6BA8(fi, a, n, o, fn_8023BB70, p); }
-static inline void rd2(FI* fi, FE* e, u32 n, const int& l) { fn_802F6BA8(fi, e->data + e->pos, n, e->pos, fn_8023BB70, mx(l, e->a56 - 1)); }
-static inline void rd3(FI* fi, FE* e, u32 n, int l) { fn_802F6BA8(fi, e->data + e->pos, n, e->pos, fn_8023BB70, mx(l, e->a56 - 1)); }
-static inline void rd4(FI* fi, u32 a, u32 n, FE* e, const int& l) { fn_802F6BA8(fi, a, n, e->pos, fn_8023BB70, mx(l, e->a56 - 1)); }
+extern "C" void fileReadChunkCallback(int res, FI* fi);
+static inline void rd(FI* fi, u32 a, u32 n, u32 o, int p) { fn_802F6BA8(fi, a, n, o, fileReadChunkCallback, p); }
+static inline void rd2(FI* fi, FE* e, u32 n, const int& l) { fn_802F6BA8(fi, e->data + e->pos, n, e->pos, fileReadChunkCallback, mx(l, e->a56 - 1)); }
+static inline void rd3(FI* fi, FE* e, u32 n, int l) { fn_802F6BA8(fi, e->data + e->pos, n, e->pos, fileReadChunkCallback, mx(l, e->a56 - 1)); }
+static inline void rd4(FI* fi, u32 a, u32 n, FE* e, const int& l) { fn_802F6BA8(fi, a, n, e->pos, fileReadChunkCallback, mx(l, e->a56 - 1)); }
 static inline void post(FE* e, int res) {
     Msg* m;
     fn_8031D34C(sQ2, &m, 1);
@@ -42,7 +43,7 @@ static inline void post(FE* e, int res) {
     fn_8031D284(sQ1, m, 1);
 }
 static inline int const& mxW(int const& a, int const& b) { return mx(a, b); }
-static inline void rd4w(FI* fi, u32 a, u32 n, FE* e, const int& l) { fn_802F6BA8(fi, a, n, e->pos, fn_8023BB70, mxW(l, e->a56 - 1)); }
+static inline void rd4w(FI* fi, u32 a, u32 n, FE* e, const int& l) { fn_802F6BA8(fi, a, n, e->pos, fileReadChunkCallback, mxW(l, e->a56 - 1)); }
 static inline void rd4x(FI* fi, u32 a, u32 n, FE* e, const int& l) { rd4(fi, a, n, e, l); }
 static inline u32 const& mnW(u32 const& a, u32 const& b) { return mn(a, b); }
 static inline void c2(FI* fi, FE* e) { rd4(fi, e->data + e->pos, (mn(e->size - e->pos, maxRead()) + 0x1f) & ~0x1f, e, lbl_804CAAA4); }
@@ -53,7 +54,7 @@ static inline void c2c(FI* fi, FE* e) { c2(fi, e); }
 static inline void postW(FE* e, int res) { post(e, res); }
 static inline void c1(FI* fi, FE* e, u32 const& n) { rd4(fi, e->data + e->pos, n, e, lbl_804CAAA0); }
 extern "C" {
-void fn_8023BB70(int res, FI* fi) {
+void fileReadChunkCallback(int res, FI* fi) {
     FE* e = fi->user;
     FE_EV("dvd", e, res)
     if (res == -3) {

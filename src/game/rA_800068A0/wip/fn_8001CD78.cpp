@@ -1,4 +1,5 @@
-/* fn_8001CD78: near miss, 4 of 167 words differ. The last block count must land in r26, the old "next" register, not r20. */
+#include "game/names.h"
+/* gActorSkinVerticesCompute: near miss, 4 of 167 words differ. The last block count must land in r26, the old "next" register, not r20. */
 #include "game/rA_800068A0/types.h"
 extern "C" {
 #if TARGET_PC   /* model skin segments: big-endian file data */
@@ -20,24 +21,24 @@ typedef struct SRes { u8 x0[0x48]; FE10_P32(SEnt) ent; } SRes;
 #else
 typedef struct SRes { u8 x0[0x48]; SEnt* ent; } SRes;
 #endif
-extern SRes* fn_80007F3C(void* a);
-extern u8* fn_80007FC0(void* a);
-extern void* fn_800080E4(void* a);
+extern SRes* gActorOwnerMeshData(void* a);
+extern u8* gActorSkinVertexBuffer(void* a);
+extern void* gActorInheritedBoneMatrices(void* a);
 extern void fn_80318AE0(u32 dst, void* src, u32 n);
 extern void fn_80318B04(void* dst, u32 src, u32 n);
 extern void fn_80318BC8(int);
-extern void fn_8001D014(u32);
-extern void fn_8001D01C(u32);
-extern void fn_8001D2FC(void* m, SSeg* s, void* p, u8 n);
-extern void fn_8001D024(u32 a, u32 b, u16 n);
-extern void fn_8001D144(u32 a, u32 b, u16 n);
+extern void gqrSetSix(u32);
+extern void gqrSetSeven(u32);
+extern void gModelBlendBoneMatrices(void* m, SSeg* s, void* p, u8 n);
+extern void positionsTransformByBlend(u32 a, u32 b, u16 n);
+extern void normalsTransformByBlend(u32 a, u32 b, u16 n);
 #define LC(d) ((d) - 0x20000000)
 #if TARGET_PC
-extern s32 fn_8001CD54(void* env);   /* bytes per skinned buffer (slot count * 16, 64-aligned) */
+extern s32 gActorSkinBufferSize(void* env);   /* bytes per skinned buffer (slot count * 16, 64-aligned) */
 extern void fe10_gx_array_extent(const void* p, u32 size);   /* port/rvl-extra/gx_aurora.cpp */
 #endif
 #pragma use_lmw_stmw on
-void fn_8001CD78(void* a) {
+void gActorSkinVerticesCompute(void* a) {
 
     void* mt;
     SEnt* e;
@@ -64,33 +65,33 @@ void fn_8001CD78(void* a) {
     u32 r;
     u8* w;
 
-    e = fn_80007F3C(a)->ent;
-    dst = fn_80007FC0(a);
+    e = gActorOwnerMeshData(a)->ent;
+    dst = gActorSkinVertexBuffer(a);
 #if TARGET_PC
     /* host: tell the GX layer how big this buffer is (Aurora uploads arrays by size; the
        generic estimate is capped at 64 KiB, the unit models need ~66 KiB) */
-    fe10_gx_array_extent(dst, (u32)fn_8001CD54(e));
+    fe10_gx_array_extent(dst, (u32)gActorSkinBufferSize(e));
 #endif
     seg = e->segs;
     next = seg + 1;
     fn_80318AE0(0xE0001000, e->base + seg->data, (seg->size + 0x1F) / 32);
-    mt = fn_800080E4(a);
-    fn_8001D014((e->xC * 0x100 + 7) << 16);
-    fn_8001D01C(0x8040606);
+    mt = gActorInheritedBoneMatrices(a);
+    gqrSetSix((e->xC * 0x100 + 7) << 16);
+    gqrSetSeven(0x8040606);
     for (i = 0; i < e->count - 1; i++, seg++, next++) {
          {u32 x = LC(((i + 1) & 1) * 0x2000);
  u32 y = x + 0x1000; fn_80318AE0(y, e->base + next->data, (next->size + 0x1F) / 32);}
         off = (seg->data + seg->x12) / 12 * 16;
         rem = off & 0x1F;
         n = (rem + (seg->x14 + seg->x16) * 16 + 0x1F) >> 5;
-        fn_8001D2FC(mt, seg, seg->x0 + 8, seg->x13);
+        gModelBlendBoneMatrices(mt, seg, seg->x0 + 8, seg->x13);
         fn_80318BC8(1);
         d = (i & 1) * 0x2000;
         b = LC(d);
         p = b + rem;
         q = b + 0x1000;
-        fn_8001D024(q + seg->x12, p, seg->x14);
-        fn_8001D144(q + seg->x12, p, (u32)seg->x16 >> 1);
+        positionsTransformByBlend(q + seg->x12, p, seg->x14);
+        normalsTransformByBlend(q + seg->x12, p, (u32)seg->x16 >> 1);
         r = LC(d);
         w = dst + (off & ~0x1F);
         if (n <= 0x80) {
@@ -103,13 +104,13 @@ void fn_8001CD78(void* a) {
     off2 = (seg->data + seg->x12) / 12 * 16;
     rem2 = off2 & 0x1F;
     n2 = (rem2 + (seg->x14 + seg->x16) * 16 + 0x1F) >> 5;
-    fn_8001D2FC(mt, seg, seg->x0 + 8, seg->x13);
+    gModelBlendBoneMatrices(mt, seg, seg->x0 + 8, seg->x13);
     d2 = (i & 1) * 0x2000;
     b2 = LC(d2);
     p2 = b2 + rem2;
     q2 = b2 + 0x1000;
-    fn_8001D024(q2 + seg->x12, p2, seg->x14);
-    fn_8001D144(q2 + seg->x12, p2, (u32)seg->x16 >> 1);
+    positionsTransformByBlend(q2 + seg->x12, p2, seg->x14);
+    normalsTransformByBlend(q2 + seg->x12, p2, (u32)seg->x16 >> 1);
     r2 = LC(d2);
     w2 = dst + (off2 & ~0x1F);
     if (n2 <= 0x80) {
@@ -125,7 +126,7 @@ void fn_8001CD78(void* a) {
         if (dm) {
             static u32 done[64];
             static int nd;
-            u32 sz = (u32)fn_8001CD54(e);
+            u32 sz = (u32)gActorSkinBufferSize(e);
             bool seen = false;
             for (int k = 0; k < nd; k++) seen |= done[k] == sz;
             if (!seen && nd < 64 && sz >= (u32)atoi(dm)) {

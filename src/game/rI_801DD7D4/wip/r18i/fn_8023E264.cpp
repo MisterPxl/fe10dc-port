@@ -1,15 +1,16 @@
+#include "game/names.h"
 /* WIP (round 18): class `other`. Structure and all calls/references are right; what is left is
    scheduling inside the inlined std::vector code on a LOCAL vector:
    - push_back: the original computes `0x3FFFFFFF - cap` twice from the same register (no CSE, no
      reload of cap); ours either reloads cap or keeps the difference in a register;
    - reserve/push_back swap tail: the original reloads buf.cap from the stack after memcpy/memset,
      ours forwards the register (`mr`);
-   - fn_8023E264/fn_8023E8EC use all 18 saved registers: the original keeps the lock pointer in r14
+   - fileListPurge/fn_8023E8EC use all 18 saved registers: the original keeps the lock pointer in r14
      and leaves `lis lbl_80387C78@ha` in the loop; ours hoists the `lis` and rematerialises the lock;
    - ~PVec: original has `size - size` as lwz/subf, ours folds it to li 0.
    Needs fn_XXXX.symbols.json ({"...bss.0": "lbl_80425478"}) for the fn_fe.h statics. */
 /* Archive/file entry manager: evict unreferenced entries to make room.
-   fn_8023E264 works on the MEM1 list (sA), fn_8023E8EC on the MEM2 list (sB). Candidates are
+   fileListPurge works on the MEM1 list (sA), fileListPurgeMem2 on the MEM2 list (sB). Candidates are
    collected into a std::vector<FE*> under the lock, then each one is unloaded and freed. */
 #include "game/rI_801DD7D4/fn_fe.h"
 extern "C" {
@@ -29,17 +30,17 @@ void* fn_80079150(u32);
 void fn_80079210(void*);
 void* memcpy(void*, const void*, u32);
 void* memset(void*, int, u32);
-FE* fn_802BC2A4(void*, FE*);
-void fn_802BC238(void*, FE*);
+FE* sound_ut_list_get_next(void*, FE*);
+void sound_ut_list_remove(void*, FE*);
 void fn_802FAED4(void*);
 void fn_80320978(s64);
-void fn_8023B894(FE*);
-void fn_8023B9D8(FE*);
+void fileArchiveReleaseCopies(FE*);
+void fileArchiveDeleteChildren(FE*);
 #if TARGET_PC
-FE10_PROTO void fn_80078E24(p32arg);
+FE10_PROTO void gameHeapFree(p32arg);
 FE10_PROTO void fn_8030E3F4(ptr32<const void>, p32arg);
 #else
-void fn_80078E24(u32);
+void gameHeapFree(u32);
 void fn_8030E3F4(void*, u32);
 #endif
 void fn_8030EC2C(void*, FE*);
@@ -216,7 +217,7 @@ static inline void freeData(u32 p) {
     if ((p & 0xF0000000) != 0x90000000) {
         u32 q = p;
         if (p != 0) q = p;
-        fn_80078E24(q);
+        gameHeapFree(q);
     } else {
         u32 q = p;
         if (p != 0) q = p;
@@ -227,16 +228,16 @@ static inline void freeE(FE* c) {
     if (c->name[0] != 0) {
         VO0N* k;
         if (flg(c, 0x00200000)) {
-            fn_8023B894(c);
-            fn_8023B9D8(c);
+            fileArchiveReleaseCopies(c);
+            fileArchiveDeleteChildren(c);
         }
         freeData(c->data);
         k = (VO0N*)sLock;
         k->v08();
         if ((c->data & 0xF0000000) != 0x90000000) {
-            fn_802BC238(sA, c);
+            sound_ut_list_remove(sA, c);
         } else {
-            fn_802BC238(sB, c);
+            sound_ut_list_remove(sB, c);
         }
         k->v10();
         ((VD*)c)->d(-1);
@@ -265,7 +266,7 @@ struct Guard {
         Guard g((VO0N*)sLock); \
         now = fn_8028C418(OSGetTime(), *(u32*)0x800000F8 >> 2); \
         reserve(&v, listSize((NList*)LIST)); \
-        for (e = fn_802BC2A4(LIST, NULL); e != NULL; e = fn_802BC2A4(LIST, e)) { \
+        for (e = sound_ut_list_get_next(LIST, NULL); e != NULL; e = sound_ut_list_get_next(LIST, e)) { \
             if (e->name[0] == 0) continue; \
             if (e->rc != 0) continue; \
             if (h >= 0 && h != e->a4b) continue; \
@@ -293,10 +294,10 @@ struct Guard {
 extern "C" {
 #pragma push
 #pragma use_lmw_stmw on
-void fn_8023E264(s8 h, int mode) {
+void fileListPurge(s8 h, int mode) {
     EVICT(sA)
 }
-void fn_8023E8EC(s8 h, int mode) {
+void fileListPurgeMem2(s8 h, int mode) {
     EVICT(sB)
 }
 #pragma pop

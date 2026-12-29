@@ -1,4 +1,5 @@
-/* Config menu: read options into the menu (fn_8018EB3C) and menu init (fn_8018F19C). StringPool is scaffolding: it sets the pool offsets and is not game code. */
+#include "game/names.h"
+/* Config menu: read options into the menu (configMenuReadSettings) and menu init (configMenuInit). StringPool is scaffolding: it sets the pool offsets and is not game code. */
 #include "game/rF_8017F400/types.h"
 #pragma auto_inline off
 #pragma pool_strings on
@@ -74,28 +75,28 @@ typedef struct CfgEnt { u8 k; u8 a; u8 b; u8 pad[9]; const char* name; } CfgEnt;
 extern u8 lbl_803881E8[];
 extern u8 lbl_803CAB38[];
 extern char lbl_804CA798[8];
-extern COpt* fn_80060728(void*);
-extern int fn_801D09F0(void);
-extern void fn_801097FC(COpt*);
-extern u8* fn_8024BC94(void);
-extern void fn_8018708C(void*);
+extern COpt* gameDataSettingsPtr(void*);
+extern int widescreenFlagGet(void);
+extern void optionsApplyAll(COpt*);
+extern u8* saveSystemBlockAddress(void);
+extern void optionMenuHeaderDraw(void*);
 #if TARGET_PC
-extern FE10_PROTO void* fn_80177284(ptr32<const void>, void*);
+extern FE10_PROTO void* procAutoSpawn(ptr32<const void>, void*);
 #else
-extern void* fn_80177284(void*, void*);
+extern void* procAutoSpawn(void*, void*);
 #endif
-extern void fn_801C6EAC(const char*, const char*, char*);
-extern void fn_800068A0(void*, char*);
-extern void* fn_80078CCC(int, char*, int);
-extern void* fn_80179660(void*);
-extern void fn_80179854(void*, f32);
-extern void fn_8017980C(void*, int, int, int);
-extern void fn_801798A8(void*, int);
-extern void fn_8017985C(void*, int);
-extern void fn_80179864(void*, int);
-extern void fn_80179888(void*, int);
-void fn_8018EB3C(Cfg* c) {
-    COpt* o = fn_80060728(lbl_803CAB38);
+extern void pathBuildLanguage(const char*, const char*, char*);
+extern void tplLoadAndBind(void*, char*);
+extern void* heapAllocActive(int, char*, int);
+extern void* scrollbarCtor(void*);
+extern void scrollbarSetDepth(void*, f32);
+extern void scrollbarSetRect(void*, int, int, int);
+extern void scrollbarArrowsReplace(void*, int);
+extern void scrollbarSetTotalRows(void*, int);
+extern void scrollbarSetPageRows(void*, int);
+extern void scrollbarSetScrollRow(void*, int);
+void configMenuReadSettings(Cfg* c) {
+    COpt* o = gameDataSettingsPtr(lbl_803CAB38);
     c->fl = 0;
     c->x66 = o->a;
     if (!o->b27) c->fl |= 0x200;
@@ -114,7 +115,7 @@ void fn_8018EB3C(Cfg* c) {
     if (!o->b15) c->fl |= 4;
     if (!o->b16) c->fl |= 8;
     if (!o->b17) c->fl |= 0x10;
-    if (fn_801D09F0()) c->fl |= 0x400;
+    if (widescreenFlagGet()) c->fl |= 0x400;
     if (!o->b18) c->fl |= 0x20;
     if (!o->b19) c->fl |= 0x40;
     if (!o->b11) c->fl |= 0x1000;
@@ -127,14 +128,14 @@ void fn_8018EB3C(Cfg* c) {
     c->x75 = o->x75;
     if (!o->b23) c->fl |= 0x80;
     o->x75 = 1;
-    fn_801097FC(o);
+    optionsApplyAll(o);
 }
 static inline CfgEnt* Ent2(int k) { if (k < 0) return 0; if (k >= 0x1D) return 0; return &((CfgEnt*)lbl_803881E8)[k]; }
 static inline u8 Vis(CfgEnt* e) {
     u32 f;
     int t;
     if (e == 0) return 0;
-    f = *(u32*)(fn_8024BC94() + 0x20);
+    f = *(u32*)(saveSystemBlockAddress() + 0x20);
     t = f & 1;
     if (t == 0) t = (f >> 1) & 1;
     if (t == 0) t = (f >> 2) & 1;
@@ -142,10 +143,10 @@ static inline u8 Vis(CfgEnt* e) {
     if (t) return e->b;
     return e->a;
 }
-void fn_8018F19C(Cfg* c) {
+void configMenuInit(Cfg* c) {
     char b[0x88];
     int i;
-    fn_80060728(lbl_803CAB38);
+    gameDataSettingsPtr(lbl_803CAB38);
     c->x34 = 0;
     c->x36 = 0;
     c->x38 = 0;
@@ -161,22 +162,22 @@ void fn_8018F19C(Cfg* c) {
     for (i = 0; i < 0x1d; i++) {
         if (Vis(Ent2(i)) == 1) { c->x7D[c->x7c] = i; c->x7c++; }
     }
-    fn_8018EB3C(c);
+    configMenuReadSettings(c);
     c->x76 = 0;
     c->arch = 0;
-    c->x78 = fn_80177284(fn_8018708C, c);
-    fn_801C6EAC("window/configmode/configmode", ".cms", b);
-    fn_800068A0(&c->arch, b);
+    c->x78 = procAutoSpawn(optionMenuHeaderDraw, c);
+    pathBuildLanguage("window/configmode/configmode", ".cms", b);
+    tplLoadAndBind(&c->arch, b);
     {
-    void* p = fn_80078CCC(0x2c, lbl_804CA798, 0);
-    if (p) p = fn_80179660(p);
+    void* p = heapAllocActive(0x2c, lbl_804CA798, 0);
+    if (p) p = scrollbarCtor(p);
     c->x60 = p;
     }
-    fn_80179854(c->x60, 135.0f);
-    fn_8017980C(c->x60, 0x236, 0x61, 0x123);
-    fn_801798A8(c->x60, 1);
-    fn_8017985C(c->x60, c->x7c << 5);
-    fn_80179864(c->x60, 0x120);
-    fn_80179888(c->x60, 0);
+    scrollbarSetDepth(c->x60, 135.0f);
+    scrollbarSetRect(c->x60, 0x236, 0x61, 0x123);
+    scrollbarArrowsReplace(c->x60, 1);
+    scrollbarSetTotalRows(c->x60, c->x7c << 5);
+    scrollbarSetPageRows(c->x60, 0x120);
+    scrollbarSetScrollRow(c->x60, 0);
 }
 }

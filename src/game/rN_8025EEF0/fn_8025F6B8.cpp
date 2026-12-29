@@ -1,12 +1,13 @@
+#include "game/names.h"
 /* Dictionary (help "DF_*" terms): tables loaded from dictionaryF.bin and flag bits in the
- * save data block returned by fn_8024BC94. */
+ * save data block returned by saveSystemBlockAddress. */
 #include "game/rN_8025EEF0/types.h"
 
 #pragma use_lmw_stmw on
 
 extern "C" {
 
-u8* fn_8024BC94(void);
+u8* saveSystemBlockAddress(void);
 #if TARGET_PC
 FE10_PROTO char * fn_80291480(const char* s, const char* t);
 #else
@@ -52,7 +53,7 @@ static inline void bitClear(u32* p, u32 bit) {
 }
 
 /* mode 0 test, 1 set, 2 clear */
-BOOL fn_8025F6B8(const char* s, int mode) {
+BOOL dictionaryFlagOpByName(const char* s, int mode) {
     int n1;
     int n3;
     DictEnt* e1;
@@ -66,7 +67,7 @@ BOOL fn_8025F6B8(const char* s, int mode) {
     int n2;
     DictEnt* e4;
 
-    u8* save = fn_8024BC94();
+    u8* save = saveSystemBlockAddress();
 
     if (fn_80291480(s, lbl_80372C90) == 0) {
         if (fn_80291480(s, lbl_80372C90 + 8) != 0) goto t2;
@@ -129,8 +130,8 @@ end:
     return 0;
 }
 
-void fn_8025FFF0(u32 bit) {
-    bitSet((u32*)(fn_8024BC94() + 0x18B4), bit);
+void saveSystemFlagSet(u32 bit) {
+    bitSet((u32*)(saveSystemBlockAddress() + 0x18B4), bit);
 }
 
 }

@@ -1,4 +1,5 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
-s32 fn_80105E98(void) {
+s32 systemDataLanguageFromOS(void) {
     return 1;
 }

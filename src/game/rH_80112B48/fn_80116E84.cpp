@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Slope across a tile in a direction, 80116E84. */
 #include "game/rH_80112B48/map.h"
 #pragma auto_inline off
@@ -9,7 +10,7 @@ static inline f32 Avg(Map* m, s8 x, s8 y, int a, int b) {
     return (H(m, x, y, a) + H(m, x, y, b)) / 2.0f;
 }
 #define R(a,b,c,d) {f32 p=Avg(m,x,y,a,b); f32 q=Avg(m,x,y,c,d); return p-q;}
-f32 fn_80116E84(Map* m, s8 x, s8 y, int d) {
+f32 mapTileSlope(Map* m, s8 x, s8 y, int d) {
     switch (d) {
     case 8:
         R(0,1,2,3)

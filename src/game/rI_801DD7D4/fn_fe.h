@@ -1,7 +1,7 @@
 #ifndef RI_FE_H
 #define RI_FE_H
 #if TARGET_PC
-/* FE::flags is changed by the main thread (fn_8023BF78) and the loader thread (fn_80238FB8
+/* FE::flags is changed by the main thread (fileTableLoad) and the loader thread (fileTableWorkerThread
    dispatch) at the same time on the host (on the Wii one core ran them in turn): plain |= / &=
    lost the loader's "loaded" bit 0x200000 and the main thread waited forever in waitLoaded
    (4-2 chapter start, 2 of 6 runs). Atomic read-modify-write on both sides. */
@@ -76,7 +76,7 @@ struct FE {
 #define sQ1 fe10_fe_sQ1
 #define sQ2 fe10_fe_sQ2
 #else
-/* the Wii statics are lbl_80425478+0x40/+0x60; m2c code (fn_8023BEF8) names them */
+/* the Wii statics are lbl_80425478+0x40/+0x60; m2c code (fileDecompressDoneCallback) names them */
 #define sQ1 lbl_804254B8
 #define sQ2 lbl_804254D8
 #endif

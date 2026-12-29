@@ -1,6 +1,7 @@
-/* Round 19, not creditable by the tools: fn_8012E854 compiles to the original words plus one dead `blr`.
+#include "game/names.h"
+/* Round 19, not creditable by the tools: unitSupportPartnerAt compiles to the original words plus one dead `blr`.
    That blr IS in the original: symbols.txt splits it off as the 4-byte "function" fn_8012E888 (matched as an
-   empty function in fn_empty.cpp). So this source reproduces fn_8012E854+fn_8012E888 byte for byte, but check_func.py
+   empty function in fn_empty.cpp). So this source reproduces unitSupportPartnerAt+fn_8012E888 byte for byte, but check_func.py
    compares by symbol size and reports a size mismatch. fn_8012E888 is not a real function. */
 /* Unit support levels (Unit +0x300), 8012E830..8012EDA0. */
 #include "game/rH_80112B48/unit.h"
@@ -8,11 +9,11 @@
 
 extern "C" {
 
-extern Unit* fn_8012CECC(void*);
-extern void* fn_8010B250(int);
-extern s8 fn_801197F4(void*, int);
+extern Unit* unitFindByPersonId(void*);
+extern void* divineRecordAt(int);
+extern s8 supportBonusIndexForPartner(void*, int);
 
-#if TARGET_PC   /* RelianceData: big-endian FE10Data records (as fn_801198C8) */
+#if TARGET_PC   /* RelianceData: big-endian FE10Data records (as supportResolvePartners) */
 struct SupItem {
     FE10_BP32(void) pid;
     u8 flag;
@@ -55,7 +56,7 @@ static inline SupData* SupOf(Person* p) {
     return *(SupData**)((u8*)p + 0xdc);
 #endif
 }
-u8 fn_8012E830(Unit* u);
+u8 unitSupportPartnerCount(Unit* u);
 
 
 static inline void* SupPid(Unit* u, int i) {
@@ -64,9 +65,9 @@ static inline void* SupPid(Unit* u, int i) {
     }
     return SupOf(u->person)->e[i].pid;
 }
-void fn_8012E88C(Unit* u, int i, u8 v);
+void unitSetSupportPoints(Unit* u, int i, u8 v);
 
-u8 fn_8012E8A0(Unit* u, int i);
+u8 unitGetSupportPoints(Unit* u, int i);
 
 
 static inline u32 SupVal(Unit* u, int i) {
@@ -75,7 +76,7 @@ static inline u32 SupVal(Unit* u, int i) {
     }
     return u->sup[i];
 }
-int fn_8012E8BC(Unit* u, int i);
+int unitSupportRankAt(Unit* u, int i);
 
 
 static inline u8 SupCount(Person* p) {
@@ -104,21 +105,21 @@ static inline int SupIdx(Person* p, void* pid) {
     }
     return r;
 }
-void fn_8012EC10(Unit* u, int i);
+void unitAddSupportPoint(Unit* u, int i);
 
-void fn_8012ECF8(Unit* u);
+void unitClearSupportBytes(Unit* u);
 
-void fn_8012ED88(Unit* u, int i);
+void unitClearSupportPoints(Unit* u, int i);
 
 
 }
 
 /* ---- from build/tmp/r19hpbs/frag_he854.cpp ---- */
 extern "C" {
-Unit* fn_8012E854(Unit* u, int i) {
+Unit* unitSupportPartnerAt(Unit* u, int i) {
     if (i < 0) {
         return 0;
     }
-    return fn_8012CECC(SupPid(u, i));
+    return unitFindByPersonId(SupPid(u, i));
 }
 }

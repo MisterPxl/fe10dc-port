@@ -1,3 +1,4 @@
+#include "game/names.h"
 #ifndef RN_8025EEF0_DICT_H
 #define RN_8025EEF0_DICT_H
 #include "game/rN_8025EEF0/types.h"
@@ -65,7 +66,7 @@ extern DictMain lbl_804306E8;
 extern DictFlags lbl_80430710;
 extern char lbl_80372C90[];
 
-extern "C" u8* fn_8024BC94(void);
+extern "C" u8* saveSystemBlockAddress(void);
 
 /* menu state, lbl_804CC004. Fields from +0x28 up repeat per page, 0x24 bytes apart. */
 #if TARGET_PC && defined(__cplusplus)   /* C includers keep the original */
@@ -179,6 +180,6 @@ extern DictMenu* lbl_804CC000;
 extern DictState* lbl_804CC004;
 extern DictState2* lbl_804CC008;
 /* free and clear, reloading the global each time */
-#define FREE_FIELD(g, f) do { if ((g)->f != 0) { fn_80078E24((g)->f); (g)->f = 0; (g)->f = 0; } } while (0)
+#define FREE_FIELD(g, f) do { if ((g)->f != 0) { gameHeapFree((g)->f); (g)->f = 0; (g)->f = 0; } } while (0)
 #define DICT_PAGE(st, i) ((DictState*)((u8*)(st) + (i) * 0x24))
 #endif

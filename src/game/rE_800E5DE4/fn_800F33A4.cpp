@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rE_800E5DE4/types.h"
 #pragma auto_inline off
 typedef struct W2 { u32 a, b; } W2;
@@ -11,7 +12,7 @@ extern void fn_80312D2C(f32 (*)[4], f32, f32, f32, f32, f32, f32, f32, f32);
 extern void fn_80312378(f32 (*)[4], f32 (*)[4], f32 (*)[4]);
 extern void fn_803128AC(f32 (*)[4], f32, f32, f32);
 extern void fn_80312DB4(f32 (*)[4], const Vec*, Vec*);
-void fn_800F33A4(int i, f32 (*out)[4], f32 x, f32 y, f32 w, f32 h, f32 ang) {
+void unitBuildAnimMatrix(int i, f32 (*out)[4], f32 x, f32 y, f32 w, f32 h, f32 ang) {
     Vec e0;
     Vec t0 = {0.0f, 0.0f, 0.0f};
     Vec up;

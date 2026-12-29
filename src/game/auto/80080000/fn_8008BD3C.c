@@ -1,5 +1,6 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
-s8 *fn_8008BD3C(s8 *arg0, u16 *arg1, s8 **arg2, s8 *arg3, s8 *arg4) {
+s8 *treeFindLowerBound(s8 *arg0, u16 *arg1, s8 **arg2, s8 *arg3, s8 *arg4) {
     s8 *var_r10;
     s8 *var_r11;
 

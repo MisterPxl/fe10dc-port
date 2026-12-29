@@ -1,11 +1,12 @@
+#include "game/names.h"
 /* Copy class, stats, skills and items between units, 80126F80. */
 /* Unit copy and stat clamp, 80127134, 80127DEC. */
 #include "game/rH_80112B48/unit.h"
 #pragma auto_inline off
 extern "C" {
-extern int fn_8011B77C(void*, void*);
-extern void fn_80111C78(Inv*, Inv*);
-extern s8 fn_801243F4(Unit*);
+extern int skillTableHasName(void*, void*);
+extern void itemSlotAssign(Inv*, Inv*);
+extern s8 unitItemModifierMaxHp(Unit*);
 extern void* lbl_804CA4EC;
 
 struct Sk { u32 a, b; };
@@ -40,7 +41,7 @@ struct UC {
 static inline void CP(u16* w,const u16* q){ u16 x=*q++; u16 y=*q; *w++=x; *w=y; }
 
 
-void fn_80126F80(UC* d, UC* s) {
+void unitCopyTransferState(UC* d, UC* s) {
     if (s != 0 && s != d) {
     d->f0 = s->f0;
     ((u8*)&d->fc)[2] = ((u8*)&s->fc)[2];
@@ -76,7 +77,7 @@ CP(&d->h2d4[i * 2], &s->h2d4[i * 2]);
     {
         int i;
         for (i = 0; i < 7; i++) {
-            fn_80111C78(&d->inv[i], &s->inv[i]);
+            itemSlotAssign(&d->inv[i], &s->inv[i]);
         }
     }
     d->w10C |= 0x20000000;

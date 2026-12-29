@@ -1,6 +1,7 @@
-/* fn_800ED4AC: exact (round m1). The effect spawn is an inline taking the actor as a parameter. */
-/* fn_800ED4AC: battle sequence step. If the attacker's action 0x16 is due, spawns the map effect model
-   named by fn_800E28AC at the attacker's position (one unit lower when the model is not flagged 0x80),
+#include "game/names.h"
+/* battleSeqKindEffectStepWithPlace: exact (round m1). The effect spawn is an inline taking the actor as a parameter. */
+/* battleSeqKindEffectStepWithPlace: battle sequence step. If the attacker's action 0x16 is due, spawns the map effect model
+   named by itemEffectRecordAt at the attacker's position (one unit lower when the model is not flagged 0x80),
    then runs the hit and heal steps and returns whether the attacker's animation has finished. */
 #include "game/rE_800E5DE4/types.h"
 #pragma auto_inline off
@@ -37,38 +38,38 @@ typedef struct Cmd { u8 pad[0x30]; Ctl* ctl; } Cmd;
 #endif
 
 extern "C" {
-extern BOOL fn_800D6114(Handle*, int);
-extern BOOL fn_800D60C0(Handle*);
+extern BOOL effectActorUnitHasNodeKey(Handle*, int);
+extern BOOL effectActorUnitHasNode2(Handle*);
 #if TARGET_PC
-extern FE10_PROTO p32ret fn_800D6164(...);
+extern FE10_PROTO p32ret effectTaskFindIdOneThunk(...);
 #else
-extern BOOL fn_800D6164(Handle*);
+extern BOOL effectTaskFindIdOneThunk(Handle*);
 #endif
-extern f32 fn_800D5F6C(Handle*);
-extern void* fn_801CE474(Handle*);
-extern char* fn_800E28AC(void*, int);
-extern Cmd* fn_800E3810(char*, void*);
-extern Vec fn_800F7790(MAct*);
+extern f32 effectActorUnitFacingAngle(Handle*);
+extern void* fighterWeaponSlot(Handle*);
+extern char* itemEffectRecordAt(void*, int);
+extern Cmd* effectNodeCreateByName(char*, void*);
+extern Vec unitModelCentrePosition(MAct*);
 #if TARGET_PC
-extern FE10_PROTO void fn_800E48C8(Cmd*, const void*);  /* FE10_PROTO: argument convention of the definition (tools/port/byvalfix.py) */
-#define fn_800E48C8(a0, a1) fn_800E48C8(a0, FE10_ADDR(a1))  /* FE10_PROTO */
+extern FE10_PROTO void effectSetPositionFromVec(Cmd*, const void*);  /* FE10_PROTO: argument convention of the definition (tools/port/byvalfix.py) */
+#define fn_800E48C8(a0, a1) effectSetPositionFromVec(a0, FE10_ADDR(a1))  /* FE10_PROTO */
 #else
-extern void fn_800E48C8(Cmd*, Vec);
+extern void effectSetPositionFromVec(Cmd*, Vec);
 #endif
-extern void fn_800E49AC(Cmd*, f32);
-extern void fn_800ED100(BtlProc*);
-extern BOOL fn_800ED24C(BtlProc*);
-extern int fn_800FAFD4(MAct*, int);
-extern int fn_800FAE98(MAct*);
+extern void effectSetAngleYOrRandom(Cmd*, f32);
+extern void battleSeqWeaponEffectSpawn(BtlProc*);
+extern BOOL battleSeqKindEffectStepCond(BtlProc*);
+extern int unitModelNodeMatches(MAct*, int);
+extern int unitAnimIsIdleOrBlocked(MAct*);
 
 static inline MAct* Act(Handle* h) { return h->obj ? (MAct*)h->obj->actor : 0; }
 static inline Vec ActPos(MAct* a) { return a->pos; }
 static inline int AnimBusy(BtlProc* p) {
-    if (fn_800D6164(p->h1)) return 0;
-    if (p->seq->b9 && fn_800FAFD4(Act(p->h1), 5)) return 1;
-    return fn_800FAE98(Act(p->h1));
+    if (effectTaskFindIdOneThunk(p->h1)) return 0;
+    if (p->seq->b9 && unitModelNodeMatches(Act(p->h1), 5)) return 1;
+    return unitAnimIsIdleOrBlocked(Act(p->h1));
 }
-static inline Vec Get7790(MAct* a) { return fn_800F7790(a); }
+static inline Vec Get7790(MAct* a) { return unitModelCentrePosition(a); }
 static inline Vec ActPos2(MAct* a) { return ActPos(a); }
 static inline void EffPos(Cmd* c, MAct* a) {
     Vec v;
@@ -76,33 +77,33 @@ static inline void EffPos(Cmd* c, MAct* a) {
         Vec t = a->pos;
         v = t;
     } else {
-        const Vec& t = fn_800F7790(a);
+        const Vec& t = unitModelCentrePosition(a);
         v.x = t.x;
         v.y = t.y;
         v.z = t.z - 1.0f;
     }
-    fn_800E48C8(c, v);
+    effectSetPositionFromVec(c, v);
 }
 static inline void Spawn(BtlProc* p, MAct* a) {
-        char* s = fn_800E28AC(fn_801CE474(p->h1), 0);
+        char* s = itemEffectRecordAt(fighterWeaponSlot(p->h1), 0);
         if (s) {
-            Cmd* c = fn_800E3810(s, p);
+            Cmd* c = effectNodeCreateByName(s, p);
             if (c) {
-                f32 f = fn_800D5F6C(p->h1);
+                f32 f = effectActorUnitFacingAngle(p->h1);
                 EffPos(c, a);
-                fn_800E49AC(c, f);
+                effectSetAngleYOrRandom(c, f);
             }
         }
 }
-BOOL fn_800ED4AC(BtlProc* p) {
-    if (fn_800D6114(p->h1, 0x16)) {
+BOOL battleSeqKindEffectStepWithPlace(BtlProc* p) {
+    if (effectActorUnitHasNodeKey(p->h1, 0x16)) {
         MAct* a = Act(p->h1);
         Spawn(p, a);
     }
-    if (fn_800D60C0(p->h1)) {
-        fn_800ED100(p);
+    if (effectActorUnitHasNode2(p->h1)) {
+        battleSeqWeaponEffectSpawn(p);
     }
-    fn_800ED24C(p);
+    battleSeqKindEffectStepCond(p);
     return AnimBusy(p) == 0;
 }
 }

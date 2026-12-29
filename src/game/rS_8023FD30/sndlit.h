@@ -9,9 +9,9 @@
    row. A generated TU that merges the files of the sound manager (link unit 0x8024CF54) gets
    this header before every function, so their literals land where the original has them; the
    helpers are referenced by nothing and dead-stripped (not in symbols.txt). The pool's tail
-   (lbl_804D006C..lbl_804D0084, only fn_8024CF54's, and 16.666666f at lbl_804D0088, first used by
-   fn_8024DEF0) is left to the functions themselves: a literal only the dead helpers use would
-   be dead-stripped with them while fn_8024CF54 is linked as asm (its literals then come from the
+   (lbl_804D006C..lbl_804D0084, only soundSystemInit's, and 16.666666f at lbl_804D0088, first used by
+   soundFadeTablesBegin) is left to the functions themselves: a literal only the dead helpers use would
+   be dead-stripped with them while soundSystemInit is linked as asm (its literals then come from the
    generator's asmdata items at its own position). */
 void sndlit_order1(volatile f32* o, u32 u) {
     o[0] = 127.0f;   /* lbl_804D0028 */

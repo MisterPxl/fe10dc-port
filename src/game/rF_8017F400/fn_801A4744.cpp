@@ -1,6 +1,7 @@
-/* fn_801A4744 (0x980): unit map overview (unit markers on the minimap, models tinted by side colour).
+#include "game/names.h"
+/* jyokyoMapOverviewDraw (0x980): unit map overview (unit markers on the minimap, models tinted by side colour).
  * Matched in round m28 from the r21 equiv: a declaration hill over the function-level locals (85 -> 19),
- * the frame drawn like fn_801A4068's Bg (`C4 c; C4 t;`, u32 copy, pointer to fn_801BC88C through a cast)
+ * the frame drawn like jyokyoScreenDraw's Bg (`C4 c; C4 t;`, u32 copy, pointer to tplEntryQuadDraw through a cast)
  * with the scale as an inline parameter, the model colour as `C4 m; C4 n;` with fields stored one by one and
  * a u32 copy, and s8 x102/x103 fields passed without casts.
  * Notes for a port:
@@ -8,9 +9,9 @@
  *   - The colour temporaries only reproduce the original's stack copies; `mdl->s->col = {..}` is what they mean.
  *   - Struct names and fields are local guesses: MMap is the object at lbl_804CB964 (TDraw in fn_801A3068.cpp),
  *     MUnit the 0x3F0-byte unit of lbl_804CB810; use the shared definitions in a port.
- *   - fn_801BC88C takes the colour by pointer in fn_801A4068.cpp and by value here; the Frame call uses the
+ *   - tplEntryQuadDraw takes the colour by pointer in fn_801A4068.cpp and by value here; the Frame call uses the
  *     pointer form through the BCP cast. */
-/* fn_801A4744: draws the minimap panel at (x, y): a shaded backdrop quad, then for every unit id 1..0xFE that is
+/* jyokyoMapOverviewDraw: draws the minimap panel at (x, y): a shaded backdrop quad, then for every unit id 1..0xFE that is
  * on the map and whose side is shown, either positions its small map model (units with flag 0x100 that have one
  * in the four model groups) or draws a four-quadrant side-coloured icon (tile 0x13 mirrored four ways), and last
  * the frame (tile 1). `lum` scales the colours (0..255). Names guessed. */
@@ -35,55 +36,55 @@ typedef struct MMap {
 } MMap;
 extern MMap* lbl_804CB964;
 extern MUnit* lbl_804CB810;
-extern void* fn_8013B9A8(void);
-extern void fn_80138DD4(void* a, void* b);
-extern f32 fn_80138698(void);
-extern int fn_801386AC(void* a, int x, int y, V3* o);
-extern void fn_801BCA5C(f32);
-extern void fn_8007E154(void);
-extern void fn_8007E164(void);
-extern void fn_8007E174(void*, int);
-extern void fn_800800D4(int);
-extern void fn_8008031C(f32);
-extern void fn_80080348(f32, f32, f32, f32);
-extern void fn_80080368(f32, f32, f32, f32);
-extern void fn_800804D4(int r, int g, int b, int a);
-extern void fn_80080578(int);
-extern void fn_80080308(void);
-extern void* fn_80006A0C(void*, int);
-extern void fn_8010E41C(u8*, int);
-extern int fn_800FADB8(MUnit*);
-extern u8* fn_800CD204(int);
-extern void fn_800E48AC(void*, f32, f32, f32);
-extern void fn_800E4AD4(void*, f32);
-extern void fn_801BC88C(void* a, int b, C4 c, int d, u32 fl, f32 f1, f32 f2, f32 f3, f32 f4, f32 f5, f32 f6, f32 f7, f32 f8);
-void fn_801A4744(u8 lum, f32 x, f32 y);
+extern void* sceneryRootGet(void);
+extern void mapOverviewTextureInit(void* a, void* b);
+extern f32 mapOverviewPixelsPerTile(void);
+extern int mapOverviewTileToPoint(void* a, int x, int y, V3* o);
+extern void gfxDepthAddInState(f32);
+extern void gfxStateBegin(void);
+extern void gfxStateEnd(void);
+extern void gfxStateLoadTexture(void*, int);
+extern void gfxDrawBegin(int);
+extern void gfxSetQuadDepth(f32);
+extern void gfxSetQuadCorner0(f32, f32, f32, f32);
+extern void gfxSetQuadCorner1(f32, f32, f32, f32);
+extern void gfxSetColour(int r, int g, int b, int a);
+extern void drawStateQuadFinish(int);
+extern void gfxDrawEnd(void);
+extern void* tplGetEntry(void*, int);
+extern void armyRelationTableBuild(u8*, int);
+extern int unitIsOutsideMap(MUnit*);
+extern u8* textColourGet(int);
+extern void effectSetPosition(void*, f32, f32, f32);
+extern void effectSetUniformSize(void*, f32);
+extern void tplEntryQuadDraw(void* a, int b, C4 c, int d, u32 fl, f32 f1, f32 f2, f32 f3, f32 f4, f32 f5, f32 f6, f32 f7, f32 f8);
+void jyokyoMapOverviewDraw(u8 lum, f32 x, f32 y);
 }
 static inline MUnit* UnitOf(int id) {
     if ((u8)id) return &lbl_804CB810[(u8)id - 1];
     return 0;
 }
 static inline void Spr(int tile, C4 c, u32 fl, f32 x, f32 y, f32 sc) {
-    TexH** t = (TexH**)fn_80006A0C(lbl_804CB964->arch, tile);
+    TexH** t = (TexH**)tplGetEntry(lbl_804CB964->arch, tile);
     f32 tw = (*t)->x2, th = (*t)->x0;
-    fn_801BC88C(lbl_804CB964->arch, tile, c, 0x11, fl, x, y, tw * sc + x, th * sc + y, 0.0f, 0.0f, tw, th);
+    tplEntryQuadDraw(lbl_804CB964->arch, tile, c, 0x11, fl, x, y, tw * sc + x, th * sc + y, 0.0f, 0.0f, tw, th);
 }
 static inline C4 mk(const u8* p, u8 a) { C4 c; c.r = p[0]; c.g = p[1]; c.b = p[2]; c.a = a; return c; }
-static inline void Grey(int v) { fn_800804D4(v, v, v, 0xFF); }
+static inline void Grey(int v) { gfxSetColour(v, v, v, 0xFF); }
 typedef void (*BCP)(void* a, int b, C4* c, int d, u32 fl, f32 f1, f32 f2, f32 f3, f32 f4, f32 f5, f32 f6, f32 f7, f32 f8);
 static inline void FrameS(f32 x, f32 y, f32 sc) {
     C4 c;
     C4 t;
-    u8* cp = fn_800CD204(1);
+    u8* cp = textColourGet(1);
     c.r = cp[0]; c.g = cp[1]; c.b = cp[2]; c.a = 0xFF;
-    TexH** q = (TexH**)fn_80006A0C(lbl_804CB964->arch, 1);
+    TexH** q = (TexH**)tplGetEntry(lbl_804CB964->arch, 1);
     f32 tw = (*q)->x2, th = (*q)->x0;
     *(u32*)&t = *(u32*)&c;
-    ((BCP)fn_801BC88C)(lbl_804CB964->arch, 1, &t, 0x11, 0, x, y, tw * sc + x, th * sc + y, 0.0f, 0.0f, tw, th);
+    ((BCP)tplEntryQuadDraw)(lbl_804CB964->arch, 1, &t, 0x11, 0, x, y, tw * sc + x, th * sc + y, 0.0f, 0.0f, tw, th);
 }
 static inline C4 withA(C4 c, u8 a) { c.a = a; return c; }
 
-void fn_801A4744(u8 lum, f32 x, f32 y) {
+void jyokyoMapOverviewDraw(u8 lum, f32 x, f32 y) {
     C4 c;
     TexH** tex;
     int side;
@@ -101,25 +102,25 @@ void fn_801A4744(u8 lum, f32 x, f32 y) {
     int al;
     int drawn;
 
-    fn_80138DD4(fn_8013B9A8(), view);
-    fn_801BCA5C(2.0f);
-    fn_8007E154();
-    fn_8007E174(view, 0x11);
-    fn_8007E164();
+    mapOverviewTextureInit(sceneryRootGet(), view);
+    gfxDepthAddInState(2.0f);
+    gfxStateBegin();
+    gfxStateLoadTexture(view, 0x11);
+    gfxStateEnd();
     px = 156.0f + (16.0f + x) - (int)((u32)lbl_804CB964->w >> 1);
     py = 31.0f + y;
-    fn_800800D4(1);
-    fn_8008031C(0.0f);
-    fn_80080348(px, py, 0.0f, 0.0f);
-    fn_80080368(px + lbl_804CB964->w, py + 0x106, lbl_804CB964->w, 262.0f);
+    gfxDrawBegin(1);
+    gfxSetQuadDepth(0.0f);
+    gfxSetQuadCorner0(px, py, 0.0f, 0.0f);
+    gfxSetQuadCorner1(px + lbl_804CB964->w, py + 0x106, lbl_804CB964->w, 262.0f);
     Grey(lum);
-    fn_80080578(0);
-    fn_80080308();
-    fn_801BCA5C(-1.0f);
-    tex = (TexH**)fn_80006A0C(lbl_804CB964->arch, 0x13);
-    fn_8013B9A8();
-    lbl_804CB964->scale = fn_80138698();
-    fn_8010E41C(vis, 3);
+    drawStateQuadFinish(0);
+    gfxDrawEnd();
+    gfxDepthAddInState(-1.0f);
+    tex = (TexH**)tplGetEntry(lbl_804CB964->arch, 0x13);
+    sceneryRootGet();
+    lbl_804CB964->scale = mapOverviewPixelsPerTile();
+    armyRelationTableBuild(vis, 3);
     for (id = 1; id <= 0xFE; id++) {
         u = UnitOf(id);
         if (u->xEC == 0) continue;
@@ -130,18 +131,18 @@ void fn_801A4744(u8 lum, f32 x, f32 y) {
         if (!(lbl_804CB964->show & 4) && side == 1) continue;
         if (!(lbl_804CB964->show & 8) && side == 2) continue;
         if (u->x10C & 0x10000DC) continue;
-        if (fn_800FADB8(u)) continue;
+        if (unitIsOutsideMap(u)) continue;
         switch (side) {
         case 0: col = 7; break;
         case 3: col = 6; break;
         case 1: col = 3; break;
         case 2: col = 4; break;
         }
-        fn_801386AC(fn_8013B9A8(), u->x102, u->x103, &pos);
+        mapOverviewTileToPoint(sceneryRootGet(), u->x102, u->x103, &pos);
         drawn = 0;
         if (u->x10C & 0x100) {
             mdl = 0;
-            c = *(C4*)fn_800CD204(col);
+            c = *(C4*)textColourGet(col);
             for (k = 0; k < 4; k++) {
                 MGrp* g = &lbl_804CB964->grp[k];
                 MItem* it = g->it;
@@ -154,9 +155,9 @@ void fn_801A4744(u8 lum, f32 x, f32 y) {
                 }
             }
             if (mdl != 0) {
-                fn_800E48AC(mdl, px + pos.x, py + pos.y, 0.0f);
+                effectSetPosition(mdl, px + pos.x, py + pos.y, 0.0f);
                 mdl->s->x8 = 0x97;
-                fn_800E4AD4(mdl, 0.008f * lbl_804CB964->scale);
+                effectSetUniformSize(mdl, 0.008f * lbl_804CB964->scale);
                 drawn = 1;
                 {
                     C4 m;
@@ -173,7 +174,7 @@ void fn_801A4744(u8 lum, f32 x, f32 y) {
         }
         if (drawn) continue;
         sc = 0.7f * lbl_804CB964->scale / (*tex)->x2;
-        c = *(C4*)fn_800CD204(col);
+        c = *(C4*)textColourGet(col);
         {
             C4 n = {c.r * lum / 255, c.g * lum / 255, c.b * lum / 255, 0xFF};
             c = n;
@@ -186,7 +187,7 @@ void fn_801A4744(u8 lum, f32 x, f32 y) {
         Spr(0x13, withA(c, al), 0, ix - 0.7f * lbl_804CB964->scale, iy, sc);
         Spr(0x13, withA(c, al), 1, ix, iy, sc);
     }
-    fn_801BCA5C(-2.0f);
+    gfxDepthAddInState(-2.0f);
     FrameS(x, y, 1.0f);
-    fn_801BCA5C(1.0f);
+    gfxDepthAddInState(1.0f);
 }

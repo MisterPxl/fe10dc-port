@@ -1,5 +1,6 @@
-/* fn_800CD5F4: exact since the round 21 regs review (was regs, 10 words). Helpers from fn_800CCF84.cpp (exported bodies removed), body from wip/fn_800CCF84.cpp.
-   symcheck: (c) fixed. fn_800620A8 is (SaveData*, f32, f32); the draft declared it (f32, f32) and left a conversion temporary in r3,
+#include "game/names.h"
+/* gameControllerModeSwitch: exact since the round 21 regs review (was regs, 10 words). Helpers from fn_800CCF84.cpp (exported bodies removed), body from wip/fn_800CCF84.cpp.
+   symcheck: (c) fixed. mapCursorSetTilePos is (SaveData*, f32, f32); the draft declared it (f32, f32) and left a conversion temporary in r3,
    so the callee would have written the cursor position through a wild pointer. wip/fn_800CCF84.cpp still has the old prototype. */
 /* Game startup and shutdown: archive load lists, restart/reset state.
  * Sits before the original region start, same TU family as 0x800CD06C.. */
@@ -95,172 +96,172 @@ extern void* lbl_804CB704;
 extern void* lbl_804CB708;
 
 extern "C" {
-void fn_80006A2C(void*);
+void tplRelease(void*);
 void fn_80079210(void*);
-int fn_801D09F0();
-GameState* fn_80083B84(void*);
-void fn_80067EE8();
+int widescreenFlagGet();
+GameState* procFindByScript(void*);
+void chapterAdvanceToNext();
 u32 OSGetResetCode();
-LangHost* fn_8024BC94();
-void* fn_80075FB4(const char*, int);
-void fn_8023F1A0(const char*, int);
-void fn_8009CF5C();
-void fn_80165718();
-void fn_800C3CF0(void*);
-void fn_800C9F0C();
-void fn_8006DECC();
+LangHost* saveSystemBlockAddress();
+void* residentFileLoadLinkedFlags(const char*, int);
+void filePreloadByName(const char*, int);
+void startupScriptPreload();
+void aiDataPreload();
+void faceFilePreloadResident(void*);
+void fontFilesPreload();
+void windowRouteFilesPreload();
 void fn_80290D04(char*, int, const char*, ...);
-void fn_8012CB70();
-void fn_8009CF6C();
-void fn_8014C838();
-void fn_8000F748(int);
-void fn_80011680();
-void fn_80010AB8();
-void fn_80109B18(const char*, const char*, const char*, const char*);
-void fn_80165728();
-void fn_801C864C();
-void fn_801C9E98();
-void fn_800C3D30(void*);
-void fn_800C4210();
-void fn_800C7850();
-void fn_800C9FA4();
-void fn_8006DF48();
-void fn_80263AB4();
-void fn_80075D78(const char*);
-void fn_80066070(void*);
-void fn_80068A58();
-SaveHdr* fn_80060728(SaveData*);
-ChapReq* fn_8024BCA0();
-void fn_8023FC0C();
-void fn_80150990();
-void fn_80061584(SaveData*, int);
-void fn_8006132C(SaveData*);
-void fn_80044654();
-void fn_80061098();
-void fn_8024BCAC();
-int fn_801D3FFC();
-void fn_8012CC80();
-void fn_800620A8(SaveData*, f32, f32);
-void fn_8012FF30();
-void fn_8012CBF0();
-void fn_801097FC(SaveHdr*);
-void fn_802512C4(f32);
-void fn_8025095C(f32, f32);
-void fn_80250A08(f32, f32);
-void fn_80250D64(s8, f32, f32);
-void fn_80250E38(s8, f32, f32);
-void fn_80250F0C(s8, f32, f32);
-void fn_80250FE0(s8, f32, f32);
-void fn_80257C18(void*);
-int fn_800CD7F4(void*);
-Sub* fn_800CCF84(Sub* p, int f);
+void unitsInit();
+void scriptSystemInit();
+void talkSubsystemInitNop();
+void gCameraCreate(int);
+void gLightsResetAll();
+void gFogClearMode();
+void gameDatabaseLoad(const char*, const char*, const char*, const char*);
+void aiDataOpen();
+void itemUseEffectsRegisterConsumables();
+void itemUseEffectsRegisterStaves();
+void faceResidentFilesLoad(void*);
+void facesClearSlots();
+void faceSystemInit();
+void fontTplsLoad();
+void languageTplLoad();
+void glossaryLoadDictionaryFlags();
+void residentFileLoadLinked(const char*);
+void mapObjTableInit(void*);
+void bgmMuteFlagClear();
+SaveHdr* gameDataSettingsPtr(SaveData*);
+ChapReq* saveGameBlockAddress();
+void fileCachePurgeMem2();
+void messageLogClear();
+void gameDataChapterSet(SaveData*, int);
+void unitsChapterResultsReset(SaveData*);
+void mapHeapSetupFromChapter();
+void chapterStartInitForGameData();
+void saveLoadGameStateFromGlobalStream();
+int basesVisitFlagGet();
+void unitsResetForChapter();
+void mapCursorSetTilePos(SaveData*, f32, f32);
+void cameraSnapFocusAndEye();
+void armiesInit();
+void optionsApplyAll(SaveHdr*);
+void soundFinishAllVoices(f32);
+void soundPlayerRampSet0(f32, f32);
+void soundPlayerRampSet1(f32, f32);
+void soundBgmVolumeRamp(s8, f32, f32);
+void soundEnvVolumeRamp(s8, f32, f32);
+void soundSfxVolumeRamp(s8, f32, f32);
+void soundVoiceVolumeRamp(s8, f32, f32);
+void soundStartCallbackSwap(void*);
+int soundMarkHeard(void*);
+Sub* tileSprite24Dtor(Sub* p, int f);
 
-Sub* fn_800CCFF8(Sub* p, int f);
+Sub* tileSprite32Dtor(Sub* p, int f);
 
 
 #define SetState(v)                             \
     {                                           \
-        GameState* g = fn_80083B84(lbl_803832E0); \
+        GameState* g = procFindByScript(lbl_803832E0); \
         g->state = (v);                         \
     }
 
-void* fn_800CD104();
+void* tileSprite32FileName();
 
-void* fn_800CD1CC();
+void* tileSprite24FileName();
 
-void fn_800CD4A4(int s);
+void gameControllerSetWord60(int s);
 
-void fn_800CD548(int s);
+void gameControllerSetStartChapter(int s);
 
-void fn_800CD8D4();
+void sideTripAskDestroy();
 
-int fn_800CD920();
+int resetIsSoftRestart();
 
-void fn_800CDADC();
+void languageResourceLoad();
 
 
 static inline const char* langDir() {
-    s8 l = fn_8024BC94()->lang;
+    s8 l = saveSystemBlockAddress()->lang;
     return l >= 0 ? lbl_8037AB10[l] : lbl_804CA0C0;
 }
-void fn_800CDB98();
+void startupFilesPreload();
 
-void fn_800CDCEC();
+void gameInitSubsystems();
 
-void fn_800CDE60();
+void soundSilenceAll();
 
 }
 
 /* ---- from rK_800CF8BC/wip/fn_800CCF84.cpp ---- */
 extern "C" {
 /* Near miss from fn_800CCF84.cpp, same declarations.
- * fn_800CD5F4: the old "r3/r4 swap" in the fn_800620A8 argument block was the missing first argument. */
+ * gameControllerModeSwitch: the old "r3/r4 swap" in the mapCursorSetTilePos argument block was the missing first argument. */
 static inline SaveData* XY(SaveData* s) { return s; }
 #if TARGET_PC
 void fe10_restart_dispatch(void);   /* port/rvl-extra/restart.cpp */
 #endif
-void fn_800CD5F4() {
+void gameControllerModeSwitch() {
 #if TARGET_PC
     fe10_restart_dispatch();
 #endif
-    ChapReq* r = fn_8024BCA0();
-    fn_8023FC0C();
-    fn_80150990();
+    ChapReq* r = saveGameBlockAddress();
+    fileCachePurgeMem2();
+    messageLogClear();
     switch (r->kind) {
     case 0:
         break;
     case 10:
-        fn_80060728(&lbl_803CAB38)->kind = 1;
-        fn_80061584(&lbl_803CAB38, r->chapter);
-        fn_8006132C(&lbl_803CAB38);
+        gameDataSettingsPtr(&lbl_803CAB38)->kind = 1;
+        gameDataChapterSet(&lbl_803CAB38, r->chapter);
+        unitsChapterResultsReset(&lbl_803CAB38);
     case 4:
     case 9:
         SetState(0xB);
         break;
     case 11:
-        fn_80044654();
-        fn_80061098();
-        fn_8024BCAC();
+        mapHeapSetupFromChapter();
+        chapterStartInitForGameData();
+        saveLoadGameStateFromGlobalStream();
         SetState(0xE);
         break;
     case 5:
     case 6:
     case 7:
-        fn_80044654();
-        fn_80061098();
-        fn_8024BCAC();
+        mapHeapSetupFromChapter();
+        chapterStartInitForGameData();
+        saveLoadGameStateFromGlobalStream();
         SetState(0x14);
         break;
     case 1:
     case 12:
-        fn_80044654();
-        fn_80061098();
-        fn_8024BCAC();
-        if (fn_801D3FFC() == 0) {
-            fn_8012CC80();
+        mapHeapSetupFromChapter();
+        chapterStartInitForGameData();
+        saveLoadGameStateFromGlobalStream();
+        if (basesVisitFlagGet() == 0) {
+            unitsResetForChapter();
             SetState(0x11);
         } else {
-            fn_800620A8(&lbl_803CAB38, lbl_803CAB38.x, lbl_803CAB38.y);
-            fn_8012FF30();
+            mapCursorSetTilePos(&lbl_803CAB38, lbl_803CAB38.x, lbl_803CAB38.y);
+            cameraSnapFocusAndEye();
             SetState(0x18);
         }
         break;
     case 2:
     case 13:
-        fn_80044654();
-        fn_80061098();
-        fn_8024BCAC();
+        mapHeapSetupFromChapter();
+        chapterStartInitForGameData();
+        saveLoadGameStateFromGlobalStream();
         SetState(0x19);
         break;
     case 3:
         r->kind = 4;
-        fn_8012CBF0();
+        armiesInit();
         SetState(0xB);
         break;
     case 8:
         SetState(0x15);
         break;
     }
-    fn_801097FC(fn_80060728(&lbl_803CAB38));
+    optionsApplyAll(gameDataSettingsPtr(&lbl_803CAB38));
 }
 }

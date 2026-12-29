@@ -1,5 +1,6 @@
+#include "game/names.h"
 // 15/31 words: only r4/r5 swapped between constants 0 and 1. Same Ev struct as fn_800AA848.cpp.
-void fn_800AA444(Ev* e) {
+void battleMapActorFieldsInit(Ev* e) {
     FVec v;
     *(u32*)&v.x = 0;
     *(u32*)&v.y = 0;

@@ -1,4 +1,5 @@
-/* fn_800A3FA4: exact (round m3). From equiv/fn_800A3FA4.cpp: both int-to-float conversions as named locals, then declaration order r, d, y, a, x, s. Self-contained (parent fn_800A3EFC.cpp with exported bodies removed). */
+#include "game/names.h"
+/* tutorialArrowBobVerticalUpdate: exact (round m3). From equiv/fn_800A3FA4.cpp: both int-to-float conversions as named locals, then declaration order r, d, y, a, x, s. Self-contained (parent fn_800A3EFC.cpp with exported bodies removed). */
 #include "game/rG_800A3D88/types.h"
 
 extern "C" {
@@ -17,30 +18,30 @@ extern u8 lbl_8038210C[];
 extern u8 lbl_80382118[];
 extern u8 lbl_80382138[];
 
-void fn_80253EE4(void*, f32);
-void* fn_800D0864(void*);
-s32 fn_8017F990(s32, s32);
+void soundSfxStart(void*, f32);
+void* messageTextResolve(void*);
+s32 timeCycleMs(s32, s32);
 double fn_80295940(double);
-f32 fn_800D3DA8(void*, s32);
-void* fn_800D4228(void*);
-void* fn_80081050(void*, void*);
-void* fn_80083B84(void*);
-void fn_80081A90(void*);
-void fn_80006EE0(void*);
-u32 fn_80089ED0();
-void fn_8027E4B8(void*);
+f32 rectFloatGet(void*, s32);
+void* rectNodeFindByName(void*);
+void* procCreate(void*, void*);
+void* procFindByScript(void*);
+void nodeDestroy(void*);
+void gActorDestroy(void*);
+u32 randStir();
+void cameraAnglesFromDirection(void*);
 #if TARGET_PC
-FE10_PROTO ptr32<void> fn_800A8208(void*);
+FE10_PROTO ptr32<void> battleMotionIndexByName(void*);
 #else
-void* fn_800A8208(void*);
+void* battleMotionIndexByName(void*);
 #endif
 #if TARGET_PC
-FE10_PROTO void fn_800A5F08(void*, void*, ptr32<const void>);
+FE10_PROTO void fxSeqReplaceEntry(void*, void*, ptr32<const void>);
 #else
-void fn_800A5F08(void*, void*, void*);
+void fxSeqReplaceEntry(void*, void*, void*);
 #endif
-void fn_800A5B84(void*, void*, void*);
-void fn_802573EC(void*);
+void fxSeqActorCreate(void*, void*, void*);
+void soundRequestsFlushOne(void*);
 
 struct Target {
     u8 pad[0x40];
@@ -100,26 +101,26 @@ struct Arg3A {
     u8 pad[0x3A];
     u8 b;
 };
-s32 fn_800A3EFC(void* self, Holder* h, Arg3A* a);
+s32 tutorialMenuRowOnConfirm(void* self, Holder* h, Arg3A* a);
 
-void* fn_800A3F68();
+void* tutorialMenuReplayText();
 
-void* fn_800A3F74();
+void* tutorialMenuQuitText();
 
-void* fn_800A3F80();
+void* tutorialMenuContinueText();
 
 
 struct Flags {
     u8 pad[0xC];
     u8 c, d;
 };
-void fn_800A3F8C(Flags* f, u8 v);
+void answerItemSetStyle(Flags* f, u8 v);
 
-void fn_800A3F94(Flags* f, u8 m);
+void styleClearFlags(Flags* f, u8 m);
 
-void fn_800A4048(WobbleProc* p);
+void tutorialArrowBobRestore(WobbleProc* p);
 
-void fn_800A4060(WobbleProc* p);
+void tutorialArrowBobStep(WobbleProc* p);
 
 
 struct WobbleProc2 {
@@ -127,15 +128,15 @@ struct WobbleProc2 {
     s32 a;
     f32 b, c, d;
 };
-void fn_800A41AC(void* x, s32 a, s32 b);
+void scriptTut3SArrowUAnim(void* x, s32 a, s32 b);
 
-void fn_800A4224(void* x, s32 a, s32 b);
+void scriptTut3SArrowDAnim(void* x, s32 a, s32 b);
 
-void fn_800A4298(void* x, s32 a, s32 b);
+void scriptTut3SArrowABAnim(void* x, s32 a, s32 b);
 
-void fn_800A4318(void* x, s32 a, s32 b);
+void scriptTut3SArrowBCAnim(void* x, s32 a, s32 b);
 
-void fn_800A439C(void* x, s32 a, s32 b);
+void scriptTut3SArrowCAAnim(void* x, s32 a, s32 b);
 
 
 } // extern "C"
@@ -144,7 +145,7 @@ void fn_800A439C(void* x, s32 a, s32 b);
 #pragma use_lmw_stmw off
 /* ---- from rG_800A3D88/wip/fn_800A3FA4.cpp ---- */
 extern "C" {
-void fn_800A3FA4(WobbleProc* p) {
+void tutorialArrowBobVerticalUpdate(WobbleProc* p) {
     Target* t = p->target;
     f32 r;
     f32 d;
@@ -152,7 +153,7 @@ void fn_800A3FA4(WobbleProc* p) {
     f32 a;
     f32 x;
     f32 s;
-    r = (f32)fn_8017F990(0, p->period);
+    r = (f32)timeCycleMs(0, p->period);
     d = (f32)p->period;
     s = fn_80295940(lbl_804CD270 * (r / d));
     a = p->amp * s;

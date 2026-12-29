@@ -1,5 +1,6 @@
+#include "game/names.h"
 /* from fn_8014C9F8.cpp */
-void fn_8014CFEC(void) {
+void faceNameRemoveNow(void) {
     u32 w;
     u16 h;
     w = lbl_804CB878.w;
@@ -7,12 +8,12 @@ void fn_8014CFEC(void) {
     Proc* p;
     lbl_804CB700 |= 2;
     if (!(lbl_804CB878.w & 0x40)) {
-        p = fn_80083B84(lbl_80386C80);
+        p = procFindByScript(lbl_80386C80);
         if (p != NULL) {
             if (lbl_804CB700 & 3) {
-                fn_80081A90(p);
+                nodeDestroy(p);
             } else {
-                fn_80083B78(p);
+                nodeUnblock(p);
             }
         }
     }
@@ -21,20 +22,20 @@ void fn_8014CFEC(void) {
 }
 
 /* from fn_8014D370.cpp */
-void fn_8014D808(Snow* s) {
+void procS2DUpdate(Snow* s) {
     while (1) {
         if (s->acc < 0.0f) {
             s->acc += s->rate;
             return;
         }
-        if (0x100 - fn_800839DC() < 1) {
+        if (0x100 - nodeUsedCount() < 1) {
             return;
         }
         int i;
-        FlakeProc* p = (FlakeProc*)fn_80081050(lbl_80386CD0, s);
+        FlakeProc* p = (FlakeProc*)procCreate(lbl_80386CD0, s);
         for (i = 0; i < 3; i++) {
-            p->f[i].x = fn_80089ED0() % 0x2600000;
-            p->f[i].y = -(fn_80089ED0() & 0x3FFFFF);
+            p->f[i].x = randStir() % 0x2600000;
+            p->f[i].y = -(randStir() & 0x3FFFFF);
             FlakeInitRest(p, i, s);
         }
         s->acc -= 1.0f;
@@ -42,8 +43,8 @@ void fn_8014D808(Snow* s) {
 }
 
 /* from fn_8014D370.cpp */
-void fn_8014D9FC(void* parent, u8* tint) {
-    Snow* s = (Snow*)fn_80081050(lbl_80386CE0, parent);
+void procS2DSpawn(void* parent, u8* tint) {
+    Snow* s = (Snow*)procCreate(lbl_80386CE0, parent);
     if (s != NULL) {
         lbl_804CB898 = 0x2000;
         lbl_804CB890 = 0x4000;
@@ -55,14 +56,14 @@ void fn_8014D9FC(void* parent, u8* tint) {
         s->acc = 0.0f;
         s->tint = tint;
         while (1) {
-            if (0x80 - fn_800839DC() < 1) {
+            if (0x80 - nodeUsedCount() < 1) {
                 return;
             }
             int i;
-            FlakeProc* p = (FlakeProc*)fn_80081050(lbl_80386CD0, s);
+            FlakeProc* p = (FlakeProc*)procCreate(lbl_80386CD0, s);
             for (i = 0; i < 3; i++) {
-                p->f[i].x = fn_80089ED0() % 0x25F0000;
-                p->f[i].y = fn_80089ED0() % 0x1F40000 - 0xC80000;
+                p->f[i].x = randStir() % 0x25F0000;
+                p->f[i].y = randStir() % 0x1F40000 - 0xC80000;
                 FlakeInitRest(p, i, s);
             }
         }
@@ -70,43 +71,43 @@ void fn_8014D9FC(void* parent, u8* tint) {
 }
 
 /* from fn_8014EABC.cpp */
-void fn_8014EAC4(Fog* p) {
+void procSandUpdate(Fog* p) {
     int i;
     for (i = 0; i < 2; i++) {
         p->l[i].x += p->l[i].vx;
         p->l[i].y += p->l[i].vy;
         f32 z = p->z - (f32)i;
-        fn_8007E154();
-        fn_8007E4E4(0.0f, 0.0f, z, 1.0f);
-        fn_8007E374(lbl_804CB888, 5, 0x11);
-        fn_8007E164();
-        fn_800800D4(3);
-        fn_80080388(0.0f, 0.0f, 608.0f, 448.0f);
-        fn_800803C8(p->l[i].x / 8, p->l[i].y / 8, 304.0f, 224.0f);
+        gfxStateBegin();
+        transformSetTranslateScale(0.0f, 0.0f, z, 1.0f);
+        gfxStateLoadSheetTexture(lbl_804CB888, 5, 0x11);
+        gfxStateEnd();
+        gfxDrawBegin(3);
+        gfxSetQuadRect(0.0f, 0.0f, 608.0f, 448.0f);
+        gfxSetQuadUvRect(p->l[i].x / 8, p->l[i].y / 8, 304.0f, 224.0f);
         {
             Color c3 = {0xFF, 0xFF, 0xFF, p->l[i].a1};
             Color c2 = {0xFF, 0xFF, 0xFF, p->l[i].a1};
             Color c1 = {0xFF, 0xFF, 0xFF, p->l[i].a0};
             Color c0 = {0xFF, 0xFF, 0xFF, p->l[i].a0};
-            fn_80080940(c0, c1, c2, c3);
+            gfxSetVertexColours(c0, c1, c2, c3);
         }
-        fn_80080578(0);
-        fn_80080308();
+        drawStateQuadFinish(0);
+        gfxDrawEnd();
     }
 }
 
 /* from fn_8014EABC.cpp */
-void fn_801507EC(void) {
+void messageLogChapterHeaderAdd(void) {
     char buf[0x50];
-    fn_8006074C(lbl_803CAB38);
-    fn_80290DDC(buf, lbl_80369FE8 + 0x27, fn_8009283C());
+    gameDataCurrentChapterRecord(lbl_803CAB38);
+    fn_80290DDC(buf, lbl_80369FE8 + 0x27, nameStringOrBlank());
     MsgPutc(&lbl_80413F10, ' ');
     MsgEol(&lbl_80413F10);
     MsgPuts(&lbl_80413F10, buf);
 }
 
 /* from fn_80150AC0.cpp */
-void fn_80150B20(Win* w, Color* c) {
+void talkWindowSetColour(Win* w, Color* c) {
     u8 a, b, g, r;
     r = c->r;
     a = c->a;
@@ -120,22 +121,22 @@ void fn_80150B20(Win* w, Color* c) {
 }
 
 /* from fn_80150AC0.cpp */
-void fn_801516AC(WinFade* f) {
-    fn_8014D220(&lbl_804CB878);
+void talkTextScrollUpdate(WinFade* f) {
+    messageSkipReadyUpdate(&lbl_804CB878);
     if ((lbl_804CB700.has(3)) || (lbl_804CB878.has(0x400))) {
         if (f->c != 0) {
             WinClear(f->win);
         } else {
             WinNext(f->win);
         }
-        fn_80081A90(f);
+        nodeDestroy(f);
     } else {
-        f->win->reveal = fn_8017F68C(0, f->a, 0.0f, f->sleep, f->b);
+        f->win->reveal = easeValue(0, f->a, 0.0f, f->sleep, f->b);
     }
 }
 
 /* from fn_80150AC0.cpp */
-void fn_80151DE8(void* a, void* parent, int t) {
+void procMessWaitSpawn(void* a, void* parent, int t) {
     Proc* p;
     if (lbl_804CB878.has(0x200)) {
         return;
@@ -144,38 +145,38 @@ void fn_80151DE8(void* a, void* parent, int t) {
         return;
     }
     if (!(lbl_804CB700.has(0x6000)) && !(lbl_804CB878.has(0x40000))) {
-        if ((*fn_80060728(lbl_803CAB38) >> 27 & 3) == 3) {
+        if ((*gameDataSettingsPtr(lbl_803CAB38) >> 27 & 3) == 3) {
             return;
         }
     }
-    if (((s8*)fn_80060728(lbl_803CAB38))[0x23] != 0) {
-        t = t * ((s8*)fn_80060728(lbl_803CAB38))[0x23] / 4;
+    if (((s8*)gameDataSettingsPtr(lbl_803CAB38))[0x23] != 0) {
+        t = t * ((s8*)gameDataSettingsPtr(lbl_803CAB38))[0x23] / 4;
         if (t == 0) {
             t = 1;
         }
     }
-    p = fn_80081194(lbl_80386E68, parent);
+    p = spriteCreateActive(lbl_80386E68, parent);
     p->sleep = t;
 }
 
 /* from fn_80150AC0.cpp */
-void fn_801520C0(Win* w, void* parent) {
+void talkTextDissolveStart(Win* w, void* parent) {
     if (!(lbl_804CB700.has(3))) {
         int i;
         w->col.a = 0xFF;
         w->alpha = 0xFF;
-        Dissolve* d = (Dissolve*)fn_80081194(lbl_80386E8C, parent);
+        Dissolve* d = (Dissolve*)spriteCreateActive(lbl_80386E8C, parent);
         lbl_804CB8A8 = d;
         d->left = 0x40;
         d->pos = 0;
-        d->tex = (u8*)fn_800791B0(0x200);
-        d->order = (s16*)fn_800791B0(0x400);
+        d->tex = (u8*)heapAllocMain(0x200);
+        d->order = (s16*)heapAllocMain(0x400);
         for (i = 0; i < 0x200; i++) {
             d->order[i] = i;
             d->tex[i] = 0;
         }
         for (i = 0; i < 0x200; i++) {
-            int j = fn_80089C88(0x200 - i) + i;
+            int j = scriptGetRnd(0x200 - i) + i;
             s16 t = d->order[i];
             d->order[i] = d->order[j];
             d->order[j] = t;
@@ -184,29 +185,29 @@ void fn_801520C0(Win* w, void* parent) {
 }
 
 /* from fn_80160728.cpp */
-int fn_80161A54(Unit* u, AiCmd* c) {
+int aiSpecialIzcaSmnDudLaguz(Unit* u, AiCmd* c) {
     u8* p;
     int n = 0;
     FOR_SIDE0(n);
     if (n > 0x46) {
         return 0;
     }
-    p = fn_80076F54(c->y);
-    fn_80160610(0x5A, u->x, (s8)*(u8*)&u->y, NULL, 0, 0, -1, 0, 0);
+    p = residentSymbolFind(c->y);
+    aiStartMove(0x5A, u->x, (s8)*(u8*)&u->y, NULL, 0, 0, -1, 0, 0);
     ((AiActX*)&lbl_803CA870)->arg[0] = p[0];
     return 0;
 }
 
 /* from fn_80152C20.cpp */
-int fn_8015804C(Unit* u, int x, int y) {
-    u8* t = fn_801181E8(&lbl_803EC898, (s8)x, (s8)y);
+int aiTileScoreWithSurroundings(Unit* u, int x, int y) {
+    u8* t = mapCellTerrainRecord(&lbl_803EC898, (s8)x, (s8)y);
     int b = Terrain(u, t) >> 1;
-    b += fn_80158208(u, x, y, 0);
-    return b - ((fn_801676D8((s8)x, (s8)y) >> 4) & 0xFFF);
+    b += surroundingsScore(u, x, y, 0);
+    return b - ((aiThreatValueAtTile((s8)x, (s8)y) >> 4) & 0xFFF);
 }
 
 /* from fn_80152C20.cpp */
-int fn_801586C8(Unit* a, Unit* d, int* pa, int* pd, void* w) {
+int aiSimulateDuelOutcome(Unit* a, Unit* d, int* pa, int* pd, void* w) {
     /*P*/
     int da;
     int dd;
@@ -222,23 +223,23 @@ int fn_801586C8(Unit* a, Unit* d, int* pa, int* pd, void* w) {
     sd = *(s16*)((u8*)d + 0x44C);
     ka = sa >= sd + 4;
     kd = sd >= sa + 4;
-    da = fn_80158354(a, d, w, 1);
+    da = aiExpectedDamage(a, d, w, 1);
     if (d->hp <= da) {
         r |= 2;
     } else {
-        dd = fn_80158354(d, a, w, 0);
+        dd = aiExpectedDamage(d, a, w, 0);
         if (a->hp <= dd) {
             r |= 1;
         } else {
             if (ka) {
-                da += fn_80158354(a, d, w, 1);
+                da += aiExpectedDamage(a, d, w, 1);
                 if (d->hp <= da) {
                     r |= 2;
                     goto end;
                 }
             }
             if (kd) {
-                dd += fn_80158354(d, a, w, 0);
+                dd += aiExpectedDamage(d, a, w, 0);
                 if (a->hp <= dd) {
                     r |= 1;
                 }
@@ -258,7 +259,7 @@ end:
 }
 
 /* from fn_80152C20.cpp */
-int fn_8015897C(s8* w) {
+int aiNeighbourThreatScore(s8* w) {
     /*P*/
     Map* m = &lbl_803EC898;
     u8* b = lbl_803C8E80;
@@ -285,10 +286,10 @@ int fn_8015897C(s8* w) {
 }
 
 /* from fn_80158C8C.cpp */
-u8 fn_80158CA0(Unit* u) {
+u8 aiSeqRunDefaultAttack(Unit* u) {
     lbl_804CB8B4 = 0;
     lbl_804CB8B8 = (AiCmd*)lbl_8036A128;
-    lbl_804CB8B8 += fn_80129600(u, 0);
+    lbl_804CB8B8 += unitAiSeqGetPos(u, 0);
     lbl_804CB8B0 = 0;
     lbl_804183F0.op = lbl_804CB8B8->b;
     RunCmd(u);
@@ -296,10 +297,10 @@ u8 fn_80158CA0(Unit* u) {
 }
 
 /* from fn_80158C8C.cpp */
-u8 fn_80158DB8(Unit* u) {
+u8 aiSeqRunDefaultMove(Unit* u) {
     lbl_804CB8B4 = 1;
     lbl_804CB8B8 = (AiCmd*)lbl_8036A178;
-    lbl_804CB8B8 += fn_80129600(u, 1);
+    lbl_804CB8B8 += unitAiSeqGetPos(u, 1);
     lbl_804CB8B0 = 0;
     *((u8*)u + 0x3D0) = 0x40;
     lbl_804183F0.op = lbl_804CB8B8->b;
@@ -308,10 +309,10 @@ u8 fn_80158DB8(Unit* u) {
 }
 
 /* from fn_80158C8C.cpp */
-u8 fn_80158EE0(Unit* u) {
+u8 aiSeqRunDefaultTwiceMove(Unit* u) {
     lbl_804CB8B4 = 2;
     lbl_804CB8B8 = (AiCmd*)lbl_8036A1C8;
-    lbl_804CB8B8 += fn_80129600(u, 2);
+    lbl_804CB8B8 += unitAiSeqGetPos(u, 2);
     lbl_804CB8B0 = 0;
     *((u8*)u + 0x3D0) = 0x40;
     lbl_804183F0.op = lbl_804CB8B8->b;
@@ -320,10 +321,10 @@ u8 fn_80158EE0(Unit* u) {
 }
 
 /* from fn_80158C8C.cpp */
-u8 fn_80159008(Unit* u) {
+u8 aiSeqRunUnitAttack(Unit* u) {
     lbl_804CB8B4 = 0;
-    lbl_804CB8B8 = fn_80076F54(*(u32*)((u8*)u + 0x394));
-    lbl_804CB8B8 += fn_80129600(u, lbl_804CB8B4);
+    lbl_804CB8B8 = residentSymbolFind(*(u32*)((u8*)u + 0x394));
+    lbl_804CB8B8 += unitAiSeqGetPos(u, lbl_804CB8B4);
     lbl_804CB8B0 = 0;
     lbl_804183F0.op = lbl_804CB8B8->b;
     RunCmd(u);
@@ -331,10 +332,10 @@ u8 fn_80159008(Unit* u) {
 }
 
 /* from fn_80158C8C.cpp */
-u8 fn_80159124(Unit* u) {
+u8 aiSeqRunUnitMove(Unit* u) {
     lbl_804CB8B4 = 1;
-    lbl_804CB8B8 = fn_80076F54(*(u32*)((u8*)u + 0x398));
-    lbl_804CB8B8 += fn_80129600(u, lbl_804CB8B4);
+    lbl_804CB8B8 = residentSymbolFind(*(u32*)((u8*)u + 0x398));
+    lbl_804CB8B8 += unitAiSeqGetPos(u, lbl_804CB8B4);
     lbl_804CB8B0 = 0;
     lbl_804183F0.op = lbl_804CB8B8->b;
     RunCmd(u);
@@ -342,10 +343,10 @@ u8 fn_80159124(Unit* u) {
 }
 
 /* from fn_80158C8C.cpp */
-u8 fn_80159244(Unit* u) {
+u8 aiSeqRunUnitTwiceMove(Unit* u) {
     lbl_804CB8B4 = 2;
-    lbl_804CB8B8 = fn_80076F54(*(u32*)((u8*)u + 0x39C));
-    lbl_804CB8B8 += fn_80129600(u, lbl_804CB8B4);
+    lbl_804CB8B8 = residentSymbolFind(*(u32*)((u8*)u + 0x39C));
+    lbl_804CB8B8 += unitAiSeqGetPos(u, lbl_804CB8B4);
     lbl_804CB8B0 = 0;
     lbl_804183F0.op = lbl_804CB8B8->b;
     RunCmd(u);
@@ -353,7 +354,7 @@ u8 fn_80159244(Unit* u) {
 }
 
 /* from fn_80158C8C.cpp */
-void fn_801596C0(Unit* u) {
+void aiCmdPokeEvent(Unit* u) {
     /*P*/
     AiCfg* cfg = &lbl_804183F0;
     AiCmd* c = lbl_804CB8B8;
@@ -363,20 +364,20 @@ void fn_801596C0(Unit* u) {
     /*E*/
     cfg->res[c->a] = 0;
     v = c->c;
-    if (fn_8016D1DC(x, y, v, (c->fl >> 4) & 1) != 0) {
+    if (aiEventNodeAtOrAround(x, y, v, (c->fl >> 4) & 1) != 0) {
         if (c->fl & 0x10) {
-            x = fn_800CFD3C(lbl_803E7320)[0];
-            y = fn_800CFD3C(lbl_803E7320)[1];
+            x = recordListCurrent(lbl_803E7320)[0];
+            y = recordListCurrent(lbl_803E7320)[1];
         }
-        fn_80160508(v, u, (s8)x, (s8)y, -1, 0, 0);
+        aiStartAction(v, u, (s8)x, (s8)y, -1, 0, 0);
     } else {
         cfg->res[c->a] = 9;
     }
-    fn_80129550(u, lbl_804CB8B4);
+    unitAiSeqAdvance(u, lbl_804CB8B4);
 }
 
 /* from fn_80158C8C.cpp */
-void fn_8015B1C4(Unit* u) {
+void aiCmdPointMove(Unit* u) {
     AiCmd* c = lbl_804CB8B8;
     lbl_804183F0.res[0] = 0;
     if (!(lbl_804183F0.flags & 2) && !(u->w3B4 & 0x7000000)) {
@@ -397,7 +398,7 @@ void fn_8015B1C4(Unit* u) {
         cx = (s32)p >> 16;
         cy = (s16)(p & 0xFFFF);
         if (fl & 1) {
-            fn_80165F94(u, 6, -1);
+            aiBuildMoveRangeOwnArmy(u, 6, -1);
             r = (s16)c->a;
             x0 = cx - r;
             if (x0 < lbl_803EC898.x0) {
@@ -420,32 +421,32 @@ void fn_8015B1C4(Unit* u) {
                     if (r >= ABS(cx - x) + ABS(cy - y)) {
                         if (lbl_803EC898.costS[(s8)x + (s8)y * 0x40] >= 0 &&
                             lbl_803EC898.b5S[(s8)x + (s8)y * 0x40] == 0 &&
-                            fn_801658E4(u, x, y) == 0) {
+                            aiTileClosedToArmy2Unit(u, x, y) == 0) {
                             lbl_803EC898.costS[(s8)x + (s8)y * 0x40] = -1;
                         }
                     }
                 }
             }
             fl = c->fl;
-            fn_8016EFC8(u, cx, cy, 1, fn_8016D11C(u), !(fl & 4), (fl >> 1) & 1, -1);
+            aiMoveTowardTileScored(u, cx, cy, 1, aiMoveLimitHpOrDefault(u), !(fl & 4), (fl >> 1) & 1, -1);
         } else {
-            fn_8016F94C(u, cx, cy, 1, fn_8016D11C(u), !(fl & 4), (fl >> 1) & 1, -1);
+            aiFillAndMoveToward(u, cx, cy, 1, aiMoveLimitHpOrDefault(u), !(fl & 4), (fl >> 1) & 1, -1);
         }
         if (lbl_804183F0.done != 0) {
             int dy = __abs(cy - lbl_803CA870.y);
             int dx = __abs(cx - lbl_803CA870.x);
             if (dx + dy <= c->a) {
                 lbl_804183F0.res[0] = 8;
-            } else if (fn_80170C48(cx, cy, lbl_803CA870.x, lbl_803CA870.y)) {
+            } else if (tileSideOpen(cx, cy, lbl_803CA870.x, lbl_803CA870.y)) {
                 lbl_804183F0.res[0] = 2;
             }
         }
     }
-    fn_80129550(u, lbl_804CB8B4);
+    unitAiSeqAdvance(u, lbl_804CB8B4);
 }
 
 /* from fn_80158C8C.cpp */
-void fn_8015BD44(Unit* u) {
+void aiCmdRandomMove(Unit* u) {
     if (!(lbl_804183F0.flags & 2) && !(u->w3B4 & 0x7000000)) {
         /*P*/
 u16 m;
@@ -462,11 +463,11 @@ u16 m;
         int y0;
         int x;
 /*E*/
-        fn_80165F94(u, 6, -1);
+        aiBuildMoveRangeOwnArmy(u, 6, -1);
         best = -1;
         cx = u->x;
         cy = u->y;
-        r = fn_8012408C(u);
+        r = unitEffectiveMovement(u);
         x0 = cx - r;
         if (x0 < lbl_803EC898.x0) {
             x0 = lbl_803EC898.x0;
@@ -488,11 +489,11 @@ u16 m;
                 if (r >= ABS(cx - x) + ABS(cy - y)) {
                     if (lbl_803EC898.costS[(s8)x + (s8)y * 0x40] >= 0 &&
                         lbl_803EC898.b5S[(s8)x + (s8)y * 0x40] == 0 &&
-                        fn_801658E4(u, x, y) == 0 &&
+                        aiTileClosedToArmy2Unit(u, x, y) == 0 &&
                         lbl_803EC898.ter[0][(s8)x + (s8)y * 0x40] == 0) {
-                        m = fn_801676D8((s8)x, (s8)y);
-                        if (fn_8016D11C(u) >= m) {
-                            s16 v = fn_80089C88(0x7FFF);
+                        m = aiThreatValueAtTile((s8)x, (s8)y);
+                        if (aiMoveLimitHpOrDefault(u) >= m) {
+                            s16 v = scriptGetRnd(0x7FFF);
                             if (v >= best) {
                                 bx = x;
                                 by = y;
@@ -504,14 +505,14 @@ u16 m;
             }
         }
         if (best != -1) {
-            fn_80160610(1, (s8)bx, (s8)by, NULL, (s8)bx, (s8)by, -1, 0, 0);
+            aiStartMove(1, (s8)bx, (s8)by, NULL, (s8)bx, (s8)by, -1, 0, 0);
         }
     }
-    fn_80129550(u, lbl_804CB8B4);
+    unitAiSeqAdvance(u, lbl_804CB8B4);
 }
 
 /* from fn_80158C8C.cpp */
-void fn_8015CC24(Unit* u) {
+void aiCmdRouteMove(Unit* u) {
     /*P*/
     u32 fl;
     AiCmd* c = lbl_804CB8B8;
@@ -530,7 +531,7 @@ void fn_8015CC24(Unit* u) {
             pts = (s16*)lbl_804CB8B8->x;
             int k = (s16)lbl_804CB8B8->c;
             if (k < 0) {
-                k = fn_8012408C(u);
+                k = unitEffectiveMovement(u);
             }
             mv = k;
             moved = 0;
@@ -541,7 +542,7 @@ void fn_8015CC24(Unit* u) {
                 fl = c->fl;
                 tx = pts[i * 2];
                 ty = pts[i * 2 + 1];
-                fn_8016FA34(x, y, u, tx, ty, 1, fn_8016D11C(u), !(fl & 4), (fl >> 1) & 1, mv);
+                aiDoRouteMove(x, y, u, tx, ty, 1, aiMoveLimitHpOrDefault(u), !(fl & 4), (fl >> 1) & 1, mv);
                 if (lbl_804183F0.done == 0) {
                     break;
                 }
@@ -556,7 +557,7 @@ void fn_8015CC24(Unit* u) {
                         break;
                     }
                 }
-                fn_80116294(&lbl_803EC898, path, x, y, 0x20);
+                mapPathDownhillWalk(&lbl_803EC898, path, x, y, 0x20);
                 while (*path != 0x40) {
                     path++;
                 }
@@ -583,11 +584,11 @@ void fn_8015CC24(Unit* u) {
             }
         }
     }
-    fn_80129550(u, lbl_804CB8B4);
+    unitAiSeqAdvance(u, lbl_804CB8B4);
 }
 
 /* from fn_80158C8C.cpp */
-void fn_8015CE40(Unit* u) {
+void aiCmdNearestUnitMoveIndirect(Unit* u) {
     /*P*/
     Inv* v;
     u32 fl;
@@ -620,12 +621,12 @@ void fn_8015CE40(Unit* u) {
                     s = &f2;
                 }
             }
-            if (fn_8016E50C(s, u, &x, &y) == 1) {
+            if (aiFindNearestUnitTile(s, u, &x, &y) == 1) {
                 fl = c->fl;
-                fn_8016F94C(u, x, y, 1, fn_8016D11C(u), !(fl & 4), (fl >> 1) & 1, -1);
+                aiFillAndMoveToward(u, x, y, 1, aiMoveLimitHpOrDefault(u), !(fl & 4), (fl >> 1) & 1, -1);
             }
         }
-        fn_80129550(u, lbl_804CB8B4);
+        unitAiSeqAdvance(u, lbl_804CB8B4);
     } else {
         AiCmd* c = lbl_804CB8B8;
         if (!(lbl_804183F0.flags & 2) && !(w & 0x7000000)) {
@@ -640,7 +641,7 @@ void fn_8015CE40(Unit* u) {
                     s = &g2;
                 }
             }
-            if (fn_8016E50C(s, u, &x2, &y2) == 1) {
+            if (aiFindNearestUnitTile(s, u, &x2, &y2) == 1) {
                 v = u->inv;
                 best = 0x7FFF;
                 i = 0;
@@ -648,7 +649,7 @@ void fn_8015CE40(Unit* u) {
                     if (v == NULL || v->item == NULL) {
                         break;
                     }
-                    if (fn_8012BA20(u, v->item) != 0) {
+                    if (unitCanUseWeaponItem(u, v->item) != 0) {
                         if (InvRange(u, v) < (s16)best) {
                             best = InvRange(u, v);
                         }
@@ -657,19 +658,19 @@ void fn_8015CE40(Unit* u) {
                     v++;
                 } while (i < 7);
                 if ((s16)best < 0x7FFF && (s16)best > 1) {
-                    fn_80165F94(u, 6, -1);
-                    fn_80116BD0(&lbl_803EC898, (s8)x2, (s8)y2, (s8)(best - 1), (s16)-(fn_8012408C(u) + 1));
+                    aiBuildMoveRangeOwnArmy(u, 6, -1);
+                    mapGridAddDiamond(&lbl_803EC898, (s8)x2, (s8)y2, (s8)(best - 1), (s16)-(unitEffectiveMovement(u) + 1));
                     fl = c->fl;
-                    fn_8016EFC8(u, x2, y2, 1, fn_8016D11C(u), !(fl & 4), (fl >> 1) & 1, -1);
+                    aiMoveTowardTileScored(u, x2, y2, 1, aiMoveLimitHpOrDefault(u), !(fl & 4), (fl >> 1) & 1, -1);
                 }
             }
         }
-        fn_80129550(u, lbl_804CB8B4);
+        unitAiSeqAdvance(u, lbl_804CB8B4);
     }
 }
 
 /* from fn_80158C8C.cpp */
-void fn_8015D59C(Unit* u) {
+void aiCmdFlyingUnitMove(Unit* u) {
     AiCmd* c = lbl_804CB8B8;
     if (!(lbl_804183F0.flags & 2) && !(u->w3B4 & 0x7000000)) {
         Fn4 f3;
@@ -700,12 +701,12 @@ void fn_8015D59C(Unit* u) {
             AiAct* a = &lbl_803CA870;
         if (((s8*)a)[0x16] != 0) {
             m = ((s8*)u)[0x3BB];
-            d = fn_8012408C(u) - m;
+            d = unitEffectiveMovement(u) - m;
             ((s8*)u)[0x116] = d + ((s8*)u)[0x116];
         }
         }
         Fn3Set(&g, lbl_80387208, u, c->c);
-        fn_80152C20(s, &g, 0xF);
+        aiSearchAttack(s, &g, 0xF);
         {
             AiAct* a = &lbl_803CA870;
         if (((s8*)a)[0x16] != 0) {
@@ -717,17 +718,17 @@ void fn_8015D59C(Unit* u) {
             Unit* t = *(Unit**)((u8*)&lbl_803CA870 + 4);
             x = t->x;
             y = t->y;
-            fn_8016F94C(u, x, y, 1, fn_8016D11C(u), !(fl & 4), (fl >> 1) & 1, -1);
+            aiFillAndMoveToward(u, x, y, 1, aiMoveLimitHpOrDefault(u), !(fl & 4), (fl >> 1) & 1, -1);
             if (lbl_803CA870.action != 1) {
                 lbl_804183F0.done = 0;
             }
         }
     }
-    fn_80129550(u, lbl_804CB8B4);
+    unitAiSeqAdvance(u, lbl_804CB8B4);
 }
 
 /* from fn_80158C8C.cpp */
-void fn_8015D768(Unit* u) {
+void aiCmdReturnMove(Unit* u) {
     AiCfg* cfg = &lbl_804183F0;
     AiAct* act;
     u32 fl;
@@ -737,7 +738,7 @@ void fn_8015D768(Unit* u) {
         fl = c->fl;
         int x = ((s8*)&lbl_803CA870)[0xF];
         int y = ((s8*)&lbl_803CA870)[0x10];
-        fn_8016F94C(u, x, y, 1, fn_8016D11C(u), !(fl & 4), (fl >> 1) & 1, -1);
+        aiFillAndMoveToward(u, x, y, 1, aiMoveLimitHpOrDefault(u), !(fl & 4), (fl >> 1) & 1, -1);
         act = &lbl_803CA870;
         if (cfg->done != 0) {
             s8 ay = act->y;
@@ -749,11 +750,11 @@ void fn_8015D768(Unit* u) {
             }
         }
     }
-    fn_80129550(u, lbl_804CB8B4);
+    unitAiSeqAdvance(u, lbl_804CB8B4);
 }
 
 /* from fn_80158C8C.cpp */
-void fn_8015DC64(Unit* u) {
+void aiCmdNearestTorchMove(Unit* u) {
     /*P*/
     AiCmd* c = lbl_804CB8B8;
     int a;
@@ -763,13 +764,13 @@ void fn_8015DC64(Unit* u) {
     s16 x2;
     s16 y2;
     lbl_804183F0.res[c->a] = 0;
-    if (fn_8016D5D4(u, 0, c->c, &x, &y) != 0) {
-        if (fn_8016D5D4(u, 1, c->c, &x2, &y2) != 0) {
+    if (aiFindNearestTorchTile(u, 0, c->c, &x, &y) != 0) {
+        if (aiFindNearestTorchTile(u, 1, c->c, &x2, &y2) != 0) {
             x = x2;
             y = y2;
         }
         u32 fl = c->fl;
-        fn_8016F94C(u, x, y, 1, fn_8016D11C(u), !(fl & 4), (fl >> 1) & 1, -1);
+        aiFillAndMoveToward(u, x, y, 1, aiMoveLimitHpOrDefault(u), !(fl & 4), (fl >> 1) & 1, -1);
         a = 0x3B;
         if (c->c != 0) {
             a = 0x37;
@@ -778,35 +779,35 @@ void fn_8015DC64(Unit* u) {
         if (x == act->x && y == act->y) {
             if (*(int*)lbl_803E7320 > 0) {
                 lbl_804183F0.res[c->a] = 8;
-                u8 b = fn_800CFD18(lbl_803E7320, 0)[1];
-                fn_80160508(a, *(Unit**)((u8*)act + 4), fn_800CFD18(lbl_803E7320, 0)[0], (s8)b, -1, 0, 0);
+                u8 b = recordListAt(lbl_803E7320, 0)[1];
+                aiStartAction(a, *(Unit**)((u8*)act + 4), recordListAt(lbl_803E7320, 0)[0], (s8)b, -1, 0, 0);
             } else {
                 lbl_804183F0.res[c->a] = 9;
             }
         } else {
             AiAct* b2 = &lbl_803CA870;
             if (b2->action == 1) {
-                fn_80164938(u, a);
+                aiStealOrChooseActionByCode(u, a);
             }
         }
     } else {
         lbl_804183F0.res[c->a] = 9;
     }
-    fn_80129550(u, lbl_804CB8B4);
+    unitAiSeqAdvance(u, lbl_804CB8B4);
 }
 
 /* from fn_80158C8C.cpp */
-void fn_8015EC54(Unit* u) {
+void aiCmdCheckHp(Unit* u) {
     int hp;
     AiCmd* c = lbl_804CB8B8;
     lbl_804183F0.res[c->c] = u->hp;
     int h = u->hp;
-    lbl_804183F0.res[c->d] = h * 100 / fn_801237EC(u);
-    fn_80129550(u, lbl_804CB8B4);
+    lbl_804183F0.res[c->d] = h * 100 / unitEffectiveMaxHp(u);
+    unitAiSeqAdvance(u, lbl_804CB8B4);
 }
 
 /* from fn_80158C8C.cpp */
-void fn_8015F07C(Unit* u) {
+void aiCmdCheckDistance(Unit* u) {
     /*P*/
     s16 best;
     int cx;
@@ -830,9 +831,9 @@ void fn_8015F07C(Unit* u) {
     cx = (s32)p >> 16;
     cy = (s16)(p & 0xFFFF);
     if (c->fl & 4) {
-        fn_80165F94(u, 6, lbl_803EC898.w * lbl_803EC898.h);
+        aiBuildMoveRangeOwnArmy(u, 6, lbl_803EC898.w * lbl_803EC898.h);
     } else {
-        fn_80165E18(u, 6, lbl_803EC898.w * lbl_803EC898.h);
+        aiBuildMoveRangeAnyArmy(u, 6, lbl_803EC898.w * lbl_803EC898.h);
     }
     u->w3B4 |= fm;
     best = 0x7FFF;
@@ -859,7 +860,7 @@ void fn_8015F07C(Unit* u) {
                 if (r >= ABS(cx - x) + ABS(cy - y)) {
                     if (((s16*)lbl_803EC898.cur)[(s8)x + (s8)y * 0x40] >= 0 &&
                         lbl_803EC898.b5S[(s8)x + (s8)y * 0x40] == 0 &&
-                        fn_801658E4(NULL, x, y) == 0) {
+                        aiTileClosedToArmy2Unit(NULL, x, y) == 0) {
                         s16 t = ((s16*)lbl_803EC898.cur)[(s8)x + (s8)y * 0x40];
                         if (t < best) {
                             best = t;
@@ -876,26 +877,26 @@ void fn_8015F07C(Unit* u) {
         }
         lbl_804183F0.res[c->b] = k;
     }
-    fn_80129550(u, lbl_804CB8B4);
+    unitAiSeqAdvance(u, lbl_804CB8B4);
 }
 
 /* from fn_8015F2DC.cpp */
-void fn_8015F2DC(Unit* u) {
+void aiCmdAdjustIdo(Unit* u) {
     AiCmd* c = lbl_804CB8B8;
     int v;
     int t;
     lbl_804183F0.res[c->a] = 0;
     v = c->c;
     if (c->fl & 8) {
-        if (fn_8012408C(u) < v) {
-            v = fn_8012408C(u);
+        if (unitEffectiveMovement(u) < v) {
+            v = unitEffectiveMovement(u);
         } else if (v < 0) {
             v = 0;
         }
-        v -= fn_8012408C(u);
+        v -= unitEffectiveMovement(u);
     }
-    if (v + fn_8012408C(u) < 0) {
-        v = -fn_8012408C(u);
+    if (v + unitEffectiveMovement(u) < 0) {
+        v = -unitEffectiveMovement(u);
     }
     {
         int o = (s8)*((u8*)u + 0x3BA);
@@ -910,12 +911,12 @@ void fn_8015F2DC(Unit* u) {
         t = -0x80;
     }
     ((s8*)u)[0x3BA] = t;
-    lbl_804183F0.res[c->a] = fn_8012408C(u);
-    fn_80129550(u, lbl_804CB8B4);
+    lbl_804183F0.res[c->a] = unitEffectiveMovement(u);
+    unitAiSeqAdvance(u, lbl_804CB8B4);
 }
 
 /* from fn_8015F2DC.cpp */
-void fn_8015F408(Unit* u) {
+void aiCmdAdjustTeamIdo(Unit* u) {
     /*P*/
     AiCmd* c = lbl_804CB8B8;
     int v;
@@ -927,9 +928,9 @@ void fn_8015F408(Unit* u) {
     b = (c->fl >> 7) & 1;
     if (o != NULL && (b != 0 || o == u)) {
         int t;
-        v = fn_8012408C(u) - fn_801725A0(u);
-        if (v + fn_8012408C(u) < 0) {
-            v = fn_8012408C(u);
+        v = unitEffectiveMovement(u) - aiTeamMinMovement(u);
+        if (v + unitEffectiveMovement(u) < 0) {
+            v = unitEffectiveMovement(u);
         }
         {
             int p = (s8)*((u8*)u + 0x3BA);
@@ -945,28 +946,28 @@ void fn_8015F408(Unit* u) {
         }
         ((s8*)u)[0x3BA] = t;
     }
-    lbl_804183F0.res[c->a] = fn_8012408C(u);
-    fn_80129550(u, lbl_804CB8B4);
+    lbl_804183F0.res[c->a] = unitEffectiveMovement(u);
+    unitAiSeqAdvance(u, lbl_804CB8B4);
 }
 
 /* from fn_8015F2DC.cpp */
-void fn_8015F680(void* p) {
+void procCpSetupOrderRun(void* p) {
     if (PickUnit() == NULL) {
         switch (lbl_804183F0.res[0x86]) {
         case 0:
             lbl_804183F0.res[0x85] = (int)&lbl_804183F0.res[5];
             lbl_804183F0.res[0x86]++;
-            fn_80083DC4(p, 0);
+            procScriptGotoState(p, 0);
             break;
         default:
-            fn_80083DC4(p, 4);
+            procScriptGotoState(p, 4);
             break;
         }
     }
 }
 
 /* from fn_8015F2DC.cpp */
-void fn_8015F914(void* p) {
+void aiCantoStartCheck(void* p) {
     AiAct* act = &lbl_803CA870;
     Unit* u = act->unit;
     if (u->hp == 0) {
@@ -979,7 +980,7 @@ ok:
         return;
     }
     if (lbl_803CAB38[0x11] != u->team[8]) {
-        fn_800453B4(act, 1);
+        actionStateSet(act, 1);
         return;
     }
     switch (act->action) {
@@ -991,7 +992,7 @@ ok:
     case 0x3D:
         (*(Unit***)&lbl_804183F0.res[0x85]) -= 1;
         u->w3B4 |= 0x4010000;
-        fn_80083DC4(p, 1);
+        procScriptGotoState(p, 1);
         return;
     default:
         u->w3B4 &= ~0x4000000;
@@ -1000,35 +1001,35 @@ ok:
 }
 
 /* from fn_8015F2DC.cpp */
-void fn_8015FAF8(void) {
+void activeUnitMarkActedFlag(void) {
     AiAct* a = &lbl_803CA870;
     Unit* u = a->unit;
     u->flags10C |= 1;
 }
 
 /* from fn_8015F2DC.cpp */
-void fn_8015FCAC(void) {
+void procCpTwiceMoveSequenceStep(void) {
     Unit* u = lbl_803CA870.unit;
     int d;
     u8 a;
     lbl_804183F0.done = 0;
-    fn_800453CC(&lbl_803CA870);
-    fn_800453FC(&lbl_803CA870);
+    actionStateLockAndClearActed(&lbl_803CA870);
+    moveSessionResetFromUnit(&lbl_803CA870);
     a = ((u8*)&lbl_803CA870)[0x15];
-    d = a - fn_8012408C(u);
+    d = a - unitEffectiveMovement(u);
     ((s8*)u)[0x116] = d + ((s8*)u)[0x116];
     ((s8*)u)[0x3BB] = d;
     if (!(lbl_804183F0.flags & 4)) {
-        if (fn_8016D0B0(u) != 0) {
-            fn_80158EE0(u);
+        if (aiTeamIsAutomatic(u) != 0) {
+            aiSeqRunDefaultTwiceMove(u);
         } else {
             int i = 0;
             for (;;) {
-                if (fn_80159244(u) == 1) {
+                if (aiSeqRunUnitTwiceMove(u) == 1) {
                     break;
                 }
                 if (i > 0xFF) {
-                    fn_80158EE0(u);
+                    aiSeqRunDefaultTwiceMove(u);
                     break;
                 }
                 i++;
@@ -1040,10 +1041,10 @@ void fn_8015FCAC(void) {
 }
 
 /* from fn_8015F2DC.cpp */
-char fn_80160018(Unit* u) {
+char aiRunAttackSequence(Unit* u) {
     AiCfg* cfg = &lbl_804183F0;
     int st = (s8)cfg->b1;
-    fn_80163014(cfg, u);
+    aiStateSave(cfg, u);
     for (;;) {
         u8 d;
         if (cfg->flags & 4) {
@@ -1051,11 +1052,11 @@ char fn_80160018(Unit* u) {
         } else {
             int i = 0;
             for (;;) {
-                if (fn_80159008(u) == 1) {
+                if (aiSeqRunUnitAttack(u) == 1) {
                     break;
                 }
                 if (i > 0xFF) {
-                    fn_80158CA0(u);
+                    aiSeqRunDefaultAttack(u);
                     break;
                 }
                 i++;
@@ -1064,15 +1065,15 @@ char fn_80160018(Unit* u) {
         }
         if (d != 0) {
             if (u->b3BC & 2) {
-                fn_80163080(cfg, NULL);
+                aiStateRestore(cfg, NULL);
                 return cfg->done;
             }
             cfg->done = 0;
-            fn_80163080(cfg, u);
+            aiStateRestore(cfg, u);
             return cfg->done;
         }
         if (st == cfg->b1) {
-            fn_80163080(cfg, u);
+            aiStateRestore(cfg, u);
             return cfg->done;
         }
         cfg->b1 = st;
@@ -1080,7 +1081,7 @@ char fn_80160018(Unit* u) {
 }
 
 /* from fn_80161E04.cpp */
-int fn_80161F14(const F* f, Unit* v) {
+int aiIsTargetableByPhase(const F* f, Unit* v) {
     Unit* me = f->u;
     BOOL t = 0;
     int r;
@@ -1098,7 +1099,7 @@ int fn_80161F14(const F* f, Unit* v) {
 }
 
 /* from fn_80161E04.cpp */
-int fn_801626D4(const H* f, Unit* v) {
+int aiSelectNearTarget(const H* f, Unit* v) {
     BOOL t = SideTest(f->u, f->k, v);
     int r = 0;
     if (t != 0) {
@@ -1119,7 +1120,7 @@ int fn_801626D4(const H* f, Unit* v) {
 }
 
 /* from fn_80161E04.cpp */
-BOOL fn_8016281C(const J* f, Unit* v) {
+BOOL aiSelectPersonInListNearTarget(const J* f, Unit* v) {
     BOOL t = SideB(f->k, f->u, v);
     BOOL n = 0;
     BOOL r = 0;
@@ -1133,7 +1134,7 @@ BOOL fn_8016281C(const J* f, Unit* v) {
 }
 
 /* from fn_80161E04.cpp */
-BOOL fn_801629B4(const J* f, Unit* v) {
+BOOL aiSelectPersonNotInListNearTarget(const J* f, Unit* v) {
     BOOL t = SideB(f->k, f->u, v);
     BOOL n = 0;
     BOOL r = 0;
@@ -1147,12 +1148,12 @@ BOOL fn_801629B4(const J* f, Unit* v) {
 }
 
 /* from fn_80161E04.cpp */
-BOOL fn_80162B54(Fn3* f, Unit* v) {
+BOOL aiSelectDuelAdvantage(Fn3* f, Unit* v) {
     BOOL t = SideTest(f->u, f->b, v);
     if (t == 0) {
         return 0;
     }
-    if (fn_8011F1A8(f->u, v) == 0) {
+    if (unitPairNotInRelationList(f->u, v) == 0) {
         return 0;
     }
     {
@@ -1160,23 +1161,23 @@ BOOL fn_80162B54(Fn3* f, Unit* v) {
         b2.u = v;
         b2.x = v->x;
         b2.y = v->y;
-        b2.p = fn_80127520(v);
+        b2.p = unitEquippedWeaponIndex(v);
         {
             BA b1 = {NULL, 0, 0, 0, 1, 0, 0};
             b1.u = f->u;
             b1.x = b1.u->x;
             b1.y = b1.u->y;
-            b1.p = fn_8016D144(b1.u);
-            fn_800269E4(lbl_803C8E80, b1, b2);
+            b1.p = aiBestWeaponSlot(b1.u);
+            battleInitFromBlocks(lbl_803C8E80, b1, b2);
         }
     }
-    fn_8002742C(lbl_803C8E80, 0xF);
+    battleSequenceRunWithVantageRoll(lbl_803C8E80, 0xF);
     u8* b = lbl_803C8E80;
     return (*(s16*)(b + 0x448) - *(s16*)(b + 0x8EA)) * (*(s16*)(b + 0x452) != 0) > 0;
 }
 
 /* from fn_80161E04.cpp */
-BOOL fn_80162F04(H* f, Unit* unused, int x, int y) {
+BOOL aiTileWithinLinkedUnitRange(H* f, Unit* unused, int x, int y) {
     Unit* o = *(Unit**)((u8*)f->u + 0x3C0);
     s8 ox;
     s8 oy;
@@ -1196,14 +1197,14 @@ BOOL fn_80162F04(H* f, Unit* unused, int x, int y) {
 }
 
 /* from fn_80161E04.cpp */
-BOOL fn_80162F88(H* f, Unit* unused, int x, int y) {
+BOOL aiTileBeyondDistance(H* f, Unit* unused, int x, int y) {
     int dy = __abs(f->u->y - y);
     int dx = __abs(f->u->x - x);
     return dx + dy < f->r;
 }
 
 /* from fn_80150AC0.cpp: 9 words differ, only the stack slots of the first colour pair.
-   Needs extern u8 lbl_804CA7A0..A6, a by-value fn_802291A8 and W1 from the attempt. */
+   Needs extern u8 lbl_804CA7A0..A6, a by-value windowBarGradientDraw and W1 from the attempt. */
 static const Color kC0={0xe,0x12,0xe,0xff};static const Color kC1={0x1c,0x27,0x1c,0xff};
 static inline void Back(Win* w){
 if (w->b83 != 0) {
@@ -1211,72 +1212,72 @@ if (w->b83 != 0) {
                 if (lbl_804CB878.has(0x1000)) {
                     a = 0xFF;
                 }
-                fn_802291A8(w->bx, w->by, w->bw, W1(lbl_804CA7A0,lbl_804CA7A1,lbl_804CA7A2,a), W1(lbl_804CA7A4,lbl_804CA7A5,lbl_804CA7A6,a));
+                windowBarGradientDraw(w->bx, w->by, w->bw, W1(lbl_804CA7A0,lbl_804CA7A1,lbl_804CA7A2,a), W1(lbl_804CA7A4,lbl_804CA7A5,lbl_804CA7A6,a));
             } else {
-                fn_802291A8(w->bx, w->by, w->bw, kC0, kC1);
+                windowBarGradientDraw(w->bx, w->by, w->bw, kC0, kC1);
             }
 }
-void fn_80150F0C(Win* w) {
+void talkWindowDraw(Win* w) {
     int i;
     if (w->parentNo >= 0) {
-        u8* o = (u8*)fn_800C409C(w->parentNo);
+        u8* o = (u8*)faceSlotFindById(w->parentNo);
         if (o != NULL) {
-            w->bright = o[0x41] + fn_8014C83C();
+            w->bright = o[0x41] + talkBackgroundDimAmount();
         }
         if (w->alpha != 0) {
-            fn_8007E154();
-            fn_8007E4E4(0.0f, 0.0f, w->bz, 1.0f);
+            gfxStateBegin();
+            transformSetTranslateScale(0.0f, 0.0f, w->bz, 1.0f);
             if (lbl_804CB878.has(0x200000)) {
-                fn_8007E84C(1);
+                drawStateWidescreenSqueeze(1);
             }
-            fn_8007E7DC(w->alpha);
-            fn_8007E7E8(w->bright / 2);
-            fn_8007E164();
+            gfxSetAlphaScale(w->alpha);
+            gfxSetRgbScale(w->bright / 2);
+            gfxStateEnd();
             Back(w);
         }
     }
-    fn_8007E154();
-    fn_8007E4E4(0.0f, 0.0f, 61.0f, 1.0f);
+    gfxStateBegin();
+    transformSetTranslateScale(0.0f, 0.0f, 61.0f, 1.0f);
     if (lbl_804CB8A8 != NULL) {
-        fn_8007E780(fn_80150CC4, NULL);
-        fn_8007E7DC(w->alpha);
+        gfxSetStateCallbackAround(talkWindowCombinerSetup, NULL);
+        gfxSetAlphaScale(w->alpha);
     } else {
-        fn_8007E174(NULL, 0x13);
-        fn_8007E7DC(w->alpha);
+        gfxStateLoadTexture(NULL, 0x13);
+        gfxSetAlphaScale(w->alpha);
         if (w->reveal != 0) {
-            fn_8007E74C(fn_80151328, w->scissor);
+            gfxSetStateCallback(talkWindowSetScissor, w->scissor);
             Rect4(w->scissor, w->x, w->y, w->x + w->w, w->y + w->h);
         }
     }
-    fn_8007E164();
+    gfxStateEnd();
     for (i = 0; i < w->rows; i++) {
         int x;
-        fn_800800D4(6);
+        gfxDrawBegin(6);
         switch (w->style) {
         case 3:
             break;
         case 1:
-            fn_80080ABC(1, 2.0f);
-            fn_80080B70(0, 1.0f);
+            gfxTextSetOffsetX(1, 2.0f);
+            gfxTextSetOffsetY(0, 1.0f);
             break;
         case 2:
-            fn_80080ABC(0, 2.0f);
-            fn_80080B70(1, 1.0f);
+            gfxTextSetOffsetX(0, 2.0f);
+            gfxTextSetOffsetY(1, 1.0f);
             break;
         case 4:
-            fn_80080B00(1, fn_800CD204(0x2A), 1.0f);
-            fn_80080B70(0, 1.0f);
+            gfxTextSetOffsetXColour(1, textColourGet(0x2A), 1.0f);
+            gfxTextSetOffsetY(0, 1.0f);
             break;
         }
         x = w->x;
         if (lbl_804CB878.has(0x200000)) {
-            x = fn_8007E9BC(x);
+            x = screenXWidescreenAdjust(x);
         }
-        fn_80080330(x, w->y + i * w->lineH - w->reveal);
-        fn_800804D4(w->bright * w->col.r / 0xFF, w->bright * w->col.g / 0xFF, w->bright * w->col.b / 0xFF, w->col.a);
-        fn_80080C24(w->lines[(w->head + i) % w->rows]->text);
-        fn_80080308();
+        gfxSetQuadPos(x, w->y + i * w->lineH - w->reveal);
+        gfxSetColour(w->bright * w->col.r / 0xFF, w->bright * w->col.g / 0xFF, w->bright * w->col.b / 0xFF, w->col.a);
+        gfxAppendText(w->lines[(w->head + i) % w->rows]->text);
+        gfxDrawEnd();
     }
-    fn_8007E7F4();
+    gfxResetState();
 }
 

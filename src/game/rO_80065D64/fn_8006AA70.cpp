@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Choice and text boxes, 8006AA70..8006B9CC. */
 #include "game/rO_80065D64/menu.h"
 #pragma auto_inline off
@@ -113,31 +114,31 @@ struct MsgTab {
 };
 #endif
 extern "C" {
-extern u8* fn_80085EF8(int);
-extern int fn_800CB0FC(int, f32);
-extern void fn_8007E154(void);
-extern void fn_8007E164(void);
-extern void fn_8007E720(f32);
-extern void fn_800712E8(int, int, int);
-extern void fn_80072ACC(int, int, int, int, int, int, int);
+extern u8* nodeTableAt(int);
+extern int textLineHeightScaled(int, f32);
+extern void gfxStateBegin(void);
+extern void gfxStateEnd(void);
+extern void gfxDepthAdd(f32);
+extern void cursorArrowBounceDraw(int, int, int);
+extern void captionLabelDraw(int, int, int, int, int, int, int);
 extern Input* lbl_804CB5B8;
 extern char lbl_80362230[];
-extern void fn_80253EE4(void*, f32);
+extern void soundSfxStart(void*, f32);
 extern s8 lbl_804CA388[1];
 extern s8 lbl_804CA389[1];
-extern void fn_8007265C(int, int);
-extern void fn_80072944(int, int);
+extern void captionPlateDraw(int, int);
+extern void captionPlateDrawAlt(int, int);
 #if TARGET_PC
-extern FE10_PROTO void fn_8007E174(p32arg, int);
+extern FE10_PROTO void gfxStateLoadTexture(p32arg, int);
 #else
-extern void fn_8007E174(int, int);
+extern void gfxStateLoadTexture(int, int);
 #endif
-extern int fn_800CA3DC(char*, int, f32);
-extern void fn_800800D4(int);
-extern void fn_80080330(f32, f32);
-extern void fn_800804D4(int, int, int, int);
-extern void fn_80080C24(char*);
-extern void fn_80080308(void);
+extern int textWidthEscaped(char*, int, f32);
+extern void gfxDrawBegin(int);
+extern void gfxSetQuadPos(f32, f32);
+extern void gfxSetColour(int, int, int, int);
+extern void gfxAppendText(char*);
+extern void gfxDrawEnd(void);
 extern Obj8 lbl_804CB570;
 extern Obj8 lbl_804CB578;
 #if TARGET_PC
@@ -148,37 +149,37 @@ struct Pos16 { u8 pad[0xC]; void* fC; u8 pad10[0x10]; };
 extern Pos16 lbl_803CB7B8;
 extern Pos16 lbl_803CB7C8;
 extern Pos16 lbl_803CB7F0;
-extern void* fn_800D5448(Pos16*, void*, int);
-extern void fn_8006A834(MenuBase*, Widget*);
-extern int fn_800CAD6C(char**, int, f32);
+extern void* menuNodeCreate(Pos16*, void*, int);
+extern void dialogRowsLayout(MenuBase*, Widget*);
+extern int textNextCharWidthScaled(char**, int, f32);
 extern unsigned long strlen(const char*);
 extern char* strcpy(char*, const char*);
-extern char* fn_800791B0(int);
-extern void fn_80079474(char*);
-extern void fn_8007E4E4(f32, f32, f32, f32);
-extern f32 fn_800D58FC(Widget*);
-extern void fn_8007E7DC(u8);
-extern void fn_8007E7E8(int);
-extern void fn_800D4A10(void*, void*);
-extern void fn_800727E4(int, int, int, int);
-extern void fn_80150790(void*);
-extern Color* fn_800CD204(int);
+extern char* heapAllocMain(int);
+extern void heapFreeMainTwin(char*);
+extern void transformSetTranslateScale(f32, f32, f32, f32);
+extern f32 menuNodeOpenCloseProgress(Widget*);
+extern void gfxSetAlphaScale(u8);
+extern void gfxSetRgbScale(int);
+extern void menuNodeInputCursorUpDown(void*, void*);
+extern void highlightPlateDraw(int, int, int, int);
+extern void messageLogWindowSpawn(void*);
+extern Color* textColourGet(int);
 #if TARGET_PC
-extern FE10_PROTO void fn_80080508(fe10_rgba);  /* FE10_PROTO: argument convention of the definition (tools/port/byvalfix.py) */
-#define fn_80080508(a0) fn_80080508(*(const fe10_rgba*)(a0))  /* FE10_PROTO */
+extern FE10_PROTO void gfxSetColourPacked(fe10_rgba);  /* FE10_PROTO: argument convention of the definition (tools/port/byvalfix.py) */
+#define fn_80080508(a0) gfxSetColourPacked(*(const fe10_rgba*)(a0))  /* FE10_PROTO */
 #else
-extern void fn_80080508(Color*);
+extern void gfxSetColourPacked(Color*);
 #endif
-extern void* fn_8009E898(void);
+extern void* eventParentGet(void);
 extern u8 lbl_803CA870[];
-extern void fn_800453B4(u8*, int);
-extern void fn_800312BC(void);
+extern void actionStateSet(u8*, int);
+extern void noticePopupPopNewest(void);
 #define lbl_803CB7B8m (*(MsgTab*)&lbl_803CB7B8)
-#define fn_800D5448b(a, b, c) ((Widget*)fn_800D5448((Pos16*)(a), (b), (c)))
+#define fn_800D5448b(a, b, c) ((Widget*)menuNodeCreate((Pos16*)(a), (b), (c)))
 
-void fn_8006AA70(MenuBase* m, Widget* w);
+void dialogRowCursorDraw(MenuBase* m, Widget* w);
 
-void fn_8006ABFC(void* x, Widget* w) {
+void dialogRowCursorMove(void* x, Widget* w) {
     u32 keys = lbl_804CB5B8->v3C();
     u8 c = w->cur;
     w->prev = c;
@@ -189,84 +190,84 @@ void fn_8006ABFC(void* x, Widget* w) {
         w->cur++;
     }
     if ((s8)w->cur != (s8)w->prev) {
-        Widget* it = (Widget*)fn_80085EF8(w->ids[(s8)w->prev]);
+        Widget* it = (Widget*)nodeTableAt(w->ids[(s8)w->prev]);
         it->obj->v48(w, it);
-        it = (Widget*)fn_80085EF8(w->ids[(s8)w->cur]);
+        it = (Widget*)nodeTableAt(w->ids[(s8)w->cur]);
         it->obj->v44(w, it);
-        fn_80253EE4(lbl_80362230, 0.0f);
+        soundSfxStart(lbl_80362230, 0.0f);
     }
 }
 
-int fn_8006AD0C(void) {
+int dialogueBoxSlot24ReturnZero(void) {
     return 0;
 }
 
-int fn_8006AD14(void) {
+int dialogueBoxSlot20ClearFlagReturn9(void) {
     lbl_804CA388[0] = 0;
     return 9;
 }
 
 static inline void DrawLine(f32 x, f32 y, char* s) {
-    fn_800800D4(5);
-    fn_80080330(x, y);
-    fn_800804D4(0, 0, 0, 0xFF);
-    fn_80080C24(s);
-    fn_80080308();
+    gfxDrawBegin(5);
+    gfxSetQuadPos(x, y);
+    gfxSetColour(0, 0, 0, 0xFF);
+    gfxAppendText(s);
+    gfxDrawEnd();
 }
 
 
 #if TARGET_PC   /* draw slot: the menu proc arrives in r4 and goes on to v90 */
-void fn_8006AD24(MenuBase* m, Widget* w) {
+void dialogueCaptionsDraw(MenuBase* m, Widget* w) {
 #else
-void fn_8006AD24(MenuBase* m) {
+void dialogueCaptionsDraw(MenuBase* m) {
 #endif
 #if TARGET_PC
     m->v90(w);
 #else
     m->v90();
 #endif
-    fn_8007265C(0, 0);
-    fn_8007E154();
-    fn_8007E720(-1.0f);
-    fn_8007E174(0, 0x13);
-    fn_8007E164();
+    captionPlateDraw(0, 0);
+    gfxStateBegin();
+    gfxDepthAdd(-1.0f);
+    gfxStateLoadTexture(0, 0x13);
+    gfxStateEnd();
     int mw = (s16)m->v50();
-    f32 fx = (mw - fn_800CA3DC(m->v08(), -1, 1.0f)) / 2;
-    fn_800800D4(5);
-    fn_80080330(fx, 24.0f);
-    fn_800804D4(0, 0, 0, 0xFF);
-    fn_80080C24(m->v08());
-    fn_80080308();
+    f32 fx = (mw - textWidthEscaped(m->v08(), -1, 1.0f)) / 2;
+    gfxDrawBegin(5);
+    gfxSetQuadPos(fx, 24.0f);
+    gfxSetColour(0, 0, 0, 0xFF);
+    gfxAppendText(m->v08());
+    gfxDrawEnd();
     int mw2 = (s16)m->v50();
-    fx = (mw2 - fn_800CA3DC(m->v94(), -1, 1.0f)) / 2;
-    fn_800800D4(5);
-    fn_80080330(fx, (s16)m->v98() + 0x18);
-    fn_800804D4(0, 0, 0, 0xFF);
-    fn_80080C24(m->v94());
-    fn_80080308();
+    fx = (mw2 - textWidthEscaped(m->v94(), -1, 1.0f)) / 2;
+    gfxDrawBegin(5);
+    gfxSetQuadPos(fx, (s16)m->v98() + 0x18);
+    gfxSetColour(0, 0, 0, 0xFF);
+    gfxAppendText(m->v94());
+    gfxDrawEnd();
 }
 
-u8 fn_8006AF20(void* a, void* b, int c) {
+u8 dialogRowStateIsSelected(void* a, void* b, int c) {
     return c == lbl_804CA389[0];
 }
 
-void fn_8006AF38(DrawA* a, Widget* w, Widget* it) {
-    int tw = fn_800CA3DC(a->v0C(), -1, 1.0f);
+void menuAskRowDraw(DrawA* a, Widget* w, Widget* it) {
+    int tw = textWidthEscaped(a->v0C(), -1, 1.0f);
     f32 fx = it->x - (tw >> 1);
     int s = (s16)w->menu->v5C();
-    s16 y = it->y + ((s - fn_800CB0FC(-1, 1.0f)) >> 1);
+    s16 y = it->y + ((s - textLineHeightScaled(-1, 1.0f)) >> 1);
     a->v50(w);
-    fn_800800D4(5);
-    fn_80080330(fx, y);
-    fn_800804D4(0, 0, 0, 0xFF);
-    fn_80080C24(a->v18(it));
-    fn_80080308();
-    fn_8007E154();
-    fn_8007E720(1.0f);
-    fn_8007E164();
+    gfxDrawBegin(5);
+    gfxSetQuadPos(fx, y);
+    gfxSetColour(0, 0, 0, 0xFF);
+    gfxAppendText(a->v18(it));
+    gfxDrawEnd();
+    gfxStateBegin();
+    gfxDepthAdd(1.0f);
+    gfxStateEnd();
 }
 
-void* fn_8006B080(void* a, void* b, u32 c, u32 d) {
+void* scriptDialogOpen(void* a, void* b, u32 c, u32 d) {
     lbl_804CA388[0] = -1;
     if (b != 0) {
         lbl_803CB7B8.fC = b;
@@ -277,11 +278,11 @@ void* fn_8006B080(void* a, void* b, u32 c, u32 d) {
     if (d != 0) {
         lbl_804CB578.b = d;
     }
-    return fn_800D5448(&lbl_803CB7B8, a, 0);
+    return menuNodeCreate(&lbl_803CB7B8, a, 0);
 }
 
-void fn_8006B0D4(MenuBase* m, Widget* w) {
-    fn_8006A834(m, w);
+void dialogueBoxFitRowsToText(MenuBase* m, Widget* w) {
+    dialogRowsLayout(m, w);
     s16 tw = 0;
     s16 mx = -1;
     char* s = m->v08();
@@ -296,7 +297,7 @@ void fn_8006B0D4(MenuBase* m, Widget* w) {
             tw = 0;
             break;
         default:
-            tw += fn_800CAD6C(&s, -1, 1.0f);
+            tw += textNextCharWidthScaled(&s, -1, 1.0f);
             break;
         }
     }
@@ -307,45 +308,45 @@ void fn_8006B0D4(MenuBase* m, Widget* w) {
 }
 
 #if TARGET_PC   /* draw slot: the menu proc arrives in r4 and goes on to v90 */
-void fn_8006B1C8(MenuBase* m, Widget* w) {
+void widestCaptionPaneDraw(MenuBase* m, Widget* w) {
 #else
-void fn_8006B1C8(MenuBase* m) {
+void widestCaptionPaneDraw(MenuBase* m) {
 #endif
 #if TARGET_PC
     m->v90(w);
 #else
     m->v90();
 #endif
-    fn_8007265C(0, 0);
+    captionPlateDraw(0, 0);
     int len = strlen(m->v08()) + 1;
-    char* buf = fn_800791B0(len * 2 - len);
+    char* buf = heapAllocMain(len * 2 - len);
     char* line = buf;
     strcpy(buf, m->v08());
     f32 x = (s16)m->v48();
     f32 y = 16.0f;
-    fn_8007E154();
-    fn_8007E720(-1.0f);
-    fn_8007E174(0, 0x13);
-    fn_8007E164();
+    gfxStateBegin();
+    gfxDepthAdd(-1.0f);
+    gfxStateLoadTexture(0, 0x13);
+    gfxStateEnd();
     char* p = buf;
     char c;
     while ((c = *p) != 0) {
         if (c == 0xA) {
             *p = 0;
             DrawLine(x, y, line);
-            y += fn_800CB0FC(-1, 1.0f) + 2;
+            y += textLineHeightScaled(-1, 1.0f) + 2;
             line = p + 1;
         }
         p++;
     }
     DrawLine(x, y, line);
-    fn_80079474(buf);
-    fn_8007E154();
-    fn_8007E720(1.0f);
-    fn_8007E164();
+    heapFreeMainTwin(buf);
+    gfxStateBegin();
+    gfxDepthAdd(1.0f);
+    gfxStateEnd();
 }
 
-void* fn_8006B3C4(void* a, void* b, u32 c, u32 d) {
+void* scriptDialogOpenTd(void* a, void* b, u32 c, u32 d) {
     lbl_804CA388[0] = -1;
     if (b != 0) {
         lbl_803CB7C8.fC = b;
@@ -356,11 +357,11 @@ void* fn_8006B3C4(void* a, void* b, u32 c, u32 d) {
     if (d != 0) {
         lbl_804CB578.b = d;
     }
-    return fn_800D5448(&lbl_803CB7C8, a, 0);
+    return menuNodeCreate(&lbl_803CB7C8, a, 0);
 }
 
-void fn_8006B418(MenuBase* m, Widget* w) {
-    fn_8006A834(m, w);
+void dialogueBoxFitRowsAlt(MenuBase* m, Widget* w) {
+    dialogRowsLayout(m, w);
     s16 tw = 0;
     int l = 0;
     char* s = m->v08();
@@ -374,19 +375,19 @@ void fn_8006B418(MenuBase* m, Widget* w) {
             s++;
             break;
         default:
-            tw += fn_800CAD6C(&s, -1, 1.0f);
+            tw += textNextCharWidthScaled(&s, -1, 1.0f);
             break;
         }
     }
     m->lines[(s16)l] = ((s16)m->v50() - tw) >> 1;
 }
 
-void fn_8006B528(MenuBase* m);
+void dialoguePaneDraw(MenuBase* m);
 
-void fn_8006B73C(void* a, Widget* w) {
-    fn_8007E154();
-    fn_8007E4E4(w->x, w->y, w->menu->v70(), 1.0f);
-    fn_8007E7DC(255.99f * fn_800D58FC(w));
+void dimmedCaptionPaneSetTransform(void* a, Widget* w) {
+    gfxStateBegin();
+    transformSetTranslateScale(w->x, w->y, w->menu->v70(), 1.0f);
+    gfxSetAlphaScale(255.99f * menuNodeOpenCloseProgress(w));
     int b = 0;
     if (w->b2D != 0 || w->b2E != 0) {
         b = 1;
@@ -395,11 +396,11 @@ void fn_8006B73C(void* a, Widget* w) {
     if (b == 0) {
         v = 0x80;
     }
-    fn_8007E7E8(v);
-    fn_8007E164();
+    gfxSetRgbScale(v);
+    gfxStateEnd();
 }
 
-void* fn_8006B81C(void* a, void* b, u32 c, u32 d) {
+void* scriptDialogOpenTutorial(void* a, void* b, u32 c, u32 d) {
     lbl_804CA388[0] = -1;
     if (b != 0) {
         lbl_803CB7F0.fC = b;
@@ -410,29 +411,29 @@ void* fn_8006B81C(void* a, void* b, u32 c, u32 d) {
     if (d != 0) {
         lbl_804CB578.b = d;
     }
-    return fn_800D5448(&lbl_803CB7F0, a, 0);
+    return menuNodeCreate(&lbl_803CB7F0, a, 0);
 }
 
-void fn_8006B870(MenuBase* m, Widget* w);
+void cursorPlateBoxLayoutRows(MenuBase* m, Widget* w);
 
 #if TARGET_PC   /* draw slot: the menu proc arrives in r4 and goes on to v90 */
-void fn_8006B9CC(MenuBase* m, Widget* w) {
+void cursorPlateBoxDraw(MenuBase* m, Widget* w) {
 #else
-void fn_8006B9CC(MenuBase* m) {
+void cursorPlateBoxDraw(MenuBase* m) {
 #endif
 #if TARGET_PC
     m->v90(w);
 #else
     m->v90();
 #endif
-    fn_8007265C(0, 0);
+    captionPlateDraw(0, 0);
 }
 
-void fn_8006BA04(MenuBase* m, Widget* w) {
-    s16 x = ((Widget*)fn_80085EF8(w->ids[(s8)w->cur]))->x - 0x10;
-    s16 y = ((Widget*)fn_80085EF8(w->ids[(s8)w->cur]))->y;
+void dialogueRowCursorDraw(MenuBase* m, Widget* w) {
+    s16 x = ((Widget*)nodeTableAt(w->ids[(s8)w->cur]))->x - 0x10;
+    s16 y = ((Widget*)nodeTableAt(w->ids[(s8)w->cur]))->y;
     int h = (s16)m->v5C();
-    y += (h - fn_800CB0FC(-1, 1.0f)) >> 1;
+    y += (h - textLineHeightScaled(-1, 1.0f)) >> 1;
     if (w->s3A < 0) {
         w->s38 = x;
         w->s3A = y;
@@ -440,30 +441,30 @@ void fn_8006BA04(MenuBase* m, Widget* w) {
         w->s38 = (w->s38 + x) / 2;
         w->s3A = (w->s3A + y) / 2;
     }
-    fn_8007E154();
-    fn_8007E720(-2.0f);
-    fn_8007E164();
+    gfxStateBegin();
+    gfxDepthAdd(-2.0f);
+    gfxStateEnd();
     int b = 0;
     if (w->b2D == 0 && w->b2E == 0) {
         b = 1;
     }
-    fn_800712E8(w->s38, w->s3A, b);
+    cursorArrowBounceDraw(w->s38, w->s3A, b);
     s16 ww = m->rows + 0x40;
-    s16 hh = fn_800CB0FC(-1, 1.0f);
-    fn_8007E154();
-    fn_8007E720(2.9f);
-    fn_8007E164();
-    fn_80072ACC(w->s38 + (ww >> 1) - 0x10, w->s3A + (hh >> 1), ww, 0x18, 0x19, 0x4B, 1);
+    s16 hh = textLineHeightScaled(-1, 1.0f);
+    gfxStateBegin();
+    gfxDepthAdd(2.9f);
+    gfxStateEnd();
+    captionLabelDraw(w->s38 + (ww >> 1) - 0x10, w->s3A + (hh >> 1), ww, 0x18, 0x19, 0x4B, 1);
 }
 
-void fn_8006BB84(void* m, void* p) {
-    fn_800D4A10(m, p);
+void menuPaneSlotE4Forward(void* m, void* p) {
+    menuNodeInputCursorUpDown(m, p);
 }
 
 #if TARGET_PC   /* draw slot: the menu proc arrives in r4 and goes on to v90 */
-void fn_8006BB90(MenuBase* m, Widget* w) {
+void highlightPlateBoxDraw(MenuBase* m, Widget* w) {
 #else
-void fn_8006BB90(MenuBase* m) {
+void highlightPlateBoxDraw(MenuBase* m) {
 #endif
 #if TARGET_PC
     m->v90(w);
@@ -471,14 +472,14 @@ void fn_8006BB90(MenuBase* m) {
     m->v90();
 #endif
     int h = (s16)m->v54();
-    fn_800727E4(0, 0, (s16)m->v50(), h);
+    highlightPlateDraw(0, 0, (s16)m->v50(), h);
 }
 
-int fn_8006BB88(void) {
+int dialogueBoxSlot20ReturnZero(void) {
     return 0;
 }
 
-int fn_8006BC10(void* a, void* b, Widget* it) {
+int dialogueSelectStoreRow(void* a, void* b, Widget* it) {
     if (it->b39 != 0) {
         return 0x10;
     }
@@ -486,59 +487,59 @@ int fn_8006BC10(void* a, void* b, Widget* it) {
     return 5;
 }
 
-int fn_8006BC34(void* a, void* x) {
-    fn_80150790(x);
+int dialogueOpenMessageLog(void* a, void* x) {
+    messageLogWindowSpawn(x);
     return 0;
 }
 
-void fn_8006BC5C(DrawA* a, Widget* w, Widget* it) {
+void dialogueCursorTableDraw(DrawA* a, Widget* w, Widget* it) {
     f32 fx = it->x;
     int s = (s16)w->menu->v5C();
-    f32 fy = it->y + ((s - fn_800CB0FC(-1, 1.0f)) >> 1);
+    f32 fy = it->y + ((s - textLineHeightScaled(-1, 1.0f)) >> 1);
     a->v50(w);
-    fn_800800D4(5);
-    fn_80080330(fx, fy);
+    gfxDrawBegin(5);
+    gfxSetQuadPos(fx, fy);
     if (it->b39 != 0) {
-        Color c = *fn_800CD204(0x21);
-        fn_80080508(&c);
+        Color c = *textColourGet(0x21);
+        gfxSetColourPacked(&c);
     } else {
-        fn_800804D4(0, 0, 0, 0xFF);
+        gfxSetColour(0, 0, 0, 0xFF);
     }
-    fn_80080C24(a->v0C());
-    fn_80080308();
-    fn_8007E154();
-    fn_8007E720(1.0f);
-    fn_8007E164();
+    gfxAppendText(a->v0C());
+    gfxDrawEnd();
+    gfxStateBegin();
+    gfxDepthAdd(1.0f);
+    gfxStateEnd();
 }
 
-void fn_8006BDCC(const char* a, const char* b);
+void scriptDialog2ItemsSetup(const char* a, const char* b);
 
-void fn_8006BE30(const char* a, const char* b, const char* c);
+void dialogChoiceBox3Open(const char* a, const char* b, const char* c);
 
-void fn_8006BEA0(const char* a, const char* b, const char* c, u8 d, u8 f, u8 g2);
+void scriptDialog3ItemsSetup(const char* a, const char* b, const char* c, u8 d, u8 f, u8 g2);
 
-void fn_8006BF64(const char* a, const char* b, const char* c, const char* d);
+void dialogChoiceBox4Open(const char* a, const char* b, const char* c, const char* d);
 
-int fn_8006BFE0(void) {
+int scriptDialogResult(void) {
     return lbl_804CA388[0];
 }
 
-void fn_8006BFEC(s8 v) {
+void scriptDialogSetDefault(s8 v) {
     lbl_804CA389[0] = v;
 }
 
-int fn_8006BFF4(void) {
-    fn_800453B4(lbl_803CA870, 0);
-    fn_800312BC();
+int dialogCancelToIdleReturn9(void) {
+    actionStateSet(lbl_803CA870, 0);
+    noticePopupPopNewest();
     return 9;
 }
 
-int fn_8006C17C(void) {
+int dialogSelectClearFlagReturn5(void) {
     lbl_804CA388[0] = 0;
     return 5;
 }
 
-int fn_8006C18C(void) {
+int dialogSelectSetFlagReturn5(void) {
     lbl_804CA388[0] = 1;
     return 5;
 }

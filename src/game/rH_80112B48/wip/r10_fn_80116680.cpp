@@ -1,5 +1,6 @@
-/* NOT MATCHING, not compiled. fn_80116680: about 120 words. The whole body in an inline gives the parameter order; the cur reload and the u16 temporaries are still wrong. fn_80116294 is the sibling. */
-/* NOT MATCHING, not compiled. fn_80116680: wrong parameter registers and 8 words short; fn_80116294 is the sibling, not attempted. */
+#include "game/names.h"
+/* NOT MATCHING, not compiled. mapPathDownhillWalkBounded: about 120 words. The whole body in an inline gives the parameter order; the cur reload and the u16 temporaries are still wrong. mapPathDownhillWalk is the sibling. */
+/* NOT MATCHING, not compiled. mapPathDownhillWalkBounded: wrong parameter registers and 8 words short; mapPathDownhillWalk is the sibling, not attempted. */
 /* Walk the flood-fill cost grid back to a move path, 80116294, 80116680. */
 #include "game/rH_80112B48/unit.h"
 #include "game/rH_80112B48/map.h"
@@ -7,7 +8,7 @@
 extern "C" {
 extern u8 lbl_804CA4D0[4];
 extern u8 lbl_804CA4CC[4];
-extern int fn_80089C88(int);
+extern int scriptGetRnd(int);
 static inline int Max() { return 0xffff; }
 #define Lo(mn,a) { u16 z = a; if ((u16)mn > z) mn = z; }
 
@@ -70,7 +71,7 @@ static inline u8* Walk(Map* m, u8* out, int x, int y) {
         case 2:
         case 3:
         case 4:
-            mv = tmp[fn_80089C88((u8)n)];
+            mv = tmp[scriptGetRnd((u8)n)];
             break;
         }
         *p++ = mv;
@@ -92,7 +93,7 @@ static inline u8* Walk(Map* m, u8* out, int x, int y) {
     PathEnd(p, out2);
     return out2;
 }
-u8* fn_80116680(Map* m, u8* out, int x, int y) {
+u8* mapPathDownhillWalkBounded(Map* m, u8* out, int x, int y) {
     return Walk(m, out, x, y);
 }
 #pragma pop

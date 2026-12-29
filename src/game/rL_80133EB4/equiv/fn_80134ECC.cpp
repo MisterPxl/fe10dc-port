@@ -1,9 +1,10 @@
-/* fn_80134ECC: functionally equal (regs level per tools/check_regs.py; registers differ from the original).  */
+#include "game/names.h"
+/* sceneryDrawEntriesByFlags: functionally equal (regs level per tools/check_regs.py; registers differ from the original).  */
 /* Draw every visible mesh whose group flags match, in three passes. From wip/near2.cpp. */
 #include "game/rL_80133EB4/map3d.h"
 #pragma use_lmw_stmw on
 extern "C" {
-void fn_8001A218(int, void*);
+void gModelLayerDrawByMode(int, void*);
 static inline void DrawAll(MapModel* mm, u32 need, u32 reject) {
     /*P*/
     int k;
@@ -20,12 +21,12 @@ static inline void DrawAll(MapModel* mm, u32 need, u32 reject) {
                 gr = m->group;
                 if (!(fl & 4) && !(fl & 0x40) && !(fl & 0x20)) {
                     u32 g = gr->flags;
-                    if (!(g & reject) && (need == 0 || need == (need & g))) fn_8001A218(kk, (u8*)m + 0x14);
+                    if (!(g & reject) && (need == 0 || need == (need & g))) gModelLayerDrawByMode(kk, (u8*)m + 0x14);
                 }
             }
         }
     }
 }
-void fn_80134ECC(MapModel* mm, u32 need, u32 reject) { DrawAll(mm, need, reject); }
+void sceneryDrawEntriesByFlags(MapModel* mm, u32 need, u32 reject) { DrawAll(mm, need, reject); }
 
 }

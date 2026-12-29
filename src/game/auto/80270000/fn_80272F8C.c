@@ -1,9 +1,10 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 #pragma use_lmw_stmw on
 #if TARGET_PC
-FE10_PROTO void fn_801507A0(void *, void *);
+FE10_PROTO void messageLogOpen(void *, void *);
 #else
-void fn_801507A0(int, int);
+void messageLogOpen(int, int);
 #endif
 #if TARGET_PC
 FE10_PROTO extern void *lbl_804CC070;
@@ -11,12 +12,12 @@ FE10_PROTO extern void *lbl_804CC070;
 extern s32 lbl_804CC070;
 #endif
 
-void fn_80272F8C(
+void conversationRoomMessageLogOpen(
 #if TARGET_PC
 void *a
 #else
 int a
 #endif
 ) {
-    fn_801507A0(a, lbl_804CC070);
+    messageLogOpen(a, lbl_804CC070);
 }

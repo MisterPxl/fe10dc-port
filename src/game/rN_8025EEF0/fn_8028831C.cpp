@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Result report: scroll input */
 #include "game/rN_8025EEF0/calls.h"
 
@@ -14,9 +15,9 @@ extern "C" {
 extern Rep* lbl_804CC0D4;
 extern void* lbl_804CC0D0;
 extern char lbl_80373CF0[];
-f32 fn_8017F68C(f32 a, f32 b, f32 c, f32 d, int e);
+f32 easeValue(f32 a, f32 b, f32 c, f32 d, int e);
 double fn_80295CF0(double a);
-void fn_80253EE4(const char* s, f32 v);
+void soundSfxStart(const char* s, f32 v);
 
 static inline void go(f32 v, s16 t) {
     lbl_804CC0D4->from = lbl_804CC0D4->cur;
@@ -26,7 +27,7 @@ static inline void go(f32 v, s16 t) {
 }
 static inline void go8(f32 v) { go(v, 8); }
 
-void fn_8028831C(void) {
+void resultReportCursorUpdate(void) {
 /*P*/
     u32 pr;
     u32 held;
@@ -36,12 +37,12 @@ void fn_8028831C(void) {
     held = lbl_804CB5B8->v3C();
     if (lbl_804CC0D4->t > 0) {
         lbl_804CC0D4->t--;
-        lbl_804CC0D4->cur = fn_8017F68C(lbl_804CC0D4->from, lbl_804CC0D4->to, lbl_804CC0D4->tMax - lbl_804CC0D4->t, lbl_804CC0D4->tMax, 0);
+        lbl_804CC0D4->cur = easeValue(lbl_804CC0D4->from, lbl_804CC0D4->to, lbl_804CC0D4->tMax - lbl_804CC0D4->t, lbl_804CC0D4->tMax, 0);
     }
     if (lbl_804CC0D4->t > 0) return;
     if (pr & 0x800) {
-        fn_80253EE4(lbl_80373CF0 + 0x73, 0.0f);
-        fn_80083B78(lbl_804CC0D0);
+        soundSfxStart(lbl_80373CF0 + 0x73, 0.0f);
+        nodeUnblock(lbl_804CC0D0);
         return;
     }
     if (lbl_804CC0D4->n < 9) return;
@@ -81,7 +82,7 @@ void fn_8028831C(void) {
         go8(1.0f + lbl_804CC0D4->to);
     }
     if (old != lbl_804CC0D4->to) {
-        fn_80253EE4(lbl_80373CF0 + 0x83, 0.0f);
+        soundSfxStart(lbl_80373CF0 + 0x83, 0.0f);
     }
 }
 

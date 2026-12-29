@@ -1,6 +1,7 @@
+#include "game/names.h"
 /* Near misses from round 14. */
 
-/* ===== fn_80143908 (0x480): 33 lines, all in the output loop. Original keeps a dead `srawi r3,r9,2` (y>>2) hoisted in the outer loop, which shifts r5/r7/r8/r11; every form tried folds it. ===== */
+/* ===== mapWaterRippleStep (0x480): 33 lines, all in the output loop. Original keeps a dead `srawi r3,r9,2` (y>>2) hoisted in the outer loop, which shifts r5/r7/r8/r11; every form tried folds it. ===== */
 /* Water surface: 32x32 height field step, written into the tiled IA8 texture. */
 #include "game/rL_80133EB4/types.h"
 #pragma use_lmw_stmw off
@@ -19,10 +20,10 @@ struct MM63 {
     u8 x63;
 };
 extern "C" {
-extern MM63* fn_8013B9A8(void);
+extern MM63* sceneryRootGet(void);
 extern void DCFlushRange(void*, u32);
 
-void fn_80143908(Ripple* r) {
+void mapWaterRippleStep(Ripple* r) {
     /*P*/
     MM63* mm;
     int x;
@@ -31,7 +32,7 @@ void fn_80143908(Ripple* r) {
     f32 a[0x400];
     f32 b[0x400];
     if (r->x48 == 0) return;
-    mm = fn_8013B9A8();
+    mm = sceneryRootGet();
     if (mm == 0) return;
     if (mm->x63 == 0) return;
     for (y = 0; y < 32; y++) {
@@ -89,7 +90,7 @@ void fn_80143908(Ripple* r) {
 }
 }
 
-/* ===== fn_80136E74 (0x8B0): masked diff is 0, 100 lines of register ranks. The parameter must rank near the bottom (r22, wanted) but always takes r31 here, and hoisted 0, 6 and the map pointer must then move up. Wrappers, inlines and named copies do not move it. ===== */
+/* ===== sceneryOverlayBuild (0x8B0): masked diff is 0, 100 lines of register ranks. The parameter must rank near the bottom (r22, wanted) but always takes r31 here, and hoisted 0, 6 and the map pointer must then move up. Wrappers, inlines and named copies do not move it. ===== */
 /* Builds the display list of the terrain outline from the tile heights. */
 #include "game/rL_80133EB4/types.h"
 #pragma use_lmw_stmw off
@@ -109,11 +110,11 @@ struct Obj {
 extern "C" {
 extern Map lbl_803EC898;
 extern char lbl_803694D4[];
-extern void* fn_80078D9C(int, char*, int);
-extern void* fn_80078CCC(u32, char*, int);
-extern void fn_80078E24(void*);
-extern Tile* fn_801181E8(Map*, int, int);
-extern f32 fn_801146A8(Map*, int, int, int);
+extern void* heapAllocFileCacheMode(int, char*, int);
+extern void* heapAllocActive(u32, char*, int);
+extern void gameHeapFree(void*);
+extern Tile* mapCellTerrainRecord(Map*, int, int);
+extern f32 mapGridCornerHeightChecked(Map*, int, int, int);
 extern void DCInvalidateRange(void*, u32);
 extern void DCFlushRange(void*, u32);
 extern void fn_803079FC(void*, u32);
@@ -132,7 +133,7 @@ static inline s16 Lv(TileDef* d, int j) {
     return v < 0 ? 0x7FFF : v;
 }
 
-void fn_80136E74(Obj* o) {
+void sceneryOverlayBuild(Obj* o) {
     /*P*/
     int k2;
     int xx;
@@ -147,7 +148,7 @@ void fn_80136E74(Obj* o) {
     Map* m2;
     Map* map;
 /*E*/
-    b = (u8*)fn_80078D9C(-0x4000, lbl_803694D4 + 0x103, 0);
+    b = (u8*)heapAllocFileCacheMode(-0x4000, lbl_803694D4 + 0x103, 0);
     map = &lbl_803EC898;
     f32 lim = 0.01f;
     y = map->y0;
@@ -157,7 +158,7 @@ void fn_80136E74(Obj* o) {
         p = x + (b + ky);
         for (; x < map->x1; x++) {
             *p = 0;
-            TileDef* t = fn_801181E8(&lbl_803EC898, (s8)x, (s8)y)->def;
+            TileDef* t = mapCellTerrainRecord(&lbl_803EC898, (s8)x, (s8)y)->def;
             if ((t->x7 & 1) == 0) {
                 for (int j = 0; j < 23; j++) {
                     if (Lv(t, j) != 0x7FFF) goto F;
@@ -171,10 +172,10 @@ void fn_80136E74(Obj* o) {
                         } else if (p[-1] == 0) {
                             *p |= 1;
                         } else {
-                            f32 a = fn_801146A8(map, (s8)(x - 1), (s8)y, 1);
-                            f32 dx = fn_801146A8(map, (s8)x, (s8)y, 0) - a;
-                            a = fn_801146A8(map, (s8)(x - 1), (s8)y, 3);
-                            f32 dy = fn_801146A8(map, (s8)x, (s8)y, 2) - a;
+                            f32 a = mapGridCornerHeightChecked(map, (s8)(x - 1), (s8)y, 1);
+                            f32 dx = mapGridCornerHeightChecked(map, (s8)x, (s8)y, 0) - a;
+                            a = mapGridCornerHeightChecked(map, (s8)(x - 1), (s8)y, 3);
+                            f32 dy = mapGridCornerHeightChecked(map, (s8)x, (s8)y, 2) - a;
                             if (dx * dx + dy * dy >= lim) *p |= 1;
                         }
                         if (y == map->y0) {
@@ -182,10 +183,10 @@ void fn_80136E74(Obj* o) {
                         } else if (p[-0x80] == 0) {
                             *p |= 8;
                         } else {
-                            f32 a = fn_801146A8(map, (s8)x, (s8)(y - 1), 2);
-                            f32 dx = fn_801146A8(map, (s8)x, (s8)y, 0) - a;
-                            a = fn_801146A8(map, (s8)x, (s8)(y - 1), 3);
-                            f32 dy = fn_801146A8(map, (s8)x, (s8)y, 1) - a;
+                            f32 a = mapGridCornerHeightChecked(map, (s8)x, (s8)(y - 1), 2);
+                            f32 dx = mapGridCornerHeightChecked(map, (s8)x, (s8)y, 0) - a;
+                            a = mapGridCornerHeightChecked(map, (s8)x, (s8)(y - 1), 3);
+                            f32 dy = mapGridCornerHeightChecked(map, (s8)x, (s8)y, 1) - a;
                             if (dx * dx + dy * dy >= lim) *p |= 8;
                         }
                     }
@@ -195,7 +196,7 @@ void fn_80136E74(Obj* o) {
         }
         ky += 0x80;
     }
-    d = (u8*)fn_80078D9C(-0x40000, lbl_803694D4 + 0x103, 0);
+    d = (u8*)heapAllocFileCacheMode(-0x40000, lbl_803694D4 + 0x103, 0);
     DCInvalidateRange(d, 0x40000);
     fn_803079FC(d, 0x40000);
     {
@@ -209,31 +210,31 @@ void fn_80136E74(Obj* o) {
             if (*q) switch (*q) {
             case 6:
                 fn_80304314(0xB0, 0, 3);
-                V(xx + 1, yy, fn_801146A8(&lbl_803EC898, (s8)xx, (s8)yy, 1));
-                V(xx + 1, yy + 1, fn_801146A8(&lbl_803EC898, (s8)xx, (s8)yy, 3));
-                V(xx, yy + 1, fn_801146A8(&lbl_803EC898, (s8)xx, (s8)yy, 2));
+                V(xx + 1, yy, mapGridCornerHeightChecked(&lbl_803EC898, (s8)xx, (s8)yy, 1));
+                V(xx + 1, yy + 1, mapGridCornerHeightChecked(&lbl_803EC898, (s8)xx, (s8)yy, 3));
+                V(xx, yy + 1, mapGridCornerHeightChecked(&lbl_803EC898, (s8)xx, (s8)yy, 2));
                 break;
             case 7:
                 fn_80304314(0xB0, 0, 4);
-                V(xx + 1, yy, fn_801146A8(&lbl_803EC898, (s8)xx, (s8)yy, 1));
-                V(xx + 1, yy + 1, fn_801146A8(&lbl_803EC898, (s8)xx, (s8)yy, 3));
-                V(xx, yy + 1, fn_801146A8(&lbl_803EC898, (s8)xx, (s8)yy, 2));
-                V(xx, yy, fn_801146A8(&lbl_803EC898, (s8)xx, (s8)yy, 0));
+                V(xx + 1, yy, mapGridCornerHeightChecked(&lbl_803EC898, (s8)xx, (s8)yy, 1));
+                V(xx + 1, yy + 1, mapGridCornerHeightChecked(&lbl_803EC898, (s8)xx, (s8)yy, 3));
+                V(xx, yy + 1, mapGridCornerHeightChecked(&lbl_803EC898, (s8)xx, (s8)yy, 2));
+                V(xx, yy, mapGridCornerHeightChecked(&lbl_803EC898, (s8)xx, (s8)yy, 0));
                 break;
             case 14:
                 fn_80304314(0xB0, 0, 4);
-                V(xx, yy, fn_801146A8(&lbl_803EC898, (s8)xx, (s8)yy, 0));
-                V(xx + 1, yy, fn_801146A8(&lbl_803EC898, (s8)xx, (s8)yy, 1));
-                V(xx + 1, yy + 1, fn_801146A8(&lbl_803EC898, (s8)xx, (s8)yy, 3));
-                V(xx, yy + 1, fn_801146A8(&lbl_803EC898, (s8)xx, (s8)yy, 2));
+                V(xx, yy, mapGridCornerHeightChecked(&lbl_803EC898, (s8)xx, (s8)yy, 0));
+                V(xx + 1, yy, mapGridCornerHeightChecked(&lbl_803EC898, (s8)xx, (s8)yy, 1));
+                V(xx + 1, yy + 1, mapGridCornerHeightChecked(&lbl_803EC898, (s8)xx, (s8)yy, 3));
+                V(xx, yy + 1, mapGridCornerHeightChecked(&lbl_803EC898, (s8)xx, (s8)yy, 2));
                 break;
             case 15:
                 fn_80304314(0xB0, 0, 5);
-                V(xx, yy, fn_801146A8(&lbl_803EC898, (s8)xx, (s8)yy, 0));
-                V(xx + 1, yy, fn_801146A8(&lbl_803EC898, (s8)xx, (s8)yy, 1));
-                V(xx + 1, yy + 1, fn_801146A8(&lbl_803EC898, (s8)xx, (s8)yy, 3));
-                V(xx, yy + 1, fn_801146A8(&lbl_803EC898, (s8)xx, (s8)yy, 2));
-                V(xx, yy, fn_801146A8(&lbl_803EC898, (s8)xx, (s8)yy, 0));
+                V(xx, yy, mapGridCornerHeightChecked(&lbl_803EC898, (s8)xx, (s8)yy, 0));
+                V(xx + 1, yy, mapGridCornerHeightChecked(&lbl_803EC898, (s8)xx, (s8)yy, 1));
+                V(xx + 1, yy + 1, mapGridCornerHeightChecked(&lbl_803EC898, (s8)xx, (s8)yy, 3));
+                V(xx, yy + 1, mapGridCornerHeightChecked(&lbl_803EC898, (s8)xx, (s8)yy, 2));
+                V(xx, yy, mapGridCornerHeightChecked(&lbl_803EC898, (s8)xx, (s8)yy, 0));
                 break;
             }
             q++;
@@ -243,20 +244,20 @@ void fn_80136E74(Obj* o) {
     }
     u32 n = fn_80307AAC();
     if (o->dl) {
-        fn_80078E24(o->dl);
+        gameHeapFree(o->dl);
         o->dl = 0;
     }
-    o->dl = fn_80078CCC(n, lbl_803694D4 + 0x103, 0);
+    o->dl = heapAllocActive(n, lbl_803694D4 + 0x103, 0);
     o->dlSize = n;
     DCFlushRange(o->dl, n);
     memcpy(o->dl, d, n);
     DCFlushRange(o->dl, n);
-    fn_80078E24(d);
-    fn_80078E24(b);
+    gameHeapFree(d);
+    gameHeapFree(b);
 }
 }
 
-/* ===== fn_80144324 (0x194): structure only, about 60 lines. Wants hoisted addi r9,r8,r7 = &tab[0], &tab[1], &tab[3], temporaries at 0x2C/0x38 copied by value to 0x8/0x14/0x20. ===== */
+/* ===== procMapCloudUpdate (0x194): structure only, about 60 lines. Wants hoisted addi r9,r8,r7 = &tab[0], &tab[1], &tab[3], temporaries at 0x2C/0x38 copied by value to 0x8/0x14/0x20. ===== */
 /* Cloud layer scroll: moves the texture offset and rebuilds its projection matrix. */
 #include "game/rL_80133EB4/types.h"
 struct Mtx { f32 m[12]; };
@@ -278,8 +279,8 @@ struct WxP {
 extern "C" {
 extern const Vec lbl_80369A08[4];
 extern u8 lbl_80386540[];
-extern WxP* fn_80083B84(void*);
-extern int fn_80068D74(void);
+extern WxP* procFindByScript(void*);
+extern int mapVisualizeIsUnheld(void);
 extern void fn_80312AC0(Mtx*, Vec*, Vec*, Vec*);
 extern void fn_80312D2C(Mtx*, f32, f32, f32, f32, f32, f32, f32, f32);
 extern void fn_80312378(Mtx*, Mtx*, Mtx*);
@@ -299,16 +300,16 @@ static inline void Body(Cloud* c, WxP* w, const Vec& a, const Vec& b, const Vec&
     fn_80312D2C(&mp, -k, k, -k, k, 0.5f, 0.5f, 0.5f, 0.5f);
     fn_80312378(&mp, &mv, &c->x3c);
 }
-void fn_80144324(Cloud* c) {
+void procMapCloudUpdate(Cloud* c) {
     const Vec* tab = lbl_80369A08;
-    WxP* w = fn_80083B84(lbl_80386540);
+    WxP* w = procFindByScript(lbl_80386540);
     if (w->x30 == 0) return;
-    if (fn_80068D74() == 0) return;
+    if (mapVisualizeIsUnheld() == 0) return;
     Body(c, w, tab[0], tab[1], tab[3]);
 }
 }
 
-/* ===== fn_80138FF8 (0x96C): structure nearly right (2 lines in the adjacent-door search), about 120 lines of ranks. Target: hoists r31-r29, off0 r25, m r23, i r21, x r20, y r19, mm r18; the per-site loop counters and offsets (r22, r24) must rank above x, y and i. ===== */
+/* ===== sceneryEntriesApplyOnLoad (0x96C): structure nearly right (2 lines in the adjacent-door search), about 120 lines of ranks. Target: hoists r31-r29, off0 r25, m r23, i r21, x r20, y r19, mm r18; the per-site loop counters and offsets (r22, r24) must rank above x, y and i. ===== */
 /* Replays saved map events after a load: doors, roofs, breakable blocks and other switched meshes. */
 #include "game/rL_80133EB4/map3d.h"
 #pragma use_lmw_stmw off
@@ -320,27 +321,27 @@ struct Emit { u8 pad0[0x14]; Mesh* mesh; };
 extern "C" {
 extern MapEvVec lbl_803CB770;
 extern u8 lbl_803EC898[];
-extern int fn_800660E8(MapEvVec*);
-extern void fn_80065E4C(MapEv*, int);
-extern int fn_801CA274(Mesh*, int, int);
-extern void fn_801CA300(Mesh*);
-extern void fn_801CA4FC(Mesh*, int);
-extern void fn_801CA444(Mesh*, int);
-extern void fn_801CA3E4(Mesh*, int);
-extern void fn_801CA33C(Mesh*, int, int);
-extern int fn_80135C44(MapModel*, Mesh*, Mesh**, int);
-extern int fn_8013599C(MapModel*, int, int, u32, u32, Mesh**);
-extern void fn_80272624(Emit*, f32);
-extern void fn_801379F8(MapModel*, int);
-extern void fn_80114D00(void*);
-extern void fn_8013A638(MapModel*);
-extern void fn_8012D908(void);
+extern int mapObjCountGet(MapEvVec*);
+extern void mapObjEffectSpawn(MapEv*, int);
+extern int sceneryEntryRectContains(Mesh*, int, int);
+extern void sceneryEntryAnimClampEnd(Mesh*);
+extern void sceneryEntryDoorOpenInstant(Mesh*, int);
+extern void sceneryEntryOpenInstant(Mesh*, int);
+extern void sceneryEntrySetVisible(Mesh*, int);
+extern void sceneryEntrySetLampLevel(Mesh*, int, int);
+extern int sceneryCollectAdjacent(MapModel*, Mesh*, Mesh**, int);
+extern int sceneryCollectEntriesAtPoint(MapModel*, int, int, u32, u32, Mesh**);
+extern void sceneryEntrySoundVolumeSet(Emit*, f32);
+extern void sceneryRefreshTerrainAfterChange(MapModel*, int);
+extern void mapUnitsAndFogRefresh(void*);
+extern void sceneryApplySightMode(MapModel*);
+extern void unitsRefreshMapPositionsActiveArmies(void);
 
 #define FIND(COND, M, I, O, X, Y, L) \
     for (I = mm->nMesh - 1, O = I * 0xD0; I >= 0; O -= 0xD0, I--) { \
         M = (Mesh*)((u8*)mm->mesh + O); \
         u32 f = M->group->flags; \
-        if (COND) { switch (fn_801CA274(M, X, Y)) { case 0: break; default: goto L; } } \
+        if (COND) { switch (sceneryEntryRectContains(M, X, Y)) { case 0: break; default: goto L; } } \
     } \
     M = 0; \
 L:
@@ -377,7 +378,7 @@ static inline Emit* FindEmit(MapModel* mm, Mesh* m) {
     }
     return 0;
 }
-void fn_80138FF8(MapModel* mm) {
+void sceneryEntriesApplyOnLoad(MapModel* mm) {
     /*P*/
     int ii1;
     int oo1;
@@ -427,19 +428,19 @@ void fn_80138FF8(MapModel* mm) {
     int i;
 /*E*/
     Mesh* buf[16];
-    for (i = 0, off0 = 0; i < fn_800660E8(&lbl_803CB770); i++, off0 += 8) {
+    for (i = 0, off0 = 0; i < mapObjCountGet(&lbl_803CB770); i++, off0 += 8) {
         MapEv* e = (MapEv*)((u8*)lbl_803CB770.p + off0);
         x = e->x;
         y = e->y;
         switch (e->kind) {
         case 0x24:
             FIND(A(0x40000), mm1, ii1, oo1, x, y, L1)
-            if (mm1) fn_801CA300(mm1);
+            if (mm1) sceneryEntryAnimClampEnd(mm1);
             break;
         case 0x21:
             FIND(B(0x1000), mm2, ii2, oo2, x, y, L2)
             if (mm2) {
-                fn_801CA4FC(mm2, 0);
+                sceneryEntryDoorOpenInstant(mm2, 0);
                 FIND(B(0x800), m2, i2, off2, x, y, LA);
                 if (m2 == 0) {
                     for (i3 = 0; i3 < 4; i3++) {
@@ -456,10 +457,10 @@ void fn_80138FF8(MapModel* mm) {
                 LC:
                 mm2 = m2;
                 if (mm2) {
-                    int n = fn_80135C44(mm, mm2, buf, 0);
+                    int n = sceneryCollectAdjacent(mm, mm2, buf, 0);
                     Mesh** p = buf;
                     for (int k = 0; k < n; k++) {
-                        fn_801CA444(*p, 0);
+                        sceneryEntryOpenInstant(*p, 0);
                         p++;
                     }
                 }
@@ -468,79 +469,79 @@ void fn_80138FF8(MapModel* mm) {
         case 0x22:
             FIND(A(0x800), mm3, ii3, oo3, x, y, L3)
             if (mm3) {
-                int n = fn_80135C44(mm, mm3, buf, 0);
+                int n = sceneryCollectAdjacent(mm, mm3, buf, 0);
                 Mesh** p = buf;
                 for (int k = 0; k < n; k++) {
-                    fn_801CA444(*p, 0);
+                    sceneryEntryOpenInstant(*p, 0);
                     p++;
                 }
             }
             break;
         case 0x23:
             FIND(A(0x200), mm4, ii4, oo4, x, y, L4)
-            if (mm4) fn_801CA300(mm4);
+            if (mm4) sceneryEntryAnimClampEnd(mm4);
             break;
         case 0x25:
             FIND(((f & 0x20000) == 0 && (f & 0x800) == 0x800), mm5, ii5, oo5, x, y, L5)
             if (mm5) {
-                fn_801CA3E4(mm5, 0);
+                sceneryEntrySetVisible(mm5, 0);
                 FIND(B(0x20000), mm6, ii6, oo6, x, y, L6)
                 if (mm6) {
-                    fn_801CA300(mm6);
-                    fn_801CA3E4(mm6, 1);
+                    sceneryEntryAnimClampEnd(mm6);
+                    sceneryEntrySetVisible(mm6, 1);
                 }
             }
             break;
         case 0x26:
             FIND(A(0x800), mm7, ii7, oo7, x, y, L7)
-            if (mm7) fn_801CA444(mm7, 0);
+            if (mm7) sceneryEntryOpenInstant(mm7, 0);
             break;
         case 0x27:
             FIND(B(0x10000), mm8, ii8, oo8, x, y, L8)
-            if (mm8) fn_801CA444(mm8, 0);
+            if (mm8) sceneryEntryOpenInstant(mm8, 0);
             break;
         case 0x28:
             FIND(A(0x200), mm9, ii9, oo9, x, y, L9)
-            if (mm9) fn_801CA300(mm9);
+            if (mm9) sceneryEntryAnimClampEnd(mm9);
             break;
         case 0x29:
             FIND(A(0x80000), mm10, ii10, oo10, x, y, L10)
-            if (mm10) fn_801CA3E4(mm10, 0);
+            if (mm10) sceneryEntrySetVisible(mm10, 0);
             break;
         case 6:
             FIND(A(0x10000000), mm11, ii11, oo11, x, y, L11)
             if (mm11) {
-                fn_801CA33C(mm11, 0xFF, 0);
+                sceneryEntrySetLampLevel(mm11, 0xFF, 0);
                 Emit* s = FindEmit(mm, mm11);
-                if (s) fn_80272624(s, 1.0f);
+                if (s) sceneryEntrySoundVolumeSet(s, 1.0f);
             }
             break;
         case 0x12: {
-            int n = fn_8013599C(mm, x, y, 0x1004200, 0x10, buf);
+            int n = sceneryCollectEntriesAtPoint(mm, x, y, 0x1004200, 0x10, buf);
             Mesh** p = buf;
             for (int k = 0; k < n; k++) {
-                fn_801CA3E4(*p, 0);
+                sceneryEntrySetVisible(*p, 0);
                 p++;
             }
             break;
         }
         case 0x13:
             FIND(A(0x40000000), mm12, ii12, oo12, x, y, L12)
-            if (mm12) fn_801CA3E4(mm12, 1);
+            if (mm12) sceneryEntrySetVisible(mm12, 1);
             break;
         }
     }
-    fn_801379F8(mm, 1);
-    fn_80114D00(lbl_803EC898);
-    fn_8013A638(mm);
-    fn_8012D908();
-    for (int j = 0; j < fn_800660E8(&lbl_803CB770); j++) {
-        fn_80065E4C(&lbl_803CB770.p[j], 0);
+    sceneryRefreshTerrainAfterChange(mm, 1);
+    mapUnitsAndFogRefresh(lbl_803EC898);
+    sceneryApplySightMode(mm);
+    unitsRefreshMapPositionsActiveArmies();
+    for (int j = 0; j < mapObjCountGet(&lbl_803CB770); j++) {
+        mapObjEffectSpawn(&lbl_803CB770.p[j], 0);
     }
 }
 }
 
-/* ===== fn_80144324, later attempt: real file statics give the hoisted addi r9,r8,r7 (pooled .rodata). Now 74 lines: statement order of the t/e/u copies is still wrong. The earlier section above is superseded. ===== */
+/* ===== procMapCloudUpdate, later attempt: real file statics give the hoisted addi r9,r8,r7 (pooled .rodata). Now 74 lines: statement order of the t/e/u copies is still wrong. The earlier section above is superseded. ===== */
 /* Cloud layer scroll: moves the texture offset and rebuilds its projection matrix. */
 #include "game/rL_80133EB4/types.h"
 struct Mtx { f32 m[12]; };
@@ -565,8 +566,8 @@ static const Vec s2 = {0.0f, -1.0f, 0.0f};
 static const Vec s3 = {0.0f, -1.0f, 0.0f};
 extern "C" {
 extern u8 lbl_80386540[];
-extern WxP* fn_80083B84(void*);
-extern int fn_80068D74(void);
+extern WxP* procFindByScript(void*);
+extern int mapVisualizeIsUnheld(void);
 extern void fn_80312AC0(Mtx*, Vec*, Vec*, Vec*);
 extern void fn_80312D2C(Mtx*, f32, f32, f32, f32, f32, f32, f32, f32);
 extern void fn_80312378(Mtx*, Mtx*, Mtx*);
@@ -575,10 +576,10 @@ static inline const Vec& T(Vec& t, const Vec& s, f32 x, f32 y) { t = s; t.x = x;
 static inline Vec Mk(const Vec& s, f32 x, f32 y) { Vec t = s; t.x = x; t.y = y; return t; }
 static inline void Look(Mtx* m, Vec e, Vec u, Vec t) { fn_80312AC0(m, &e, &u, &t); }
 
-void fn_80144324(Cloud* c) {
-    WxP* w = fn_80083B84(lbl_80386540);
+void procMapCloudUpdate(Cloud* c) {
+    WxP* w = procFindByScript(lbl_80386540);
     if (w->x30 == 0) return;
-    if (fn_80068D74() == 0) return;
+    if (mapVisualizeIsUnheld() == 0) return;
     Mtx mv;
     Mtx mp;
     c->x30 += w->x48 * w->x3c;
@@ -592,7 +593,7 @@ void fn_80144324(Cloud* c) {
 }
 }
 
-/* ===== fn_80134F90 (0x38C): 6 words, register swap only: the zero for the Vec stores must take r24 and the walker r23 (ours are reversed). Uses non-const statics and nested Hit inlines for slot order. Base must be checked as .rodata. ===== */
+/* ===== sceneryUpdateVisibility (0x38C): 6 words, register swap only: the zero for the Vec stores must take r24 and the walker r23 (ours are reversed). Uses non-const statics and nested Hit inlines for slot order. Base must be checked as .rodata. ===== */
 /* Map fade: applies distance fade to meshes flagged 0x4000000 from where they sit on screen. */
 #include "game/rL_80133EB4/map3d.h"
 #pragma use_lmw_stmw off
@@ -608,13 +609,13 @@ static inline void Put(Vec& q, const Vec& v) { q.x = v.x; q.y = v.y; q.z = v.z; 
 extern "C" {
 const Vec* fn_dummy_0(void) { return &sA; }
 const Vec* fn_dummy_1(void) { return &sB; }
-extern void* fn_8000F470(void);
-extern void* fn_8000FB94(void);
+extern void* gCameraGetActive(void);
+extern void* sharedCameraViewProjMtx(void);
 extern void fn_80312DB4(void*, Vec*, Vec*);
 extern void fn_803133E8(void*, Vec*, Vec*);
-extern void fn_800215D4(Vec*, Vec*, Vec*, Vec*);
-extern void fn_801CB3B4(Mesh*, void*, int);
-extern void fn_801CB2CC(Mesh*, void*, int);
+extern void boxProjectScreenBounds(Vec*, Vec*, Vec*, Vec*);
+extern void sceneryEntryShow(Mesh*, void*, int);
+extern void sceneryEntryHide(Mesh*, void*, int);
 
 static inline int Hit(const Vec& mn, const Vec& mx, const Vec& lo0, const Vec& hi0) {
     Vec lo = lo0; Vec hi = hi0;
@@ -669,14 +670,14 @@ static inline void Scan(MapModel*& w, Vec* box, Vec& v) {
         *(u32*)&v.y = zero;
         *(u32*)&v.z = zero;
         fn_80312DB4(&s->group, &v, &v);
-        fn_803133E8(fn_8000FB94(), &v, &v);
+        fn_803133E8(sharedCameraViewProjMtx(), &v, &v);
         if (!(v.z > 0.0f) && !(v.z < -1.0f)) {
             Put(*(Vec*)((u8*)box + n), v); n = n + sizeof(Vec);
         }
         ww = (MapModel*)((u8*)ww + 4);
     }
 }
-void fn_80134F90(MapModel* mm) {
+void sceneryUpdateVisibility(MapModel* mm) {
     /*P*/
     void* cam;
     Mesh* m;
@@ -689,7 +690,7 @@ void fn_80134F90(MapModel* mm) {
     Vec mn;
     if (mm->x04 == 0) return;
     if (mm->xb1 == 0) return;
-    fn_8000F470();
+    gCameraGetActive();
     cam = mm->x10;
     w = mm;
     Scan(w, box, v);
@@ -707,21 +708,21 @@ void fn_80134F90(MapModel* mm) {
         u32 f = m->group->flags;
         if (f & 0x10) continue;
         if (!(f & 0x4000000)) continue;
-        fn_800215D4((Vec*)&m->minx, (Vec*)&m->maxx, &mn, &mx);
+        boxProjectScreenBounds((Vec*)&m->minx, (Vec*)&m->maxx, &mn, &mx);
         f32 d = mn.z;
         if (d < mone) d = mone;
         if (mx.z > zero) d = -1.0f;
         if (!Hit3(mn, mx, s0, s1) && d < c05) d = c05;
         if (!HitX(mn, mx, s2, s3) && d < c025) d = c025;
-        if (d >= c025) fn_801CB3B4(m, cam, 0);
-        if (d >= c05) fn_801CB3B4(m, cam, 0x10);
-        if (d <= c075) fn_801CB2CC(m, cam, 0x10);
+        if (d >= c025) sceneryEntryShow(m, cam, 0);
+        if (d >= c05) sceneryEntryShow(m, cam, 0x10);
+        if (d <= c075) sceneryEntryHide(m, cam, 0x10);
     }
     }
 }
 }
 
-/* ===== fn_8013EED0 (0x268): masked diff 4 lines, 66 lines of ranks. Parameter must be r23 but takes r31; lis base r31, g r30, p8 r28, p16 r29, offsets r27 and r22. ===== */
+/* ===== mapMoveRangeOverlayDraw (0x268): masked diff 4 lines, 66 lines of ranks. Parameter must be r23 but takes r31; lis base r31, g r30, p8 r28, p16 r29, offsets r27 and r22. ===== */
 /* Draws the movement and attack range tiles over the map. */
 #include "game/rL_80133EB4/types.h"
 #pragma use_lmw_stmw off
@@ -743,11 +744,11 @@ struct Tab { C4 c[4]; };
 extern "C" {
 extern Map lbl_803EC898;
 extern Tab lbl_803863A8[];
-extern int fn_80068D74(void);
-extern void fn_8013E7FC(void);
-extern void fn_8013EA08(s8, s8, C4*, f32);
-extern void fn_80021BA4(int, int, int, int);
-extern void fn_80011838(int);
+extern int mapVisualizeIsUnheld(void);
+extern void mapTileQuadDrawSetup(void);
+extern void mapTileQuadDraw(s8, s8, C4*, f32);
+extern void gfxSetBlendModeCached(int, int, int, int);
+extern void gSceneDrawPassSet(int);
 
 #define G lbl_803EC898
 #define CELL(CK, BODY) \
@@ -759,13 +760,13 @@ extern void fn_80011838(int);
         }
 #define SHOW \
     if (*(s8*)(p8 + 0xF18E)) { \
-        if (*(s16*)(p16 + 0x710E) >= 0) fn_8013EA08((s8)x, (s8)y, tab[3].c, p->x34); \
+        if (*(s16*)(p16 + 0x710E) >= 0) mapTileQuadDraw((s8)x, (s8)y, tab[3].c, p->x34); \
     } else if (*(s16*)(p16 + 0x710E) >= 0) { \
-        fn_8013EA08((s8)x, (s8)y, tab[1].c, p->x34); \
+        mapTileQuadDraw((s8)x, (s8)y, tab[1].c, p->x34); \
     } else if (*(u16*)(p16 + 0xD18E)) { \
-        fn_8013EA08((s8)x, (s8)y, tab[2].c, p->x34); \
+        mapTileQuadDraw((s8)x, (s8)y, tab[2].c, p->x34); \
     }
-void fn_8013EED0(EP* p) {
+void mapMoveRangeOverlayDraw(EP* p) {
     /*P*/
     Map* G2;
     u8* p16;
@@ -775,24 +776,24 @@ void fn_8013EED0(EP* p) {
     u8* p8;
     Tab* tab;
 /*E*/
-    if (fn_80068D74()) {
+    if (mapVisualizeIsUnheld()) {
         any = 0;
-        fn_8013E7FC();
+        mapTileQuadDrawSetup();
         G2 = &lbl_803EC898;
         tab = lbl_803863A8;
         CELL(0, if (p8[0x200D] == 0) { any = 1; } else SHOW)
         if (any) {
-            fn_80021BA4(1, 4, 5, 0);
+            gfxSetBlendModeCached(1, 4, 5, 0);
             G2 = &lbl_803EC898;
             tab = lbl_803863A8;
             CELL(0, if (p8[0x200D] == 0) SHOW)
         }
-        fn_80011838(-1);
+        gSceneDrawPassSet(-1);
     }
 }
 }
 
-/* ===== fn_801478F4 (0x204): the row loop must unroll 2x (ctr 4, r29 stepped twice) with the 8-step inner loop fully unrolled; plain forms do not unroll and hand-unrolled forms spill. ===== */
+/* ===== shadeBufferToTexture4bpp (0x204): the row loop must unroll 2x (ctr 4, r29 stepped twice) with the 8-step inner loop fully unrolled; plain forms do not unroll and hand-unrolled forms spill. ===== */
 /* Packs an 8-bit shadow image into an I4 texture, one 8x8 tile at a time. */
 #include "game/rL_80133EB4/types.h"
 extern "C" {
@@ -800,15 +801,15 @@ extern u8 lbl_804CB871;
 extern s16 lbl_804CB872;
 extern s16 lbl_804CB874;
 extern u8* lbl_80413F00[];
-extern void fn_8017F464(void*, int, int);
+extern void wordFill8(void*, int, int);
 extern void DCFlushRange(void*, u32);
 
 static inline u32 Pack(u32 v, u8* q) { int k; for (k = 0; k < 8; k++) { v <<= 4; v |= (q[k] >> 4) & 0xF; } return v; }
 static inline u32 Pk2(u32 v, u8* q) { for (int k = 0; k < 8; k++) { v = (v << 4) | ((q[k] >> 4) & 0xF); } return v; }
 #define ROW(R) { u8* q = s + w * (y + R); v = Pack(v, q); *d = v; d++; }
-void fn_801478F4(u8* src) {
+void shadeBufferToTexture4bpp(u8* src) {
     if (src == 0) {
-        fn_8017F464(lbl_80413F00[lbl_804CB871], 0, 0x2000);
+        wordFill8(lbl_80413F00[lbl_804CB871], 0, 0x2000);
     } else {
         int w = lbl_804CB872;
         int h = lbl_804CB874;
@@ -825,7 +826,7 @@ void fn_801478F4(u8* src) {
 }
 }
 
-/* ===== fn_8013AC48 (0x1D0): 7 lines, all at the first-tried default lookup: f must take r28 and the name r29 (ours reversed). Three per-site copies of the lookup inline, by-reference name. ===== */
+/* ===== mapLoadSoundData (0x1D0): 7 lines, all at the first-tried default lookup: f must take r28 and the name r29 (ours reversed). Three per-site copies of the lookup inline, by-reference name. ===== */
 /* Looks the map up in the environment sound table and copies its parameters. */
 #include "game/rL_80133EB4/types.h"
 #pragma use_lmw_stmw off
@@ -835,8 +836,8 @@ struct MA2 { u8 pad0[0x8A]; char name[0x27]; u8 xb1; };
 #define MapModel MA2
 extern "C" {
 extern char lbl_803694D4[];
-extern int fn_80076F54(const char*);
-extern int* fn_80077064(const char*);
+extern int residentSymbolFind(const char*);
+extern int* residentDataFindByName(const char*);
 extern int fn_80291188(const char*, const char*);
 static inline SndMap* FindA(const char* const& name) {
     /*P*/
@@ -847,8 +848,8 @@ static inline SndMap* FindA(const char* const& name) {
     int i;
 /*E*/
     f = lbl_803694D4 + 0x1BA;
-    if (fn_80076F54(f)) {
-        d = fn_80077064(f);
+    if (residentSymbolFind(f)) {
+        d = residentDataFindByName(f);
         n = *d;
         e = (SndMap*)(d + 1);
         for (i = 0; i < n; i++, e++) {
@@ -866,8 +867,8 @@ static inline SndMap* FindB(const char* const& name) {
     int* d;
 /*E*/
     f = lbl_803694D4 + 0x1BA;
-    if (fn_80076F54(f)) {
-        d = fn_80077064(f);
+    if (residentSymbolFind(f)) {
+        d = residentDataFindByName(f);
         n = *d;
         e = (SndMap*)(d + 1);
         for (i = 0; i < n; i++, e++) {
@@ -885,8 +886,8 @@ static inline SndMap* FindC(const char* const& name) {
     int i;
 /*E*/
     f = lbl_803694D4 + 0x1BA;
-    if (fn_80076F54(f)) {
-        d = fn_80077064(f);
+    if (residentSymbolFind(f)) {
+        d = residentDataFindByName(f);
         n = *d;
         e = (SndMap*)(d + 1);
         for (i = 0; i < n; i++, e++) {
@@ -895,7 +896,7 @@ static inline SndMap* FindC(const char* const& name) {
     }
     return 0;
 }
-void fn_8013AC48(MapModel* mm) {
+void mapLoadSoundData(MapModel* mm) {
     const char* nb;
     char* name = mm->name;
     if (name) {

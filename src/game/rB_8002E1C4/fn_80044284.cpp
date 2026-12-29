@@ -1,4 +1,5 @@
-/* fn_80044284: set the default map sound levels unless a flag is set (context copied from rT_80026898/fn_80044284.cpp; flagGet takes the name as const char* const&). */
+#include "game/names.h"
+/* soundFadeOutUnlessFlagSet: set the default map sound levels unless a flag is set (context copied from rT_80026898/fn_80044284.cpp; flagGet takes the name as const char* const&). */
 #include "game/rT_80026898/types.h"
 #pragma use_lmw_stmw on
 #if TARGET_PC
@@ -38,83 +39,83 @@ extern char lbl_8037A1E8[];
 extern u8 lbl_803CB770[];
 extern u8 lbl_803EC898[];
 extern void* lbl_804CA5B8;
-u32 fn_80076D18(const char*);
+u32 stringHash(const char*);
 int fn_80291188(const char*, const char*);
-void fn_802512C4(f32);
-void fn_80250D64(int, f32, f32);
-void fn_80250E38(int, f32, f32);
-void fn_8025095C(f32, f32);
-void fn_80250A08(f32, f32);
-void fn_80114D00(void*);
+void soundFinishAllVoices(f32);
+void soundBgmVolumeRamp(int, f32, f32);
+void soundEnvVolumeRamp(int, f32, f32);
+void soundPlayerRampSet0(f32, f32);
+void soundPlayerRampSet1(f32, f32);
+void mapUnitsAndFogRefresh(void*);
 #if TARGET_PC
-FE10_PROTO void fn_801484B4(p32arg);
+FE10_PROTO void procMapSightChangedSpawn(p32arg);
 #else
-void fn_801484B4(int);
+void procMapSightChangedSpawn(int);
 #endif
-void* fn_80083B84(void*);
-void fn_80083DC4(void*, u8);
-void* fn_80081194(void*, void*);
-void* fn_80081050(void*, void*);
-void fn_800CD4A4(int);
-void fn_80062380(void*, void*);
-void fn_8024BCAC(void);
-void fn_800620A8(void*, f32, f32);
-void fn_8012FF30(void);
-void fn_80062454(void*);
-void fn_8012D620(void);
-void fn_8012D908(void);
-u8* fn_8006074C(void*);
+void* procFindByScript(void*);
+void procScriptGotoState(void*, u8);
+void* spriteCreateActive(void*, void*);
+void* procCreate(void*, void*);
+void gameControllerSetWord60(int);
+void mapLoadChapterData(void*, void*);
+void saveLoadGameStateFromGlobalStream(void);
+void mapCursorSetTilePos(void*, f32, f32);
+void cameraSnapFocusAndEye(void);
+void hudPresetPlain(void*);
+void unitsStartModelsActiveArmies(void);
+void unitsRefreshMapPositionsActiveArmies(void);
+u8* gameDataCurrentChapterRecord(void*);
 #if TARGET_PC
-FE10_PROTO ptr32<void> fn_800680D0(void*);
+FE10_PROTO ptr32<void> soundChapterGroupDataFind(void*);
 #else
-void* fn_800680D0(void*);
+void* soundChapterGroupDataFind(void*);
 #endif
-void fn_80257340(void*, int);
-void fn_800785FC(const char*, int);
-void fn_80092A00(u8);
-int fn_8023F9F4(const char*);
-void fn_80075FB4(const char*, int);
-void fn_8023F1A4(const char*, int);
-void fn_800F35AC(void);
-int fn_8007857C(void);
-void fn_80078C2C(const char*);
-void fn_8012D58C(void);
-void fn_8012FA44(void);
-int fn_80257628(void*);
+void soundRequestAddByName(void*, int);
+void heapCreate(const char*, int);
+void chapterScriptAndMessageLoad(u8);
+int fileTableFlagsOfName(const char*);
+void residentFileLoadLinkedFlags(const char*, int);
+void fileLoadByName(const char*, int);
+void unitAnimSystemInit(void);
+int heapArenaFreeSize(void);
+void heapSelectByName(const char*);
+void unitsLoadModelsActiveArmies(void);
+void cameraSystemInit(void);
+int soundRequestDoneByName(void*);
 void fn_80320978(s64);
-void fn_80062598(void*, void*);
+void sceneryRootReleaseOrSpawn(void*, void*);
 char* strcpy(char*, const char*);
 void fn_80291110(char*, const char*);
-int fn_80060960(void*);
-int fn_80060988(void*);
-int fn_800609B0(void*);
-void fn_8009E554(char*, void*);
-void fn_8012D78C(void);
-void* fn_800811E4(void*, void*);
-void fn_80103D50(Unit*, int);
-Slot* fn_8012759C(Unit*);
+int gameDataFlagBit3Get(void*);
+int gameDataFlagBit4Get(void*);
+int gameDataFlagBit5Get(void*);
+void eventStartFromResident(char*, void*);
+void unitsStopModelsAllArmies(void);
+void* procChildSpawnByPriority(void*, void*);
+void unitAnimRecordStartOrReset(Unit*, int);
+Slot* unitEquippedWeaponSlot(Unit*);
 #if TARGET_PC
-FE10_PROTO char * fn_80110F08(Slot*);
-FE10_PROTO void fn_800310E4(p32arg, int, int, int);
+FE10_PROTO char * itemSlotNameText(Slot*);
+FE10_PROTO void noticePopupAdd(p32arg, int, int, int);
 #else
-int fn_80110F08(Slot*);
-void fn_800310E4(int, int, int, int);
+int itemSlotNameText(Slot*);
+void noticePopupAdd(int, int, int, int);
 #endif
-void* fn_80066130(void*, int, int, int);
-Slot* fn_80066D18(void*);
-Slot* fn_80044FD0(CmdState*);
-void fn_8011196C(Unit*, void*, void*);
-u8 fn_8012408C(Unit*);
-void fn_8017F44C(void*, int, int);
-int fn_8011B77C(void*, void*);
-Slot* fn_80127648(Unit*);
-u32* fn_801116B8(Slot*);
-int fn_80109348(void*);
-void fn_80126EB0(Unit*, int, int);
-void fn_800F39DC(Unit*);
+void* mapObjFindAt(void*, int, int, int);
+Slot* sharedItemSlotInit(void*);
+Slot* selectedItemSlotAddress(CmdState*);
+void itemUseEffectCanUseScript(Unit*, void*, void*);
+u8 unitEffectiveMovement(Unit*);
+void wordFill(void*, int, int);
+int skillTableHasName(void*, void*);
+Slot* unitAccessoryItemNone(Unit*);
+u32* itemSlotAttrsPtr(Slot*);
+int unitMoveStopStatusAny(void*);
+void unitSetTilePosition(Unit*, int, int);
+void unitMapPositionRefresh(Unit*);
 
 static inline int flagFind(FlagTable* t, const char* name) {
-    u32 h = fn_80076D18(name);
+    u32 h = stringHash(name);
     int i;
     for (i = 0; i < 0x80; i++) {
         if (h == t->hashes[i] && fn_80291188(t->names[i], name) == 0) {
@@ -149,7 +150,7 @@ struct Scripts { char a[0x34]; char b[0x1c]; char c[4]; };
 
 
 static inline void scale(FlagTable* t) {
-    fn_800620A8(t, t->s9a, t->s9b);
+    mapCursorSetTilePos(t, t->s9a, t->s9b);
 }
 
 
@@ -173,15 +174,15 @@ static inline void scale(FlagTable* t) {
 
 
 #pragma use_lmw_stmw on
-void fn_80044284(void) {
+void soundFadeOutUnlessFlagSet(void) {
     if (!flagGet(&lbl_803CAB38, lbl_80361684 + 0x4d)) {
-        fn_802512C4(500.0f);
-        fn_80250D64(0, 1.0f, 500.0f);
-        fn_80250E38(0, 1.0f, 500.0f);
-        fn_8025095C(0.0f, 500.0f);
-        fn_80250A08(0.0f, 500.0f);
-        fn_80250D64(6, 1.0f, 250.0f);
-        fn_80250E38(6, 1.0f, 250.0f);
+        soundFinishAllVoices(500.0f);
+        soundBgmVolumeRamp(0, 1.0f, 500.0f);
+        soundEnvVolumeRamp(0, 1.0f, 500.0f);
+        soundPlayerRampSet0(0.0f, 500.0f);
+        soundPlayerRampSet1(0.0f, 500.0f);
+        soundBgmVolumeRamp(6, 1.0f, 250.0f);
+        soundEnvVolumeRamp(6, 1.0f, 250.0f);
     }
 }
 

@@ -1,11 +1,12 @@
-/* fn_801E8680: d-pad navigation of a scrolling item grid (wraps on a fresh press, scrolls a row
+#include "game/names.h"
+/* uiGridCursorMove: d-pad navigation of a scrolling item grid (wraps on a fresh press, scrolls a row
    at a time and starts the row-scroll animation), then updates the scroll bar.
-   The same body, for a class whose grid fields sit 4 bytes later, is fn_80224554 (see equiv/fn_80224554.cpp). */
+   The same body, for a class whose grid fields sit 4 bytes later, is uiGridCursorPadMove (see equiv/fn_80224554.cpp). */
 #include "game/rI_801DD7D4/types.h"
 #pragma auto_inline off
 extern "C" {
-void fn_80253EE4(const char*, f32);
-void fn_801E1CC0(void*, int);
+void soundSfxStart(const char*, f32);
+void uiPagedWindowSetPage(void*, int);
 extern char lbl_8036EEE0[];
 }
 #if TARGET_PC
@@ -23,12 +24,12 @@ class Grid { public: uint32_t fe10_vt; /* MWCC vptr (fe10/vcall.h, tools/port/vc
 class Grid { public: virtual void v08(); virtual void v0C(); virtual void v10(); virtual void v14(); virtual void v18(); virtual void v1C(); virtual void v20(); virtual void v24(); virtual void v28(); virtual void v2C(); virtual void v30(); virtual void v34(); virtual void v38(); virtual void v3C(); virtual void v40(); virtual void v44(); virtual void v48(); virtual int v4C();
     u8 p4[0x48]; void* bar; u8 p50[2]; s16 cur; u8 p54[6]; s16 top; s16 cols; s16 rowH; f32 scroll; u8 p64[0xc]; int n; };
 #endif
-#define SND fn_80253EE4(lbl_8036EEE0 + 0xa, 0.0f)
-#if TARGET_PC   /* mouse pointing (port/rvl-extra/mouse.cpp): the cell the draw (fn_801E82D4) found under the
+#define SND soundSfxStart(lbl_8036EEE0 + 0xa, 0.0f)
+#if TARGET_PC   /* mouse pointing (port/rvl-extra/mouse.cpp): the cell the draw (unitListWindowDrawCursor) found under the
                    mouse is set here, in the input step, so the screen sees the cursor move (unit/item panels) */
 extern "C" int fe10_mouse_grid_take(const void* o);
-extern "C" void fn_801E77E8(void*, int);
-#define MOUSE_TAKE(o) { int t_ = fe10_mouse_grid_take(o); if (t_ >= 0 && t_ != o->cur) { fn_801E77E8(o, t_); SND; } }
+extern "C" void gridCursorToCellScrolling(void*, int);
+#define MOUSE_TAKE(o) { int t_ = fe10_mouse_grid_take(o); if (t_ >= 0 && t_ != o->cur) { gridCursorToCellScrolling(o, t_); SND; } }
 #else
 #define MOUSE_TAKE(o)
 #endif
@@ -111,6 +112,6 @@ extern "C" void FN(T* o) { \
         } \
         if (old != o->cur) SND; \
     } \
-    fn_801E1CC0(o->bar, (s16)(o->top * o->rowH - (int)o->scroll)); \
+    uiPagedWindowSetPage(o->bar, (s16)(o->top * o->rowH - (int)o->scroll)); \
 }
-BODY(Grid, fn_801E8680)
+BODY(Grid, uiGridCursorMove)

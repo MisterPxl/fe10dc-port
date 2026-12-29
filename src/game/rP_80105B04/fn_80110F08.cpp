@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rP_80105B04/rp.h"
 #if TARGET_PC
 struct ItemE {
@@ -95,13 +96,13 @@ extern char lbl_803EC390[];
 extern const void* const lbl_804CB7F8;
 char* strcpy(char* a, const char* b);
 char* fn_80291110(char* a, const char* b);
-ItemHook* fn_80076F54(const char* s);
-void* fn_8010B228(const char* s);
-void fn_80110D38(FSlot* s);
-void fn_8008A5E4(void* w, int v);
-void fn_8008A5C0(void* w, int v);
-void fn_8008A5AC(void* w, int v);
-void fn_8008A71C(void* w, const char* v);
+ItemHook* residentSymbolFind(const char* s);
+void* itemRecordByName(const char* s);
+void itemSlotClear(FSlot* s);
+void streamWriteU32Be(void* w, int v);
+void streamWriteU16(void* w, int v);
+void streamWriteU8(void* w, int v);
+void streamWriteString(void* w, const char* v);
 
 static inline Flags2* SlotFlags(FSlot* s) {
     if (!lbl_804CB7E8) {
@@ -119,7 +120,7 @@ static inline ItemHook* Hook(const ItemE* x) {
         strcpy(lbl_803EC390, x->name);
         fn_80291110(lbl_803EC390, lbl_803680E8 + 0x657);
     }
-    h = fn_80076F54(lbl_803EC390);
+    h = residentSymbolFind(lbl_803EC390);
     if (h == 0) return 0;
     return h;
 }
@@ -128,8 +129,8 @@ static inline u32 BaseVal(FSlot* s) {
     if (s->item) p = s->item->price;
     return p * s->uses;
 }
-u32 fn_80111074(FSlot* s);
-u32 fn_80111094(FSlot* s);
+u32 itemSlotTotalPrice(FSlot* s);
+u32 itemSlotSellPrice(FSlot* s);
 static inline int Calc(FSlot* s, s8 w) {
     return (f32)(w * w) * (0.1f * (f32)BaseVal(s));
 }
@@ -143,7 +144,7 @@ static inline void FlagGuard() {
 static inline u32 PriceOf(ItemE* it) {
     return it ? it->price : 0;
 }
-void fn_80111D68(FSlot* s, void* w);
+void itemSlotWriteToSave(FSlot* s, void* w);
 
 #if TARGET_PC
 /* host: the MemStream layout (rD fn_80089AA8.cpp): 8-byte pointers, owned +0x18, vtable +0x20 */
@@ -152,13 +153,13 @@ struct Reader { u8 pad[8]; u8* pos; };
 struct Reader { u8 pad[4]; int pos; };
 #endif
 extern void* lbl_804CBFC8;
-void* fn_80244690(void* a, int id);
-void* fn_8010B204(int id);
-u16 fn_8008A1B4(Reader* r);
-u8 fn_8008A1A0(Reader* r);
-void fn_8008A3D8(Reader* r, char* s, int n);
+void* nameRegistryIidName(void* a, int id);
+void* itemRecordById(int id);
+u16 streamReadU16Be(Reader* r);
+u8 streamReadU8(Reader* r);
+void streamReadStringCopy(Reader* r, char* s, int n);
 
-int fn_80110BB4(FSlot* s, ItemE* it);
+int itemSlotInit(FSlot* s, ItemE* it);
 
 
 static inline int P1(FSlot* s, s8 v) {
@@ -178,22 +179,22 @@ static inline int P4(FSlot* s, s8 v) {
     return (f32)(v * v) * (0.1f * (f32)BaseVal(s));
 }
 static inline int fn_80112364x(int a, int b, int c, int d) { return a + b + c + d; }
-void* fn_800D0864(const char*);
-char* fn_80112B48(FSlot*);
+void* messageTextResolve(const char*);
+char* itemSlotForgedNameOrItemName(FSlot*);
 static inline char* N0(FSlot* s) {
     ItemE* it = s->item;
     if (it == 0) return 0;
     if (s->f20 == 0) {
-        if (fn_80076F54(it->id)) return (char*)fn_800D0864(it->id);
+        if (residentSymbolFind(it->id)) return (char*)messageTextResolve(it->id);
         return it->name;
     }
-    return fn_80112B48(s);
+    return itemSlotForgedNameOrItemName(s);
 }
 #define LV(N, P) static inline char* N(FSlot* s) { \
     ItemE* it = s->item; \
     if (it == 0) return 0; \
     if (s->f20 == 0) { \
-        if (fn_80076F54(it->id)) return (char*)fn_800D0864(it->id); \
+        if (residentSymbolFind(it->id)) return (char*)messageTextResolve(it->id); \
         return it->name; \
     } \
     if (s->f20) return s->name; \
@@ -202,17 +203,17 @@ static inline char* N0(FSlot* s) {
 LV(N1, N0)
 LV(N2, N1)
 LV(N3, N2)
-char* fn_80110F08(FSlot* s) {
+char* itemSlotNameText(FSlot* s) {
     ItemE* it = s->item;
     if (it == 0) return 0;
     if (s->f20 == 0) {
-        if (fn_80076F54(it->id)) return (char*)fn_800D0864(it->id);
+        if (residentSymbolFind(it->id)) return (char*)messageTextResolve(it->id);
         return it->name;
     }
     if (s->f20) return s->name;
     return N3(s);
 }
-void fn_801115A8(u16* o, const char* s) {
+void itemWeaponRankArrayFromName(u16* o, const char* s) {
     int i;
     if (s == 0 || *s == 0) {
         o[0] = 0;

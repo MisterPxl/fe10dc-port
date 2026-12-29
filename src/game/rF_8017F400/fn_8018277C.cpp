@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rF_8017F400/gmap.h"
 
 #pragma auto_inline off
@@ -5,7 +6,7 @@
 extern "C" {
 
 /* load gmap/curve/<name>.bin into a free curve slot */
-void fn_8018277C(GMap* g, const char* name)
+void worldMapLoadCurve(GMap* g, const char* name)
 {
     char path[0x80];
     GMapCurve* c = g->curves;
@@ -18,7 +19,7 @@ void fn_8018277C(GMap* g, const char* name)
             c->unk8 = 0xAA;
             c->unkA = 100;
             fn_80290DDC(path, lbl_8036BA4C + 0x7B /* "gmap/curve/%s.bin" */, name);
-            c->data = (GMapCurveData*)fn_8023F1A4(path, 0);
+            c->data = (GMapCurveData*)fileLoadByName(path, 0);
 #if TARGET_PC
             {   /* host: the curve file is big-endian (count/width/kind ints at 0x1C, then count
                    keys of 6 floats at 0x30); convert once to native, marked in the unused
@@ -50,7 +51,7 @@ static inline GMapCurve* GMap_FindCurve(GMap* g, const char* name)
     return NULL;
 }
 
-void fn_80182820(GMap* g, const char* name)
+void worldMapCurveStartDraw(GMap* g, const char* name)
 {
     GMapCurve* c = GMap_FindCurve(g, name);
     c->flags |= 2;
@@ -58,7 +59,7 @@ void fn_80182820(GMap* g, const char* name)
     c->unk8 = 0xAA;
 }
 
-void fn_801828B8(GMap* g, const char* name)
+void worldMapCurveShowInstant(GMap* g, const char* name)
 {
     GMapCurve* c = GMap_FindCurve(g, name);
     c->flags |= 2;
@@ -67,7 +68,7 @@ void fn_801828B8(GMap* g, const char* name)
     c->unk8 = 0xAA;
 }
 
-void fn_8018295C(GMap* g, const char* name)
+void worldMapCurveReset(GMap* g, const char* name)
 {
     GMapCurve* c = GMap_FindCurve(g, name);
     c->flags &= ~2;
@@ -75,7 +76,7 @@ void fn_8018295C(GMap* g, const char* name)
     c->unk6 = 0;
 }
 
-void fn_801829F0(GMap* g, const char* name, BOOL on)
+void worldMapCurveSetVisible(GMap* g, const char* name, BOOL on)
 {
     GMapCurve* c = GMap_FindCurve(g, name);
     if (on) {
@@ -85,7 +86,7 @@ void fn_801829F0(GMap* g, const char* name, BOOL on)
     }
 }
 
-void fn_80182A9C(GMap* g, const char* name, BOOL on)
+void worldMapCurveSetDark(GMap* g, const char* name, BOOL on)
 {
     GMapCurve* c = GMap_FindCurve(g, name);
     if (on) {

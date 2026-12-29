@@ -1,33 +1,34 @@
+#include "game/names.h"
 /* Promotion, load and save of unit strings, 801288D4..8012978C. */
 #include "game/rH_80112B48/unit.h"
 #pragma auto_inline off
 
 extern "C" {
 
-extern int fn_8011B77C(void*, void*);
-extern void fn_8012CAD8(Unit*);
-extern void fn_8011B32C(void*, void*);
-extern void fn_8011B958(void*, void*);
-extern void fn_8011A36C(void*);
-extern void* fn_80128AA0(Unit*);
-extern void fn_80111B34(Inv*);
-extern void fn_80111C24(Inv*, int);
-extern void fn_80110BB4(Inv*, void*);
-extern void fn_8012BC54(Unit*, int, Inv*);
-extern void fn_801291BC(Unit*);
-extern u8* fn_80076F54(void*);
-extern u8* fn_80077064(void*);
-extern void fn_8011FF20(Unit*, int);
-extern void fn_8008A5AC(void*, u8);
-extern void fn_8008A5C0(void*, u16);
-extern void fn_8008A5E4(void*, u32);
-extern u8 fn_8008A1A0(void*);
-extern u16 fn_8008A1B4(void*);
-extern u32 fn_8008A1DC(void*);
-extern void* fn_802448AC(void*, u8);
-extern void* fn_802449B8(void*, u8);
-extern void* fn_80244AC4(void*, u8);
-extern void* fn_80244BD0(void*, u8);
+extern int skillTableHasName(void*, void*);
+extern void unitRefreshTransformItemFlag(Unit*);
+extern void skillTableRemoveKey(void*, void*);
+extern void skillTableMerge(void*, void*);
+extern void skillTableCompact(void*);
+extern void* unitRankedClassWeaponId(Unit*);
+extern void itemSlotClearReturnSelf(Inv*);
+extern void itemSlotDtor(Inv*, int);
+extern void itemSlotInit(Inv*, void*);
+extern void unitSetItemSlot(Unit*, int, Inv*);
+extern void unitClearAiScripts(Unit*);
+extern u8* residentSymbolFind(void*);
+extern u8* residentDataFindByName(void*);
+extern void unitSetTeamByte(Unit*, int);
+extern void streamWriteU8(void*, u8);
+extern void streamWriteU16(void*, u16);
+extern void streamWriteU32Be(void*, u32);
+extern u8 streamReadU8(void*);
+extern u16 streamReadU16Be(void*);
+extern u32 streamReadU32Be(void*);
+extern void* nameRegistryAtkSeqName(void*, u8);
+extern void* nameRegistryMoveSeqName(void*, u8);
+extern void* nameRegistryHealSeqName(void*, u8);
+extern void* nameRegistryMoveTypeName(void*, u8);
 extern void* lbl_804CBFC8;
 extern char lbl_803691D0[];
 extern void* lbl_804CA4E8;
@@ -45,48 +46,48 @@ struct SkSlot {
 };
 #endif
 
-void fn_801288D4(Unit* u) {
+void unitSwapToAlternateClass(Unit* u) {
     SkSlot* p = (SkSlot*)u->skills;
     int i;
     for (i = 0; i < 18; i++) {
         if (p && p->item && p->b4 == 1) {
-            fn_8011B32C(u->skills, p->item);
+            skillTableRemoveKey(u->skills, p->item);
         }
         p++;
     }
     {
         Job* j = (Job*)u->job->promoted;
         u->job = j;
-        fn_8011B958(u->skills, (u8*)j + 0x24);
+        skillTableMerge(u->skills, (u8*)j + 0x24);
     }
-    fn_8011A36C(u->skills);
-    if (fn_80128AA0(u)) {
+    skillTableCompact(u->skills);
+    if (unitRankedClassWeaponId(u)) {
         Inv t;
-        fn_80111B34(&t);
-        fn_80110BB4(&t, fn_80128AA0(u));
+        itemSlotClearReturnSelf(&t);
+        itemSlotInit(&t, unitRankedClassWeaponId(u));
         if (&u->inv[0] && u->inv[0].item && u->inv[0].bit10) {
             t.bit10 = 1;
         }
-        fn_8012BC54(u, 0, &t);
+        unitSetItemSlot(u, 0, &t);
         u->inv[0].equipped = 1;
-        fn_80111C24(&t, -1);
+        itemSlotDtor(&t, -1);
     }
     if (u->hp > u->job->max[0]) {
         u->hp = u->job->max[0];
     }
     u->flags &= ~(u64)0x2000;
-    if (fn_8011B77C(u->skills, lbl_804CA4EC)) {
+    if (skillTableHasName(u->skills, lbl_804CA4EC)) {
         u->u100 = 30;
     } else if (u->flags10C & 0x8000000) {
         u->u100 = 0;
     }
-    fn_8012CAD8(u);
-    if (!fn_8011B77C(u->skills, lbl_804CA4EC)) {
+    unitRefreshTransformItemFlag(u);
+    if (!skillTableHasName(u->skills, lbl_804CA4EC)) {
         u->flags &= ~(u64)0x8000000;
     }
 }
 
-#if TARGET_PC   /* deployment record (fn_8010BCBC): Wii layout, 32-bit slots */
+#if TARGET_PC   /* deployment record (spawnRecordRead): Wii layout, 32-bit slots */
 struct UDef {
     u16 h0;
     u16 h2;
@@ -110,15 +111,15 @@ struct UDef {
 
 #pragma push
 #pragma use_lmw_stmw on
-void fn_80129214(Unit* u, UDef* d) {
+void unitSetAiFromSpawnRecord(Unit* u, UDef* d) {
     if (d->p44) {
         void* c, *b, *a;
         u8* p;
-        fn_801291BC(u);
+        unitClearAiScripts(u);
         c = d->p4c;
         b = d->p54;
         a = d->p48;
-        p = fn_80076F54(d->p44);
+        p = residentSymbolFind(d->p44);
         if (p) {
 #if TARGET_PC
             u->ptr[0] = ((void*)fe10_p32(fe10_ld32(p + 0x18)));
@@ -127,7 +128,7 @@ void fn_80129214(Unit* u, UDef* d) {
 #endif
             u->cnt[0] = 0;
         }
-        p = fn_80076F54(a);
+        p = residentSymbolFind(a);
         if (p) {
 #if TARGET_PC
             u->ptr[1] = ((void*)fe10_p32(fe10_ld32(p + 0x18)));
@@ -136,7 +137,7 @@ void fn_80129214(Unit* u, UDef* d) {
 #endif
             u->cnt[1] = 0;
         }
-        p = fn_80076F54(b);
+        p = residentSymbolFind(b);
         if (p) {
 #if TARGET_PC
             u->ptr[2] = ((void*)fe10_p32(fe10_ld32(p + 0x18)));
@@ -145,7 +146,7 @@ void fn_80129214(Unit* u, UDef* d) {
 #endif
             u->cnt[2] = 0;
         }
-        p = fn_80076F54(c);
+        p = residentSymbolFind(c);
         if (p) {
 #if TARGET_PC
             u->ptr[3] = ((void*)fe10_p32(fe10_ld32(p)));
@@ -154,7 +155,7 @@ void fn_80129214(Unit* u, UDef* d) {
 #endif
             u->cnt[3] = 0;
         }
-        p = fn_80076F54(d->p50);
+        p = residentSymbolFind(d->p50);
         if (p) {
 #if TARGET_PC
             u->p3A4 = ((void*)fe10_p32(fe10_ld32(p)));
@@ -194,7 +195,7 @@ void fn_80129214(Unit* u, UDef* d) {
         if (d->h2 & 0x80) {
             u->flags10C |= 0x4000000;
         }
-        fn_8011FF20(u, d->b63);
+        unitSetTeamByte(u, d->b63);
     }
 }
 #pragma pop
@@ -204,36 +205,36 @@ void fn_80129214(Unit* u, UDef* d) {
 #else
 #define FE10_BSW(...) __VA_ARGS__
 #endif
-void fn_80129650(Unit* u, void* s) {
+void unitSaveAiState(Unit* u, void* s) {
     u8* p;
-    p = fn_80077064(u->ptr[0]);
-    fn_8008A5AC(s, FE10_BSW(*(u32*)(p + 0x2c)));
-    p = fn_80077064(u->ptr[1]);
-    fn_8008A5AC(s, FE10_BSW(*(u32*)(p + 0x2c)));
-    p = fn_80077064(u->ptr[2]);
-    fn_8008A5AC(s, FE10_BSW(*(u32*)(p + 0x2c)));
-    fn_8008A5AC(s, fn_80077064(u->ptr[3])[4]);
-    fn_8008A5AC(s, fn_80077064(u->p3A4)[4]);
-    fn_8008A5AC(s, u->cnt[0]);
-    fn_8008A5AC(s, u->cnt[1]);
-    fn_8008A5AC(s, u->cnt[2]);
-    fn_8008A5AC(s, u->cnt[3]);
-    fn_8008A5E4(s, u->w3B4);
-    fn_8008A5C0(s, u->h3B8);
-    fn_8008A5AC(s, u->b3BA);
-    fn_8008A5AC(s, u->b3BC);
-    fn_8008A5AC(s, u->b3A8);
-    fn_8008A5C0(s, *(u16*)&u->pad3BD[1]);
-    fn_8008A5C0(s, 0);
+    p = residentDataFindByName(u->ptr[0]);
+    streamWriteU8(s, FE10_BSW(*(u32*)(p + 0x2c)));
+    p = residentDataFindByName(u->ptr[1]);
+    streamWriteU8(s, FE10_BSW(*(u32*)(p + 0x2c)));
+    p = residentDataFindByName(u->ptr[2]);
+    streamWriteU8(s, FE10_BSW(*(u32*)(p + 0x2c)));
+    streamWriteU8(s, residentDataFindByName(u->ptr[3])[4]);
+    streamWriteU8(s, residentDataFindByName(u->p3A4)[4]);
+    streamWriteU8(s, u->cnt[0]);
+    streamWriteU8(s, u->cnt[1]);
+    streamWriteU8(s, u->cnt[2]);
+    streamWriteU8(s, u->cnt[3]);
+    streamWriteU32Be(s, u->w3B4);
+    streamWriteU16(s, u->h3B8);
+    streamWriteU8(s, u->b3BA);
+    streamWriteU8(s, u->b3BC);
+    streamWriteU8(s, u->b3A8);
+    streamWriteU16(s, *(u16*)&u->pad3BD[1]);
+    streamWriteU16(s, 0);
 }
 
-void fn_8012978C(Unit* u, void* s) {
+void unitLoadAiState(Unit* u, void* s) {
     void* g;
     u8* p;
-    fn_801291BC(u);
+    unitClearAiScripts(u);
     g = lbl_804CBFC8;
     if (g) {
-        p = fn_80076F54(fn_802448AC(g, fn_8008A1A0(s)));
+        p = residentSymbolFind(nameRegistryAtkSeqName(g, streamReadU8(s)));
         if (p) {
 #if TARGET_PC
             u->ptr[0] = ((void*)fe10_p32(fe10_ld32(p + 0x18)));
@@ -242,7 +243,7 @@ void fn_8012978C(Unit* u, void* s) {
 #endif
             u->cnt[0] = 0;
         }
-        p = fn_80076F54(fn_802449B8(g, fn_8008A1A0(s)));
+        p = residentSymbolFind(nameRegistryMoveSeqName(g, streamReadU8(s)));
         if (p) {
 #if TARGET_PC
             u->ptr[1] = ((void*)fe10_p32(fe10_ld32(p + 0x18)));
@@ -251,7 +252,7 @@ void fn_8012978C(Unit* u, void* s) {
 #endif
             u->cnt[1] = 0;
         }
-        p = fn_80076F54(fn_802449B8(g, fn_8008A1A0(s)));
+        p = residentSymbolFind(nameRegistryMoveSeqName(g, streamReadU8(s)));
         if (p) {
 #if TARGET_PC
             u->ptr[2] = ((void*)fe10_p32(fe10_ld32(p + 0x18)));
@@ -260,7 +261,7 @@ void fn_8012978C(Unit* u, void* s) {
 #endif
             u->cnt[2] = 0;
         }
-        p = fn_80076F54(fn_80244AC4(g, fn_8008A1A0(s)));
+        p = residentSymbolFind(nameRegistryHealSeqName(g, streamReadU8(s)));
         if (p) {
 #if TARGET_PC
             u->ptr[3] = ((void*)fe10_p32(fe10_ld32(p)));
@@ -269,7 +270,7 @@ void fn_8012978C(Unit* u, void* s) {
 #endif
             u->cnt[3] = 0;
         }
-        p = fn_80076F54(fn_80244BD0(g, fn_8008A1A0(s)));
+        p = residentSymbolFind(nameRegistryMoveTypeName(g, streamReadU8(s)));
         if (p) {
 #if TARGET_PC
             u->p3A4 = ((void*)fe10_p32(fe10_ld32(p)));
@@ -278,11 +279,11 @@ void fn_8012978C(Unit* u, void* s) {
 #endif
         }
     } else {
-        void** t = (void**)fn_80077064(lbl_803691D0);
+        void** t = (void**)residentDataFindByName(lbl_803691D0);
 #if TARGET_PC   /* CP_*SEQ_LIST file tables: big-endian 32-bit name pointers */
-        p = fn_80076F54(fe10_p32(fe10_ld32((u8*)t + 4 * fn_8008A1A0(s))));
+        p = residentSymbolFind(fe10_p32(fe10_ld32((u8*)t + 4 * streamReadU8(s))));
 #else
-        p = fn_80076F54(t[fn_8008A1A0(s)]);
+        p = residentSymbolFind(t[streamReadU8(s)]);
 #endif
         if (p) {
 #if TARGET_PC
@@ -292,11 +293,11 @@ void fn_8012978C(Unit* u, void* s) {
 #endif
             u->cnt[0] = 0;
         }
-        t = (void**)fn_80077064(lbl_803691D0 + 0xf);
+        t = (void**)residentDataFindByName(lbl_803691D0 + 0xf);
 #if TARGET_PC   /* CP_*SEQ_LIST file tables: big-endian 32-bit name pointers */
-        p = fn_80076F54(fe10_p32(fe10_ld32((u8*)t + 4 * fn_8008A1A0(s))));
+        p = residentSymbolFind(fe10_p32(fe10_ld32((u8*)t + 4 * streamReadU8(s))));
 #else
-        p = fn_80076F54(t[fn_8008A1A0(s)]);
+        p = residentSymbolFind(t[streamReadU8(s)]);
 #endif
         if (p) {
 #if TARGET_PC
@@ -306,11 +307,11 @@ void fn_8012978C(Unit* u, void* s) {
 #endif
             u->cnt[1] = 0;
         }
-        t = (void**)fn_80077064(lbl_803691D0 + 0xf);
+        t = (void**)residentDataFindByName(lbl_803691D0 + 0xf);
 #if TARGET_PC   /* CP_*SEQ_LIST file tables: big-endian 32-bit name pointers */
-        p = fn_80076F54(fe10_p32(fe10_ld32((u8*)t + 4 * fn_8008A1A0(s))));
+        p = residentSymbolFind(fe10_p32(fe10_ld32((u8*)t + 4 * streamReadU8(s))));
 #else
-        p = fn_80076F54(t[fn_8008A1A0(s)]);
+        p = residentSymbolFind(t[streamReadU8(s)]);
 #endif
         if (p) {
 #if TARGET_PC
@@ -320,11 +321,11 @@ void fn_8012978C(Unit* u, void* s) {
 #endif
             u->cnt[2] = 0;
         }
-        t = (void**)fn_80077064(lbl_803691D0 + 0x1e);
+        t = (void**)residentDataFindByName(lbl_803691D0 + 0x1e);
 #if TARGET_PC   /* CP_*SEQ_LIST file tables: big-endian 32-bit name pointers */
-        p = fn_80076F54(fe10_p32(fe10_ld32((u8*)t + 4 * fn_8008A1A0(s))));
+        p = residentSymbolFind(fe10_p32(fe10_ld32((u8*)t + 4 * streamReadU8(s))));
 #else
-        p = fn_80076F54(t[fn_8008A1A0(s)]);
+        p = residentSymbolFind(t[streamReadU8(s)]);
 #endif
         if (p) {
 #if TARGET_PC
@@ -334,11 +335,11 @@ void fn_8012978C(Unit* u, void* s) {
 #endif
             u->cnt[3] = 0;
         }
-        t = (void**)fn_80077064(lbl_803691D0 + 0x2e);
+        t = (void**)residentDataFindByName(lbl_803691D0 + 0x2e);
 #if TARGET_PC   /* CP_*SEQ_LIST file tables: big-endian 32-bit name pointers */
-        p = fn_80076F54(fe10_p32(fe10_ld32((u8*)t + 4 * fn_8008A1A0(s))));
+        p = residentSymbolFind(fe10_p32(fe10_ld32((u8*)t + 4 * streamReadU8(s))));
 #else
-        p = fn_80076F54(t[fn_8008A1A0(s)]);
+        p = residentSymbolFind(t[streamReadU8(s)]);
 #endif
         if (p) {
 #if TARGET_PC
@@ -348,17 +349,17 @@ void fn_8012978C(Unit* u, void* s) {
 #endif
         }
     }
-    u->cnt[0] = fn_8008A1A0(s);
-    u->cnt[1] = fn_8008A1A0(s);
-    u->cnt[2] = fn_8008A1A0(s);
-    u->cnt[3] = fn_8008A1A0(s);
-    u->w3B4 = fn_8008A1DC(s);
-    u->h3B8 = fn_8008A1B4(s);
-    u->b3BA = fn_8008A1A0(s);
-    u->b3BC = fn_8008A1A0(s);
-    u->b3A8 = fn_8008A1A0(s);
-    *(u16*)&u->pad3BD[1] = fn_8008A1B4(s);
-    fn_8008A1B4(s);
+    u->cnt[0] = streamReadU8(s);
+    u->cnt[1] = streamReadU8(s);
+    u->cnt[2] = streamReadU8(s);
+    u->cnt[3] = streamReadU8(s);
+    u->w3B4 = streamReadU32Be(s);
+    u->h3B8 = streamReadU16Be(s);
+    u->b3BA = streamReadU8(s);
+    u->b3BC = streamReadU8(s);
+    u->b3A8 = streamReadU8(s);
+    *(u16*)&u->pad3BD[1] = streamReadU16Be(s);
+    streamReadU16Be(s);
 }
 
 }

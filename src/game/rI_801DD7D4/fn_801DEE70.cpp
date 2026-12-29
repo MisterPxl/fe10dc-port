@@ -1,3 +1,4 @@
+#include "game/names.h"
 typedef unsigned char u8;
 typedef signed char s8;
 typedef unsigned short u16;
@@ -15,37 +16,37 @@ extern u32 lbl_804CB700;
 extern char lbl_803E7290[];
 extern char lbl_803C8E80[];
 struct C4 { u8 r, g, b, a; };
-int fn_800CB0FC(int, f32);
-void fn_8007E154(void);
-void fn_8007E164(void);
+int textLineHeightScaled(int, f32);
+void gfxStateBegin(void);
+void gfxStateEnd(void);
 #if TARGET_PC
-FE10_PROTO void fn_8007E174(p32arg, int);
+FE10_PROTO void gfxStateLoadTexture(p32arg, int);
 #else
-void fn_8007E174(int, int);
+void gfxStateLoadTexture(int, int);
 #endif
-void fn_8007E720(f32);
+void gfxDepthAdd(f32);
 #if TARGET_PC
-FE10_PROTO void fn_8007E74C(ptr32<const void>, ptr32<const void>);
+FE10_PROTO void gfxSetStateCallback(ptr32<const void>, ptr32<const void>);
 #else
-void fn_8007E74C(void*, void*);
+void gfxSetStateCallback(void*, void*);
 #endif
-void fn_8007E7B4(void);
-void fn_8007E7E8(int);
-void fn_800800D4(int);
-void fn_80080308(void);
-void fn_80080330(f32, f32);
-void fn_80080ABC(int, f32);
-void fn_80080C24(const char*);
-void fn_80176EA8(int, int, int, const char*);
-void fn_801D8ADC(int, int, int, int);
-const char* fn_800D0864(const char*);
-void fn_800CB3A8(int x, int y, int a, int b, int c, f32 s, f32 t, const char* f, ...);
-void fn_800CB278(int, int, int, const char*, ...);
-C4* fn_800CD204(int i);
-void fn_80080508(C4);
-void fn_80176F7C(int, int, int, int, int);
-u32* fn_801E2204(void*, void*, void*);
-void fn_801E2104(void* p, void* arg);
+void gfxClearStateCallback(void);
+void gfxSetRgbScale(int);
+void gfxDrawBegin(int);
+void gfxDrawEnd(void);
+void gfxSetQuadPos(f32, f32);
+void gfxTextSetOffsetX(int, f32);
+void gfxAppendText(const char*);
+void textDrawAligned(int, int, int, const char*);
+void scrollListRowFrameDraw(int, int, int, int);
+const char* messageTextResolve(const char*);
+void textDrawFormattedSized(int x, int y, int a, int b, int c, f32 s, f32 t, const char* f, ...);
+void textDrawFormattedSimple(int, int, int, const char*, ...);
+C4* textColourGet(int i);
+void gfxSetColourPacked(C4);
+void textDrawNumberAligned(int, int, int, int, int);
+u32* uiNodeMapPoint(void*, void*, void*);
+void uiWindowApplyScissor(void* p, void* arg);
 }
 struct DB { u8 pad[0x44]; };
 #if TARGET_PC
@@ -75,11 +76,11 @@ class WV { public: uint32_t fe10_vt; /* MWCC vptr (fe10/vcall.h, tools/port/vcon
 #else
 class WV { public: virtual void v08(); virtual void v0C(); virtual void v10(); virtual void v14(); virtual void v18(); virtual void v1C(); virtual void v20(); virtual void v24(); virtual void v28(); virtual void v2C(); virtual int v30(); virtual int v34(); };
 #endif
-static inline void ALPHA(f32 f) { fn_8007E154(); fn_8007E720(f); fn_8007E164(); }
+static inline void ALPHA(f32 f) { gfxStateBegin(); gfxDepthAdd(f); gfxStateEnd(); }
 
 extern "C" {
-int fn_800CA3DC(const char*, f32, int);
-void fn_801D7A68(s16, s16, int);
+int textWidthEscaped(const char*, f32, int);
+void menuListRowRuleDraw(s16, s16, int);
 }
 #if TARGET_PC
 class IC { public: uint32_t fe10_vt; /* MWCC vptr (fe10/vcall.h, tools/port/vconv.py) */
@@ -111,11 +112,11 @@ class OV { public: uint32_t fe10_vt; /* MWCC vptr (fe10/vcall.h, tools/port/vcon
 #else
 class OV { public: virtual void v08(); virtual void v0C(); virtual void v10(); virtual void v14(); virtual void v18(); virtual void v1C(); virtual void v20(); virtual void v24(); virtual void v28(); virtual void v2C(); virtual void v30(); virtual void v34(); virtual void v38(); virtual void v3C(); virtual void v40(); virtual void v44(); virtual void v48(); virtual void v4C(); virtual void v50(BV*, EV*); virtual void v54(BV*, EV*); };
 #endif
-static inline int cenA(BV* b) { s16 h = b->x3c->v5C(); return (h - fn_800CB0FC(-1, 1.0f)) >> 1; }
+static inline int cenA(BV* b) { s16 h = b->x3c->v5C(); return (h - textLineHeightScaled(-1, 1.0f)) >> 1; }
 static inline int cenB(BV* b) { s16 h = b->x3c->v5C(); return (h - FONT->v4C()) >> 1; }
 static inline int addM(int a, int b) { return a + b; }
-static inline void endD(void) { fn_8007E154(); fn_8007E7E8(0x80); fn_8007E164(); }
-extern "C" void fn_801DEE70(OV* o, BV* b, EV* e) {
+static inline void endD(void) { gfxStateBegin(); gfxSetRgbScale(0x80); gfxStateEnd(); }
+extern "C" void menuListRowDraw(OV* o, BV* b, EV* e) {
     /*P*/
     int dx;
     int dy;
@@ -125,8 +126,8 @@ extern "C" void fn_801DEE70(OV* o, BV* b, EV* e) {
 /*E*/
     o->v50(b, e);
     ALPHA(-0.2f);
-    dx = (0x100 - fn_800CA3DC(e->x34->v18(e), 1.0f, -1)) >> 1;
-    dy = (0x21 - fn_800CB0FC(-1, 1.0f)) >> 1;
+    dx = (0x100 - textWidthEscaped(e->x34->v18(e), 1.0f, -1)) >> 1;
+    dy = (0x21 - textLineHeightScaled(-1, 1.0f)) >> 1;
     a = b->x3c;
     if (e->x38 && e->x30 < (s16)a->v98()) {
         s16 t = a->v98();
@@ -137,12 +138,12 @@ extern "C" void fn_801DEE70(OV* o, BV* b, EV* e) {
     }
     x = e->x30;
     y = e->x32;
-    fn_800800D4(5);
-    fn_80080330(x + dx, y + dy);
+    gfxDrawBegin(5);
+    gfxSetQuadPos(x + dx, y + dy);
     o->v54(b, e);
-    fn_80080C24(e->x34->v18(e));
-    fn_80080308();
+    gfxAppendText(e->x34->v18(e));
+    gfxDrawEnd();
     ALPHA(0.1f);
-    fn_801D7A68(x, y, 0x10);
+    menuListRowRuleDraw(x, y, 0x10);
     endD();
 }

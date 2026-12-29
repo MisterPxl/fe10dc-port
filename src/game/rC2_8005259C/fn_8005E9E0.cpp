@@ -1,9 +1,10 @@
+#include "game/names.h"
 #include "game/rC2_8005259C/decls.h"
 #pragma use_lmw_stmw on
 
-extern "C" u8 fn_8005E9E0(void* p) {
+extern "C" u8 menuIsActiveForge(void* p) {
     u8 r;
-    if (fn_801E71B4(p) == 0) {
+    if (shopPersonLookupForge(p) == 0) {
         r = 2;
     } else {
         r = lbl_804CB550 == 0x8b;
@@ -11,10 +12,10 @@ extern "C" u8 fn_8005E9E0(void* p) {
     return r;
 }
 
-extern "C" char* fn_8005EA20(void) {
+extern "C" char* menuHelpForge(void) {
     return lbl_8037F5B8;
 }
 
-extern "C" const char* fn_8005EA2C(void) {
-    return fn_800D0864(lbl_8037F5AC);
+extern "C" const char* menuCaptionForge(void) {
+    return messageTextResolve(lbl_8037F5AC);
 }

@@ -1,5 +1,6 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
-u8 fn_80110EB0(s8 *arg0) {
+u8 itemSlotWeight(s8 *arg0) {
     s32 var_r0;
     s8 var_r0_2;
     s8 *temp_r4;

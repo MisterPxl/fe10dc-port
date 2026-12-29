@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rC2_8005259C/base.h"
 /* Camera path step (quadratic bezier) and map cursor helpers. */
 struct Pt3 { f32 x, y, z; };
@@ -19,15 +20,15 @@ struct Cam {
 struct Unit102 { u8 p[0x102]; s8 x, y; };
 extern "C" {
 extern u8 lbl_803EC898[];
-void fn_80083B78(Bez*);
-Job* fn_8010B094(u8);
-f32 fn_801142F0(void*, f32, f32);
+void nodeUnblock(Bez*);
+Job* chapterDataFind(u8);
+f32 mapSurfaceHeightAt(void*, f32, f32);
 u32 fn_8028C418(u32, u32, u32, u32);
-void fn_8006214C(Cam* c, Unit102* u) {
+void mapCursorSetTile(Cam* c, Unit102* u) {
     f32 x; f32 y; y = u->y; x = u->x; y += 0.5f; x += 0.5f;
     c->y = y;
     c->x = x;
-    f32 h = fn_801142F0(lbl_803EC898, x, y);
+    f32 h = mapSurfaceHeightAt(lbl_803EC898, x, y);
     f32 m = *(f32*)(lbl_803EC898 + 0x1D428);
     if (h > m) h = m;
     c->x2 = x;
@@ -36,8 +37,8 @@ void fn_8006214C(Cam* c, Unit102* u) {
     c->x3 = x;
     c->y3 = y;
 }
-void fn_80061808(Vs* v, f32 x) {
-    Job* j = fn_8010B094(*((u8*)v + 0x10));
+void gameDataBonusExpSet(Vs* v, f32 x) {
+    Job* j = chapterDataFind(*((u8*)v + 0x10));
     switch (j->kind) {
     case 0: {
         f32 m = 999999.0f - v->b - v->c;

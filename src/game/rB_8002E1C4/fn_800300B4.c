@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rB_8002E1C4/types.h"
 
 /* skill ids (pointers in .sdata) */
@@ -40,19 +41,19 @@ extern void* lbl_804CA6E4;
 extern void* lbl_804CA6E8;
 extern void* lbl_804CA6EC;
 
-int fn_8011B77C(void* skills, void* sid);  /* SkillList::has */
-void fn_8011B430(void* skills, void* sid); /* SkillList::remove */
-void fn_8011A36C(void* skills);
-void fn_8002EBF0(BUnit* p);
+int skillTableHasName(void* skills, void* sid);  /* SkillList::has */
+void skillTableRemoveByName(void* skills, void* sid); /* SkillList::remove */
+void skillTableCompact(void* skills);
+void battleUnitWeaponStateReset(BUnit* p);
 
 #define REMOVE_SKILL(sid) \
-    if (fn_8011B77C(p->x12c, sid)) { \
-        fn_8011B430(p->x12c, sid); \
+    if (skillTableHasName(p->x12c, sid)) { \
+        skillTableRemoveByName(p->x12c, sid); \
         removed = 1; \
     }
 
 /* strip battle-only skills; returns whether any were removed */
-int fn_800300B4(BUnit* p)
+int unitSkillsNullify(BUnit* p)
 {
     int removed = 0;
     REMOVE_SKILL(lbl_804CA5E4)
@@ -93,13 +94,13 @@ int fn_800300B4(BUnit* p)
     REMOVE_SKILL(lbl_804CA6E4)
     REMOVE_SKILL(lbl_804CA6E8)
     REMOVE_SKILL(lbl_804CA6EC)
-    if (removed) fn_8011A36C(p->x12c);
-    fn_8002EBF0(p);
+    if (removed) skillTableCompact(p->x12c);
+    battleUnitWeaponStateReset(p);
     return removed;
 }
 
 /* strip temporary status skills */
-int fn_8003065C(BUnit* p)
+int unitSkillsNullifyPartial(BUnit* p)
 {
     int removed = 0;
     REMOVE_SKILL(lbl_804CA5E4)
@@ -120,16 +121,16 @@ int fn_8003065C(BUnit* p)
     REMOVE_SKILL(lbl_804CA620)
     REMOVE_SKILL(lbl_804CA624)
     REMOVE_SKILL(lbl_804CA628)
-    if (removed) fn_8011A36C(p->x12c);
+    if (removed) skillTableCompact(p->x12c);
     return removed;
 }
 
-s16 fn_801237EC(BUnit* p);
+s16 unitEffectiveMaxHp(BUnit* p);
 
 /* snapshot of battle stats before combat */
-void fn_8003092C(BUnit* p)
+void battleStatsHpSnapshot(BUnit* p)
 {
-    p->x468[0] = fn_801237EC(p);
+    p->x468[0] = unitEffectiveMaxHp(p);
     p->x468[1] = p->x114;
     p->x468[2] = p->x448[0];
     p->x468[3] = p->x448[1];
@@ -137,14 +138,14 @@ void fn_8003092C(BUnit* p)
     p->x468[5] = p->x448[8];
 }
 
-void fn_80030988(void) {}
+void battleSequenceHookNop(void) {}
 
 extern BattleState lbl_803C8E80;
 extern Item lbl_803EC368;
-ItemData* fn_801116B8(Item* it);
-int fn_800D7D74(void);
-int fn_80110744(ItemData* d);
-void fn_8002600C(void* obj, int id, int arg);
+ItemData* itemSlotAttrsPtr(Item* it);
+int eventStateIsBattle(void);
+int itemFlagsHaveRangeBits(ItemData* d);
+void eventPushValue(void* obj, int id, int arg);
 
 static inline Item* bunit_weapon(BUnit* u)
 {
@@ -154,35 +155,35 @@ static inline Item* bunit_weapon(BUnit* u)
 }
 
 /* use up one weapon durability point */
-void fn_8003098C(BUnit* p, void* anim, int flag)
+void battleWeaponUseDecrement(BUnit* p, void* anim, int flag)
 {
     if (p->x47c <= 0) return;
-    if (fn_801116B8(bunit_weapon(p))->x0 & 0x10000) return;
+    if (itemSlotAttrsPtr(bunit_weapon(p))->x0 & 0x10000) return;
     if (bunit_weapon(p)->b5_4) return;
-    if (fn_800D7D74() != 0) return;
-    if (p->x445 == 0x70 && fn_80110744(bunit_weapon(p)->data) == 0) return;
-    if (!(lbl_803C8E80.flags & 4) && (fn_801116B8(bunit_weapon(p))->flags & 0x10)) return;
+    if (eventStateIsBattle() != 0) return;
+    if (p->x445 == 0x70 && itemFlagsHaveRangeBits(bunit_weapon(p)->data) == 0) return;
+    if (!(lbl_803C8E80.flags & 4) && (itemSlotAttrsPtr(bunit_weapon(p))->flags & 0x10)) return;
     p->x47c--;
     if (p->x47b == 0 && p->x47c == 0) {
         p->x47b = 1;
-        if (anim != 0) fn_8002600C(anim, flag ? 0x97 : 0x99, 0);
+        if (anim != 0) eventPushValue(anim, flag ? 0x97 : 0x99, 0);
     }
 }
 
 /* use up n durability points */
 #pragma use_lmw_stmw on
-void fn_80030B58(BUnit* p, void* anim, int n, int flag)
+void battleWeaponUseDecrementRepeat(BUnit* p, void* anim, int n, int flag)
 {
     int i;
     for (i = 0; i < n; i++) {
         if (p->x47c <= 0) return;
-        if (fn_801116B8(bunit_weapon(p))->x0 & 0x10000) return;
+        if (itemSlotAttrsPtr(bunit_weapon(p))->x0 & 0x10000) return;
         if (bunit_weapon(p)->b5_4) return;
-        if (fn_800D7D74() != 0) return;
+        if (eventStateIsBattle() != 0) return;
         p->x47c--;
         if (p->x47b == 0 && p->x47c == 0) {
             p->x47b = 1;
-            if (anim != 0) fn_8002600C(anim, flag ? 0x97 : 0x99, 0);
+            if (anim != 0) eventPushValue(anim, flag ? 0x97 : 0x99, 0);
         }
     }
 }
@@ -190,62 +191,62 @@ void fn_80030B58(BUnit* p, void* anim, int n, int flag)
 #pragma use_lmw_stmw reset
 
 /* disable the weapon */
-void fn_80030C78(BUnit* p, void* anim, int flag)
+void battleWeaponDisable(BUnit* p, void* anim, int flag)
 {
     if (p->x47d != 0) return;
     p->x47d = 1;
-    if (anim != 0) fn_8002600C(anim, flag ? 0x98 : 0x9a, 0);
+    if (anim != 0) eventPushValue(anim, flag ? 0x98 : 0x9a, 0);
 }
 
-Item* fn_80030CB4(BUnit* p) { return &p->item; }
+Item* battleUnitWeaponSlotPtr(BUnit* p) { return &p->item; }
 
 /* BUnit::getWeapon */
-Item* fn_80030CBC(BUnit* p)
+Item* battleUnitUsableWeaponSlotOrDefault(BUnit* p)
 {
     if (p->x47c <= 0) return &lbl_803EC368;
     if (p->x47d != 0) return &lbl_803EC368;
     return &p->item;
 }
 
-Item* fn_80030CF4(BUnit* p) { return &p->item2; }
+Item* battleUnitSecondSlotPtr(BUnit* p) { return &p->item2; }
 
 extern void* lbl_804CA5A0;
 extern void* lbl_804CA4E8;
 extern void* lbl_804CA4EC;
 
-int fn_80030CFC(BUnit* p)
+int battleUnitIsUnarmedBeorc(BUnit* p)
 {
     if (p->item2.data != 0) return 0;
-    if (fn_8011B77C(p->x12c, lbl_804CA5A0)) return 0;
-    if (fn_8011B77C(p->x12c, lbl_804CA4E8)) return 0;
-    return !fn_8011B77C(p->x12c, lbl_804CA4EC);
+    if (skillTableHasName(p->x12c, lbl_804CA5A0)) return 0;
+    if (skillTableHasName(p->x12c, lbl_804CA4E8)) return 0;
+    return !skillTableHasName(p->x12c, lbl_804CA4EC);
 }
 
-int fn_80030D84(BUnit* p)
+int unitHpIsZero(BUnit* p)
 {
     return p->x114 == 0;
 }
 
 typedef struct Faction { u8 pad[8]; u8 x8; } Faction;
-int fn_801284C4(BUnit* p);
-void fn_8012857C(BUnit* p, u8 v);
-void fn_80128558(BUnit* p, int v);
-int fn_80067858(int a, int b, int c);
+int unitGetTransformGauge(BUnit* p);
+void unitTransformGaugeAdvance(BUnit* p, u8 v);
+void unitSetTransformGauge(BUnit* p, int v);
+int clampStepWithin(int a, int b, int c);
 
 /* level / exp change notification */
-void fn_80030D98(BUnit* p)
+void battleTransformGaugeAdvance(BUnit* p)
 {
     BattleState* bs;
     s8 before;
     s8 after;
-    before = fn_801284C4(p);
-    fn_8012857C(p, p->x490[2]);
-    after = fn_801284C4(p);
+    before = unitGetTransformGauge(p);
+    unitTransformGaugeAdvance(p, p->x490[2]);
+    after = unitGetTransformGauge(p);
     if (before != after) {
         p->x484 = 1;
         bs = &lbl_803C8E80;
-        fn_8002600C(bs->xde0, 0x2f, before);
-        fn_8002600C(bs->xde0, 0x30, (s16)(after - before));
+        eventPushValue(bs->xde0, 0x2f, before);
+        eventPushValue(bs->xde0, 0x30, (s16)(after - before));
 #if TARGET_PC
         if (((Faction*)fe10_p32(p->unit->xf4))->x8 == 0)
 #else
@@ -257,20 +258,20 @@ void fn_80030D98(BUnit* p)
     }
 }
 
-void fn_80030E54(BUnit* p, s8 d)
+void battleTransformGaugeChange(BUnit* p, s8 d)
 {
     BattleState* bs;
     s8 before;
     int after;
-    d = fn_80067858((s8)fn_801284C4(p), 0x1e, d);
-    before = fn_801284C4(p);
+    d = clampStepWithin((s8)unitGetTransformGauge(p), 0x1e, d);
+    before = unitGetTransformGauge(p);
     after = before + d;
-    fn_80128558(p, (s8)after);
+    unitSetTransformGauge(p, (s8)after);
     if (before != after) {
         p->x484 = 1;
         bs = &lbl_803C8E80;
-        fn_8002600C(bs->xde0, 0x2f, before);
-        fn_8002600C(bs->xde0, 0x30, (s16)(after - before));
+        eventPushValue(bs->xde0, 0x2f, before);
+        eventPushValue(bs->xde0, 0x30, (s16)(after - before));
 #if TARGET_PC
         if (((Faction*)fe10_p32(p->unit->xf4))->x8 == 0)
 #else
@@ -300,12 +301,12 @@ typedef struct Tween {
     u8 x8b;
 } Tween;
 
-f32 fn_8017F68C(f32 from, f32 to, f32 t, f32 dur, u8 mode); /* interpolate */
-int fn_80068D74(void);
-void fn_80072488(int a, int b, u8 c, u8 d, u8 e, u8* f);
-void fn_8007E7F4(void);
+f32 easeValue(f32 from, f32 to, f32 t, f32 dur, u8 mode); /* interpolate */
+int mapVisualizeIsUnheld(void);
+void queuedMessageDraw(int a, int b, u8 c, u8 d, u8 e, u8* f);
+void gfxResetState(void);
 
-void fn_80031078(Tween* w)
+void noticePopupSlideOutStart(Tween* w)
 {
     f32 y, z, x;
     z = w->cur[2];
@@ -335,14 +336,14 @@ extern u8 lbl_80379448[];
 int fn_80291188(const char* a, const char* b); /* strcmp */
 char* strcpy(char* d, const char* s);
 #if TARGET_PC
-FE10_PROTO Tween* fn_80081050(void* pool, void *);
-#define fn_80081050(a, b) fn_80081050(a, (void*)(uintptr_t)(b))   /* C++: int argument in a pointer slot */
+FE10_PROTO Tween* procCreate(void* pool, void *);
+#define fn_80081050(a, b) procCreate(a, (void*)(uintptr_t)(b))   /* C++: int argument in a pointer slot */
 #else
-Tween* fn_80081050(void* pool, int a);
+Tween* procCreate(void* pool, int a);
 #endif
-void fn_80083B78(Tween* w);
+void nodeUnblock(Tween* w);
 
-void fn_800310E4(const char* s, u8 flag, int y, u32 side)
+void noticePopupAdd(const char* s, u8 flag, int y, u32 side)
 {
     Tween* w;
     int n;
@@ -357,7 +358,7 @@ void fn_800310E4(const char* s, u8 flag, int y, u32 side)
     } else {
         y += n * 36;
     }
-    lbl_803CA6E0[lbl_804CB180++] = w = fn_80081050(lbl_80379448, 4);
+    lbl_803CA6E0[lbl_804CB180++] = w = procCreate(lbl_80379448, 4);
     strcpy((char*)w->x5c, s);
     w->t = 0;
     w->dur = 8;
@@ -383,22 +384,22 @@ void fn_800310E4(const char* s, u8 flag, int y, u32 side)
     }
 }
 
-void fn_800312BC(void)
+void noticePopupPopNewest(void)
 {
     if (lbl_804CB180 == 0) return;
-    fn_80083B78(lbl_803CA6E0[--lbl_804CB180]);
+    nodeUnblock(lbl_803CA6E0[--lbl_804CB180]);
 }
 
-void fn_800312E8(void)
+void noticePopupPopAll(void)
 {
     while (lbl_804CB180 != 0) {
         if (lbl_804CB180 != 0) {
-            fn_80083B78(lbl_803CA6E0[--lbl_804CB180]);
+            nodeUnblock(lbl_803CA6E0[--lbl_804CB180]);
         }
     }
 }
 
-void fn_80031344(void)
+void noticePopupsDismissAll(void)
 {
     int v;
     int i;
@@ -411,9 +412,9 @@ void fn_80031344(void)
     lbl_804CB180 = 0;
 }
 
-void fn_800846BC(void* pool);
+void nodeTableDestroyByScript(void* pool);
 
-void fn_80031490(void)
+void noticePopupKillAll(void)
 {
     lbl_804CB180 = 0;
     lbl_803CA6E0[0] = 0;
@@ -424,5 +425,5 @@ void fn_80031490(void)
     lbl_803CA6E0[5] = 0;
     lbl_803CA6E0[6] = 0;
     lbl_803CA6E0[7] = 0;
-    fn_800846BC(lbl_80379448);
+    nodeTableDestroyByScript(lbl_80379448);
 }

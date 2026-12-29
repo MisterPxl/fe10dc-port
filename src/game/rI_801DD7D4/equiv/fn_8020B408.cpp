@@ -1,16 +1,17 @@
-/* fn_8020B408 (round 19): builds the help bar and the funds box of a shop list screen (title depends on the
-   buy/sell flag) and sets the text scale. Same shape as fn_8022DFE0. */
+#include "game/names.h"
+/* shopHelpBarBuildSecond (round 19): builds the help bar and the funds box of a shop list screen (title depends on the
+   buy/sell flag) and sets the text scale. Same shape as forgeShopHelpBarBuild. */
 #include "game/rI_801DD7D4/fn_wf.h"
 #pragma auto_inline off
 extern "C" {
 extern u8 lbl_8038C1C0[], lbl_8038E070[];
 extern char lbl_803711E8[];
 extern char lbl_8038F468[];
-void* fn_801E5640(void*, int, int);
-const char* fn_800D0864(const char*);
-int fn_801E7204(int);
-int fn_801E7218(int);
-int fn_8010B228(const char*);
+void* uiTaskWindowFindById(void*, int, int);
+const char* messageTextResolve(const char*);
+int shopMessageByKind(int);
+int shopItemOwnedCheck(int);
+int itemRecordByName(const char*);
 }
 #if TARGET_PC
 struct WB { WF w; int a40, a44, a48, a4c; u8 a50; f32 a54; s16 a58, a5a, a5c, a5e; int a60; FE10_P32(const char) a64; };
@@ -58,10 +59,10 @@ static inline G3* newG(void) {
     return g;
 }
 static inline void setHelp(void* s, const char* t) {
-    WB* h = (WB*)fn_801E5640(s, -0x1000, 0);
+    WB* h = (WB*)uiTaskWindowFindById(s, -0x1000, 0);
     if (h != NULL) h->a64 = t;
 }
-extern "C" void fn_8020B408(Sc* s) {
+extern "C" void shopHelpBarBuildSecond(Sc* s) {
     {
         WB* b = newB();
         b->w.id = -0x1000;
@@ -70,7 +71,7 @@ extern "C" void fn_8020B408(Sc* s) {
         b->w.flags |= 0x10;
         b->a60 = 0;
         b->w.a28 = 8;
-        fn_801E5448(s, b);
+        uiSlideTaskInsertEntry(s, b);
     }
     {
         G3* g = newG();
@@ -80,13 +81,13 @@ extern "C" void fn_8020B408(Sc* s) {
     s->a50->w.id = 2;
     s->a50->w.a28 = 8;
     if (s->a5c == 0) {
-        s->a50->a40 = fn_800D0864(lbl_803711E8 + 0x46);
+        s->a50->a40 = messageTextResolve(lbl_803711E8 + 0x46);
     } else {
-        s->a50->a40 = fn_800D0864(lbl_803711E8 + 0x51);
+        s->a50->a40 = messageTextResolve(lbl_803711E8 + 0x51);
     }
-    s->a50->a44 = fn_801E7204(s->a5d);
-    fn_801E5448(s, s->a50);
+    s->a50->a44 = shopMessageByKind(s->a5d);
+    uiSlideTaskInsertEntry(s, s->a50);
     setHelp(s, s->a64->x70);
     s->a60 = 1.0f;
-    if (fn_801E7218(fn_8010B228(lbl_8038F468))) s->a60 *= 0.5f;
+    if (shopItemOwnedCheck(itemRecordByName(lbl_8038F468))) s->a60 *= 0.5f;
 }

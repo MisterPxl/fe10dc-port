@@ -1,3 +1,4 @@
+#include "game/names.h"
 typedef unsigned char u8;
 typedef signed char s8;
 typedef unsigned short u16;
@@ -15,37 +16,37 @@ extern u32 lbl_804CB700;
 extern char lbl_803E7290[];
 extern char lbl_803C8E80[];
 struct C4 { u8 r, g, b, a; };
-int fn_800CB0FC(int, f32);
-void fn_8007E154(void);
-void fn_8007E164(void);
+int textLineHeightScaled(int, f32);
+void gfxStateBegin(void);
+void gfxStateEnd(void);
 #if TARGET_PC
-FE10_PROTO void fn_8007E174(p32arg, int);
+FE10_PROTO void gfxStateLoadTexture(p32arg, int);
 #else
-void fn_8007E174(int, int);
+void gfxStateLoadTexture(int, int);
 #endif
-void fn_8007E720(f32);
+void gfxDepthAdd(f32);
 #if TARGET_PC
-FE10_PROTO void fn_8007E74C(ptr32<const void>, ptr32<const void>);
+FE10_PROTO void gfxSetStateCallback(ptr32<const void>, ptr32<const void>);
 #else
-void fn_8007E74C(void*, void*);
+void gfxSetStateCallback(void*, void*);
 #endif
-void fn_8007E7B4(void);
-void fn_8007E7E8(int);
-void fn_800800D4(int);
-void fn_80080308(void);
-void fn_80080330(f32, f32);
-void fn_80080ABC(int, f32);
-void fn_80080C24(const char*);
-void fn_80176EA8(int, int, int, const char*);
-void fn_801D8ADC(int, int, int, int);
-const char* fn_800D0864(const char*);
-void fn_800CB3A8(int x, int y, int a, int b, int c, f32 s, f32 t, const char* f, ...);
-void fn_800CB278(int, int, int, const char*, ...);
-C4* fn_800CD204(int i);
-void fn_80080508(C4);
-void fn_80176F7C(int, int, int, int, int);
-u32* fn_801E2204(void*, void*, void*);
-void fn_801E2104(void* p, void* arg);
+void gfxClearStateCallback(void);
+void gfxSetRgbScale(int);
+void gfxDrawBegin(int);
+void gfxDrawEnd(void);
+void gfxSetQuadPos(f32, f32);
+void gfxTextSetOffsetX(int, f32);
+void gfxAppendText(const char*);
+void textDrawAligned(int, int, int, const char*);
+void scrollListRowFrameDraw(int, int, int, int);
+const char* messageTextResolve(const char*);
+void textDrawFormattedSized(int x, int y, int a, int b, int c, f32 s, f32 t, const char* f, ...);
+void textDrawFormattedSimple(int, int, int, const char*, ...);
+C4* textColourGet(int i);
+void gfxSetColourPacked(C4);
+void textDrawNumberAligned(int, int, int, int, int);
+u32* uiNodeMapPoint(void*, void*, void*);
+void uiWindowApplyScissor(void* p, void* arg);
 }
 struct DB { u8 pad[0x44]; };
 #if TARGET_PC
@@ -75,7 +76,7 @@ class WV { public: uint32_t fe10_vt; /* MWCC vptr (fe10/vcall.h, tools/port/vcon
 #else
 class WV { public: virtual void v08(); virtual void v0C(); virtual void v10(); virtual void v14(); virtual void v18(); virtual void v1C(); virtual void v20(); virtual void v24(); virtual void v28(); virtual void v2C(); virtual int v30(); virtual int v34(); };
 #endif
-static inline void ALPHA(f32 f) { fn_8007E154(); fn_8007E720(f); fn_8007E164(); }
+static inline void ALPHA(f32 f) { gfxStateBegin(); gfxDepthAdd(f); gfxStateEnd(); }
 
 extern "C" {
 extern u8 lbl_8041EB20[0x100];
@@ -85,11 +86,11 @@ struct PD { u8 p[0x30]; s16 x30, x32; FE10_P32(IC) x34; };
 #else
 struct PD { u8 p[0x30]; s16 x30, x32; IC* x34; };
 #endif
-PD* fn_80085EF8(int);
-int fn_801A2224(void*);
-void fn_801A1DCC(void*, void*, f32, f32);
-void fn_801A1F64(void*, void*, f32, f32);
-void fn_80253EE4(const char*, f32);
+PD* nodeTableAt(int);
+int helpWindowIsOpen(void*);
+void helpWindowShowText(void*, void*, f32, f32);
+void helpWindowShowItem(void*, void*, f32, f32);
+void soundSfxStart(const char*, f32);
 }
 struct BV;
 #if TARGET_PC
@@ -120,7 +121,7 @@ class OV { public: u32 x0; uint32_t fe10_vt; /* MWCC vptr (fe10/vcall.h, tools/p
 class OV { public: u32 x0; virtual int v8(); virtual int vC(); virtual int v10(); virtual int v14(); virtual int v18(); virtual int v1C(); virtual int v20(); virtual int v24(); virtual int v28(); virtual int v2C(); virtual int v30(); virtual int v34(); virtual int v38(); virtual int v3C(); virtual int v40(); virtual int v44(); virtual int v48(); virtual int v4C(); virtual int v50(); virtual int v54(); virtual int v58(); virtual int v5C(); virtual int v60(); virtual int v64(); virtual int v68(); virtual int v6C(); virtual int v70(); virtual int v74(); virtual int v78(); virtual int v7C(); virtual int v80(); virtual int v84(); virtual const char* v88(); virtual int v8C(); virtual int v90(); virtual int v94(); virtual int v98(); virtual int v9C(); virtual int vA0(BV*); virtual int vA4(); };
 #endif
 static inline int flg(u32 k, u32 m) { return k & m; }
-extern "C" void fn_801DE85C(OV* o, BV* b) {
+extern "C" void menuGridCursorInput(OV* o, BV* b) {
     /*P*/
     u32 pr;
     int rows;
@@ -175,23 +176,23 @@ extern "C" void fn_801DE85C(OV* o, BV* b) {
         }
     }
     if (b->xa6 != b->xa7) {
-        PD* p = fn_80085EF8(b->x40[b->xa7]);
+        PD* p = nodeTableAt(b->x40[b->xa7]);
         p->x34->v48(b, p);
-        p = fn_80085EF8(b->x40[b->xa6]);
+        p = nodeTableAt(b->x40[b->xa6]);
         p->x34->v44(b, p);
-        if (fn_801A2224(lbl_8041EB20)) {
-            { PD* q = fn_80085EF8(b->x40[b->xa6]); x = b->x30 + q->x30; }
-            { PD* q = fn_80085EF8(b->x40[b->xa6]); y = b->x32 + q->x32; }
+        if (helpWindowIsOpen(lbl_8041EB20)) {
+            { PD* q = nodeTableAt(b->x40[b->xa6]); x = b->x30 + q->x30; }
+            { PD* q = nodeTableAt(b->x40[b->xa6]); y = b->x32 + q->x32; }
             {
-            void* s = fn_80085EF8(b->x40[b->xa6])->x34->v10();
+            void* s = nodeTableAt(b->x40[b->xa6])->x34->v10();
             if (s) {
-                fn_801A1DCC(lbl_8041EB20, s, x, y);
+                helpWindowShowText(lbl_8041EB20, s, x, y);
             } else {
-                PD* q = fn_80085EF8(b->x40[b->xa6]);
-                fn_801A1F64(lbl_8041EB20, q->x34->v4C(q), x, y);
+                PD* q = nodeTableAt(b->x40[b->xa6]);
+                helpWindowShowItem(lbl_8041EB20, q->x34->v4C(q), x, y);
             }
             }
         }
-        if (o->v88()) fn_80253EE4(o->v88(), 0.0f);
+        if (o->v88()) soundSfxStart(o->v88(), 0.0f);
     }
 }

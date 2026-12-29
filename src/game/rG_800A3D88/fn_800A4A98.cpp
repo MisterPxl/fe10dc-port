@@ -1,4 +1,5 @@
-/* fn_800A4A98: exact (round m2, m2-b): written as if (m == NULL || (s = m->m44) == NULL) return; (gives the bne-over-b). */
+#include "game/names.h"
+/* fxSeqSeekToClipEnd: exact (round m2, m2-b): written as if (m == NULL || (s = m->m44) == NULL) return; (gives the bne-over-b). */
 #include "game/rG_800A3D88/types.h"
 
 extern "C" {
@@ -6,24 +7,24 @@ extern "C" {
 extern const f32 lbl_804CD298;
 extern u8 lbl_80382138[];
 
-void* fn_80081050(void*, void*);
-void* fn_80083B84(void*);
-void fn_80081A90(void*);
-void fn_80006EE0(void*);
-u32 fn_80089ED0();
-void fn_8027E4B8(void*);
+void* procCreate(void*, void*);
+void* procFindByScript(void*);
+void nodeDestroy(void*);
+void gActorDestroy(void*);
+u32 randStir();
+void cameraAnglesFromDirection(void*);
 #if TARGET_PC
-FE10_PROTO ptr32<void> fn_800A8208(void*);
+FE10_PROTO ptr32<void> battleMotionIndexByName(void*);
 #else
-void* fn_800A8208(void*);
+void* battleMotionIndexByName(void*);
 #endif
 #if TARGET_PC
-FE10_PROTO void fn_800A5F08(void*, void*, ptr32<const void>);
+FE10_PROTO void fxSeqReplaceEntry(void*, void*, ptr32<const void>);
 #else
-void fn_800A5F08(void*, void*, void*);
+void fxSeqReplaceEntry(void*, void*, void*);
 #endif
-void fn_800A5B84(void*, void*, void*);
-void fn_802573EC(void*);
+void fxSeqActorCreate(void*, void*, void*);
+void soundRequestsFlushOne(void*);
 
 struct Vec3 {
     f32 x, y, z;
@@ -106,33 +107,33 @@ struct Body {
     void* mA0[1];
 };
 #endif
-void* fn_800A471C(Body* b);
+void* fxSeqPickTarget(Body* b);
 
-void fn_800A4AE4(Body* b, const Vec3* v);
+void bcamSetExtraOffset(Body* b, const Vec3* v);
 
-void fn_800A4B00(Body* b, Next* n);
+void fxSeqSetOwner(Body* b, Next* n);
 
-void fn_800A4B18(Body* b);
+void fxSeqOwnerPop(Body* b);
 
-void fn_800A4B30(Body* b, s32 i, void* v);
+void fxSeqSetSlot(Body* b, s32 i, void* v);
 
-void fn_800A4B40(Body* b, s16 a, s16 c, f32 f);
+void fxSeqJitterStart(Body* b, s16 a, s16 c, f32 f);
 
-void fn_800A4BBC(Body* b);
+void fxSeqJitterClear(Body* b);
 
-void fn_800A5D34(Body* b, s32 on);
+void fxSeqActorSetFlag8(Body* b, s32 on);
 
-void fn_800A5D68(Body* b, u32 v, s32 c);
+void fxSeqRetargetCamera(Body* b, u32 v, s32 c);
 
-void fn_800A6100(void* a, void* b, void* c);
+void fxSeqReplaceEntryById(void* a, void* b, void* c);
 
-void fn_800A633C(void* a, void* b, void* c);
+void procBCamActorInit(void* a, void* b, void* c);
 
-void fn_800A6440(Body* b);
+void procBCamActorEnd(Body* b);
 
-void* fn_800A6490(void* parent);
+void* procBCamActorSpawn(void* parent);
 
-void* fn_800A64A0();
+void* procBCamActorFind();
 
 
 #if TARGET_PC
@@ -146,9 +147,9 @@ struct Arr4 {
     void* m4[1];
 };
 #endif
-void* fn_800A6578(Arr4* a, s32 i);
+void* fxEntryPtrAt(Arr4* a, s32 i);
 
-void fn_800A66B0(Arr4* a);
+void fxSoundCancelLoad(Arr4* a);
 
 
 } // extern "C"
@@ -166,7 +167,7 @@ static inline void Sub78_sync(Sub78* m) {
     m->m58 = s->v18;
 }
 
-void fn_800A4A98(Body* b) {
+void fxSeqSeekToClipEnd(Body* b) {
     Sub78* m = b->m78;
     Sub44* s;
     if (m == NULL || (s = m->m44) == NULL) return;

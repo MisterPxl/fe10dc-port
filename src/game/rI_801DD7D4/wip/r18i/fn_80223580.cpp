@@ -1,12 +1,13 @@
+#include "game/names.h"
 /* WIP (round 18): class `other`, 81 of 82 instructions: the original has one more `extsh r3,r28`
    (the old cursor, already loaded with lha) before the final compare. int/s16 locals, an int accessor
    and compare inlines were tried. */
-/* fn_80223580: up/down selection in a short list whose length comes from fn_8011AB30 (wraps on a fresh press). */
+/* eduUnitListMoveCursor: up/down selection in a short list whose length comes from skillTableCountRestricted (wraps on a fresh press). */
 #include "game/rI_801DD7D4/types.h"
 #pragma auto_inline off
 extern "C" {
-void fn_80253EE4(const char*, f32);
-int fn_8011AB30(void*);
+void soundSfxStart(const char*, f32);
+int skillTableCountRestricted(void*);
 extern char lbl_80371DCC[];
 }
 #if TARGET_PC
@@ -22,13 +23,13 @@ struct Lst { u8 p[0x50]; s16 cur; u8 p52[0xa]; FE10_P32(u8) x5c; };
 struct Lst { u8 p[0x50]; s16 cur; u8 p52[0xa]; u8* x5c; };
 #endif
 static inline int gcur(Lst* o) { return o->cur; }
-extern "C" void fn_80223580(Lst* o) {
+extern "C" void eduUnitListMoveCursor(Lst* o) {
     if (!inputBlocked()) {
         int held = lbl_804CB5B8->v3C();
         int trig = lbl_804CB5B8->v48();
         int cur = gcur(o);
         int nw = cur;
-        u8 n = fn_8011AB30(o->x5c + 0x12c);
+        u8 n = skillTableCountRestricted(o->x5c + 0x12c);
         s16 m = n;
         if (cur < 0 || m == 0) return;
         if (held & 0x800008) {
@@ -44,7 +45,7 @@ extern "C" void fn_80223580(Lst* o) {
         }
         if ((s16)cur != (s16)nw) {
             o->cur = nw;
-            fn_80253EE4(lbl_80371DCC, 0.0f);
+            soundSfxStart(lbl_80371DCC, 0.0f);
         }
     }
 }

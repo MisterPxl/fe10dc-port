@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rC2_8005259C/base.h"
 #if TARGET_PC
 #include "fe10/input.h"
@@ -33,34 +34,34 @@ extern u8 lbl_803CAB38[];
 extern u8 lbl_803CA870[];
 extern Map lbl_803EC898;
 extern char lbl_80361B8C[];
-UX* fn_800677E4(void);
-UX* fn_80067880(UX*);
-void fn_80083DC4(void*, int);
+UX* unitAtCursor(void);
+UX* armyNextActionableUnit(UX*);
+void procScriptGotoState(void*, int);
 #if TARGET_PC
-FE10_PROTO void fn_801C6D2C(ptr32<const void>, void*, int, int, int);
+FE10_PROTO void procXinfoSpawn(ptr32<const void>, void*, int, int, int);
 #else
-void fn_801C6D2C(UX*, void*, int, int, int);
+void procXinfoSpawn(UX*, void*, int, int, int);
 #endif
-void fn_80185720(void);
-void fn_800620A8(void*, f32, f32);
-void fn_80253EE4(const char*, f32);
-u8 fn_80044FEC(UX*);
-Opt* fn_80060728(void*);
-void fn_80114D00(Map*);
-void fn_80067168(UX*);
-void fn_80045120(void*, UX*);
-void fn_800451D4(void*, UX*);
-int fn_8004A8EC(void);
-void fn_801856F4(void);
-void fn_8010E41C(void*, int);
-void fn_801A7B20(void*);
+void infoPanelsHide(void);
+void mapCursorSetTilePos(void*, f32, f32);
+void soundSfxStart(const char*, f32);
+u8 unitSelectableByCursor(UX*);
+Opt* gameDataSettingsPtr(void*);
+void mapUnitsAndFogRefresh(Map*);
+void unitMoveRangeComputeWithExtras(UX*);
+void moveSessionStartForUnit(void*, UX*);
+void moveSessionStartForUnitView(void*, UX*);
+int commandMenuAvailabilityCheck(void);
+void infoPanelsFadeOut(void);
+void armyRelationTableBuild(void*, int);
+void procJyokyoSpawn(void*);
 #if TARGET_PC
-FE10_PROTO int fn_80025A08(ptr32<const void>);
+FE10_PROTO int mapMenuOpenUnlessHidden(ptr32<const void>);
 #else
-int fn_80025A08(void*);
+int mapMenuOpenUnlessHidden(void*);
 #endif
-void fn_8013F204(void);
-void fn_80193094(void);
+void moveLimitViewStop(void);
+void ctrlInfoShowNow(void);
 }
 static inline UX* unitAt(u8 id) {
     if (id) {
@@ -72,7 +73,7 @@ static inline UX* unitAt(u8 id) {
 #if TARGET_PC
 extern "C" int fe10_rewind_holds_cursor(void);   /* port/rvl-extra/rewind.cpp */
 #endif
-extern "C" void fn_80052B64(void* p) {
+extern "C" void inputDispatchForNode(void* p) {
     UX* c;
     u32 m;
     if (lbl_804CB700 & 0x80) {
@@ -89,77 +90,77 @@ extern "C" void fn_80052B64(void* p) {
     int demo = lbl_804CB700 & 0x820;   /* a tutorial demonstration plays the pad itself (mouse.cpp demo()) */
     if (fe10_input_take_next_unit() && !demo) m |= 0x1000;
     if (fe10_input_take_b_tap() && !demo) {
-        fn_80253EE4(lbl_80361B8C + (fe10_map_danger_toggle() ? 0x1c : 0x4c), 0.0f);
+        soundSfxStart(lbl_80361B8C + (fe10_map_danger_toggle() ? 0x1c : 0x4c), 0.0f);
         return;
     }
 #endif
-    c = fn_800677E4();
+    c = unitAtCursor();
     if (c && (m & 0x2000)) {
         if (c->flags & 0x10000000) {
             return;
         }
-        fn_80083DC4(p, 0);
-        fn_801C6D2C(c, p, 0, 0, 0);
-        fn_80185720();
+        procScriptGotoState(p, 0);
+        procXinfoSpawn(c, p, 0, 0, 0);
+        infoPanelsHide();
         return;
     }
     if (m & 0x1000) {
-        UX* u = fn_80067880(fn_800677E4());
+        UX* u = armyNextActionableUnit(unitAtCursor());
         if (u) {
-            fn_800620A8(lbl_803CAB38, u->x, u->y);
-            fn_80083DC4(p, 0);
-            fn_80253EE4(lbl_80361B8C, 0.0f);
+            mapCursorSetTilePos(lbl_803CAB38, u->x, u->y);
+            procScriptGotoState(p, 0);
+            soundSfxStart(lbl_80361B8C, 0.0f);
             return;
         }
     }
     if (m & 0x400) {
-        switch (fn_80044FEC(c)) {
+        switch (unitSelectableByCursor(c)) {
         case 0:
             goto cancel;
         case 2:
             if (c->flags & 0x10000000) {
                 return;
             }
-            if (fn_80060728(lbl_803CAB38)->b11 == 2) {
+            if (gameDataSettingsPtr(lbl_803CAB38)->b11 == 2) {
                 return;
             }
             if (c->flags & 0x800) {
                 return;
             }
             c->flags |= 0x800;
-            fn_80114D00(&lbl_803EC898);
-            fn_80067168(c);
-            fn_80253EE4(lbl_80361B8C + 0x1c, 0.0f);
+            mapUnitsAndFogRefresh(&lbl_803EC898);
+            unitMoveRangeComputeWithExtras(c);
+            soundSfxStart(lbl_80361B8C + 0x1c, 0.0f);
             return;
         case 3:
         case 4:
             return;
         case 6:
-            fn_80045120(lbl_803CA870, c);
+            moveSessionStartForUnit(lbl_803CA870, c);
             lbl_803EC898.id[c->x + c->y * 0x40] = c->fc;
-            fn_80253EE4(lbl_80361B8C + 0x37, 0.0f);
-            fn_80083DC4(p, 2);
+            soundSfxStart(lbl_80361B8C + 0x37, 0.0f);
+            procScriptGotoState(p, 2);
             return;
         case 5:
-            fn_800451D4(lbl_803CA870, c);
-            if (fn_8004A8EC()) {
-                fn_801856F4();
-                fn_80083DC4(p, 8);
+            moveSessionStartForUnitView(lbl_803CA870, c);
+            if (commandMenuAvailabilityCheck()) {
+                infoPanelsFadeOut();
+                procScriptGotoState(p, 8);
                 return;
             }
             goto cancel;
         }
     }
     if (m & 0x800) {
-        switch (fn_80044FEC(c)) {
+        switch (unitSelectableByCursor(c)) {
         case 1:
             break;
         case 2:
             if (c->flags & 0x800) {
                 c->flags &= ~0x800ULL;
-                fn_80114D00(&lbl_803EC898);
-                fn_80067168(c);
-                fn_80253EE4(lbl_80361B8C + 0x4c, 0.0f);
+                mapUnitsAndFogRefresh(&lbl_803EC898);
+                unitMoveRangeComputeWithExtras(c);
+                soundSfxStart(lbl_80361B8C + 0x4c, 0.0f);
                 return;
             }
             break;
@@ -167,7 +168,7 @@ extern "C" void fn_80052B64(void* p) {
             u8 buf[0x10];
             int any = 0;
             int i;
-            fn_8010E41C(buf, 1);
+            armyRelationTableBuild(buf, 1);
             for (i = 1; i < 0xff; i++) {
                 UX* u = unitAt(i);
                 if (u->ec && buf[u->f4->b8] && (u->flags & 0x800)) {
@@ -175,26 +176,26 @@ extern "C" void fn_80052B64(void* p) {
                     any = 1;
                 }
             }
-            fn_80114D00(&lbl_803EC898);
+            mapUnitsAndFogRefresh(&lbl_803EC898);
             if (any) {
-                fn_80253EE4(lbl_80361B8C + 0x4c, 0.0f);
+                soundSfxStart(lbl_80361B8C + 0x4c, 0.0f);
             }
             return;
         }
         }
     }
     if (m & 0x4000) {
-        fn_801A7B20(p);
+        procJyokyoSpawn(p);
         return;
     }
     if (!(m & 0x10)) {
         return;
     }
 cancel:
-    if (fn_80025A08(p)) {
-        fn_8013F204();
-        fn_801856F4();
-        fn_80193094();
-        fn_80083DC4(p, 9);
+    if (mapMenuOpenUnlessHidden(p)) {
+        moveLimitViewStop();
+        infoPanelsFadeOut();
+        ctrlInfoShowNow();
+        procScriptGotoState(p, 9);
     }
 }

@@ -1,11 +1,11 @@
 /* Chapter restart (docs/port/RESTART.md).
 
    Checkpoint = one save slot image (FE10ADAT, docs/formats/save.md section 4) written by the
-   game's own slot serializer rS fn_8024BD18 into host memory, with the stage byte (header +0x37 =
+   game's own slot serializer rS saveGameStateToStream into host memory, with the stage byte (header +0x37 =
    GameData +0x9C) the game's Save entry uses at that place: 4 = chapter start, 1 = base,
    2 = preparations. A restart is therefore the same as loading a save made there: leave the map
-   like the game's own way back to the title (rA fn_80025B0C), but send the main process to the
-   label the File Menu uses after a load (0x1F); there rK fn_800CD5F4 reads the image and enters
+   like the game's own way back to the title (rA menuSelectMapReset), but send the main process to the
+   label the File Menu uses after a load (0x1F); there rK gameControllerModeSwitch reads the image and enters
    the chapter at that stage.
 
    The save file FE10_US.dat is never written here. Checkpoints go into files of their own,
@@ -13,7 +13,7 @@
    battle save they belong to, so a resumed Battle Save can still be restarted.
 
    The same way back into a chapter serves the checkpoints of the running map (checkpoints.cpp):
-   their image is a battle save (stage 8), which fn_800CD5F4 resumes on the map. */
+   their image is a battle save (stage 8), which gameControllerModeSwitch resumes on the map. */
 #include "fe10/restart.h"
 #include "fe10/checkpoints.h"
 #include "fe10/rewind.h"
@@ -29,6 +29,7 @@
 #include <mutex>
 #include <string>
 #include <vector>
+#include "fe10/names.h"
 
 extern "C" {
 extern uint8_t lbl_803D9A58[];   /* process pool: 0x100 x 0xB0 (+0 script, +4 cur, +0x10 loop) */
@@ -39,15 +40,15 @@ extern uint8_t* lbl_804CB810;    /* unit table, 0x3F0 per unit */
 extern char lbl_80380928[];      /* MemStream vtable (writer) */
 extern char lbl_80379288[];      /* "E_BMapPlph" */
 
-int fn_8024BD18(void* stream);   /* write a save slot */
-int fn_8024BCAC(void);           /* read the slot in lbl_804CBFD0 */
-void fn_80245E44(void* header, void* stream);   /* write the slot header */
-void fn_8023FC00(void);          /* drop the map's files */
-void fn_800CDE60(void);          /* reset the sound channels */
-void fn_800C4348(void);          /* drop the face loaders */
-void* fn_800CD4A4(int label);    /* next label of the main process */
-void fn_800444F4(int label);     /* E_BMapMain to a label */
-void fn_80084F0C(const char* name);   /* end processes by name */
+int saveGameStateToStream(void* stream);   /* write a save slot */
+int saveLoadGameStateFromGlobalStream(void);           /* read the slot in lbl_804CBFD0 */
+void saveSlotHeaderWrite(void* header, void* stream);   /* write the slot header */
+void fileCachePurgeMem1(void);          /* drop the map's files */
+void soundSilenceAll(void);          /* reset the sound channels */
+void facesReleaseAll(void);          /* drop the face loaders */
+void* gameControllerSetWord60(int label);    /* next label of the main process */
+void mapMainGoto(int label);     /* E_BMapMain to a label */
+void nodeTableDestroyByName(const char* name);   /* end processes by name */
 const char* fe10_nand_data_dir(void);
 }
 
@@ -89,7 +90,7 @@ uint64_t playthrough() {
     return v;
 }
 int chapter() { return lbl_803CAB38[0x10]; }
-/* kind of game in the options word (+0x44, fn_80060728): 0 = story, 1 = trial map (fn_800CD5F4), 2 = versus;
+/* kind of game in the options word (+0x44, gameDataSettingsPtr): 0 = story, 1 = trial map (gameControllerModeSwitch), 2 = versus;
    only the story has saves. Not +0x40: that is the Path of Radiance transfer word. */
 bool trial() { return (lbl_80429400[0x44] & 3) != 0; }
 bool current() { return gRec.playthrough == playthrough() && gRec.chapter == chapter(); }
@@ -243,13 +244,13 @@ bool writeImage(std::vector<uint8_t>& v, int stageByte) {
     memcpy(hdr, lbl_80429400, kHeader);   /* the writer stamps header fields; keep them */
     uint8_t stage = lbl_803CAB38[0x9C];
     lbl_80429400[0x31] = stageByte < 0;
-    if (stageByte < 0) lbl_80429400[0x32] = lbl_80429400[0x30];   /* as rS fn_8024A410 */
+    if (stageByte < 0) lbl_80429400[0x32] = lbl_80429400[0x30];   /* as rS saveJobWriteSuspend */
     else lbl_803CAB38[0x9C] = (uint8_t)stageByte;
     MemStream w{};
     w.vtbl = lbl_80380928;
     w.base = w.cur = v.data();
     w.size = (uint32_t)kSlot;
-    fn_8024BD18(&w);
+    saveGameStateToStream(&w);
     lbl_803CAB38[0x9C] = stage;
     memcpy(lbl_80429400, hdr, kHeader);
     return (size_t)(w.cur - w.base) <= kSlot && slotImage(v.data(), kSlot);
@@ -300,13 +301,13 @@ struct Watch {
         sig = s;
     }
 };
-/* the game's way from the map to the title (rA fn_80025B0C), but to the label after a load */
+/* the game's way from the map to the title (rA menuSelectMapReset), but to the label after a load */
 void leaveMap() {
-    fn_800CDE60();
-    fn_800C4348();
-    fn_800CD4A4(0x1F);
-    fn_800444F4(6);
-    fn_80084F0C(lbl_80379288);
+    soundSilenceAll();
+    facesReleaseAll();
+    gameControllerSetWord60(0x1F);
+    mapMainGoto(6);
+    nodeTableDestroyByName(lbl_80379288);
 }
 Watch gBase{FE10_RESTART_BASE, 0, 0}, gPrep{FE10_RESTART_PREP, 0, 0};
 }  // namespace
@@ -316,11 +317,11 @@ void fe10_restart_chapter_start(void) { capture(FE10_RESTART_START); }
 
 void fe10_restart_dispatch(void) {
     if (!gPending.empty()) {
-        fn_8023FC00();
+        fileCachePurgeMem1();
         memset(lbl_804CBFD0, 0xFF, kSlot);
         memcpy(lbl_804CBFD0, gPending.data(), gPending.size());
         gPending.clear();
-        fn_8024BCAC();   /* fn_800CD5F4 reads the stage from the header and the rest itself */
+        saveLoadGameStateFromGlobalStream();   /* gameControllerModeSwitch reads the stage from the header and the rest itself */
         fprintf(stderr, "fe10-restart: entering chapter %d, stage %d\n", chapter(), lbl_80429400[0x37]);
         if (gPendingCheckpoint) {
             gPendingCheckpoint = false;
@@ -383,7 +384,7 @@ int fe10_restart_have(int point) {
 int fe10_restart_ready(void) { return fe10_map_free_cursor() && gPending.empty(); }
 
 /* From fe10_restart_go to fe10_restart_dispatch the map's processes are already gone, but the pass
-   of the water height map (fn_80140E68) still runs: it cleared half the picture to the map's
+   of the water height map (mapWaterReflectionRender) still runs: it cleared half the picture to the map's
    background colour, which the terrain otherwise covers (1-9: an orange block for two frames). */
 int fe10_restart_leaving(void) { return !gPending.empty(); }
 
@@ -402,7 +403,7 @@ int fe10_restart_go(int point) {
     w.vtbl = lbl_80380928;
     w.base = w.cur = now;
     w.size = sizeof now;
-    fn_80245E44(lbl_80429400, &w);
+    saveSlotHeaderWrite(lbl_80429400, &w);
     uint8_t chapterBits = v[0x43] & 0x38;
     memcpy(v.data() + 0x1C, now + 0x1C, 4);
     v[0x30] = now[0x30];

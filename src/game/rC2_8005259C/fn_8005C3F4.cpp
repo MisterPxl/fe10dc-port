@@ -1,10 +1,11 @@
+#include "game/names.h"
 #include "game/rC2_8005259C/decls.h"
 #pragma use_lmw_stmw on
 
-extern "C" void fn_8005C3F4(void* proc) {
-    Spr* s = fn_801E5640(proc, -0x1000, 0);
+extern "C" void prepAssignSkillSpawnAfterSlide(void* proc) {
+    Spr* s = uiTaskWindowFindById(proc, -0x1000, 0);
     if (s) {
-        fn_801E5558(proc, s, 0);
+        uiTaskWindowRemove(proc, s, 0);
     }
-    fn_80228D38(proc);
+    procBaseAssignSkillSpawn(proc);
 }

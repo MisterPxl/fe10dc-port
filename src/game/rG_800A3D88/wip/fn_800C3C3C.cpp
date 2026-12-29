@@ -1,5 +1,6 @@
-// fn_800C3C3C registers a script command (name, func, nargs). 12/45, volatile register choice only: i r6, e r7, t r8, base r9, n r10.
-BOOL fn_800C3C3C(const char* name, void* func, u8 nargs) {
+#include "game/names.h"
+// scriptRegisterCommand registers a script command (name, func, nargs). 12/45, volatile register choice only: i r6, e r7, t r8, base r9, n r10.
+BOOL scriptRegisterCommand(const char* name, void* func, u8 nargs) {
 /*PERM*/
     CmbCmd* e = NULL;
     int i = 0;
@@ -23,7 +24,7 @@ BOOL fn_800C3C3C(const char* name, void* func, u8 nargs) {
     e->file = NULL;
     e->md = nargs;
     e->mc = 0;
-    fn_80076D48(name, e);
+    residentSymbolAdd(name, e);
     return 1;
 }
 

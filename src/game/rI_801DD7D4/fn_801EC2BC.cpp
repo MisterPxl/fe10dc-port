@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rI_801DD7D4/types.h"
 #include "game/rI_801DD7D4/vobj.h"
 #include "game/rI_801DD7D4/rlist.h"
@@ -13,31 +14,31 @@ extern char lbl_8038D1A8[];
 extern void* lbl_804CBE3C;
 extern void* lbl_804CBE40;
 void fn_8028C0D0(void*, void*, int, int);
-void* fn_801E2E00(void*, int);
-void* fn_80081194(void*, void*);
-void fn_801E4094(void*);
-void fn_801E5448(void*, void*);
-void fn_80072ACC(int, int, int, int, int, int, int);
-void fn_801D870C(int, int, int, int);
-void fn_801D8ADC(int, int, int, int);
+void* uiListWindowDtor(void*, int);
+void* spriteCreateActive(void*, void*);
+void uiWindowTaskInit(void*);
+void uiSlideTaskInsertEntry(void*, void*);
+void captionLabelDraw(int, int, int, int, int, int, int);
+void scrollListBorderFrameDraw(int, int, int, int);
+void scrollListRowFrameDraw(int, int, int, int);
 #if TARGET_PC
-FE10_PROTO void fn_80107C80(void*, ptr32<const void>, int, int);
+FE10_PROTO void itemRowDrawInfoPanel(void*, ptr32<const void>, int, int);
 #else
-void fn_80107C80(void*, void*, int, int);
+void itemRowDrawInfoPanel(void*, void*, int, int);
 #endif
-void fn_8007E154(void);
-void fn_8007E164(void);
-void fn_8007E720(f32);
-u32* fn_801E2204(void*, s16*, s16*);
-void* fn_801ECD88(RList*, int);
-void* fn_801EDEE4(RList*, int);
-void* fn_801EEEEC(RList*, int);
+void gfxStateBegin(void);
+void gfxStateEnd(void);
+void gfxDepthAdd(f32);
+u32* uiNodeMapPoint(void*, s16*, s16*);
+void* scrollListNodesFreeDtor(RList*, int);
+void* tabScrollListNodesFreeDtor(RList*, int);
+void* pageScrollListNodesFreeDtor(RList*, int);
 
-void* fn_801EC2BC(u8* o, int del) {
+void* scrollListDtor(u8* o, int del) {
     if (o != NULL) {
         if (o != NULL) {
-            fn_8028C0D0(o + 0x88, fn_801ECD88, 0xc, 8);
-            fn_801E2E00(o, 0);
+            fn_8028C0D0(o + 0x88, scrollListNodesFreeDtor, 0xc, 8);
+            uiListWindowDtor(o, 0);
         }
         if (del > 0) {
             fn_80079210(o);
@@ -105,13 +106,13 @@ public:
 
 typedef struct PTw { u8 pad[0x42]; s16 x42; int x44; int x48; } PTw;
 
-void fn_801EC334(Win* o, void* a, int b, int c) {
+void tabScrollListPageFlipSpawn(Win* o, void* a, int b, int c) {
     if (b != o->v34()) {
-        PTw* p = (PTw*)fn_80081194(lbl_8038D138, a);
+        PTw* p = (PTw*)spriteCreateActive(lbl_8038D138, a);
         if (p != NULL) {
-            fn_801E4094(p);
+            uiWindowTaskInit(p);
         }
-        fn_801E5448(p, o);
+        uiSlideTaskInsertEntry(p, o);
         o->x50 = 1;
         p->x42 = 4;
         p->x44 = b;
@@ -120,12 +121,12 @@ void fn_801EC334(Win* o, void* a, int b, int c) {
 }
 
 #if TARGET_PC
-void* fn_801EC3DC(u8* o) { return *(void**)(((u8*)fe10_p32(*(u32*)(o + 0xac))) + 0x40); }
+void* tabScrollListGetListNumber(u8* o) { return *(void**)(((u8*)fe10_p32(*(u32*)(o + 0xac))) + 0x40); }
 #else
-void* fn_801EC3DC(u8* o) { return *(void**)(*(u8**)(o + 0xac) + 0x40); }
+void* tabScrollListGetListNumber(u8* o) { return *(void**)(*(u8**)(o + 0xac) + 0x40); }
 #endif
-void fn_801EC3E8(Win* o) { o->v30(lbl_804CBE3C); }
-void fn_801EC3FC(u8* o, void* v) {
+void tabScrollListRestoreListNumber(Win* o) { o->v30(lbl_804CBE3C); }
+void tabScrollListSetListNumber(u8* o, void* v) {
 #if TARGET_PC
     *(u32*)(((u8*)fe10_p32(*(u32*)(o + 0xac))) + 0x40) = fe10_c32((const void*)(v));
 #else
@@ -133,13 +134,13 @@ void fn_801EC3FC(u8* o, void* v) {
 #endif
     lbl_804CBE3C = v;
 }
-void fn_801EC40C(u8* o, f32 v) { *(f32*)(o + 0xa8) = v; }
+void tabScrollListSetPriceRate(u8* o, f32 v) { *(f32*)(o + 0xa8) = v; }
 
-void* fn_801EC7D0(u8* o, int del) {
+void* tabScrollListDtor(u8* o, int del) {
     if (o != NULL) {
         if (o != NULL) {
-            fn_8028C0D0(o + 0x74, fn_801EDEE4, 0xc, 3);
-            fn_801E2E00(o, 0);
+            fn_8028C0D0(o + 0x74, tabScrollListNodesFreeDtor, 0xc, 3);
+            uiListWindowDtor(o, 0);
         }
         if (del > 0) {
             fn_80079210(o);
@@ -148,13 +149,13 @@ void* fn_801EC7D0(u8* o, int del) {
     return o;
 }
 
-void fn_801EC848(Win* o, void* a, int b, int c) {
+void pageScrollListPageFlipSpawn(Win* o, void* a, int b, int c) {
     if (b != o->v34()) {
-        PTw* p = (PTw*)fn_80081194(lbl_8038D170, a);
+        PTw* p = (PTw*)spriteCreateActive(lbl_8038D170, a);
         if (p != NULL) {
-            fn_801E4094(p);
+            uiWindowTaskInit(p);
         }
-        fn_801E5448(p, o);
+        uiSlideTaskInsertEntry(p, o);
         o->x50 = 1;
         p->x42 = 4;
         p->x44 = b;
@@ -163,12 +164,12 @@ void fn_801EC848(Win* o, void* a, int b, int c) {
 }
 
 #if TARGET_PC
-void* fn_801EC8F0(u8* o) { return *(void**)(((u8*)fe10_p32(*(u32*)(o + 0xdc))) + 0x40); }
+void* pageScrollListGetListNumber(u8* o) { return *(void**)(((u8*)fe10_p32(*(u32*)(o + 0xdc))) + 0x40); }
 #else
-void* fn_801EC8F0(u8* o) { return *(void**)(*(u8**)(o + 0xdc) + 0x40); }
+void* pageScrollListGetListNumber(u8* o) { return *(void**)(*(u8**)(o + 0xdc) + 0x40); }
 #endif
-void fn_801EC8FC(Win* o) { o->v30(lbl_804CBE40); }
-void fn_801EC910(u8* o, void* v) {
+void pageScrollListRestoreListNumber(Win* o) { o->v30(lbl_804CBE40); }
+void pageScrollListSetListNumber(u8* o, void* v) {
 #if TARGET_PC
     *(u32*)(((u8*)fe10_p32(*(u32*)(o + 0xdc))) + 0x40) = fe10_c32((const void*)(v));
 #else
@@ -176,13 +177,13 @@ void fn_801EC910(u8* o, void* v) {
 #endif
     lbl_804CBE40 = v;
 }
-void fn_801EC920(u8* o, f32 v) { *(f32*)(o + 0xd8) = v; }
+void pageScrollListSetPriceRate(u8* o, f32 v) { *(f32*)(o + 0xd8) = v; }
 
-void* fn_801ECD10(u8* o, int del) {
+void* pageScrollListDtor(u8* o, int del) {
     if (o != NULL) {
         if (o != NULL) {
-            fn_8028C0D0(o + 0x80, fn_801EEEEC, 0xc, 6);
-            fn_801E2E00(o, 0);
+            fn_8028C0D0(o + 0x80, pageScrollListNodesFreeDtor, 0xc, 6);
+            uiListWindowDtor(o, 0);
         }
         if (del > 0) {
             fn_80079210(o);
@@ -222,7 +223,7 @@ void* name(RList* l, int del) { \
     return l; \
 }
 
-LIST_DTOR(fn_801ECD88)
+LIST_DTOR(scrollListNodesFreeDtor)
 
 typedef struct IType { u8 pad[0x12]; u8 x12; } IType;
 #if TARGET_PC
@@ -235,7 +236,7 @@ static inline u8 entType(IEnt* e) {
     return e->x0 ? e->x0->x12 : 0x13;
 }
 
-int fn_801ECE40(void* o, IEnt* e) {
+int scrollListEntryListIndex(void* o, IEnt* e) {
     switch (entType(e)) {
     case 0:
         return 0;
@@ -264,7 +265,7 @@ int fn_801ECE40(void* o, IEnt* e) {
     return 9;
 }
 
-int fn_801ECEC0(void* o, IEnt* e) {
+int tabScrollListEntryListIndex(void* o, IEnt* e) {
     if (e->x26 != 0xff) {
         return 2;
     }
@@ -279,7 +280,7 @@ int fn_801ECEC0(void* o, IEnt* e) {
     return 4;
 }
 
-int fn_801ECF24(void* o, IEnt* e) {
+int pageScrollListEntryListIndex(void* o, IEnt* e) {
     switch (entType(e)) {
     case 0:
         return 0;
@@ -309,7 +310,7 @@ u32 name(Win* o) { \
     int t = o->v34(); \
     p[0] = o->x1e; \
     p[1] = (s16)(((s16*)((u8*)o + off))[t] - ((s16*)((u8*)o + 0x58))[t]) * 0x1c + o->x20; \
-    return *fn_801E2204(o, q, p); \
+    return *uiNodeMapPoint(o, q, p); \
 }
 
 
@@ -333,7 +334,7 @@ BOOL name(u8* o, void* x) { \
 }
 #endif
 
-MENU_CB(fn_801ED0E8, 0xf0, 0xf4)
+MENU_CB(scrollListRowSelectable, 0xf0, 0xf4)
 
 #if TARGET_PC   /* p: a 32-bit slot */
 #define MENU_OBJ(p) fe10_p32(*(u32*)(void*)(p))
@@ -343,27 +344,27 @@ MENU_CB(fn_801ED0E8, 0xf0, 0xf4)
 #define MENU_DRAW(name) \
 void name(Win* o, int x, int y, int d, void** p, void* k) { \
     int w; \
-    fn_80107C80(MENU_OBJ(p), k, x, y); \
-    fn_8007E154(); \
-    fn_8007E720(1.8f); \
-    fn_8007E164(); \
+    itemRowDrawInfoPanel(MENU_OBJ(p), k, x, y); \
+    gfxStateBegin(); \
+    gfxDepthAdd(1.8f); \
+    gfxStateEnd(); \
     w = o->x1e; \
     w = (s16)(o->v3C() - w * 2); \
-    fn_801D8ADC(x, (s16)(y + o->v40() - 10), w, 0x10); \
-    fn_8007E154(); \
-    fn_8007E720(-1.8f); \
-    fn_8007E164(); \
+    scrollListRowFrameDraw(x, (s16)(y + o->v40() - 10), w, 0x10); \
+    gfxStateBegin(); \
+    gfxDepthAdd(-1.8f); \
+    gfxStateEnd(); \
 }
 
-MENU_DRAW(fn_801ED13C)
+MENU_DRAW(scrollListAltRowDraw)
 
-void fn_801ED20C(void* o, int x, int y, int w, int h, int k) {
-    fn_80072ACC(x + (w >> 1), y + (h >> 1), w, 0x17, 0x19, 0x4c, k);
+void scrollListCursorBarDraw(void* o, int x, int y, int w, int h, int k) {
+    captionLabelDraw(x + (w >> 1), y + (h >> 1), w, 0x17, 0x19, 0x4c, k);
 }
 
-void fn_801ED238(Win* o) {
+void scrollListAltBorderDraw(Win* o) {
     o->v14();
-    fn_801D870C(0, 0, (s16)(o->xe - o->xa), 0x10);
+    scrollListBorderFrameDraw(0, 0, (s16)(o->xe - o->xa), 0x10);
 }
 
 typedef struct FnT { void (RObj::*f)(int); int arg; } FnT;
@@ -404,55 +405,55 @@ extern void (RObj::*lbl_8038D094)(int);
 extern void (RObj::*lbl_8038D0F0)(int);
 
 
-LIST_DTOR(fn_801EDEE4)
+LIST_DTOR(tabScrollListNodesFreeDtor)
 
 
-MENU_CB(fn_801EE0F0, 0xa0, 0xa4)
+MENU_CB(tabScrollListRowSelectable, 0xa0, 0xa4)
 
-MENU_DRAW(fn_801EE144)
+MENU_DRAW(tabScrollListAltRowDraw)
 
-void fn_801EE214(void* o, int x, int y, int w, int h, int k) {
-    fn_80072ACC(x + (w >> 1), y + (h >> 1), w, 0x17, 0x19, 0x4c, k);
+void tabScrollListCursorBarDraw(void* o, int x, int y, int w, int h, int k) {
+    captionLabelDraw(x + (w >> 1), y + (h >> 1), w, 0x17, 0x19, 0x4c, k);
 }
 
-void fn_801EE240(Win* o) {
+void tabScrollListAltBorderDraw(Win* o) {
     o->v14();
-    fn_801D870C(0, 0, (s16)(o->xe - o->xa), 0x10);
+    scrollListBorderFrameDraw(0, 0, (s16)(o->xe - o->xa), 0x10);
 }
 
 
-LIST_DTOR(fn_801EEEEC)
+LIST_DTOR(pageScrollListNodesFreeDtor)
 
 
-MENU_CB(fn_801EF0F8, 0xd0, 0xd4)
+MENU_CB(pageScrollListRowSelectable, 0xd0, 0xd4)
 
-MENU_DRAW(fn_801EF14C)
+MENU_DRAW(pageScrollListAltRowDraw)
 
-void fn_801EF21C(void* o, int x, int y, int w, int h, int k) {
-    fn_80072ACC(x + (w >> 1), y + (h >> 1), w, 0x17, 0x19, 0x4c, k);
+void pageScrollListCursorBarDraw(void* o, int x, int y, int w, int h, int k) {
+    captionLabelDraw(x + (w >> 1), y + (h >> 1), w, 0x17, 0x19, 0x4c, k);
 }
 
-void fn_801EF248(Win* o) {
+void pageScrollListAltBorderDraw(Win* o) {
     o->v14();
-    fn_801D870C(0, 0, (s16)(o->xe - o->xa), 0x10);
+    scrollListBorderFrameDraw(0, 0, (s16)(o->xe - o->xa), 0x10);
 }
 
 
 typedef struct Tgt { u8 pad[0x50]; u8 x50; u8 pad51[0x84 - 0x51]; s16 x84, x86; } Tgt;
 typedef struct Seq { u8 pad[0x34]; RList list; } Seq;
 
-void* fn_801E40B0(void*, int);
+void* uiWindowTaskDestroy(void*, int);
 
-void fn_801EFEF4(Seq* o) {
+void procBaseItemListPageFlipDtor(Seq* o) {
     Tgt* t = o->list.size != 0 ? (Tgt*)o->list.prev->val : NULL;
     t->x50 = 0;
     t->x84 = 0;
     t->x86 = 0;
     if (o != NULL) {
-        fn_801E40B0(o, 0);
+        uiWindowTaskDestroy(o, 0);
     }
 }
 
-void fn_801EFF34(u8* o) { *(s16*)(o + 0x40) = 0; }
+void procBaseItemListPageFlipReset(u8* o) { *(s16*)(o + 0x40) = 0; }
 
 }

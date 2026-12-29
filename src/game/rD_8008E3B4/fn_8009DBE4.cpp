@@ -1,20 +1,21 @@
+#include "game/names.h"
 /* Support partner list for a unit, from the script's kind 8 entries. */
 #include "game/rD_8008E3B4/evflags.h"
 
 extern "C" {
 
-u8* fn_800C3558(void);
-u8* fn_800C3BC8(void* p);
-int fn_801D0C88(void* ctx, void* v);
-void* fn_8010B1D8(void* x);
-u8* fn_8012CECC(void* pid);
-int fn_8011F5B4(void* u);
-int fn_8011F680(void* u);
-int fn_8011F6F8(void* u);
+u8* scriptVmGetCurrent(void);
+u8* scriptNodeNext(void* p);
+int scriptVmLoadByName(void* ctx, void* v);
+void* personRecordByName(void* x);
+u8* unitFindByPersonId(void* pid);
+int unitIsScriptMovable(void* u);
+int unitIsHiddenInFog(void* u);
+int unitIsUnderScenery(void* u);
 
 #pragma push
 #pragma use_lmw_stmw on
-int fn_8009DBE4(u8* unit, u8** out, int n, int mode)
+int talkPartnersCollect(u8* unit, u8** out, int n, int mode)
 {
     /*P*/
     char* name;
@@ -33,7 +34,7 @@ int fn_8009DBE4(u8* unit, u8** out, int n, int mode)
         out[i] = NULL;
     }
 #endif
-    p = fn_800C3BC8(NULL);
+    p = scriptNodeNext(NULL);
     while (p != NULL) {
         if ((int)p[0xc] == 8) {
 #if TARGET_PC
@@ -47,21 +48,21 @@ int fn_8009DBE4(u8* unit, u8** out, int n, int mode)
                         goto go;
                     }
                     goto next;
-                } else if (!fn_801D0C88(fn_800C3558(), name)) {
+                } else if (!scriptVmLoadByName(scriptVmGetCurrent(), name)) {
                     goto next;
                 }
             }
         go:
             {
 #if TARGET_PC
-                void* a = fn_8010B1D8(((char*)fe10_p32(*(u32*)(((u8*)fe10_p32(*(u32*)(p + 8))) + 0x24))) + *(u16*)(p + 0x14));
+                void* a = personRecordByName(((char*)fe10_p32(*(u32*)(((u8*)fe10_p32(*(u32*)(p + 8))) + 0x24))) + *(u16*)(p + 0x14));
 #else
-                void* a = fn_8010B1D8(*(char**)(*(u8**)(p + 8) + 0x24) + *(u16*)(p + 0x14));
+                void* a = personRecordByName(*(char**)(*(u8**)(p + 8) + 0x24) + *(u16*)(p + 0x14));
 #endif
 #if TARGET_PC
-                void* b = fn_8010B1D8(((char*)fe10_p32(*(u32*)(((u8*)fe10_p32(*(u32*)(p + 8))) + 0x24))) + *(u16*)(p + 0x16));
+                void* b = personRecordByName(((char*)fe10_p32(*(u32*)(((u8*)fe10_p32(*(u32*)(p + 8))) + 0x24))) + *(u16*)(p + 0x16));
 #else
-                void* b = fn_8010B1D8(*(char**)(*(u8**)(p + 8) + 0x24) + *(u16*)(p + 0x16));
+                void* b = personRecordByName(*(char**)(*(u8**)(p + 8) + 0x24) + *(u16*)(p + 0x16));
 #endif
 #if TARGET_PC
                 void* pid = ((void*)fe10_p32(*(u32*)(unit + 0xec)));
@@ -77,17 +78,17 @@ int fn_8009DBE4(u8* unit, u8** out, int n, int mode)
                     }
                     m = a;
                 }
-                other = fn_8012CECC(m);
+                other = unitFindByPersonId(m);
             }
             if (other != NULL) {
                 if (mode) {
-                    if (!fn_8011F5B4(other)) {
+                    if (!unitIsScriptMovable(other)) {
                         goto next;
                     }
-                    if (fn_8011F680(other)) {
+                    if (unitIsHiddenInFog(other)) {
                         goto next;
                     }
-                    if (!fn_8011F6F8(other)) {
+                    if (!unitIsUnderScenery(other)) {
                         goto app;
                     }
                     goto next;
@@ -112,7 +113,7 @@ int fn_8009DBE4(u8* unit, u8** out, int n, int mode)
             }
         }
     next:
-        p = fn_800C3BC8(p);
+        p = scriptNodeNext(p);
     }
     return count;
 }

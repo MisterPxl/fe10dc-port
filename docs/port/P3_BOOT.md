@@ -26,7 +26,7 @@ Progress notes at the end.
 
 Starting point: P2 (`docs/port/P2_LINK.md`): `fe10_host` links; the default run stops at the
 first static initialiser (`SndLockable::SndLockable()` stub), the `FE10_STUB_CONTINUE=1` run
-crashes in the 9th call of `main` (`fn_8007A528`, pad set-up) on a bogus heap block.
+crashes in the 9th call of `main` (`inputSystemInit`, pad set-up) on a bogus heap block.
 
 ## 1. Memory model
 
@@ -63,7 +63,7 @@ crashes in the 9th call of `main` (`fn_8007A528`, pad set-up) on a bogus heap bl
 
 * Arenas: `OSGet/SetMEM1ArenaLo/Hi`, `OSGet/SetMEM2ArenaLo/Hi`, `OSGetArenaLo/Hi` (= MEM1)
   are real (`port/rvl-extra/os_mem.cpp`), with the values above. The game's own heap set-up
-  in `main` (`fn_8008BDDC`) then runs on them.
+  in `main` (`displayInit`) then runs on them.
 * MEM library: the decomp's SDK sources `lib/ogws/src/revolution/MEM/{mem_heapCommon,
   mem_frameHeap,mem_list}.c` are compiled for the host unchanged (with a host `types.h` in
   `port/include-sdk/`: the ogws one makes `u32` a 64-bit `long`), entry points under `sdk_*`
@@ -76,7 +76,7 @@ crashes in the 9th call of `main` (`fn_8007A528`, pad set-up) on a bogus heap bl
   Game code calling them by address name (`fn_8030E294` = `MEMCreateExpHeapEx` ...) reaches
   them through generated forwards (`b _MEMCreateExpHeapEx`). M1 (`fe10data_dump`) keeps its
   MEM shims (bump allocator), moved to `port/rvl-extra/m1_mem.cpp`.
-* The game's heap set-up in `main` (fn_8008BDDC -> fn_802352C8: frame buffers from the MEM1
+* The game's heap set-up in `main` (displayInit -> displayInitMemory: frame buffers from the MEM1
   arena, the game heap system over the rest of MEM1, an expanded heap over MEM2 with a 7.5 MB
   sub-heap) now runs on these.
 
@@ -141,7 +141,7 @@ struct became Wii-layout (`e->vt = lbl_80390C58` stores a host static into a 32-
 dtk marks objects it saw accessed as words (`data:4byte` / `data:2byte` in symbols.txt).
 Relocation-free objects with such a hint are now generated in native byte order (`u32`: 161,
 `u16`: 39 objects) instead of big-endian bytes. First case on the boot path: main's
-`fn_8023F0C8(lbl_804CCC90)` read 0x012CCCCC (MEM2 size for the file cache) as 0xCCCC2C01.
+`fileTableInit(lbl_804CCC90)` read 0x012CCCCC (MEM2 size for the file cache) as 0xCCCC2C01.
 
 ### Absolute Wii addresses in game code
 
@@ -199,16 +199,16 @@ Families converted (all inside `#if TARGET_PC` / `#else` original):
 
 | family | files | scheme |
 |---|---|---|
-| pad objects `Pad` (rJ pad.h; methods fn_8007A6A8.. are `u8* o` raw-offset code) | pad.h, fn_8007A868/fn_8007A528/fn_8007B2F4 (vtable stores), fn_8008A070 (`PadObj4` view) | (a') |
-| glyph-cache red-black tree `Node`/`Tree` (0x10-byte nodes, m2c lookup fn_8008BD3C) | equiv/fn_8008A868, fn_8008B60C, fn_8008B730, fn_8008B9B8, auto fn_8008BD3C | Wii layout, `FE10_P32` links, parent word via `fe10_p32` |
-| file entry `FE` (0xA8 unit-heap blocks, DVDFileInfo at +0x6C overlapping `a98`) and its `FI` view | fn_fe.h, fn_802383F4, fn_80238EDC, fn_802396CC, fn_8023AC14, wip/r16i fn_8023BB70 | Wii layout, `FE10_P32` vt/parent/a98/user |
-| save work `SaveWork` (lbl_80427820, main reads `lang` at +0x1BC8) | wip/r22 fn_8024C57C | Wii layout, `FE10_P32` vt words |
+| pad objects `Pad` (rJ pad.h; methods controllerReset.. are `u8* o` raw-offset code) | pad.h, inputPadUpdate/fn_8007A528/fn_8007B2F4 (vtable stores), inputIdleTimerUpdate (`PadObj4` view) | (a') |
+| glyph-cache red-black tree `Node`/`Tree` (0x10-byte nodes, m2c lookup treeFindLowerBound) | equiv/fn_8008A868, treeInsertNode, treeNodeFreeSubtree, rbTreeInsertFixup, auto treeFindLowerBound | Wii layout, `FE10_P32` links, parent word via `fe10_p32` |
+| file entry `FE` (0xA8 unit-heap blocks, DVDFileInfo at +0x6C overlapping `a98`) and its `FI` view | fn_fe.h, fileWorkerThreadInit, fileNodeFlagsTest, fileNodeInitByName, fileNodeInitFromMemory, wip/r16i fileReadChunkCallback | Wii layout, `FE10_P32` vt/parent/a98/user |
+| save work `SaveWork` (lbl_80427820, main reads `lang` at +0x1BC8) | wip/r22 saveObjectStaticInit | Wii layout, `FE10_P32` vt words |
 
 ### Families still open (the next blocker)
 
-The run stops in `main` -> `fn_800CDB98` -> `((AObj*)lbl_803E7290)->v08()`: the icon font
+The run stops in `main` -> `startupFilesPreload` -> `((AObj*)lbl_803E7290)->v08()`: the icon font
 object `IconFont : IconBase { u8 d[0x44]; }` (rP slot.h) has its vptr at +0x44 (MWCC, after
-the base data), its constructor (fn_80107AE0) stores it there, and the caller's clang view
+the base data), its constructor (itemRowDrawEntry) stores it there, and the caller's clang view
 reads offset 0 (NULL). This is the "vptr after base data" family type; every such class needs
 the (a') treatment with `vptrOff` = the MWCC offset. A census tool that lists, per vtable
 label, the offset at which it is stored (from the asm of the constructors: `stw rX, off(rY)`
@@ -217,10 +217,10 @@ after `lis/addi lbl_X`) would make this mechanical; not written yet.
 ## 4. Static initialisers and sound locks
 
 * `SndLockable` / `SndCmdLock` (rS sndmgr.h): the Wii constructor is inlined in `__sinit`
-  fn_8025EBF0 (vtable lbl_80380888 at +0, `OSInitMutex(this + 4)`); the vtable's methods
-  fn_80077340/310/308 are m2c with an `s32 this`. Host definitions in
+  soundManagerObjectsStaticInit (vtable lbl_80380888 at +0, `OSInitMutex(this + 4)`); the vtable's methods
+  mutexObjectLock/310/308 are m2c with an `s32 this`. Host definitions in
   `port/rvl-extra/game_cxx.cpp` (constructor + lock/try-lock/unlock over os_rvl's mutex),
-  matching the header's declaration. Also `Elem18::Reset()` (fn_8024CCAC, x8 = -1).
+  matching the header's declaration. Also `Elem18::Reset()` (clearRecordMarkEmpty, x8 = -1).
 * The 7 clang initialisers and the 38 `.ctors` all run; the NW4R sound constructors they call
   are inert stubs (section 7). `__init_cpp` and `main` now run on the default OS thread.
 * Draft `.ctors` that write Wii-sized structs: only met in the sanitizer build (below).
@@ -271,8 +271,8 @@ after `lis/addi lbl_X`) would make this mechanical; not written yet.
   callback 0x38) -- the game stores its entry pointer in `cb.userData` (0x2C) before opening.
 * Reads past the end of a file (the game rounds sizes up to 32 bytes) transfer the full
   length, the tail zero-filled, as the disc does.
-* The game's own file manager (rI region: queue, loader thread fn_80238FB8, LZ decompression)
-  now runs; M1's replacement of fn_8023BF78 & co. is compiled only into M1 (`FE10_M1_LOADER`).
+* The game's own file manager (rI region: queue, loader thread fileTableWorkerThread, LZ decompression)
+  now runs; M1's replacement of fileTableLoad & co. is compiled only into M1 (`FE10_M1_LOADER`).
   The file statics of that Wii TU were split over several `.cpp` files (`static u8 sQ1[...]` in
   fn_802383F4.cpp vs. the shared copy of fn_fe.h): mapped to the one host copy.
 * ARC (5 functions) and NAND (16) are still aborting stubs; not reached yet.
@@ -290,7 +290,7 @@ OS 4 (OSRestart, OSReturnToMenu, OSShutdownSystem, `__OSReturnToMenuForError`), 
 ## 8. Verification
 
 * `tools/port/host_build.sh` and `--sanitize`: 0 errors. The plain run is deterministic
-  (3 runs: 26 reads, same stop). The ASan/UBSan build stops in `.ctors` fn_8002DDD4 (rT
+  (3 runs: 26 reads, same stop). The ASan/UBSan build stops in `.ctors` battleUnitsStaticInit (rT
   draft, misaligned `u8*` store into the battle context, as in P2).
 * `tools/port/ppcheck.py`: 65 edited files, 92 preprocessed units, **identical 92** (TARGET_PC
   undefined). WARN-CHUNKS (gen_tu chunker sees both branches) for fn_8023BF78.cpp and
@@ -306,8 +306,8 @@ OS 4 (OSRestart, OSReturnToMenu, OSShutdownSystem, `__OSReturnToMenuForError`), 
 1. **vptr placement families** (section 3): first instance IconFont (vptr at +0x44,
    lbl_803E7290). Needs a census of vtable store offsets from the constructors' asm, then
    (a') per family. 290 `vt = lbl_` stores in 103 exact files are the candidates.
-2. **u32-as-pointer in game code**: m2c `s32 this` methods (e.g. fn_80077308), `int` name
-   parameters (fn_8024CF4C), `M2C_FIELD(p, T**, off)` reading 8 bytes at Wii offsets. The SDK
+2. **u32-as-pointer in game code**: m2c `s32 this` methods (e.g. mutexObjectUnlock), `int` name
+   parameters (soundFilePreloadThunk), `M2C_FIELD(p, T**, off)` reading 8 bytes at Wii offsets. The SDK
    boundary is covered by `fe10_wptr`; inside the game every site is a TARGET_PC fix.
    sigcheck's ptr-int class (1,672 rows) lists the prototypes.
 3. **Split file statics**: the decomp split Wii TUs into several files with their own
@@ -316,7 +316,7 @@ OS 4 (OSRestart, OSReturnToMenu, OSShutdownSystem, `__OSReturnToMenuForError`), 
 4. **Graphics/sound/input**: all inert; the title screen needs GX (Aurora, needs approval),
    NW4R snd, WPAD/KPAD.
 5. **ARC and NAND**: first users are near (HOME button `.arc`, save data).
-6. **Sanitizer run**: the .ctors draft fn_8002DDD4 (CUnit Wii stride over host layout).
+6. **Sanitizer run**: the .ctors draft battleUnitsStaticInit (CUnit Wii stride over host layout).
 
 ## Progress notes
 
@@ -330,7 +330,7 @@ OS 4 (OSRestart, OSReturnToMenu, OSShutdownSystem, `__OSReturnToMenuForError`), 
   os_rvl.cpp (scheduler/threads/irq/time/alarms/mutex/cond/sema/msg/VI/SC/cache),
   game_cxx.cpp (SndLockable/SndCmdLock/Elem18), dvd_rvl.cpp (FST-based DVD), host_main runs
   __init_cpp + main as the default OS thread. Boot: all initialisers run, main reaches
-  DVDInit inside fn_8008BDDC; next crash: strncpy in fn_800785FC (heap create).
+  DVDInit inside displayInit; next crash: strncpy in heapCreate (heap create).
 * 2026-11-14 (cont.): heap set-up passes (fe10_wptr at the SDK boundary, own exp heap);
   pad init (Pad family -> fe10_vcall); threads run (thread0, idle, loader); glyph cache
   (rb-tree family Wii layout); OS font functions; runtime 64-bit helpers; dtk word hints ->
@@ -395,19 +395,19 @@ Applied to all src/game files with `virtual` or a `vt` member: **214 classes con
   pointers); `ptr32` got `++/--/+=/-=` and casts through `const void*` (function pointers);
   `fe10_c32` passes values < 0x10000 (NULL, tree slot numbers kept in pointer slots).
 * `FE10_SW` (endian.h): script words written in C++ (`static void* s[] = { (void*)0x2003,
-  lbl_X, (void*)fn_Y }`, 3 files: rG fn_800C9084, rE fn_800EB410, rT fn_80044530).
+  lbl_X, (void*)fn_Y }`, 3 files: rG screenFadeNodesCreate, rE battleEffectTasksDestroyAll, rT mapMainSpawn).
 * `tools/port/u32ptr.py`: `(T*)EXPR` -> `(T*)fe10_p32(EXPR)` for 32-bit words that hold
-  addresses (script arguments `p->cur[1]`: 21 lines in rJ fn_8008580C + 2 equiv).
+  addresses (script arguments `p->cur[1]`: 21 lines in rJ procFindChildByOwner + 2 equiv).
 * `tools/port/m2cptr.py`: m2c pointer fields `M2C_FIELD(e, T**, off)` (Wii 32-bit slots) ->
   `fe10_p32(M2C_FIELD(e, u32 *, off))` / stores via `fe10_c32` (250 lines in 120 auto files;
   vptr stores of vptr-0 families left 8-byte).
 * `sigfix.py --linked-drafts`: also equiv/wip files the host link uses (applied to
   rI equiv/fn_802384F0.cpp only so far).
 * Uncached mirrors 0xC0000000/0xD0000000 mapped onto MEM1/MEM2 (`os_min.cpp`, mach_vm_remap).
-* `LogE::clear` (rS fn_80244D90 placeholder ptmf name) = Elem18::Reset (game_cxx.cpp).
+* `LogE::clear` (rS saveSystemDataInit placeholder ptmf name) = Elem18::Reset (game_cxx.cpp).
 * rI file manager: queues sQ1/sQ2 are the Wii statics lbl_804254B8/lbl_804254D8 (m2c
-  fn_8023BEF8 names them; M1 keeps its own copy); loader message `Msg` Wii layout; rA
-  fn_80022CCC `DBlock` (DVDCommandBlock view) Wii layout.
+  fileDecompressDoneCallback names them; M1 keeps its own copy); loader message `Msg` Wii layout; rA
+  discErrorMonitorThread `DBlock` (DVDCommandBlock view) Wii layout.
 
 ### More generators / fixes (second half of round 2)
 
@@ -418,21 +418,21 @@ Applied to all src/game files with `virtual` or a `vt` member: **214 classes con
   statics holding host pointers become one shared host global (`--shared`). Applied: rS sound
   manager (`sndmgr.h`, `fn_8025EBF0.cpp`, equiv `fn_8024CF54.cpp`, `fn_8024CCF8.cpp`: all views of
   lbl_8042E798; player pools `fe10_snd_sPool*` in game_cxx.cpp). By hand, same idea: rI loader
-  queues (fn_fe.h/fn_802383F4: lbl_804254B8/D8; fn_8023825C worker queues lbl_80423120/40), rJ
-  pads (fn_8007A868 statics = lbl_803D7918 through references).
+  queues (fn_fe.h/fn_802383F4: lbl_804254B8/D8; fileCopyThreadInit worker queues lbl_80423120/40), rJ
+  pads (inputPadUpdate statics = lbl_803D7918 through references).
 * **vconv `--force CLASS`**: vptr-0 classes whose objects already carry the 32-bit vptr (round 1's
-  Pad family): PadV/PadObj/O/V views in rN fn_80280A00, fn_8028A88C, auto fn_8009A9EC..AA7C.
-* **Preemption** (os_rvl.cpp): the process-tree thread `fn_800227BC` (`for (;;)
-  fn_80083B58(9);`) never calls the OS and starved the main thread. The timer thread now sends
+  Pad family): PadV/PadObj/O/V views in rN deadCountFadeInUpdate, homeButtonMenuMainLoop, auto scriptGetButton..AA7C.
+* **Preemption** (os_rvl.cpp): the process-tree thread `taskRootIdleFunction` (`for (;;)
+  taskRootUpdate(9);`) never calls the OS and starved the main thread. The timer thread now sends
   SIGUSR2 to a running thread that has not polled for 2 ms while interrupts are pending; the
   handler polls (runs handlers, may switch threads) only when the interrupted pc is game code
   (main image, outside this layer's own section `__TEXT,__fe10os`, `#pragma clang section`).
   `FE10_NO_PREEMPT=1` disables it. `FE10_TRACE_MSG=1` logs every OSSendMessage.
 * **Wii-layout MEM lists** (os_mem.c): game-facing MEMInit/Append/Prepend/Remove/GetNext/GetPrev
-  ListObject and the game's copy fn_802BC2A4 keep 32-bit links (the rI file entries embed the
+  ListObject and the game's copy sound_ut_list_get_next keep 32-bit links (the rI file entries embed the
   link at +4, the name at +0xC); the heaps keep the ogws host list internally.
 * `ptr32<T>` converts from `ptr32<U>`; rJ font (fn_80077360.cpp): font file header/glyphs
-  big-endian (`FE10_BE16/32`), `Font` Wii layout; fn_8023F1A4 (m2c, M1 branch) returns
+  big-endian (`FE10_BE16/32`), `Font` Wii layout; fileLoadByName (m2c, M1 branch) returns
   `fe10_p32` of the loader's 32-bit data address in fe10_host.
 * sigfix `--linked-drafts` applied to every equiv/wip file the host link uses (183 files, 882
   declaration edits, 16 left manual; report copied to build/port-host/sigfix_drafts_report.tsv).
@@ -442,13 +442,13 @@ Applied to all src/game files with `virtual` or a `vt` member: **214 classes con
 ### Boot progress (round 2, end)
 
 **Boot reaches the game's main loop.** `main` (rA wip fn_800227D4) runs its whole set-up:
-icon fonts (IconFont/AObj fixed), save init, process system (fn_80080F18), the process-tree
+icon fonts (IconFont/AObj fixed), save init, process system (procPoolInit), the process-tree
 thread, fade processes (scripts run), fonts (Fonts/system.cms decompressed twice through the
-decompression thread, glyph tables parsed big-endian), the sound manager init (fn_8024CF54,
-sound thread, command queue; NW4R itself inert), `fn_80257340` (first sound command),
+decompression thread, glyph tables parsed big-endian), the sound manager init (soundSystemInit,
+sound thread, command queue; NW4R itself inert), `soundRequestAddByName` (first sound command),
 thread1, pads, and enters `while (1)`: the first iteration runs process trees 1 and 5,
-fn_8023550C, then crashes in the **draw-queue walk** `fn_8007F874` (rJ graphics command list):
-`fn_8007FFDC` / `fn_8007DEE4.cpp` keep the queue in Wii-layout nodes linked by raw
+displayFrameBegin, then crashes in the **draw-queue walk** `renderDrawListFlush` (rJ graphics command list):
+`renderDrawListSort` / `fn_8007DEE4.cpp` keep the queue in Wii-layout nodes linked by raw
 `*(u8**)(n + off)` / `*(u8***)((u8*)g + 8)` accesses, which read 8-byte host pointers
 (crash address 0x8089A88C = a 32-bit Wii address). Deterministic (3 runs).
 
@@ -476,9 +476,9 @@ WPAD/KPAD, NW4R snd, AI, ...).
 * `tools/port/ppcheck.py`: 535 edited files, 847 preprocessed units, **identical 847**;
   WARN-CHUNKS 3 (two one-line equiv functions in rJ, a declaration in auto fn_8023F1A4.c).
 * `check_func.py` (through tools/wibo_guard, at most 3 in parallel): 20 sampled edited exact
-  files (IconFont ctor fn_800CF890, fn_800CCF84, rJ scripts fn_8008580C, font fn_80077360,
-  rS fn_8025EBF0/fn_80257154, rI fn_8023825C, pads fn_8007A868, m2c fn_80022CB8, fades
-  fn_800C9084 + 10 random): **20/20 MATCH**. No wibo hang.
+  files (IconFont ctor iconSheetsStaticInit, tileSprite24Dtor, rJ scripts procFindChildByOwner, font bufferHolderDtor,
+  rS soundManagerObjectsStaticInit/fn_80257154, rI fileCopyThreadInit, pads inputPadUpdate, m2c discErrorRequestComplete, fades
+  screenFadeNodesCreate + 10 random): **20/20 MATCH**. No wibo hang.
 * `tools/port/m1_check.sh` and `--sanitize`: PASS persons/jobs/items (both).
 
 ### Next blockers (ranked, round 2)
@@ -491,7 +491,7 @@ WPAD/KPAD, NW4R snd, AI, ...).
    FE10_BE16/BE32 views (font done; next: window/*.cms, rect.bin, Mess, scripts .cmb, the
    HOME button resources). M1's FE10Data views cover the data tables only.
 3. **Split file statics**: statics_map.py exists; the remaining Wii units with per-file copies
-   (rI fn_802356BC, fn_80237CF8, ... `static u8 sQ1[...]`) need the same per-TU mapping as they
+   (rI movieAudioDecodeThreadStart, movieVideoThreadStart, ... `static u8 sQ1[...]`) need the same per-TU mapping as they
    come up (or a scan of symbols.json `...bss.0` + `/* +0x */` comments to apply it in bulk).
 4. **vptr-0 families mixing 4-byte and 8-byte vptrs** (Pad was the first): when a family's
    objects get a 32-bit vptr anywhere, every clang view needs `vconv --force`.
@@ -512,7 +512,7 @@ WPAD/KPAD, NW4R snd, AI, ...).
   fields (m2cptr) -> vptr-0 lock family 8-byte store (m2cptr exclusion) -> DBlock user at
   0x2C -> u32-pointer prototypes in drafts (sigfix --linked-drafts, fe10_p32, mirrors) -> split
   queue statics (rI loader, worker pool) -> loader message layout (3 struct copies) -> MEM list
-  links in Wii objects (Wii-layout MEM lists) -> fn_8023F1A4 return value -> font file
+  links in Wii objects (Wii-layout MEM lists) -> fileLoadByName return value -> font file
   big-endian -> spinning process-tree thread (preemption) -> sound command queue (split
   statics of the sound manager) -> Pad clang views (vconv --force) -> pad statics -> main
   loop, first frame: draw queue (current stop).
@@ -568,9 +568,9 @@ tables declared as `T* lbl_X[]` (gen_data kind `pointers`) and in bss globals of
 
 * rA `fn_800068A0.c` (TPL resource loader): host version keeps the TPL file big-endian in
   memory, relocates in place with 32-bit BE window addresses, writes the handle into a 32-bit
-  slot; `fn_80006A64/B84` read the entries with `fe10_ld32/16`. Callers' `void**` prototypes
+  slot; `tplGetTextureObject/B84` read the entries with `fe10_ld32/16`. Callers' `void**` prototypes
   -> `void*`.
-* Map mesh collector `fn_80135C44` takes `ptr32<Mesh>*`; its callers' local `Mesh* buf[16]` /
+* Map mesh collector `sceneryCollectAdjacent` takes `ptr32<Mesh>*`; its callers' local `Mesh* buf[16]` /
   `void* list[16]` became `ptr32` arrays (rK, rL, 14 files).
 * rI shop macros (`ATS`, `PICK`, `curVal`): `void**` -> `ptr32<void>*`; swap / move helpers got
   `ptr32` overloads (`swp`, `mvR`, `mvRa`, `mvRj`).

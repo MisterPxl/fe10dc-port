@@ -1,4 +1,5 @@
-/* fn_801E0274 (round 20, exact): third yes/no prompt variant, repositioned (0xa8,0xa0, 0x110 x 0x80).
+#include "game/names.h"
+/* askWindowBuildWide (round 20, exact): third yes/no prompt variant, repositioned (0xa8,0xa0, 0x110 x 0x80).
  * The two key-label objects are real function-local statics (guard byte + inline constructor); check with
  *   python3 -I tools/check_func.py <this file> --strict-references -v --symbol-map <this file>.symbols.json
  * KB/KA/KC stand in for a small class hierarchy with virtual functions (vtables by label). */
@@ -109,7 +110,7 @@ extern "C++" { template <class... A> static inline int kbCall(KBw* o, unsigned s
 #if TARGET_PC
 extern "C" KBw kbw_a FE10_ASM_SYM("lbl_8041EFF0"); extern "C" KBw kbw_b FE10_ASM_SYM("lbl_8041F000");
 #endif
-Win* fn_801E0274(void* a) {
+Win* askWindowBuildWide(void* a) {
     Win* w;
 #if TARGET_PC
     KBw* pa = kbInit(&kbw_a, lbl_8038C7B8, "M_ASK_Y");

@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rE_800E5DE4/mapunit.h"
 #pragma auto_inline off
 
@@ -186,28 +187,28 @@ extern u8 lbl_80367D50[];
 extern u8* lbl_804CB810;
 extern u8 lbl_804CB830;
 extern Pad* lbl_804CB5B8;
-extern int fn_800FAE08(MapUnit*);
-extern void fn_800FAFF0(MapUnit*, int);
-extern Opt* fn_80060728(void*);
-extern int fn_800F7724(MapUnit*);
-extern void* fn_800811E4(void*, void*);
-extern void* fn_800893E4(void*, void*, Probe*);
-extern void* fn_80081050(void*, void*);
-extern void fn_80104A70(void* a, void* b);
-extern void fn_800F651C(MapUnit*, int);
-extern int fn_800F66F8(MapUnit*, int);
-extern void fn_80083DC4(void*, int);
+extern int unitIsOffItsSquare(MapUnit*);
+extern void cursorMoveToUnit(MapUnit*, int);
+extern Opt* gameDataSettingsPtr(void*);
+extern int unitFigureIsShown(MapUnit*);
+extern void* procChildSpawnByPriority(void*, void*);
+extern void* nodeTableFirstResultForScript(void*, void*, Probe*);
+extern void* procCreate(void*, void*);
+extern void unitProcNodeSameUnitDestroy(void* a, void* b);
+extern void unitAnimFilesPreload(MapUnit*, int);
+extern int unitAnimFilesReady(MapUnit*, int);
+extern void procScriptGotoState(void*, int);
 #if TARGET_PC
-extern FE10_PROTO void fn_80102928(MapUnit*, int, int, int, p32arg);
-extern FE10_PROTO void fn_80102E10(MapUnit*, int, p32arg, f32, void*);
+extern FE10_PROTO void unitAnimRecordStart(MapUnit*, int, int, int, p32arg);
+extern FE10_PROTO void unitTurnAnimStart(MapUnit*, int, p32arg, f32, void*);
 #else
-extern void fn_80102928(MapUnit*, int, int, int, int);
-extern void fn_80102E10(MapUnit*, int, int, f32, void*);
+extern void unitAnimRecordStart(MapUnit*, int, int, int, int);
+extern void unitTurnAnimStart(MapUnit*, int, int, f32, void*);
 #endif
-extern void fn_800FFEB8(Mv*, Vec*);
-extern int fn_800F0994(char*);
-extern void fn_80062230(u8*, f32, f32);
-extern CharDesc* fn_800F43F0(MapUnit*);
+extern void muWalkFootstepSound(Mv*, Vec*);
+extern int animModeIndexByName(char*);
+extern void mapCameraTargetSet(u8*, f32, f32);
+extern CharDesc* unitAnimRecordForUnit(MapUnit*);
 
 typedef struct T2 { u8 pad[7]; u8 b7; } T2;
 #if TARGET_PC
@@ -222,21 +223,21 @@ typedef struct CD1 { u8 pad[0x10]; FE10_BP32(CF1) v10; } CD1;
 typedef struct CD1 { u8 pad[0x10]; CF1* v10; } CD1;
 #endif
 typedef struct E12 { f32 a; f32 f4; f32 b; } E12;
-extern f32 fn_800FD7F0(int, int);
-extern int fn_800FDA20(Mv*, int, int, f32);
-extern CD1* fn_800F47F4(MapUnit*);
-extern f32 fn_801142F0(void*, f32, f32);
-extern f32 fn_80113F00(void*, f32, f32);
+extern f32 muCornerAngle(int, int);
+extern int muWalkNudgeUnitAhead(Mv*, int, int, f32);
+extern CD1* unitCurrentAnimRecord(MapUnit*);
+extern f32 mapSurfaceHeightAt(void*, f32, f32);
+extern f32 mapHeightAt(void*, f32, f32);
 #if TARGET_PC
-extern FE10_PROTO void fn_8013C234(int, int, p32arg);
+extern FE10_PROTO void sceneryDamageAtTile(int, int, p32arg);
 #else
-extern void fn_8013C234(int, int, int);
+extern void sceneryDamageAtTile(int, int, int);
 #endif
-extern T1* fn_801181E8(void*, int, int);
-extern void fn_800F3F08(MapUnit*, int);
+extern T1* mapCellTerrainRecord(void*, int, int);
+extern void unitModelSetAlpha(MapUnit*, int);
 static inline BOOL Fast(Mv* p) {
     if ((p->h52 & 0x80) == 0) {
-        switch (FE10_GAMESPEED(fn_80060728(lbl_803CAB38)->mode)) {
+        switch (FE10_GAMESPEED(gameDataSettingsPtr(lbl_803CAB38)->mode)) {
         case 1:
             if (lbl_804CB5B8->Held() & 0xFFF0) return 1;
             break;
@@ -247,10 +248,10 @@ static inline BOOL Fast(Mv* p) {
     return 0;
 }
 static inline BOOL CanFoot(Mv* p) {
-    CD1* d = fn_800F47F4(p->unit);
+    CD1* d = unitCurrentAnimRecord(p->unit);
     if (d == 0) return 0;
     if ((d->v10->b10 & 8) == 0) return 0;
-    return fn_800F0994((char*)lbl_80367D50 + 5) == p->f3A;
+    return animModeIndexByName((char*)lbl_80367D50 + 5) == p->f3A;
 }
 
 struct Ev2 { virtual void v0(); virtual void v1(); virtual int v2(); };
@@ -275,13 +276,13 @@ class Ev3 { public:
 };
 #endif
 struct V : Vec { V(const Vec& o) { x = o.x; y = o.y; z = o.z; } };
-extern Ev3* fn_8024F50C(s8 i);
-extern void fn_800F3F14(MapUnit*, f32);
-extern void fn_80083B78(void*);
-extern void fn_8001F0A4(Vec*, Vec*, Vec*, Vec*);
-extern f32 fn_8001EFE4(f32, f32, f32, f32, f32);
-extern f32 fn_8001EF30(f32, f32, f32, f32);
-extern f32 fn_80176A4C(f32, f32, f32, f32);
+extern Ev3* soundSfxSlotGet(s8 i);
+extern void unitModelSetAnimSpeed(MapUnit*, f32);
+extern void nodeUnblock(void*);
+extern void splineTangentsBalance(Vec*, Vec*, Vec*, Vec*);
+extern f32 splineCatmullRomFloat(f32, f32, f32, f32, f32);
+extern f32 lerpFloat(f32, f32, f32, f32);
+extern f32 angleBetween(f32, f32, f32, f32);
 extern void fn_80312654(f32 (*)[4], int, f32);
 extern void fn_80312DB4(f32 (*)[4], Vec*, Vec*);
 #define F48 f5C[-5]
@@ -289,17 +290,17 @@ extern void fn_80312DB4(f32 (*)[4], Vec*, Vec*);
 #define CPY(n) *(Vec*)&a[n] = *(Vec*)&p->f5C[(n)*3];
 #define S8(f) (*(s8*)&(f))
 typedef struct W2 { u32 a, b; } W2; typedef struct WA { W2 ab; u32 c; } WA;
-void fn_800FF420(Mv* p) {
+void unitCurveUpdate(Mv* p) {
     int dur = p->h34 * p->h36 / 256;
     f32 sp = 1.0f;
     if (p->h40 >= 0) sp *= p->h40 / 100.0f;
     if (p->h52 & 0x800) sp *= -1.0f;
-    fn_800F3F14(p->unit, sp);
+    unitModelSetAnimSpeed(p->unit, sp);
     p->h38 += 1;
     if ((u16)p->h38 >= dur) {
         p->h38 = dur;
         p->b54 += 2;
-        fn_80083B78(p);
+        nodeUnblock(p);
     }
     {
         Vec k[4] = {{0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}};
@@ -307,20 +308,20 @@ void fn_800FF420(Mv* p) {
         *(WA*)&k[1] = *(WA*)&((Vec*)p->f5C)[1];
         *(WA*)&k[2] = *(WA*)&((Vec*)p->f5C)[2];
         *(WA*)&k[3] = *(WA*)&((Vec*)p->f5C)[3];
-        fn_8001F0A4(&k[0], &k[1], &k[2], &k[3]);
+        splineTangentsBalance(&k[0], &k[1], &k[2], &k[3]);
         f32 t = (f32)(u16)p->h38 / dur;
-        f32 x = 0.5f + fn_8001EFE4(k[0].x, k[1].x, k[2].x, k[3].x, t);
-        f32 y = 0.5f + fn_8001EFE4(k[0].y, k[1].y, k[2].y, k[3].y, t);
+        f32 x = 0.5f + splineCatmullRomFloat(k[0].x, k[1].x, k[2].x, k[3].x, t);
+        f32 y = 0.5f + splineCatmullRomFloat(k[0].y, k[1].y, k[2].y, k[3].y, t);
         f32 z;
         if (p->h52 & 0x1000) {
-            z = fn_801142F0(&lbl_803EC898, x, y);
+            z = mapSurfaceHeightAt(&lbl_803EC898, x, y);
         } else {
-            z = fn_80113F00(&lbl_803EC898, x, y);
+            z = mapHeightAt(&lbl_803EC898, x, y);
         }
-        f32 x2 = 0.5f + fn_8001EFE4(k[0].x, k[1].x, k[2].x, k[3].x, 0.01f + t);
-        f32 y2 = 0.5f + fn_8001EFE4(k[0].y, k[1].y, k[2].y, k[3].y, 0.01f + t);
-        f32 r = fn_80176A4C(x, y, x2, y2);
-        if (!(p->h52 & 0x100)) fn_80102E10(p->unit, 8, 0, r, 0);
+        f32 x2 = 0.5f + splineCatmullRomFloat(k[0].x, k[1].x, k[2].x, k[3].x, 0.01f + t);
+        f32 y2 = 0.5f + splineCatmullRomFloat(k[0].y, k[1].y, k[2].y, k[3].y, 0.01f + t);
+        f32 r = angleBetween(x, y, x2, y2);
+        if (!(p->h52 & 0x100)) unitTurnAnimStart(p->unit, 8, 0, r, 0);
         {
             MapUnit* u = p->unit;
             u->x = x;
@@ -331,7 +332,7 @@ void fn_800FF420(Mv* p) {
             u8* g = lbl_803CAB38;
             *(f32*)(g + 0x934) = x;
             *(f32*)(g + 0x938) = y;
-            fn_80062230(g, x, y);
+            mapCameraTargetSet(g, x, y);
             *(f32*)(g + 0x944) = x;
             *(f32*)(g + 0x948) = y;
         }
@@ -348,7 +349,7 @@ void fn_800FF420(Mv* p) {
                 } else {
                     r += 90.0f;
                 }
-                fn_800FDA20(p, (int)x, (int)y, r);
+                muWalkNudgeUnitAhead(p, (int)x, (int)y, r);
                 p->b46 = (int)x;
                 p->b47 = (int)y;
             }

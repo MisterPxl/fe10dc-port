@@ -2,7 +2,7 @@
 #define FE10_EXTRAS_TABLES_H
 /* Tables of the Extras screens (conversationroom.bin, soundroom.bin, CONV_INFO_DATA). The screens
    read them with native ints and ptr32 slots, but the files stay big-endian after loading (their
-   relocated pointers too, fn_80075874). The setup functions convert them once, here. */
+   relocated pointers too, residentDataLink). The setup functions convert them once, here. */
 #include <stddef.h>
 #include "fe10/endian.h"
 extern "C" void* fe10_alloc(size_t size, size_t align);

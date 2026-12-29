@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rG_800A3D88/types.h"
 
 // Battle character per-frame update: animation, tweened position offsets and velocity.
@@ -53,27 +54,27 @@ struct ChrU {
 #endif
 extern char lbl_803657E8[];
 #define STR(n) (lbl_803657E8 + (n))
-f32 fn_800081B4(Mdl*);
-int fn_800B5AB8(ChrU*);
-int fn_800B1B48(ChrU*, int, int, u16, int);
-void fn_800B9D18(ChrU*);
-void fn_800B951C(ChrU*);
-f32 fn_80006CF8();
-f32 fn_8001EF30(f32, f32, f32, f32);
-f32 fn_8001EBC8(int, f32, f32, f32, f32);
-f32 fn_8001ECE4(int, f32, f32, f32, f32);
-f32 fn_8001EDF8(int, f32, f32, f32, f32);
-void fn_800B33F4(ChrU*, int);
-f32 fn_800A7370(void*, const char*);
-f32 fn_8001E064(int);
+f32 gAnimGetTime(Mdl*);
+int fxEntityAnimEndFrame(ChrU*);
+int fxEntityMotionStart(ChrU*, int, int, u16, int);
+void fxEntityJitterAndEffects(ChrU*);
+void fxEntityAnimAdvance(ChrU*);
+f32 animTimeScaleGet();
+f32 lerpFloat(f32, f32, f32, f32);
+f32 easeOutCurve(int, f32, f32, f32, f32);
+f32 easeInCurve(int, f32, f32, f32, f32);
+f32 easeInOutCurve(int, f32, f32, f32, f32);
+void fxEntityPoseRefresh(ChrU*, int);
+f32 battleParamValue(void*, const char*);
+f32 fixedS16ToFloat(int);
 void fn_80312654(Mt, int, f32);
 void fn_80312DB4(Mt, Vec*, Vec*);
 void fn_803134A8(Vec*, Vec*, f32);
-void fn_800B8BC4(ChrU*);
-void fn_800B99DC(ChrU*);
-int fn_80007630(Mdl*, const char*);
-int fn_800B4000(ChrU*, int, Vec*, int, int);
-void fn_800B0CD4(ChrU*);
+void fxEntityMoveEventsStep(ChrU*);
+void fxEntityLaunchPushMove(ChrU*);
+int gActorFindBoneByName(Mdl*, const char*);
+int fxEntityJointPosition(ChrU*, int, Vec*, int, int);
+void fxEntityHeadLookUpdate(ChrU*);
 static inline BOOL Done(ChrU* c) {
     Mdl* m = c->mdl;
     if (m == NULL) return 1;
@@ -83,25 +84,25 @@ static inline BOOL Done(ChrU* c) {
     if (m->flags & 2) return 1;
     f32 f;
     if (m == NULL) f = 0.0f;
-    else f = fn_800081B4(m);
-    return f >= (f32)fn_800B5AB8(c);
+    else f = gAnimGetTime(m);
+    return f >= (f32)fxEntityAnimEndFrame(c);
 }
 static inline void Step(Tw* w) {
-    w->m10 += fn_80006CF8();
+    w->m10 += animTimeScaleGet();
     if (w->m10 >= w->m14) w->m10 = w->m14;
     w->m8 = w->mc;
     switch (w->mode) {
     case 0:
-        w->mc = fn_8001EF30(0.0f, w->m4, w->m14, w->m10);
+        w->mc = lerpFloat(0.0f, w->m4, w->m14, w->m10);
         break;
     case 1:
-        w->mc = fn_8001EBC8(2, 0.0f, w->m4, w->m14, w->m10);
+        w->mc = easeOutCurve(2, 0.0f, w->m4, w->m14, w->m10);
         break;
     case 2:
-        w->mc = fn_8001ECE4(2, 0.0f, w->m4, w->m14, w->m10);
+        w->mc = easeInCurve(2, 0.0f, w->m4, w->m14, w->m10);
         break;
     case 3:
-        w->mc = fn_8001EDF8(2, 0.0f, w->m4, w->m14, w->m10);
+        w->mc = easeInOutCurve(2, 0.0f, w->m4, w->m14, w->m10);
         break;
     }
 }
@@ -129,20 +130,20 @@ static inline void Add3(ChrU* c, Vec* a, f32 x, f32 y, f32 z) {
 static inline int Node(ChrU* c, const char* const& n) {
     int k;
     if (c->mdl == NULL) k = -1;
-    else { int t = fn_80007630(c->mdl, n); k = t; }
+    else { int t = gActorFindBoneByName(c->mdl, n); k = t; }
     return k;
 }
-void fn_800BE3B4(ChrU* c) {
+void fxEntityUpdate(ChrU* c) {
     Mt m;
     Vec a3, q, p2, p1, v38, v, t, r, z;
     Tw* w;
     if (c->data == NULL) return;
     if (c->mdl == NULL) return;
     if (c->m5e >= 0) {
-        if (Done(c)) fn_800B1B48(c, c->m5e, -1, 0xFFFF, -1);
+        if (Done(c)) fxEntityMotionStart(c, c->m5e, -1, 0xFFFF, -1);
     }
-    fn_800B9D18(c);
-    fn_800B951C(c);
+    fxEntityJitterAndEffects(c);
+    fxEntityAnimAdvance(c);
     w = c->m8c;
     if (!(w->m10 >= w->m14)) {
         Step(w);
@@ -150,7 +151,7 @@ void fn_800BE3B4(ChrU* c) {
         f32 d = w->mc - w->m8;
         *(W3*)&p1 = *(W3*)&c->m44;
         Add1(c, &p1, d, 0.0f, 0.0f);
-        fn_800B33F4(c, 1);
+        fxEntityPoseRefresh(c, 1);
     }
     w = c->m90;
     if (!(w->m10 >= w->m14)) {
@@ -159,7 +160,7 @@ void fn_800BE3B4(ChrU* c) {
         f32 d = w->mc - w->m8;
         *(W3*)&p2 = *(W3*)&c->m44;
         Add2(c, &p2, 0.0f, d, 0.0f);
-        fn_800B33F4(c, 1);
+        fxEntityPoseRefresh(c, 1);
     }
     if (c->m50 & 0x80000) {
         W3* vp;
@@ -175,28 +176,28 @@ void fn_800BE3B4(ChrU* c) {
             *(u32*)&q.x = 0;
             *(u32*)&q.y = 0;
             *(u32*)&q.z = 0;
-            q.z = fn_800A7370(c->data, STR(0x1CE));
-            fn_80312654(m, 0x79, 0.017453292f * fn_8001E064(c->m58));
+            q.z = battleParamValue(c->data, STR(0x1CE));
+            fn_80312654(m, 0x79, 0.017453292f * fixedS16ToFloat(c->m58));
             fn_80312DB4(m, &q, &q);
             *(W3*)&v = *(W3*)&q;
             vp = (W3*)&v;
         }
         *(W3*)&t = *vp;
-        fn_803134A8(&t, &t, fn_80006CF8());
+        fn_803134A8(&t, &t, animTimeScaleGet());
         *(W3*)&v38 = *(W3*)&t;
         *(W3*)&a3 = *(W3*)&c->m44;
         Add3(c, &a3, v38.x, v38.y, v38.z);
-        fn_800B33F4(c, 1);
+        fxEntityPoseRefresh(c, 1);
     }
-    fn_800B8BC4(c);
-    fn_800B99DC(c);
+    fxEntityMoveEventsStep(c);
+    fxEntityLaunchPushMove(c);
     if (c->mdl != NULL) {
         ChrU* o = c->m80;
         if (o != NULL && !(o->m50 & 1) && (c->m50 & 0x40)) {
-            fn_800B4000(o, Node(o, STR(0x26)), &r, -1, 0);
+            fxEntityJointPosition(o, Node(o, STR(0x26)), &r, -1, 0);
         }
     }
-    fn_800B0CD4(c);
-    fn_800B33F4(c, 1);
+    fxEntityHeadLookUpdate(c);
+    fxEntityPoseRefresh(c, 1);
 }
 }

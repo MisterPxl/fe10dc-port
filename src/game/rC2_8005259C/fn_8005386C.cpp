@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rC2_8005259C/base.h"
 struct MU { u8 pad[0x102]; s8 x; s8 y; u8 p104[0x28]; u8 a12c[1]; };
 struct GD { u8 pad[0x92c]; u8 b92c; };
@@ -7,29 +8,29 @@ extern GD lbl_803CAB38;
 extern u8 lbl_803EC898[];
 extern void* lbl_804CA500;
 extern void* lbl_804CA520;
-u8* fn_80116A4C(void*);
+u8* moveTrailOf(void*);
 #if TARGET_PC
-FE10_PROTO void fn_8014089C(ptr32<const void>);
+FE10_PROTO void cursorPathToDirectionsThunk(ptr32<const void>);
 #else
-void fn_8014089C(u8* grid);
+void cursorPathToDirectionsThunk(u8* grid);
 #endif
-int fn_8011B77C(void*, void*);
+int skillTableHasName(void*, void*);
 #if TARGET_PC
-FE10_PROTO u8 fn_80116A68(void*, s8*, s8*, int, p32arg);
+FE10_PROTO u8 mapPathFindBest(void*, s8*, s8*, int, p32arg);
 #else
-u8 fn_80116A68(void*, s8*, s8*, int, int);
+u8 mapPathFindBest(void*, s8*, s8*, int, int);
 #endif
-void fn_800620A8(GD*, f32, f32);
-void fn_800453B4(void*, int);
+void mapCursorSetTilePos(GD*, f32, f32);
+void actionStateSet(void*, int);
 #if TARGET_PC
-FE10_PROTO void fn_80103CE4(MU*, int, p32arg, p32arg, void*);
+FE10_PROTO void mapUnitWarpStart(MU*, int, p32arg, p32arg, void*);
 #else
-void fn_80103CE4(MU*, int, int, int, void*);
+void mapUnitWarpStart(MU*, int, int, int, void*);
 #endif
-void fn_801034B4(MU*, void*);
+void muWalkSpawnForTrail(MU*, void*);
 }
 
-extern "C" void fn_8005386C(void* p) {
+extern "C" void unitMoveAlongPathStart(void* p) {
     MU* u;
     s8 x, y;
     lbl_803CAB38.b92c = 0;
@@ -38,26 +39,26 @@ extern "C" void fn_8005386C(void* p) {
 #else
     u = lbl_803CA870[0];
 #endif
-    u8* grid = fn_80116A4C(lbl_803EC898);
-    fn_8014089C(grid);
+    u8* grid = moveTrailOf(lbl_803EC898);
+    cursorPathToDirectionsThunk(grid);
     {
-    int r = fn_8011B77C(u->a12c, lbl_804CA500);
+    int r = skillTableHasName(u->a12c, lbl_804CA500);
     x = u->x;
     y = u->y;
-    switch (fn_80116A68(lbl_803EC898, &x, &y, r, 0)) {
+    switch (mapPathFindBest(lbl_803EC898, &x, &y, r, 0)) {
     case 1:
-        fn_800620A8(&lbl_803CAB38, x, y);
-        fn_800453B4(lbl_803CA870, 0x25);
+        mapCursorSetTilePos(&lbl_803CAB38, x, y);
+        actionStateSet(lbl_803CA870, 0x25);
         break;
     case 2:
-        fn_800620A8(&lbl_803CAB38, x, y);
-        fn_800453B4(lbl_803CA870, 0x2e);
+        mapCursorSetTilePos(&lbl_803CAB38, x, y);
+        actionStateSet(lbl_803CA870, 0x2e);
         break;
     }
     }
-    if (fn_8011B77C(u->a12c, lbl_804CA520)) {
-        fn_80103CE4(u, 0, x, y, p);
+    if (skillTableHasName(u->a12c, lbl_804CA520)) {
+        mapUnitWarpStart(u, 0, x, y, p);
     } else {
-        fn_801034B4(u, p);
+        muWalkSpawnForTrail(u, p);
     }
 }

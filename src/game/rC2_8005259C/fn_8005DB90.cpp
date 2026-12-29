@@ -1,8 +1,9 @@
+#include "game/names.h"
 #include "game/rC2_8005259C/decls.h"
 #pragma use_lmw_stmw on
 
-extern "C" u8 fn_8005DB90(void) {
-    switch (fn_80083B84(lbl_8037E248)->state40) {
+extern "C" u8 menuIsActiveBeginBattle(void) {
+    switch (procFindByScript(lbl_8037E248)->state40) {
     default:
         return 3;
     case 1:
@@ -13,10 +14,10 @@ extern "C" u8 fn_8005DB90(void) {
     }
 }
 
-extern "C" char* fn_8005DBF0(void) {
+extern "C" char* menuHelpBeginBattle(void) {
     return lbl_8037F768;
 }
 
-extern "C" const char* fn_8005DBFC(void) {
-    return fn_800D0864(lbl_8037F758);
+extern "C" const char* menuCaptionBeginBattle(void) {
+    return messageTextResolve(lbl_8037F758);
 }

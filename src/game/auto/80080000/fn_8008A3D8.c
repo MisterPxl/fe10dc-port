@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 #pragma use_lmw_stmw on
 #if TARGET_PC
@@ -11,7 +12,7 @@ s32
 #if TARGET_PC
 *
 #endif
-fn_8008A3D8(
+streamReadStringCopy(
 #if TARGET_PC
 s8 *arg0, s8 *arg1, s32 arg2
 #else

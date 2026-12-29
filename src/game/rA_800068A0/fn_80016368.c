@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rA_800068A0/types.h"
 #if TARGET_PC
 #include "fe10/wgpipe.h" /* host: pipe stores go to the GX layer without a store fault */
@@ -49,24 +50,24 @@ typedef struct NodeF {
 } NodeF;
 
 #if TARGET_PC
-extern FE10_PROTO void fn_8000FBA0(void *, Mtx);
+extern FE10_PROTO void gCameraNearPlaneMatrix(void *, Mtx);
 #else
-extern void fn_8000FBA0(int, Mtx);
+extern void gCameraNearPlaneMatrix(int, Mtx);
 #endif
-extern void fn_8001E9E4(const Mtx, Vec*);
+extern void matrixGetTranslation(const Mtx, Vec*);
 extern void fn_803128AC(Mtx, f32, f32, f32);
 extern void fn_80312378(const Mtx, const Mtx, Mtx);
-extern void fn_8001E70C(const Mtx, Mtx);
-extern void* fn_8000FB88(void);
+extern void matrixRotationRemover(const Mtx, Mtx);
+extern void* sharedCameraViewMtx(void);
 extern void fn_80312444(const void*, Mtx);
-extern void fn_8001E694(const Mtx, Mtx);
-extern void fn_8001E8E8(const Mtx, Mtx);
+extern void matrixTranslationOnly(const Mtx, Mtx);
+extern void matrixYawToFaceCamera(const Mtx, Mtx);
 extern void fn_80312344(const Mtx, Mtx);
-extern void fn_8001E6AC(const Mtx, Mtx);
+extern void matrixTranslationOnlyNegated(const Mtx, Mtx);
 extern void fn_80312494(const Mtx, Mtx);
 extern void fn_80312318(Mtx);
 
-void fn_80016368(Seg* s, const NodeF* n, Mtx src, Mtx out) {
+void gParticleDrawMatrixBuild(Seg* s, const NodeF* n, Mtx src, Mtx out) {
     Mtx a;
     Mtx b;
     Mtx c;
@@ -76,21 +77,21 @@ void fn_80016368(Seg* s, const NodeF* n, Mtx src, Mtx out) {
     Vec t;
     u32 fl = n->flags;
     if (fl & 0x10000) {
-        fn_8000FBA0(0, e);
-        fn_8001E9E4(src, &t);
+        gCameraNearPlaneMatrix(0, e);
+        matrixGetTranslation(src, &t);
         fn_803128AC(f, -t.x, -t.y, -t.z);
         fn_80312378(e, f, out);
     } else if (s->flags & 0x20) {
         switch (fl & 0x1C0000) {
         case 0xC0000:
-            fn_8001E70C(src, b);
-            fn_80312444(fn_8000FB88(), d);
+            matrixRotationRemover(src, b);
+            fn_80312444(sharedCameraViewMtx(), d);
             fn_80312378(d, b, a);
-            fn_8001E694(src, c);
+            matrixTranslationOnly(src, c);
             fn_80312378(c, a, out);
             break;
         case 0x100000:
-            fn_8001E8E8(src, b);
+            matrixYawToFaceCamera(src, b);
             fn_80312378(src, b, out);
             break;
         default:
@@ -100,17 +101,17 @@ void fn_80016368(Seg* s, const NodeF* n, Mtx src, Mtx out) {
     } else {
         switch (fl & 0x1C0000) {
         case 0xC0000:
-            fn_8001E6AC(src, c);
-            fn_8001E70C(src, b);
+            matrixTranslationOnlyNegated(src, c);
+            matrixRotationRemover(src, b);
             fn_80312378(b, c, a);
-            fn_80312444(fn_8000FB88(), d);
+            fn_80312444(sharedCameraViewMtx(), d);
             fn_80312378(d, a, a);
-            fn_8001E694(src, c);
+            matrixTranslationOnly(src, c);
             fn_80312378(c, a, out);
             break;
         case 0x100000:
             fn_80312494(src, c);
-            fn_8001E8E8(src, b);
+            matrixYawToFaceCamera(src, b);
             fn_80312378(b, c, a);
             fn_80312378(src, a, out);
             break;
@@ -144,55 +145,55 @@ typedef struct MatF {
 typedef struct Anim { s32 x0; } Anim;
 typedef struct Key { u8 pad[0xA]; s16 id; } Key;
 
-extern void fn_80012268(void);
-extern u32 fn_80011E28(void);
-extern u32 fn_80011F38(void);
-extern u32 fn_80011EB4(void);
-extern void* fn_80012308(void*, Tex*);
-extern void fn_80022254(void*, int);
-extern void fn_80021CB4(int, int, int, int);
-extern void fn_80021EF8(int, int);
-extern void fn_80021E20(int, int, int, int, int);
-extern void fn_80021D18(int, int, int, int, int, int);
-extern void fn_80021E8C(int, int, int, int, int);
-extern void fn_80021D9C(int, int, int, int, int, int);
-extern int fn_8000B3C8(Anim*, s16, f32*, f32);
-extern int fn_8000AE38(Anim*, s16, f32*, f32);
-extern int fn_8000B100(Anim*, s16, f32*, f32);
-extern int fn_8000B690(Anim*, s16, f32*, f32);
-extern int fn_8000B958(Anim*, s16, f32*, f32);
-extern void fn_80021F7C(int, int, int, int);
-extern void fn_80014158(MatF*, Mtx);
-extern u32 fn_80011EAC(void);
-extern u32 fn_80011FBC(void);
-extern u32 fn_800120CC(void);
-extern void fn_80021BF4(u8);
-extern void fn_80021C34(u8);
-extern void fn_80021C74(u8);
+extern void gMaterialResourcesReset(void);
+extern u32 gMaterialTevStageAlloc(void);
+extern u32 gMaterialTexCoordAlloc(void);
+extern u32 gMaterialTexMapAlloc(void);
+extern void* gMaterialTextureObjectLoad(void*, Tex*);
+extern void gfxLoadTextureObjectCached(void*, int);
+extern void gfxSetCombinerOrderCached(int, int, int, int);
+extern void gfxSetCombinerOpCached(int, int);
+extern void gfxSetCombinerColorInputCached(int, int, int, int, int);
+extern void gfxSetCombinerColorOpCached(int, int, int, int, int, int);
+extern void gfxSetCombinerAlphaInputCached(int, int, int, int, int);
+extern void gfxSetCombinerAlphaOpCached(int, int, int, int, int, int);
+extern int gAnimSampleTexRotate(Anim*, s16, f32*, f32);
+extern int gAnimSampleTexTransU(Anim*, s16, f32*, f32);
+extern int gAnimSampleTexTransV(Anim*, s16, f32*, f32);
+extern int gAnimSampleTexScaleU(Anim*, s16, f32*, f32);
+extern int gAnimSampleTexScaleV(Anim*, s16, f32*, f32);
+extern void gfxSetTextureCoordGenCached(int, int, int, int);
+extern void gMaterialIndirectWarpSetup(MatF*, Mtx);
+extern u32 gMaterialTevStageCount(void);
+extern u32 gMaterialTexCoordCount(void);
+extern u32 gMaterialIndStageCount(void);
+extern void gfxSetCombinerStageCountCached(u8);
+extern void gfxSetTextureGeneratorCountCached(u8);
+extern void gfxSetIndirectStageCountCached(u8);
 
-int fn_80016568(Key* k, MatF* m, void* b, Anim* an) {
+int gParticleTextureStageSetup(Key* k, MatF* m, void* b, Anim* an) {
     int r;
     int st;
     int c;
     int t;
     Tex* tex;
-    fn_80012268();
+    gMaterialResourcesReset();
     r = 0x3C;
-    st = fn_80011E28();
-    c = fn_80011F38();
-    t = fn_80011EB4();
+    st = gMaterialTevStageAlloc();
+    c = gMaterialTexCoordAlloc();
+    t = gMaterialTexMapAlloc();
     tex = m->tex;
-    fn_80022254(fn_80012308(b, tex), t);
-    fn_80021CB4(st, c, t, 4);
+    gfxLoadTextureObjectCached(gMaterialTextureObjectLoad(b, tex), t);
+    gfxSetCombinerOrderCached(st, c, t, 4);
     switch (tex->x3) {
     case 0:
-        fn_80021EF8(st, 0);
+        gfxSetCombinerOpCached(st, 0);
         break;
     case 7:
-        fn_80021E20(st, 0xF, 0xF, 0xF, 0xA);
-        fn_80021D18(st, 0, 0, 0, 1, 0);
-        fn_80021E8C(st, 7, 4, 5, 7);
-        fn_80021D9C(st, 0, 0, 0, 0, 0);
+        gfxSetCombinerColorInputCached(st, 0xF, 0xF, 0xF, 0xA);
+        gfxSetCombinerColorOpCached(st, 0, 0, 0, 1, 0);
+        gfxSetCombinerAlphaInputCached(st, 7, 4, 5, 7);
+        gfxSetCombinerAlphaOpCached(st, 0, 0, 0, 0, 0);
         break;
     }
     if (!(tex->x0 & 1)) {
@@ -200,21 +201,21 @@ int fn_80016568(Key* k, MatF* m, void* b, Anim* an) {
     } else if (an != 0 && an->x0 != 0) {
         f32 v = 0.0f;
         s16 id = k->id;
-        if (fn_8000B3C8(an, id, &v, 0.0f) != 0) r = 0x1E;
-        if (fn_8000AE38(an, id, &v, 0.0f) != 0) r = 0x1E;
-        if (fn_8000B100(an, id, &v, 0.0f) != 0) r = 0x1E;
-        if (fn_8000B690(an, id, &v, 0.0f) != 0) r = 0x1E;
-        if (fn_8000B958(an, id, &v, 0.0f) != 0) r = 0x1E;
+        if (gAnimSampleTexRotate(an, id, &v, 0.0f) != 0) r = 0x1E;
+        if (gAnimSampleTexTransU(an, id, &v, 0.0f) != 0) r = 0x1E;
+        if (gAnimSampleTexTransV(an, id, &v, 0.0f) != 0) r = 0x1E;
+        if (gAnimSampleTexScaleU(an, id, &v, 0.0f) != 0) r = 0x1E;
+        if (gAnimSampleTexScaleV(an, id, &v, 0.0f) != 0) r = 0x1E;
     }
-    fn_80021F7C(c, 1, 4, r);
+    gfxSetTextureCoordGenCached(c, 1, 4, r);
     if (m->flags & 0x40) {
         Mtx mt;
         fn_80312318(mt);
-        fn_80014158(m, mt);
+        gMaterialIndirectWarpSetup(m, mt);
     }
-    fn_80021BF4(fn_80011EAC());
-    fn_80021C34(fn_80011FBC());
-    fn_80021C74(fn_800120CC());
+    gfxSetCombinerStageCountCached(gMaterialTevStageCount());
+    gfxSetTextureGeneratorCountCached(gMaterialTexCoordCount());
+    gfxSetIndirectStageCountCached(gMaterialIndStageCount());
     return r;
 }
 
@@ -230,14 +231,14 @@ static inline void gxCol4(u8 r, u8 g, u8 b, u8 a) {
     GXFIFO_U8 = a;
 }
 
-extern void* fn_80007EE4(void*);
-extern void fn_80021B68(int);
+extern void* gActorOwnerSkeleton(void*);
+extern void gfxSetCullModeCached(int);
 extern void fn_803031CC(void);
 extern void fn_80302B80(int, int);
 extern void fn_80303200(int, int, int, int, int);
 extern void fn_80307E48(void*, int);
-extern void fn_80021784(int);
-extern void* fn_8000F3D4(void*, u16);
+extern void gfxSetCurrentMatrixCached(int);
+extern void* gAnimSkeletonNodeAt(void*, u16);
 extern void fn_80312DB4(const Mtx, const void*, void*);
 extern void fn_8030456C(u8, int);
 extern void fn_80304314(int, int, int);
@@ -249,39 +250,39 @@ typedef struct MatH { u8 pad[6]; u8 x6; u8 pad7[0xD]; FE10_P32(Tex) tex; } MatH;
 typedef struct MatH { u8 pad[6]; u8 x6; u8 pad7[0xD]; Tex* tex; } MatH;
 #endif
 
-void fn_800170B8(void* a, Seg* s, Part* p, MatH* m, void* x) {
-    void* res = fn_80007EE4(a);
+void gParticlePointsDraw(void* a, Seg* s, Part* p, MatH* m, void* x) {
+    void* res = gActorOwnerSkeleton(a);
     Mtx mv;
     Vec v;
     int i;
-    fn_80021B68(0);
+    gfxSetCullModeCached(0);
     fn_803031CC();
     fn_80302B80(9, 1);
     fn_80302B80(0xB, 1);
     fn_80303200(0, 9, 1, 4, 0);
     fn_80303200(0, 0xB, 1, 5, 0);
-    fn_80307E48(fn_8000FB88(), 0);
-    fn_80021784(0);
+    fn_80307E48(sharedCameraViewMtx(), 0);
+    gfxSetCurrentMatrixCached(0);
 #if TARGET_PC
-    fn_80016368(s, (const NodeF*)fn_8000F3D4(res, s->node), mv, mv);
+    gParticleDrawMatrixBuild(s, (const NodeF*)gAnimSkeletonNodeAt(res, s->node), mv, mv);
 #else
-    fn_80016368(s, fn_8000F3D4(res, s->node), mv, mv);
+    gParticleDrawMatrixBuild(s, gAnimSkeletonNodeAt(res, s->node), mv, mv);
 #endif
     if (m->x6 != 0) {
-        fn_80022254(fn_80012308(x, m->tex), 0);
+        gfxLoadTextureObjectCached(gMaterialTextureObjectLoad(x, m->tex), 0);
         fn_80302B80(0xD, 1);
         fn_80303200(0, 0xD, 1, 4, 0);
-        fn_80021C34(1);
-        fn_80021BF4(1);
-        fn_80021F7C(0, 1, 4, 0x3C);
-        fn_80021CB4(0, 0, 0, 4);
-        fn_80021EF8(0, 0);
+        gfxSetTextureGeneratorCountCached(1);
+        gfxSetCombinerStageCountCached(1);
+        gfxSetTextureCoordGenCached(0, 1, 4, 0x3C);
+        gfxSetCombinerOrderCached(0, 0, 0, 4);
+        gfxSetCombinerOpCached(0, 0);
         fn_803045A0(0, 0, 1);
     } else {
-        fn_80021C34(0);
-        fn_80021BF4(1);
-        fn_80021CB4(0, 0xFF, 0xFF, 4);
-        fn_80021EF8(0, 4);
+        gfxSetTextureGeneratorCountCached(0);
+        gfxSetCombinerStageCountCached(1);
+        gfxSetCombinerOrderCached(0, 0xFF, 0xFF, 4);
+        gfxSetCombinerOpCached(0, 4);
     }
     for (i = 0; i < s->count; i++, p++) {
         if (!(p->age < 0.0f) && p->a != 0) {
@@ -299,10 +300,10 @@ void fn_800170B8(void* a, Seg* s, Part* p, MatH* m, void* x) {
 }
 
 static inline f32 fx6f(s16 v) { return 0.015625f * v; }
-extern void fn_8001E6D0(const Mtx, Mtx);
+extern void matrixCopyWithoutTranslation(const Mtx, Mtx);
 extern void fn_80304538(u8, int);
 
-void fn_80017344(void* a, Seg* s, Part* p);
+void gParticleLinesDraw(void* a, Seg* s, Part* p);
 
 typedef struct AnimInfo { u8 pad[6]; u16 n; Seg segs[1]; } AnimInfo;
 #if TARGET_PC
@@ -327,22 +328,22 @@ typedef struct BufE { u8 pad[0xC]; Part* parts; u8 pad10[4]; } BufE;
 #endif
 typedef struct MatX { u8 pad[4]; u16 x4; u8 pad6; u8 x7; } MatX;
 
-extern ResM* fn_80007F3C(GAct*);
-extern void fn_80007F10(GAct*);
-extern void* fn_800080B8(GAct*);
-extern void* fn_80007F68(GAct*);
-extern void fn_800184BC(GAct*, int);
-extern int fn_8001883C(MatX*);
-extern void fn_80021B2C(int);
-extern void fn_80021A08(int, int, int, int, int, int, int);
-extern void fn_800186C8(MatX*);
-extern void fn_800167B0(GAct*, BufE*, Seg*, MatX*, void*);
-extern void fn_8001762C(GAct*, BufE*, Seg*, MatX*, void*);
-extern void fn_80018684(GAct*, int);
+extern ResM* gActorOwnerMeshData(GAct*);
+extern void gActorOwnerClip(GAct*);
+extern void* gActorInheritedPoseMatrices(GAct*);
+extern void* gActorOwnerTexturePack(GAct*);
+extern void gModelPassStateBegin(GAct*, int);
+extern int gMaterialPassStateEnd(MatX*);
+extern void gfxSetNumChansCached(int);
+extern void gfxSetChannelControlCached(int, int, int, int, int, int, int);
+extern void gModelBlendStateSet(MatX*);
+extern void gParticleBillboardDraw(GAct*, BufE*, Seg*, MatX*, void*);
+extern void gParticleTrailDraw(GAct*, BufE*, Seg*, MatX*, void*);
+extern void gModelPassStateEnd(GAct*, int);
 extern Vec lbl_80360DEC;
 
-void fn_80017B08(GAct* a) {
-    ResM* res = fn_80007F3C(a);
+void gParticleSystemDraw(GAct* a) {
+    ResM* res = gActorOwnerMeshData(a);
     u8* nodes;
     AnimInfo* info;
     Seg* s;
@@ -350,23 +351,23 @@ void fn_80017B08(GAct* a) {
     void* x;
     MatX* last;
     int i;
-    fn_80007F10(a);
+    gActorOwnerClip(a);
 #if TARGET_PC
-    nodes = (u8*)fn_800080B8(a);
+    nodes = (u8*)gActorInheritedPoseMatrices(a);
 #else
-    nodes = fn_800080B8(a);
+    nodes = gActorInheritedPoseMatrices(a);
 #endif
     info = a->s->info;
     b = (BufE*)a->s->buf;
     s = info->segs;
-    x = fn_80007F68(a);
-    fn_800184BC(a, 3);
+    x = gActorOwnerTexturePack(a);
+    gModelPassStateBegin(a, 3);
     last = 0;
     for (i = 0; i < info->n; i++, s++, b++) {
         MatX* m = (MatX*)(res->mats + (s->mat << 5));
         if (last != 0 && last->x4 != m->x4) {
-            if (fn_8001883C(last) != 0) {
-                fn_800184BC(a, 3);
+            if (gMaterialPassStateEnd(last) != 0) {
+                gModelPassStateBegin(a, 3);
             }
         }
         if (!(m->x7 & 0x10)) {
@@ -374,39 +375,39 @@ void fn_80017B08(GAct* a) {
             Mtx t;
             v = lbl_80360DEC;
 #if TARGET_PC
-            fn_8001E6D0(*(Mtx*)(nodes + s->node * 0x30), t);
+            matrixCopyWithoutTranslation(*(Mtx*)(nodes + s->node * 0x30), t);
 #else
-            fn_8001E6D0((void*)(nodes + s->node * 0x30), t);
+            matrixCopyWithoutTranslation((void*)(nodes + s->node * 0x30), t);
 #endif
             fn_80312DB4(t, &v, &v);
             if (0.0f != v.x * v.x + v.y * v.y + v.z * v.z) {
-                fn_80021B2C(1);
-                fn_80021A08(0, 0, 0, 1, 0, 0, 2);
-                fn_80021A08(2, 0, 1, 1, 0, 0, 2);
-                fn_800186C8(m);
+                gfxSetNumChansCached(1);
+                gfxSetChannelControlCached(0, 0, 0, 1, 0, 0, 2);
+                gfxSetChannelControlCached(2, 0, 1, 1, 0, 0, 2);
+                gModelBlendStateSet(m);
                 last = m;
                 switch (s->flags & 7) {
                 case 1:
-                    fn_800170B8(a, s, b->parts, (MatH*)m, x);
+                    gParticlePointsDraw(a, s, b->parts, (MatH*)m, x);
                     break;
                 case 2:
-                    fn_80017344(a, s, b->parts);
+                    gParticleLinesDraw(a, s, b->parts);
                     break;
                 case 3:
                     break;
                 case 4:
-                    fn_800167B0(a, b, s, m, x);
+                    gParticleBillboardDraw(a, b, s, m, x);
                     break;
                 case 5:
-                    fn_8001762C(a, b, s, m, x);
+                    gParticleTrailDraw(a, b, s, m, x);
                     break;
                 }
             }
         }
     }
-    fn_8001883C(last);
-    fn_80018684(a, 3);
-    fn_80012268();
+    gMaterialPassStateEnd(last);
+    gModelPassStateEnd(a, 3);
+    gMaterialResourcesReset();
 }
 
 static inline f32 fpow(f32 b, f32 s, int n) {
@@ -417,14 +418,14 @@ static inline f32 fpow(f32 b, f32 s, int n) {
     return s;
 }
 
-f32 fn_8001EBC8(f32 a, f32 b, f32 x, f32 y, int n);
+f32 easeOutCurve(f32 a, f32 b, f32 x, f32 y, int n);
 
-f32 fn_8001ECE4(f32 a, f32 b, f32 x, f32 y, int n);
+f32 easeInCurve(f32 a, f32 b, f32 x, f32 y, int n);
 
 extern void fn_80313484(const void*, const void*, Vec*);
 extern f32 fn_80313508(const Vec*);
 
-void fn_8001F0A4(Vec* a, Vec* b, Vec* c, Vec* d) {
+void splineTangentsBalance(Vec* a, Vec* b, Vec* c, Vec* d) {
     Vec v;
     f32 len;
     fn_80313484(c, b, &v);
@@ -451,7 +452,7 @@ void fn_8001F0A4(Vec* a, Vec* b, Vec* c, Vec* d) {
 }
 
 typedef struct RMode { u8 pad[0x19]; u8 x19; u8 a1A[0x18]; u8 a32[7]; } RMode;
-extern RMode* fn_802356AC(void);
+extern RMode* displayRenderModeGet(void);
 extern void fn_80304CEC(int, u8*, int, u8*);
 extern void fn_803047B0(u16, u16, u16, u16);
 extern void fn_80304814(u16, u16, int, int);
@@ -464,14 +465,14 @@ extern void fn_80303D74(void);
 extern void fn_803061BC(void);
 
 #pragma use_lmw_stmw on
-void fn_8001F4D8(
+void screenRectCopyToTexture(
 #if TARGET_PC
 int x, int y, int w, int h, int dw, int dh, void* t, int fmt, u8 clr
 #else
 int x, int y, int w, int h, int dw, int dh, int t, int fmt, u8 clr
 #endif
 ) {
-    RMode* m = fn_802356AC();
+    RMode* m = displayRenderModeGet();
     if (dw < 0) {
         dw = w;
     }
@@ -535,6 +536,6 @@ typedef struct PActor { u8 pad[0x54]; FE10_P32(PState) s; f32 x58; f32 x5C; } PA
 typedef struct PActor { u8 pad[0x54]; PState* s; f32 x58; f32 x5C; } PActor;
 #endif
 
-extern f32 fn_800081B4(PActor*);
+extern f32 gAnimGetTime(PActor*);
 
-void fn_800156C8(PActor* a);
+void gParticleEmittersTimeStep(PActor* a);

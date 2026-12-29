@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rA_800068A0/types.h"
 
 /* GAnim.c: animation resource with a linked list of typed chunks.
@@ -54,7 +55,7 @@ typedef struct GAnim {
 #endif
 
 extern char lbl_80360B08[]; /* "GAnim.c" + messages */
-extern void fn_8001E008(const char* file, int line, const char* msg);
+extern void gAssertStub(const char* file, int line, const char* msg);
 
 static inline void* GAnim_FindChunk(GAnim* an, u32 type) {
     GChunk* c;
@@ -76,7 +77,7 @@ static inline GKeySet* GKeyTable_Get(GKeyTable* t, s32 i) {
 }
 
 /* GAnim_FindKeySetByFrame */
-GKeySet* fn_80009CD0(GAnim* an, s32 frame) {
+GKeySet* gAnimEventEntryAtTime(GAnim* an, s32 frame) {
     GKeyTable* t = (GKeyTable*)GAnim_FindChunk(an, 5);
     s32 i;
     if (t == NULL) {
@@ -92,7 +93,7 @@ GKeySet* fn_80009CD0(GAnim* an, s32 frame) {
 }
 
 /* GAnim_GetKeySetsWithKey */
-s32 fn_80009D60(GAnim* an, u16 id, GKeySet** out) {
+s32 gAnimEventEntriesWithId(GAnim* an, u16 id, GKeySet** out) {
     GKeyTable* t = (GKeyTable*)GAnim_FindChunk(an, 5);
     s32 n;
     s32 i;
@@ -116,14 +117,14 @@ s32 fn_80009D60(GAnim* an, u16 id, GKeySet** out) {
 }
 
 /* GAnimGetFlagListByAll */
-s32 fn_80009E20(GAnim* an, GKeySet** out) {
+s32 gAnimEventEntriesCopy(GAnim* an, GKeySet** out) {
     GKeyTable* t = (GKeyTable*)GAnim_FindChunk(an, 5);
     s32 i;
     if (t == NULL) {
         return 0;
     }
     if (t->count > 0x40) {
-        fn_8001E008(lbl_80360B08, 0x60, lbl_80360B08 + 8);
+        gAssertStub(lbl_80360B08, 0x60, lbl_80360B08 + 8);
     }
     for (i = 0; i < t->count; i++) {
         *out++ = GKeyTable_Get(t, i);
@@ -133,7 +134,7 @@ s32 fn_80009E20(GAnim* an, GKeySet** out) {
 
 
 /* GAnim_CountKeys */
-s32 fn_8000A0A8(GAnim* an, u32 id) {
+s32 gAnimEventIdCount(GAnim* an, u32 id) {
     GKeyTable* t;
     s32 i;
     s32 j;
@@ -155,7 +156,7 @@ s32 fn_8000A0A8(GAnim* an, u32 id) {
 }
 
 
-s32 fn_80009EF8(GAnim* an, s32 limit, u32 id) {
+s32 gAnimKeyEventBefore(GAnim* an, s32 limit, u32 id) {
     s32 n;
     s32 best;
     s32 i;
@@ -186,7 +187,7 @@ s32 fn_80009EF8(GAnim* an, s32 limit, u32 id) {
     return best;
 }
 
-s32 fn_80009FD0(GAnim* an, s32 limit, u32 id) {
+s32 gAnimKeyEventAfter(GAnim* an, s32 limit, u32 id) {
     s32 n;
     s32 best;
     s32 i;
@@ -217,7 +218,7 @@ s32 fn_80009FD0(GAnim* an, s32 limit, u32 id) {
     return best;
 }
 
-s32 fn_8000A168(GAnim* an, u16 id, u16* out) {
+s32 gAnimEventCount(GAnim* an, u16 id, u16* out) {
 
     GKeyTable* t;
     s32 i;

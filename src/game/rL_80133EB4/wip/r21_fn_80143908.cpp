@@ -1,11 +1,12 @@
-/* fn_80143908 (0x480): complete self-contained draft (round 21), the round 14 section of wip/near4.cpp unchanged.
+#include "game/names.h"
+/* mapWaterRippleStep (0x480): complete self-contained draft (round 21), the round 14 section of wip/near4.cpp unchanged.
  * Level `other`: 287 of 288 instructions, 17 masked lines, all in the texture write loop. The original computes a
  * dead `srawi r3,r9,2` (y >> 2) in the outer loop next to `extlwi r4,r9,25,5` ((y >> 2) * 128) and `clrlslwi`
  * ((y & 3) * 4) and adds the two after the x counter is cleared; ours has no srawi and two volatile registers
  * shift. Forms tried this round without getting the srawi: named `by`/`bx`/`oy`/`ox` locals in the inner or the
  * outer loop, `y / 4`, `<< 7`, an inline `Px(tex, x, y)` with locals, each also with opt_propagation off, and
  * opt_strength_reduction off; a hoisted `row` local breaks the 2x unrolling (435 instructions).
- * fn_8017C40C and fn_8017D428 (region R) have the same dead srawi.
+ * waveNormalMapBuild and waveWaterUpdate (region R) have the same dead srawi.
  */
 /* Water surface: 32x32 height field step, written into the tiled IA8 texture. */
 #include "game/rL_80133EB4/types.h"
@@ -37,10 +38,10 @@ struct MM63 {
     u8 x63;
 };
 extern "C" {
-extern MM63* fn_8013B9A8(void);
+extern MM63* sceneryRootGet(void);
 extern void DCFlushRange(void*, u32);
 
-void fn_80143908(Ripple* r) {
+void mapWaterRippleStep(Ripple* r) {
     /*P*/
     MM63* mm;
     int x;
@@ -49,7 +50,7 @@ void fn_80143908(Ripple* r) {
     f32 a[0x400];
     f32 b[0x400];
     if (r->x48 == 0) return;
-    mm = fn_8013B9A8();
+    mm = sceneryRootGet();
     if (mm == 0) return;
     if (mm->x63 == 0) return;
     for (y = 0; y < 32; y++) {

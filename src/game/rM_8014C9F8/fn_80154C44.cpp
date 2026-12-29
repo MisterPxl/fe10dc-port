@@ -1,4 +1,5 @@
-/* AI: walk to a trap target from a list or the move range, fn_80154C44. */
+#include "game/names.h"
+/* AI: walk to a trap target from a list or the move range, aiPickRockToPush. */
 #include "game/rM_8014C9F8/ai.h"
 #define ABS(a) ((a) < 0 ? -(a) : (a))
 #if TARGET_PC
@@ -21,25 +22,25 @@ extern u8 lbl_803CB770[];
 extern u8 lbl_803E7320[];
 extern u8 lbl_80386ED0[];
 extern void* lbl_804CA510;
-extern int fn_8011B77C(void*, void*);
-extern int fn_801658E4(Unit*, int, int);
-extern u16 fn_801676D8(int, int);
-extern int fn_8016D11C(Unit*);
-extern u8* fn_80066130(void*, int, int, int);
-extern void* fn_80066D18(u8*);
-extern u32* fn_801116B8(void*);
-extern void fn_800CFB34(void*);
-extern u8* fn_8010B204(int);
-extern void fn_80117E30(Map*, int, int, int);
+extern int skillTableHasName(void*, void*);
+extern int aiTileClosedToArmy2Unit(Unit*, int, int);
+extern u16 aiThreatValueAtTile(int, int);
+extern int aiMoveLimitHpOrDefault(Unit*);
+extern u8* mapObjFindAt(void*, int, int, int);
+extern void* sharedItemSlotInit(u8*);
+extern u32* itemSlotAttrsPtr(void*);
+extern void pairListInit(void*);
+extern u8* itemRecordById(int);
+extern void mapRangeClipToSide(Map*, int, int, int);
 
 extern u8 lbl_80386EA0[];
-extern int fn_8011EF78(Unit*);
-extern void* fn_80065E10(void*);
-extern void fn_801662AC(int, int, void*, int, int);
-extern Unit* fn_800CFB0C(u8*);
-extern u8 fn_8010E398(void*, void*);
-extern u8* fn_800CFD18(void*, int);
-extern int fn_80157548(Unit*, AiBest*, TF*);
+extern int unitHasShoveSkill(Unit*);
+extern void* mapObjRecordAddressFromBytes(void*);
+extern void overlayStampAlongPath(int, int, void*, int, int);
+extern Unit* armyUnitRecordFromIndex(u8*);
+extern u8 armyRelation(void*, void*);
+extern u8* recordListAt(void*, int);
+extern int aiScoreTile(Unit*, AiBest*, TF*);
 
 
 static inline int DirX(u8 d) {
@@ -70,9 +71,9 @@ static inline void Ls(s16* list, Unit* u, Map* m, int& best, int& bx, int& by, i
 
     for (; (px = list[0]) >= 0; list += 2) {
         py = list[1];
-        if (fn_80066130(lbl_803CB770, (s8)px, (s8)py, 10)) {
+        if (mapObjFindAt(lbl_803CB770, (s8)px, (s8)py, 10)) {
             if (((Map*)&lbl_803EC898)->costS[(s8)px + (s8)py * 0x40] >= 0) {
-                if (fn_8016D11C(u) >= (int)fn_801676D8((s8)px, (s8)py)) {
+                if (aiMoveLimitHpOrDefault(u) >= (int)aiThreatValueAtTile((s8)px, (s8)py)) {
                     bx = (s8)px;
                     by = (s8)py;
                     best = (s16)m->cur[(s8)px + (s8)py * 0x40];
@@ -90,7 +91,7 @@ static inline void Sq(Unit* u, Map* m, int& best, int& bx, int& by, int& ux, int
 
     uy = u->y;
     ux = u->x;
-    rng = fn_8012408C(u);
+    rng = unitEffectiveMovement(u);
     x0 = ux - rng;
     if (x0 < lbl_803EC898.x0) {
         x0 = lbl_803EC898.x0;
@@ -110,11 +111,11 @@ static inline void Sq(Unit* u, Map* m, int& best, int& bx, int& by, int& ux, int
     for (; y <= y1; y++) {
         for (x = x0; x <= x1; x++) {
             if (rng >= ABS(ux - x) + ABS(uy - y)) {
-                if (((Map*)&lbl_803EC898)->costS[(s8)x + (s8)y * 0x40] >= 0 && ((Map*)&lbl_803EC898)->b5S[(s8)x + (s8)y * 0x40] == 0 && !fn_801658E4(u, (s8)x, (s8)y)) {
+                if (((Map*)&lbl_803EC898)->costS[(s8)x + (s8)y * 0x40] >= 0 && ((Map*)&lbl_803EC898)->b5S[(s8)x + (s8)y * 0x40] == 0 && !aiTileClosedToArmy2Unit(u, (s8)x, (s8)y)) {
                     if (((Map*)&lbl_803EC898)->ter[0][(s8)x + (s8)y * 0x40] == 0) {
-                        if (fn_80066130(lbl_803CB770, (s8)x, (s8)y, 10)) {
-                            int cost = fn_801676D8((s8)x, (s8)y);
-                            if (fn_8016D11C(u) >= cost) {
+                        if (mapObjFindAt(lbl_803CB770, (s8)x, (s8)y, 10)) {
+                            int cost = aiThreatValueAtTile((s8)x, (s8)y);
+                            if (aiMoveLimitHpOrDefault(u) >= cost) {
                                 if (((Map*)&lbl_803EC898)->costS[(s8)x + (s8)y * 0x40] < best) {
                                     bx = (s8)x;
                                     by = (s8)y;
@@ -129,7 +130,7 @@ static inline void Sq(Unit* u, Map* m, int& best, int& bx, int& by, int& ux, int
     }
 }
 #pragma use_lmw_stmw on
-u8 fn_80154C44(s16* list, int act) {
+u8 aiPickRockToPush(s16* list, int act) {
     
     Map* m;
     int cost;
@@ -146,16 +147,16 @@ u8 fn_80154C44(s16* list, int act) {
 
     m = &lbl_803EC898;
     u = lbl_803CA870.unit;
-    if (fn_8011EF78(u) == 0) {
+    if (unitHasShoveSkill(u) == 0) {
         return lbl_804183F0.done;
     }
-    fn_800453B4(&lbl_803CA870, act);
+    actionStateSet(&lbl_803CA870, act);
     if ((lbl_804183F0.flags & 2) || (u->w3B4 & 0x7000000)) {
-        fn_80114B44(m, 6, -1);
-        fn_80114888(m, 6);
+        mapPlaneFill(m, 6, -1);
+        mapPlaneSelect(m, 6);
         m->cur[u->x + u->y * 0x40] = 0;
     } else {
-        fn_80165F94(u, 6, -1);
+        aiBuildMoveRangeOwnArmy(u, 6, -1);
     }
     best = 0x7FFF;
     if (list) {
@@ -164,10 +165,10 @@ u8 fn_80154C44(s16* list, int act) {
         Sq(u, m, best, bx, by, ux, rng, x1, y, x);
     }
     if (best != 0x7FFF) {
-        u8 d = fn_80066130(lbl_803CB770, (s8)bx, (s8)by, 10)[3];
+        u8 d = mapObjFindAt(lbl_803CB770, (s8)bx, (s8)by, 10)[3];
         int ax = DirX(d);
         int ay = DirY(d);
-        fn_80160610(lbl_803CA870.action, (s8)bx, (s8)by, 0, (s8)(bx + ax), (s8)(by + ay), -1, 0, 0);
+        aiStartMove(lbl_803CA870.action, (s8)bx, (s8)by, 0, (s8)(bx + ax), (s8)(by + ay), -1, 0, 0);
     }
     return lbl_804183F0.done;
 }

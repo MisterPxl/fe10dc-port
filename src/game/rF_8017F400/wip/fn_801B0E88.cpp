@@ -1,6 +1,7 @@
-/* fn_801B0E88 (help window move): 124/138 words; the switch base register is r5 in the original and r7 here,
+#include "game/names.h"
+/* tutorialMenuHighlightMove (help window move): 124/138 words; the switch base register is r5 in the original and r7 here,
    and the case 0 x1C load then lands in r31 instead of r5. */
-void fn_801B0E88(int v) {
+void tutorialMenuHighlightMove(int v) {
     int x;
     int y;
     const char* s;
@@ -27,7 +28,7 @@ void fn_801B0E88(int v) {
     lbl_804CB9BC->x44 = lbl_804CB9BC->x38;
     lbl_804CB9BC->x34 = v;
     lbl_804CB9BC->x30 = v;
-    if (fn_801A2224(lbl_8041EB20) != 0) {
+    if (helpWindowIsOpen(lbl_8041EB20) != 0) {
         switch (lbl_804CB9BC->x28) {
         case 0:
             switch (lbl_804CB9BC->x24) {
@@ -49,7 +50,7 @@ void fn_801B0E88(int v) {
             s = lbl_8036DCE0 + 0x73;
             break;
         }
-        fn_801A1DCC(lbl_8041EB20, fn_800D0864(s), x, y);
+        helpWindowShowText(lbl_8041EB20, messageTextResolve(s), x, y);
     }
 }
 

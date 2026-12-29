@@ -10,8 +10,8 @@ typedef signed int s32;
 typedef float f32;
 typedef double f64;
 
-/* 0x28-byte item slot (weapon / inventory entry). fn_80110D38 = clear,
- * fn_80111C78 = copy, fn_80111C24 = destructor, fn_801116B8 = get item data. */
+/* 0x28-byte item slot (weapon / inventory entry). itemSlotClear = clear,
+ * itemSlotAssign = copy, itemSlotDtor = destructor, itemSlotAttrsPtr = get item data. */
 #if TARGET_PC && defined(__cplusplus)   /* C includers keep the original */
 typedef struct Item {
     FE10_P32(struct ItemData) data; /* 0x00 */

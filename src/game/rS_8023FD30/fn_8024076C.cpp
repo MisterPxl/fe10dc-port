@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rS_8023FD30/types.h"
 /* Scrolling list window helpers. */
 struct ListWin {
@@ -63,21 +64,21 @@ extern "C" {
 extern char lbl_803728A8[];
 extern char lbl_80390F88[];
 extern char lbl_803910B8[];
-u32* fn_801E2204(ListWin*, void*, Pt16*);
-UProc* fn_801E5640(void*, s32, s32);
-UObj* fn_80240868(UProc*);
-void* fn_800D0864(const char* s);
-void fn_800D0B38(s32, void*);
+u32* uiNodeMapPoint(ListWin*, void*, Pt16*);
+UProc* uiTaskWindowFindById(void*, s32, s32);
+UObj* conversationListSelectedEntry(UProc*);
+void* messageTextResolve(const char* s);
+void messageArgSetString(s32, void*);
 #if TARGET_PC
-FE10_PROTO UWin* fn_801E041C(p32arg, p32arg);
+FE10_PROTO UWin* messageWindowBuildYesNo(p32arg, p32arg);
 #else
-UWin* fn_801E041C(s32, s32);
+UWin* messageWindowBuildYesNo(s32, s32);
 #endif
-void fn_800D5448(UWin*, void*, s32);
-UProc* fn_80081194(void*, void*);
-void fn_801E4094(UProc* p);
+void menuNodeCreate(UWin*, void*, s32);
+UProc* spriteCreateActive(void*, void*);
+void uiWindowTaskInit(UProc* p);
 
-void fn_8024076C(ListWin* w, u32 i) {
+void conversationListScrollToIndex(ListWin* w, u32 i) {
     u32 n = w->count;
     if (i > n - 1) {
         i = (s16)(n - 1);
@@ -108,27 +109,27 @@ void fn_8024076C(ListWin* w, u32 i) {
     w->cursor = i;
     w->top = i - 1;
 }
-void fn_80242430(void* self) {
-    UProc* a = fn_801E5640(self, 0x81, 0);
-    UProc* b = fn_801E5640(self, 0x80, 0);
-    fn_800D0B38(0, fn_800D0864(fn_80240868(a)->v0C()));
+void infoConfirmOpen(void* self) {
+    UProc* a = uiTaskWindowFindById(self, 0x81, 0);
+    UProc* b = uiTaskWindowFindById(self, 0x80, 0);
+    messageArgSetString(0, messageTextResolve(conversationListSelectedEntry(a)->v0C()));
     const char* s = lbl_803728A8;
     b->v40 = s + 0x57;
-    UWin* w = fn_801E041C(0, 0);
+    UWin* w = messageWindowBuildYesNo(0, 0);
     w->x = 0x180;
     w->y = 0x1B;
     w->v24 = 1;
-    fn_800D5448(w, self, 0);
+    menuNodeCreate(w, self, 0);
     const char* h = s + 0x69;
-    UProc* c = fn_801E5640(self, -0x1000, 0);
+    UProc* c = uiTaskWindowFindById(self, -0x1000, 0);
     if (c) {
         c->v64 = h;
     }
 }
-UProc* fn_80242850(void* parent) {
-    UProc* p = fn_80081194(lbl_80390F88, parent);
+UProc* procBaseConversationSpawn(void* parent) {
+    UProc* p = spriteCreateActive(lbl_80390F88, parent);
     if (p) {
-        fn_801E4094(p);
+        uiWindowTaskInit(p);
         p->v40 = lbl_803910B8;
         p->v44 = 0;
     }

@@ -1,4 +1,5 @@
-/* NOT MATCHING, not compiled. fn_8011F9C4: 151 by position; lookup and registers r30/r31 right, the per-stat sums get hoisted above the min branch. */
+#include "game/names.h"
+/* NOT MATCHING, not compiled. unitAutoLevelFromTable: 151 by position; lookup and registers r30/r31 right, the per-stat sums get hoisted above the min branch. */
 /* Unit stats from the FE10PersonGrowth table, 8011F9C4. */
 #include "game/rH_80112B48/unit.h"
 #pragma auto_inline off
@@ -19,19 +20,19 @@ struct GrowE {
     u8 (*tbl)[8];
 };
 #endif
-extern u8 fn_80126BA4(Unit*);
-extern GrowE* fn_80077064(const char*);
-extern u16 fn_80109A2C(GrowE**);
+extern u8 unitEffectiveLevel(Unit*);
+extern GrowE* residentDataFindByName(const char*);
+extern u16 bufReadBE16(GrowE**);
 extern int fn_80291188(const char*, const char*);
 #pragma pool_strings on
 const char* dumS() { const char* s; s = "PID_SOTHE"; s = "gf_gameover"; s = "NOBTL_"; return s; }
 static inline GrowE* Find(const char* name) {
-    GrowE* d = fn_80077064("FE10PersonGrowth");
+    GrowE* d = residentDataFindByName("FE10PersonGrowth");
     if (d) {
-        u16 n = fn_80109A2C(&d);
+        u16 n = bufReadBE16(&d);
         GrowE* e;
         int i;
-        fn_80109A2C(&d);
+        bufReadBE16(&d);
         e = d;
         for (i = 0; i < n; i++) {
             if (fn_80291188(name, e->name) == 0) return e;
@@ -45,7 +46,7 @@ static inline GrowE* Find(const char* name) {
 #define SS(v, n) x = MINN(k, (u8)d); v = e->tbl[(u8)x][n] - (u->person->base[n] + u->job->base[n]);
 #pragma push
 #pragma use_lmw_stmw on
-BOOL fn_8011F9C4(Unit* u) {
+BOOL unitAutoLevelFromTable(Unit* u) {
     /*P*/
     GrowE* e;
     int i;
@@ -56,10 +57,10 @@ BOOL fn_8011F9C4(Unit* u) {
     e = 0;
     name = u->person->name;
     if ((s32)u->team[8] != 1) {
-        dt = fn_80077064("FE10PersonGrowth");
+        dt = residentDataFindByName("FE10PersonGrowth");
         if (dt) {
-            n = fn_80109A2C(&dt);
-            fn_80109A2C(&dt);
+            n = bufReadBE16(&dt);
+            bufReadBE16(&dt);
             e = dt;
             for (i = 0; i < n; i++) {
                 switch (fn_80291188(name, e->name)) { case 0: goto found; default: break; }
@@ -70,7 +71,7 @@ BOOL fn_8011F9C4(Unit* u) {
     }
 found:
     if (e) {
-        u8 kv = fn_80126BA4(u); int k = kv - e->lo;
+        u8 kv = unitEffectiveLevel(u); int k = kv - e->lo;
         int d = e->hi - e->lo;
         {
         int x;

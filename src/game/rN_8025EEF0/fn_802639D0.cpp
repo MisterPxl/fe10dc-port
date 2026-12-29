@@ -1,16 +1,17 @@
+#include "game/names.h"
 /* Dictionary menu: tables, loaders */
 #include "game/rN_8025EEF0/dict.h"
 
 extern "C" {
 
-void* fn_80075D78(const char* path);
-void fn_800761F0(void* p);
+void* residentFileLoadLinked(const char* path);
+void residentFileReleaseRef(void* p);
 extern int* lbl_804CC00C;
 extern int* lbl_804CC010;
 
-void fn_802639D0(void) {
+void glossaryLoadDictionary(void) {
     if (lbl_804CC00C == 0) {
-        int* raw = (int*)fn_80075D78(lbl_80372C90 + 0x1D8);
+        int* raw = (int*)residentFileLoadLinked(lbl_80372C90 + 0x1D8);
         lbl_804CC00C = raw;
         lbl_804306E8.raw = raw;
         DictF8* t0;
@@ -57,16 +58,16 @@ void fn_802639D0(void) {
     }
 }
 
-void fn_80263A80(void) {
+void glossaryDictionaryRelease(void) {
     if (lbl_804CC00C != 0) {
-        fn_800761F0(lbl_804CC00C);
+        residentFileReleaseRef(lbl_804CC00C);
         lbl_804CC00C = 0;
     }
 }
 
-void fn_80263AB4(void) {
+void glossaryLoadDictionaryFlags(void) {
     if (lbl_804CC010 == 0) {
-        int* raw = (int*)fn_80075D78(lbl_80372C90 + 0x1E7);
+        int* raw = (int*)residentFileLoadLinked(lbl_80372C90 + 0x1E7);
         lbl_804CC010 = raw;
         lbl_80430710.cnt1 = FE10_CNTP(raw);
         DictF8* t0;

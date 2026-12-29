@@ -1,10 +1,11 @@
+#include "game/names.h"
 #include "game/rF_8017F400/types.h"
 
 extern u8 lbl_804CA7D0, lbl_804CA7D1, lbl_804CA7D2, lbl_804CA7D3; /* default colour */
 
 
 /* Track ctor */
-void fn_8017FDC8(Track* p)
+void eventArrowReset(Track* p)
 {
     GXColor c;
     p->count = 0;

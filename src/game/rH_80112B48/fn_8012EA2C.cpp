@@ -1,9 +1,10 @@
+#include "game/names.h"
 /* Support level at a threshold, support gain, 8012EA2C and 8012EAB4. */
 #include "game/rH_80112B48/unit.h"
 #pragma auto_inline off
 extern "C" {
-extern int fn_8011B77C(void*, void*);
-extern u8* fn_801116B8(Inv*);
+extern int skillTableHasName(void*, void*);
+extern u8* itemSlotAttrsPtr(Inv*);
 #if TARGET_PC
 struct SupItem { FE10_P32(void) a; FE10_P32(void) b; };
 #else
@@ -12,7 +13,7 @@ struct SupItem { void* a; void* b; };
 struct SupData { u8 pad0[8]; SupItem e[1]; };
 struct SupCfg { u8 lv[4]; u8 padb[7]; s8 gain[5]; };
 extern SupCfg* lbl_804CB808;
-extern s8 fn_801197F4(SupData*, int);
+extern s8 supportBonusIndexForPartner(SupData*, int);
 #if TARGET_PC
 static inline SupData* SD(Person* p) { return ((SupData*)fe10_p32(*(uint32_t*)((u8*)p + 0xdc))); }
 #else
@@ -36,7 +37,7 @@ static inline BOOL Maxed(Unit* u, int i) {
     if (v == c->lv[0] || v == c->lv[1] || v == c->lv[2]) r = 1;
     return r;
 }
-BOOL fn_8012EA2C(Unit* u, int i) { return Maxed(u, i); }
+BOOL unitSupportAtThreshold(Unit* u, int i) { return Maxed(u, i); }
 static inline int Lim(u8 v, SupCfg* c) {
     u8 lim = c->lv[0];
     if (v < lim) return lim;
@@ -63,10 +64,10 @@ static inline BOOL Maxed2(Unit* u, int i) {
     if (v == c->lv[0] || v == c->lv[1] || v == c->lv[2]) r = 1;
     return r;
 }
-void fn_8012EAB4(Unit* u, int i, int v) {
+void unitAddSupportPointsCapped(Unit* u, int i, int v) {
     if (!Maxed2(u, i)) {
         SupCfg* c = lbl_804CB808;
-        v += c->gain[(s8)fn_801197F4(SD(u->person), i)];
+        v += c->gain[(s8)supportBonusIndexForPartner(SD(u->person), i)];
         if (v < 0) v = 0;
         {
             u8* s = &u->sup[i];

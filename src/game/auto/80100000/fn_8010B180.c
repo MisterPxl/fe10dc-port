@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 extern s32 lbl_804CB7DC;
 #if TARGET_PC
@@ -10,7 +11,7 @@ s32
 #if TARGET_PC
 *
 #endif
-fn_8010B180(s32 arg0) {
+groupRecordAt(s32 arg0) {
     if (arg0 < 0) {
         return 0;
     }

@@ -1,13 +1,14 @@
-/* NOT MATCHING, not compiled. fn_8012E944 (7), fn_8012E9B4 (13), fn_8012EDA0, fn_8012EEFC: a volatile read of person->dc reproduces the reload the original has; registers still swapped. */
+#include "game/names.h"
+/* NOT MATCHING, not compiled. unitSupportIndexOfPerson (7), unitSupportIndexOfUnit (13), unitBreakSupportPair, unitClearAllSupports: a volatile read of person->dc reproduces the reload the original has; registers still swapped. */
 /* Support bits and links, 8012E440..8012F050. */
 #include "game/rH_80112B48/unit.h"
 #pragma auto_inline off
 
 extern "C" {
 extern u8* lbl_804CB808;
-extern Unit* fn_8012CECC(void*);
-extern s8 fn_801197F4(void*, int);
-extern u8* fn_8010B250(u8);
+extern Unit* unitFindByPersonId(void*);
+extern s8 supportBonusIndexForPartner(void*, int);
+extern u8* divineRecordAt(u8);
 
 static inline void BitSet(u32* p, u32 k) {
     while (k >= 32) {
@@ -38,7 +39,7 @@ static inline BOOL BitTestI(u32* p, int k) {
     return BitTest(p, k);
 }
 
-void fn_8012E440(Unit* u, int k, int i) {
+void unitSupportRankSeenSet(Unit* u, int k, int i) {
     if (k >= 0) {
         switch (i) {
         case 3:
@@ -54,7 +55,7 @@ void fn_8012E440(Unit* u, int k, int i) {
     }
 }
 
-BOOL fn_8012E618(Unit* u, int k, int i) {
+BOOL unitSupportRankSeenTest(Unit* u, int k, int i) {
     BOOL r;
     if (k < 0) {
         return 0;
@@ -110,20 +111,20 @@ static inline s8 SupIdx(Person* p0, void* who) {
     }
     return r;
 }
-s8 fn_8012E944(Unit* u, void* pid) {
+s8 unitSupportIndexOfPerson(Unit* u, void* pid) {
     return SupIdx(u->person, pid);
 }
-s8 fn_8012E9B4(Unit* a, Unit* b) {
+s8 unitSupportIndexOfUnit(Unit* a, Unit* b) {
     return SupIdx(a->person, b->person);
 }
 
-void fn_8012EC2C(Unit* u, int n, u8* o) {
+void unitAddAffinityBonus(Unit* u, int n, u8* o) {
     s8 k = *(s8*)&u->u118;
     u8* c;
     if (k == -1) {
         k = *((s8*)u->person + 0xe1);
     }
-    c = fn_8010B250((int)(u8)k);
+    c = divineRecordAt((int)(u8)k);
     o[4] += n * c[4];
     o[5] += n * c[5];
     o[6] += n * c[6];
@@ -132,8 +133,8 @@ void fn_8012EC2C(Unit* u, int n, u8* o) {
     o[9] += n * c[9];
 }
 
-void fn_8012EDA0(Unit* u, void* who) {
-    Unit* o = fn_8012CECC(who);
+void unitBreakSupportPair(Unit* u, void* who) {
+    Unit* o = unitFindByPersonId(who);
     if (SUPD(u->person)) {
 #if TARGET_PC
         if (((void*)fe10_p32(*(u32*)((u8*)u + 0x2fc))) == o->person)
@@ -167,7 +168,7 @@ void fn_8012EDA0(Unit* u, void* who) {
     }
 }
 
-void fn_8012EEFC(Unit* u) {
+void unitClearAllSupports(Unit* u) {
     if (SUPD(u->person)) {
         int i;
 #if TARGET_PC
@@ -180,7 +181,7 @@ void fn_8012EEFC(Unit* u) {
             if (i < 0) {
                 o = 0;
             } else {
-                o = fn_8012CECC(i < 0 ? 0 : SUPD(u->person)->e[i].person);
+                o = unitFindByPersonId(i < 0 ? 0 : SUPD(u->person)->e[i].person);
             }
             if (o) {
                 int k = SupIdx(o->person, u->person);

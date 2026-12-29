@@ -1,18 +1,19 @@
+#include "game/names.h"
 #include "game/rI_801DD7D4/types.h"
 #include "game/rI_801DD7D4/vobj.h"
 #pragma auto_inline off
 #pragma use_lmw_stmw on
 extern "C" {
 void fn_80079210(void*);
-void* fn_801E5640(void*, int, int);
-void fn_80083DC4(void*, int);
-void fn_80083B78(void*);
-void fn_801E5734(void*, void*);
-void fn_8014C2AC(void*);
-void fn_80253EE4(const char*, f32);
-void fn_801E495C(void*, void*, void*, int);
-void fn_801E518C(void*, void*, int, f32);
-void fn_801E4F50(void*, void*, int);
+void* uiTaskWindowFindById(void*, int, int);
+void procScriptGotoState(void*, int);
+void nodeUnblock(void*);
+void uiSlideTaskMoveEntryToEnd(void*, void*);
+void talkWindowResetForMessage(void*);
+void soundSfxStart(const char*, f32);
+void uiSlideTaskCreateModeC(void*, void*, void*, int);
+void uiBrightnessTaskCreate(void*, void*, int, f32);
+void uiFadeTaskCreateOut(void*, void*, int);
 #if TARGET_PC
 extern VO0NW* lbl_804CB5B8;
 #else
@@ -33,32 +34,32 @@ struct Sm { u8 p[0x88]; FE10_P32(u8) a88; };
 #else
 struct Sm { u8 p[0x88]; u8* a88; };
 #endif
-static inline void mvx(void* s, WY* w, s16 x, s16 y, int f) { XY p; p.x = x; p.y = y; fn_801E495C(s, w, &p, f); }
-static inline void setHelpV(void* s, const char* str) { Wi* h = (Wi*)fn_801E5640(s, -0x1000, 0); if (h != NULL) h->a64 = str; }
+static inline void mvx(void* s, WY* w, s16 x, s16 y, int f) { XY p; p.x = x; p.y = y; uiSlideTaskCreateModeC(s, w, &p, f); }
+static inline void setHelpV(void* s, const char* str) { Wi* h = (Wi*)uiTaskWindowFindById(s, -0x1000, 0); if (h != NULL) h->a64 = str; }
 #if TARGET_PC
 #define FINI1(name, off) \
 void name(Sm* s) { \
-    fn_801E5734(s, fn_801E5640(s, -0x1000, 0)); \
+    uiSlideTaskMoveEntryToEnd(s, uiTaskWindowFindById(s, -0x1000, 0)); \
     if (!inputBlocked() && (lbl_804CB5B8->v48() & 0xC00)) { \
-        fn_801E5734(s, fn_801E5640(s, 0, 0)); \
-        fn_8014C2AC(((void*)fe10_p32(*(uint32_t*)(s->a88 + off)))); \
-        fn_80253EE4(lbl_80372600 + 0x52, 0.0f); \
-        fn_80083B78(s); \
+        uiSlideTaskMoveEntryToEnd(s, uiTaskWindowFindById(s, 0, 0)); \
+        talkWindowResetForMessage(((void*)fe10_p32(*(uint32_t*)(s->a88 + off)))); \
+        soundSfxStart(lbl_80372600 + 0x52, 0.0f); \
+        nodeUnblock(s); \
     } \
 }
 #else
 #define FINI1(name, off) \
 void name(Sm* s) { \
-    fn_801E5734(s, fn_801E5640(s, -0x1000, 0)); \
+    uiSlideTaskMoveEntryToEnd(s, uiTaskWindowFindById(s, -0x1000, 0)); \
     if (!inputBlocked() && (lbl_804CB5B8->v48() & 0xC00)) { \
-        fn_801E5734(s, fn_801E5640(s, 0, 0)); \
-        fn_8014C2AC(*(void**)(s->a88 + off)); \
-        fn_80253EE4(lbl_80372600 + 0x52, 0.0f); \
-        fn_80083B78(s); \
+        uiSlideTaskMoveEntryToEnd(s, uiTaskWindowFindById(s, 0, 0)); \
+        talkWindowResetForMessage(*(void**)(s->a88 + off)); \
+        soundSfxStart(lbl_80372600 + 0x52, 0.0f); \
+        nodeUnblock(s); \
     } \
 }
 #endif
-void fn_801E59A8(void*, void*, void*, int);
+void uiSliderTaskCreate(void*, void*, void*, int);
 extern char lbl_80390B28[];
 struct RW { u8 p[0xa]; s16 x0, y0, x1, y1; u8 p12[0x16]; s16 a28; };
 #if TARGET_PC
@@ -71,26 +72,26 @@ struct Sm70 { u8 p[0x70]; FE10_P32(void) a70; };
 #else
 struct Sm70 { u8 p[0x70]; void* a70; };
 #endif
-int fn_80060754(void*);
-int* fn_801059B0(void);
-void fn_802319E8(void);
+int gameDataHasConvoy(void*);
+int* convoyListForCurrentArmy(void);
+void forgeShopCoinConsume(void);
 #if TARGET_PC
-FE10_PROTO int * fn_8010F5E0(void* p);
+FE10_PROTO int * itemDisplayName(void* p);
 #else
-int fn_8010F5E0(void* p);
+int itemDisplayName(void* p);
 #endif
-void* fn_80110F08(void*);
+void* itemSlotNameText(void*);
 #if TARGET_PC
-FE10_PROTO void fn_8022DE0C(void*, p32arg, int, void*);
+FE10_PROTO void procBaseStringEditorSpawn(void*, p32arg, int, void*);
 #else
-void fn_8022DE0C(void*, int, int, void*);
+void procBaseStringEditorSpawn(void*, int, int, void*);
 #endif
 struct It { u8 p[0x16]; u16 a16; };
-void fn_801E59A8(void*, void*, void*, int);
+void uiSliderTaskCreate(void*, void*, void*, int);
 extern char lbl_80390B28[];
 extern char lbl_80390B14[];
 extern char lbl_80390B00[];
-void fn_80231090(Roll* o) {
+void forgeCardOpenStart(Roll* o) {
     u8* t = o->a38;
     int x;
     int i;
@@ -107,43 +108,43 @@ void fn_80231090(Roll* o) {
             w->a28 = 0x1e;
             p.x = x;
             p.y = 0;
-            fn_801E59A8(o, w, &p, 0);
+            uiSliderTaskCreate(o, w, &p, 0);
         }
         t += 4;
         i++;
         x += 0x78;
     } while (i < 5);
-    fn_80253EE4(lbl_80390B28, 0.0f);
+    soundSfxStart(lbl_80390B28, 0.0f);
     o->a28 = 0x1e;
 }
-void fn_801051D8(int*, void*);
-void fn_80233AF4(void* s) {
+void itemListAddItem(int*, void*);
+void forgeShopWarehouseAnswer(void* s) {
     void* p;
-    void* w = fn_801E5640(s, 8, 0);
+    void* w = uiTaskWindowFindById(s, 8, 0);
     switch (lbl_803CA870[0xc]) {
     case 0x81:
-        fn_801E5640(s, 6, 0);
+        uiTaskWindowFindById(s, 6, 0);
         {
             p = (u8*)s + 0x40;
-            if (fn_80060754(lbl_803CAB38) != 0) {
-                fn_801051D8(fn_801059B0(), p);
+            if (gameDataHasConvoy(lbl_803CAB38) != 0) {
+                itemListAddItem(convoyListForCurrentArmy(), p);
             }
         }
-        if (w != NULL) fn_801E5734(s, w);
+        if (w != NULL) uiSlideTaskMoveEntryToEnd(s, w);
         break;
     case 0x80:
-        fn_80083DC4(s, 0x22);
+        procScriptGotoState(s, 0x22);
         break;
     }
 }
-void fn_802319E8(void);
+void forgeShopCoinConsume(void);
 #if TARGET_PC
 struct LV { FE10_P32(VO0N) v; };
 #else
 struct LV { VO0N* v; };
 #endif
-void fn_80231AF8(Sm* s) {
-    u8* w = (u8*)fn_801E5640(s, 0xc, 0);
+void forgeShopCardConfirmAnswer(Sm* s) {
+    u8* w = (u8*)uiTaskWindowFindById(s, 0xc, 0);
 #if TARGET_PC
     u8* t = ((u8*)fe10_p32(*(u32*)(w + *(s16*)(w + 0x6a) * 4 + 0x4c)));
 #else
@@ -153,7 +154,7 @@ void fn_80231AF8(Sm* s) {
     case 0x81:
         w[0x68] = 0;
         t[0x40] = w[0x61];
-        fn_802319E8();
+        forgeShopCoinConsume();
         ((VO0N*)w)->v38();
 #if TARGET_PC
         setHelpV(s, ((const char*)fe10_p32(*(u32*)(s->a88 + 0xa4))));
@@ -163,12 +164,12 @@ void fn_80231AF8(Sm* s) {
         break;
     case 0x80:
 #if TARGET_PC
-        fn_8014C2AC(((void*)fe10_p32(*(u32*)(s->a88 + 0x2c))));
+        talkWindowResetForMessage(((void*)fe10_p32(*(u32*)(s->a88 + 0x2c))));
 #else
-        fn_8014C2AC(*(void**)(s->a88 + 0x2c));
+        talkWindowResetForMessage(*(void**)(s->a88 + 0x2c));
 #endif
-        fn_801E5734(s, w);
-        fn_80083DC4(s, 0x16);
+        uiSlideTaskMoveEntryToEnd(s, w);
+        procScriptGotoState(s, 0x16);
         break;
     }
 }

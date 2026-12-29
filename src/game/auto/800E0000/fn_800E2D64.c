@@ -1,5 +1,6 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
-s32 fn_800E2D64(s8 *arg0) {
+s32 procEffectTaskCountdown(s8 *arg0) {
     u8 temp_r3;
     s8 *temp_r4;
 

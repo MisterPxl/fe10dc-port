@@ -1,4 +1,5 @@
-/* fn_8001B284: 12 words differ, registers only (the parameter a must be r27, the child walker r20, the alpha walker r23). The earlier 0.5f in the size rounding was wrong: the constant at 804CCBC0 is 0.1f. sPad and rodata_dummy keep the anonymous rodata templates at the right offsets. */
+#include "game/names.h"
+/* gShapeRibbonBuild: 12 words differ, registers only (the parameter a must be r27, the child walker r20, the alpha walker r23). The earlier 0.5f in the size rounding was wrong: the constant at 804CCBC0 is 0.1f. sPad and rodata_dummy keep the anonymous rodata templates at the right offsets. */
 #include "game/rA_800068A0/types.h"
 extern "C" {
 typedef f32 Mtx[3][4];
@@ -12,9 +13,9 @@ typedef struct GPrim { u8 x0[0x10]; u32 x10; u8 x14[0x1C - 0x14]; u8* pal; } GPr
 typedef struct GMd { u8 x0[8]; int count; } GMd;
 extern char lbl_80360EEC[];
 static const u32 sPad[17] = {0x3BA3D70A, 0x3BA3D70A, 0x3BA3D70A, 0, 0, 0x3F800000, 0xD, 0xE, 0xF, 0x10, 0x11, 0x12, 0x13, 0x14, 0, 0xBF800000, 0};
-extern void fn_8001E008(const char* file, int line, const char* msg);
-extern void* fn_8000FB88(void);
-extern GNd* fn_8000F3D4(GMd* m, s32 idx);
+extern void gAssertStub(const char* file, int line, const char* msg);
+extern void* sharedCameraViewMtx(void);
+extern GNd* gAnimSkeletonNodeAt(GMd* m, s32 idx);
 extern void fn_80312344(const void* a, void* b);
 extern void fn_80312378(const void* a, const void* b, void* c);
 extern void fn_80312444(const void* a, void* b);
@@ -24,48 +25,48 @@ extern void fn_803128AC(void* m, f32 x, f32 y, f32 z);
 extern void fn_8031292C(void* m, f32 x, f32 y, f32 z);
 extern void fn_80312954(const void* a, void* b, f32 x, f32 y, f32 z);
 extern void fn_80312DB4(const void* a, const Vec* b, Vec* c);
-extern void fn_8001E70C(const void* a, void* b);
-extern void fn_8001E694(const void* a, void* b);
-extern void fn_8001E638(const void* a, void* b);
-extern void fn_8001E6D0(const void* a, void* b);
-extern void fn_8001E8E8(const void* a, void* b);
-extern void fn_80018E48(const void* a, void* b, f32 t);
-extern void fn_8000FBA0(void* c, void* m);
-extern void fn_8000FD20(void* c, void* m);
-extern u16* fn_8000F470(void);
+extern void matrixRotationRemover(const void* a, void* b);
+extern void matrixTranslationOnly(const void* a, void* b);
+extern void matrixStripRotation(const void* a, void* b);
+extern void matrixCopyWithoutTranslation(const void* a, void* b);
+extern void matrixYawToFaceCamera(const void* a, void* b);
+extern void gModelBillboardRotationBuild(const void* a, void* b, f32 t);
+extern void gCameraNearPlaneMatrix(void* c, void* m);
+extern void gCameraFarPlaneMatrix(void* c, void* m);
+extern u16* gCameraGetActive(void);
 extern void fn_80307E48(const void* m, int id);
 extern void fn_80307E98(const void* m, int id);
-extern void fn_800217C0(void);
+extern void gxCurrentMtxCacheReset(void);
 
-extern f32 fn_800081B4(u32* a);
+extern f32 gAnimGetTime(u32* a);
 #if TARGET_PC
-extern FE10_PROTO void fn_8000E510(f32 t, u32* a, GNd* n, p32arg, void* m, void* m2);
+extern FE10_PROTO void gAnimNodeMatrixBuild(f32 t, u32* a, GNd* n, p32arg, void* m, void* m2);
 #else
-extern void fn_8000E510(f32 t, u32* a, GNd* n, int k, void* m, void* m2);
+extern void gAnimNodeMatrixBuild(f32 t, u32* a, GNd* n, int k, void* m, void* m2);
 #endif
 extern f32 fn_80313508(const Vec* v);
-extern void fn_8001BD34(f32 w, GNd* n, void* m, Vec* pos, f32* sz, u8* al, int cnt, int mode);
-extern void fn_8001D44C(const void* a, void* b);
+extern void gShapeRibbonDraw(f32 w, GNd* n, void* m, Vec* pos, f32* sz, u8* al, int cnt, int mode);
+extern void objectLocalMatrixBuild(const void* a, void* b);
 extern void fn_80312318(void* m);
-extern Mtx* fn_800080B8(u32* a);
-extern void fn_80021784(int);
+extern Mtx* gActorInheritedPoseMatrices(u32* a);
+extern void gfxSetCurrentMatrixCached(int);
 extern void fn_80312344(const void* a, void* b);
 typedef struct W3 { u32 x, y, z; } W3;
 #define SETK(t, k) *(W3*)&t = *(W3*)&k; v = t
 #define SETZ(t) ((u32*)&t)[0] = 0; ((u32*)&t)[1] = 0; ((u32*)&t)[2] = 0; v = t
-void rodata_dummy(void) { fn_80021784(sPad[0]); }
+void rodata_dummy(void) { gfxSetCurrentMatrixCached(sPad[0]); }
 static inline void h40000(GNd* nd, Mtx view, Mtx mb0, Mtx mid, Mtx world, Mtx m670, Mtx m6a0, Mtx m6d0, Mtx m700) {
     Vec v838;
         v838 = nd->pivot;
-        fn_8001E70C(view, m700);
-        fn_80312444(fn_8000FB88(), m670);
+        matrixRotationRemover(view, m700);
+        fn_80312444(sharedCameraViewMtx(), m670);
         fn_80312378(m670, m700, m700);
         fn_80312378(view, mb0, m670);
         fn_80312DB4(m670, &v838, &v838);
         fn_803128AC(m6a0, -v838.x, -v838.y, -v838.z);
         fn_803128AC(m6d0, v838.x, v838.y, v838.z);
         if (nd->flags & 0x200000) {
-            fn_80018E48(m700, m700, 0.5f);
+            gModelBillboardRotationBuild(m700, m700, 0.5f);
         }
         fn_80312378(m6a0, m670, m670);
         fn_80312378(m700, m670, m670);
@@ -81,9 +82,9 @@ static inline void h80000(GNd* nd, Mtx view, Mtx mb0, Mtx mid, Mtx world, Mtx m5
         fn_80312DB4(mb0, &v82c, &v82c);
         fn_803128AC(m610, -v82c.x, -v82c.y, -v82c.z);
         fn_803128AC(m640, v82c.x, v82c.y, v82c.z);
-        fn_8001E694(mb0, m5e0);
-        fn_8001E638(mb0, m5b0);
-        fn_8001E8E8(view, m580);
+        matrixTranslationOnly(mb0, m5e0);
+        matrixStripRotation(mb0, m5b0);
+        matrixYawToFaceCamera(view, m580);
         fn_80312378(m5e0, m5b0, m550);
         fn_80312378(m610, m550, m550);
         fn_80312378(m580, m550, m550);
@@ -91,7 +92,7 @@ static inline void h80000(GNd* nd, Mtx view, Mtx mb0, Mtx mid, Mtx world, Mtx m5
         fn_80312378(view, m550, m550);
         fn_80312378(mid, m550, world);
 }
-void fn_8001B284(u32* aa, GNd* nd) {
+void gShapeRibbonBuild(u32* aa, GNd* nd) {
     u32* a = aa;
     Vec* pp2;
     u8* pa2;
@@ -140,8 +141,8 @@ void fn_8001B284(u32* aa, GNd* nd) {
     u8 alpha[32];
     Vec v;
     mode = 4;
-    bones = fn_800080B8(a);
-    fn_8001D44C(a + 3, view);
+    bones = gActorInheritedPoseMatrices(a);
+    objectLocalMatrixBuild(a + 3, view);
     fn_80312318(mb0);
     fn_80312318(mid);
     switch (nd->flags & 0x1F0000) {
@@ -152,27 +153,27 @@ void fn_8001B284(u32* aa, GNd* nd) {
         h80000(nd, view, mb0, mid, world, m550, m580, m5b0, m5e0, m610, m640);
         break;
     case 0xC0000:
-        fn_8001E694(view, m520);
-        fn_8001E638(view, m4f0);
-        fn_80312444(fn_8000FB88(), m4c0);
+        matrixTranslationOnly(view, m520);
+        matrixStripRotation(view, m4f0);
+        fn_80312444(sharedCameraViewMtx(), m4c0);
         fn_80312378(m4f0, mb0, m490);
         fn_80312378(m4c0, m490, m490);
         fn_80312378(m520, m490, m490);
         fn_80312378(mid, m490, world);
         break;
     case 0x100000:
-        fn_8001E8E8(view, m460);
+        matrixYawToFaceCamera(view, m460);
         fn_80312378(m460, mb0, m430);
         fn_80312378(view, m430, m430);
         fn_80312378(mid, m430, world);
         break;
     case 0x10000:
-        fn_8000FBA0(0, m400);
+        gCameraNearPlaneMatrix(0, m400);
         fn_80312378(m400, mb0, m400);
         fn_80312378(mid, m400, world);
         break;
     case 0x20000:
-        fn_8000FD20(0, m3d0);
+        gCameraFarPlaneMatrix(0, m3d0);
         fn_80312378(m3d0, mb0, m3d0);
         fn_80312378(mid, m3d0, world);
         break;
@@ -181,16 +182,16 @@ void fn_8001B284(u32* aa, GNd* nd) {
         fn_80312378(mid, m790, world);
         break;
     }
-    if ((*a & 0x200000) && (*fn_8000F470() & 4)) {
-        fn_8001E694(world, m730);
-        fn_8001E6D0(world, world);
+    if ((*a & 0x200000) && (*gCameraGetActive() & 4)) {
+        matrixTranslationOnly(world, m730);
+        matrixCopyWithoutTranslation(world, world);
         fn_8031292C(m760, 0.75000006f, 1.0f, 1.0f);
         fn_80312378(m760, world, world);
         fn_80312378(m730, world, world);
     }
-    fn_80312344(fn_8000FB88(), mid);
+    fn_80312344(sharedCameraViewMtx(), mid);
     fn_80307E48(mid, 0);
-    fn_80021784(0);
+    gfxSetCurrentMatrixCached(0);
     fn_8031258C(mid, mid);
     fn_80307E98(mid, 0);
     cnt = 0;
@@ -200,12 +201,12 @@ void fn_8001B284(u32* aa, GNd* nd) {
     if (cnt == 0) {
         return;
     }
-    fn_8001E638(world, rot);
+    matrixStripRotation(world, rot);
     if (cnt == 1) {
         c = nd->child;
-        tm = fn_800081B4(a);
-        fn_8000E510(tm, a, c, 0, mb0, 0);
-        fn_8001E6D0(mb0, view);
+        tm = gAnimGetTime(a);
+        gAnimNodeMatrixBuild(tm, a, c, 0, mb0, 0);
+        matrixCopyWithoutTranslation(mb0, view);
         Vec t0 = {0.0f, 1.0f, 0.0f};
         v = t0;
         fn_80312DB4(view, &v, &v);
@@ -224,14 +225,14 @@ void fn_8001B284(u32* aa, GNd* nd) {
         ps = size;
         pa = alpha;
         for (i = 0; i < cnt; pp++, ps++, pa++, i++) {
-            fn_8000E510(tm, a, c, 0, mb0, mt2);
+            gAnimNodeMatrixBuild(tm, a, c, 0, mb0, mt2);
         Vec t2 = {0.0f, 0.0f, 0.0f};
         v = t2;
             fn_80312378(world, mt2, view);
             fn_80312DB4(view, &v, pp);
         Vec t3 = {1.0f, 0.0f, 0.0f};
         v = t3;
-            fn_8001E6D0(mb0, view);
+            matrixCopyWithoutTranslation(mb0, view);
             fn_80312378(rot, view, view);
             fn_80312DB4(view, &v, &v);
             *ps = fn_80313508(&v);
@@ -252,7 +253,7 @@ void fn_8001B284(u32* aa, GNd* nd) {
         Vec t4 = {0.0f, 0.0f, 0.0f};
         v = t4;
             fn_80312DB4(view, &v, pp2);
-            fn_8001E6D0(mb0, view);
+            matrixCopyWithoutTranslation(mb0, view);
         Vec t5 = {0.0f, 1.0f, 0.0f};
         v = t5;
             fn_80312DB4(view, &v, &v);
@@ -264,13 +265,13 @@ void fn_8001B284(u32* aa, GNd* nd) {
             *ps2 = fn_80313508(&v);
         Vec t7 = {0.0f, 0.0f, 1.0f};
         v = t7;
-            fn_8001E6D0(mb0, view);
+            matrixCopyWithoutTranslation(mb0, view);
             fn_80312DB4(view, &v, &v);
             if (0.0f == fn_80313508(&v)) {
                 mode = 0;
             }
         }
     }
-    fn_8001BD34(0.0f, nd, world, vpos, size, alpha, cnt, mode);
+    gShapeRibbonDraw(0.0f, nd, world, vpos, size, alpha, cnt, mode);
 }
 }

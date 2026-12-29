@@ -1,25 +1,26 @@
-/* NOT MATCHING, not compiled. fn_80117A84: 97 words; the v building at the end is right, the loops still need row pointers. */
+#include "game/names.h"
+/* NOT MATCHING, not compiled. mapDangerAreaRebuild: 97 words; the v building at the end is right, the loops still need row pointers. */
 #include "game/rH_80112B48/unit.h"
 #include "game/rH_80112B48/map.h"
 #pragma auto_inline off
 extern "C" {
 extern u32 OSGetTick(void);
-extern void fn_80114B44(Map*, int, int);
-extern void fn_8010E41C(u8*, int);
-extern void fn_80067168(Unit*);
+extern void mapPlaneFill(Map*, int, int);
+extern void armyRelationTableBuild(u8*, int);
+extern void unitMoveRangeComputeWithExtras(Unit*);
 extern u8 lbl_804CB830;
 static inline u8 IC(u16 v) { return (v & 0x2000) == 0; }
-void fn_80117A84(Map* m) {
+void mapDangerAreaRebuild(Map* m) {
     u8 tbl[0x18];
     int i;
     OSGetTick();
-    fn_80114B44(m, 10, 0);
-    fn_8010E41C(tbl, 1);
+    mapPlaneFill(m, 10, 0);
+    armyRelationTableBuild(tbl, 1);
     for (i = 1; i <= 0xfe; i++) {
         Unit* v = UnitGet(i);
         if (v->person && tbl[v->team[8]] && (v->flags10C & 0x800) && !(v->flags10C & 0x10000dc)) {
             int y;
-            fn_80067168(v);
+            unitMoveRangeComputeWithExtras(v);
             for (y = (s8)(m->h - 1); (s8)y >= 0; y--) {
                 int x;
                 for (x = (s8)(m->w - 1); x >= 0; x--) {

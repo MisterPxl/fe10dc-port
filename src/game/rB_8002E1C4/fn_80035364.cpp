@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rB_8002E1C4/types.h"
 
 /* Gradient palette process (lbl_80379470) and the on-screen notice (lbl_803794D0). */
@@ -23,12 +24,12 @@ struct PalProc {
 #endif
 extern u8 lbl_80379470[];
 extern "C" {
-Col* fn_80078D9C(int n, const char* s, int k);
-PalProc* fn_80083B84(void* cls);
+Col* heapAllocFileCacheMode(int n, const char* s, int k);
+PalProc* procFindByScript(void* cls);
 #if TARGET_PC
-FE10_PROTO PalProc* fn_80081050(void* cls, p32arg);
+FE10_PROTO PalProc* procCreate(void* cls, p32arg);
 #else
-PalProc* fn_80081050(void* cls, int k);
+PalProc* procCreate(void* cls, int k);
 #endif
 
 static inline void build(PalProc* p) {
@@ -54,8 +55,8 @@ static inline void build(PalProc* p) {
     }
 }
 
-void fn_80035364(PalProc* p) {
-    p->tbl = fn_80078D9C(-0x80, lbl_80361390 + 0x1bb, 0);
+void noticeFrameStep(PalProc* p) {
+    p->tbl = heapAllocFileCacheMode(-0x80, lbl_80361390 + 0x1bb, 0);
     build(p);
 }
 
@@ -67,25 +68,25 @@ static inline void setup(PalProc* p, int a, int b, int c, int d, int m) {
     p->mode = m;
 }
 #pragma use_lmw_stmw on
-int fn_80036398(int a, int b, int c, int d) {
-    if (fn_80083B84(lbl_80379470)) {
-        PalProc* p = fn_80083B84(lbl_80379470);
+int scriptCreateNoticeFrame(int a, int b, int c, int d) {
+    if (procFindByScript(lbl_80379470)) {
+        PalProc* p = procFindByScript(lbl_80379470);
         setup(p, a, b, c, d, 0);
         if (p->tbl) build(p);
     } else {
-        PalProc* p = fn_80081050(lbl_80379470, 3);
+        PalProc* p = procCreate(lbl_80379470, 3);
         setup(p, a, b, c, d, 0);
         p->tbl = 0;
     }
     return 0;
 }
-int fn_80036654(int a, int b, int c, int d) {
-    if (fn_80083B84(lbl_80379470)) {
-        PalProc* p = fn_80083B84(lbl_80379470);
+int noticeFrameCreateTeal(int a, int b, int c, int d) {
+    if (procFindByScript(lbl_80379470)) {
+        PalProc* p = procFindByScript(lbl_80379470);
         setup(p, a, b, c, d, 1);
         if (p->tbl) build(p);
     } else {
-        PalProc* p = fn_80081050(lbl_80379470, 3);
+        PalProc* p = procCreate(lbl_80379470, 3);
         setup(p, a, b, c, d, 1);
         p->tbl = 0;
     }

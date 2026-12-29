@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rP_80105B04/rp.h"
 /* Small item and slot accessors, a weapon-triangle table load and lookup. */
 #if TARGET_PC
@@ -22,27 +23,27 @@ extern "C" {
 extern char lbl_803680E8[];
 extern Tri lbl_803EC3AC[9][3];
 extern char lbl_80368054[];
-u8* fn_80077064(const char* s);
-char* fn_800D0864(const char* s);
-u32 fn_80109A50(u8** s);
-u32 fn_80109A88(u8** s);
-u8 fn_80109A18(u8** s);
+u8* residentDataFindByName(const char* s);
+char* messageTextResolve(const char* s);
+u32 bufReadBE32Unchecked(u8** s);
+u32 bufReadBE32(u8** s);
+u8 bufReadU8(u8** s);
 #if TARGET_PC
-u8 fn_8010F73C(p32arg s); /* host: s is a 32-bit window offset */
+u8 weaponTypeFromName(p32arg s); /* host: s is a 32-bit window offset */
 #else
-u8 fn_8010F73C(u32 s);
+u8 weaponTypeFromName(u32 s);
 #endif
-int fn_80077BE0();
-int fn_800CA3DC(const char* s, int n, f32 k);
+int fontCurrentCellWidth();
+int textWidthEscaped(const char* s, int n, f32 k);
 char* fn_802910CC(char* a, const char* b, int n);
 int fn_80290D04(char* a, int n, const char* f, ...);
-void* fn_8024BC94();
+void* saveSystemBlockAddress();
 
 static inline u16 B20(IF* s) { return s->b20; }
-int fn_80108660(IF* s) {
+int colourRecordHasOverride(IF* s) {
     return B20(s) != 0;
 }
-void fn_8010F598(volatile u8* p) {
+void doorChestFlagsExpandAll(volatile u8* p) {
     if (*p & 0x80) *p |= 3;
 }
 #if TARGET_PC
@@ -50,14 +51,14 @@ struct NameO { u8 pad[8]; FE10_P32(char) id; };
 #else
 struct NameO { u8 pad[8]; char* id; };
 #endif
-char* fn_8010F628(NameO* o) {
+char* itemDescriptionText(NameO* o) {
     if (o->id == 0) return lbl_803680E8 + 0x2B;
-    return fn_800D0864(o->id);
+    return messageTextResolve(o->id);
 }
-BOOL fn_80110744(ItemF* it) {
+BOOL itemFlagsHaveRangeBits(ItemF* it) {
     return (it->flags & 0x10B2ULL) != 0;
 }
-u8 fn_801107A0(ItemF* it) {
+u8 itemMinRangeBase(ItemF* it) {
     u8 r = it->x20;
     switch (it->x12) {
     case 0xB:
@@ -66,7 +67,7 @@ u8 fn_801107A0(ItemF* it) {
     }
     return r;
 }
-u8 fn_801108D8(ItemF* it) {
+u8 itemMaxRangeBase(ItemF* it) {
     u8 r = it->x21;
     switch (it->x12) {
     case 0xB:
@@ -75,16 +76,16 @@ u8 fn_801108D8(ItemF* it) {
     }
     return r;
 }
-void fn_80112980() {
-    u8* s = fn_80077064(lbl_803680E8 + 0x667);
-    int n = fn_80109A50(&s);
+void weaponTriangleTableLoad() {
+    u8* s = residentDataFindByName(lbl_803680E8 + 0x667);
+    int n = bufReadBE32Unchecked(&s);
     Tri* t = &lbl_803EC3AC[0][0];
     int i;
     for (i = 0; i < n; i++) {
-        t->a = fn_8010F73C(fn_80109A88(&s));
-        t->b = fn_8010F73C(fn_80109A88(&s));
-        t->c = fn_80109A18(&s);
-        t->d = fn_80109A18(&s);
+        t->a = weaponTypeFromName(bufReadBE32(&s));
+        t->b = weaponTypeFromName(bufReadBE32(&s));
+        t->c = bufReadU8(&s);
+        t->d = bufReadU8(&s);
 #if TARGET_PC
         s = (u8*)((FE10_PTRINT(s) + 3) & ~3);
 #else
@@ -93,7 +94,7 @@ void fn_80112980() {
         t++;
     }
 }
-void fn_80112A3C(u32 a, u32 b, s16* c, s16* d) {
+void weaponTriangleLookup(u32 a, u32 b, s16* c, s16* d) {
     int i, j;
     Tri* t;
     *d = 0;
@@ -136,7 +137,7 @@ void fn_80112A3C(u32 a, u32 b, s16* c, s16* d) {
         t += 3;
     }
 }
-int fn_80111488(int v) {
+int weaponExpNextRankThreshold(int v) {
     s16 k;
     if (v >= 0x14B) k = 0x14B;
     else if (v >= 0xFB) k = 0xFB;
@@ -157,5 +158,5 @@ int fn_80111488(int v) {
     default: return 0;
     }
 }
-void fn_80111FE4(char* p, const char* name);
+void itemSlotNameTruncate(char* p, const char* name);
 }

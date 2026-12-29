@@ -1,15 +1,16 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 #if TARGET_PC
-FE10_PROTO void fn_80081A90(void *);
+FE10_PROTO void nodeDestroy(void *);
 #else
-M2C_UNK fn_80081A90(s32);
+M2C_UNK nodeDestroy(s32);
 #endif
 
-s32 fn_80089A34(s32 arg0) {
+s32 nodeOpDestroySelf(s32 arg0) {
 #if TARGET_PC
-    fn_80081A90(fe10_i2p(arg0));
+    nodeDestroy(fe10_i2p(arg0));
 #else
-    fn_80081A90(arg0);
+    nodeDestroy(arg0);
 #endif
     return 1;
 }

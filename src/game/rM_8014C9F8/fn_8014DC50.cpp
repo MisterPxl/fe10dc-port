@@ -1,4 +1,5 @@
-/* fn_8014DC50: particle emitter process step (moves along a Lissajous path, spawns and draws particles). */
+#include "game/names.h"
+/* orbitEmitterUpdate: particle emitter process step (moves along a Lissajous path, spawns and draws particles). */
 #include "game/rM_8014C9F8/types.h"
 #if TARGET_PC
 #include "fe10/calm.h"   /* decoration keeps its tempo in turbo */
@@ -20,32 +21,32 @@ struct Emit : Proc {
 };
 extern "C" {
 extern u8 lbl_80386D04[];
-void* fn_800791B0(int);
+void* heapAllocMain(int);
 double fn_80295534(double);
 double fn_80295940(double);
 double fn_802952C8(double);
-u32 fn_80089ED0(void);
-void fn_8007E154(void);
+u32 randStir(void);
+void gfxStateBegin(void);
 extern u8* lbl_804CB888;
 #if TARGET_PC
-FE10_PROTO void fn_8007E374(u8*, p32arg, int);
+FE10_PROTO void gfxStateLoadSheetTexture(u8*, p32arg, int);
 #else
-void fn_8007E374(u8*, int, int);
+void gfxStateLoadSheetTexture(u8*, int, int);
 #endif
-void fn_800803F0(f32, f32, f32, f32);
-void fn_800803C8(f32, f32, f32, f32);
-void fn_800804F4(u8);
-void fn_8007E4E4(f32, f32, f32, f32);
+void gfxSetQuadCorners(f32, f32, f32, f32);
+void gfxSetQuadUvRect(f32, f32, f32, f32);
+void gfxSetAlpha(u8);
+void transformSetTranslateScale(f32, f32, f32, f32);
 #if TARGET_PC
-FE10_PROTO void fn_8007E174(p32arg, int);
+FE10_PROTO void gfxStateLoadTexture(p32arg, int);
 #else
-void fn_8007E174(int, int);
+void gfxStateLoadTexture(int, int);
 #endif
-void fn_8007E164(void);
-void fn_800800D4(int);
-void fn_80080388(f32, f32, f32, f32);
-void fn_800804D4(int, int, int, int);
-void fn_80080308(void);
+void gfxStateEnd(void);
+void gfxDrawBegin(int);
+void gfxSetQuadRect(f32, f32, f32, f32);
+void gfxSetColour(int, int, int, int);
+void gfxDrawEnd(void);
 
 static inline void Find2(Emit* p, Part*& out) {
     int j;
@@ -82,7 +83,7 @@ static inline void Update(Part* q2) {
             q2->x += vx;
             q2->y += vy;
         }
-        q2->ang += (s8)(fn_80089ED0() % 9 - 4);
+        q2->ang += (s8)(randStir() % 9 - 4);
         if (q2->x < -64.0f || q2->x > 608.0f) {
             q2->life = 0;
         }
@@ -94,19 +95,19 @@ static inline void Update(Part* q2) {
 static inline int Min(int a, int b) { return a < b ? a : b; }
 static inline void Draw(Part* d) {
     if (d->life != 0) {
-        fn_8007E154();
-        fn_8007E4E4(0.0f, 0.0f, 898.0f, 1.0f);
-        fn_8007E374(lbl_804CB888, 9, 0x20);
-        fn_8007E164();
-        fn_800800D4(1);
+        gfxStateBegin();
+        transformSetTranslateScale(0.0f, 0.0f, 898.0f, 1.0f);
+        gfxStateLoadSheetTexture(lbl_804CB888, 9, 0x20);
+        gfxStateEnd();
+        gfxDrawBegin(1);
         {
             int n = Min(d->spd, d->life);
             {
                 f32 r = (f32)n; r /= 8.0f; r += 2.0f;
-                fn_800803F0(d->x - r, d->y - r, d->x + r, d->y + r);
+                gfxSetQuadCorners(d->x - r, d->y - r, d->x + r, d->y + r);
             }
         }
-        fn_800803C8(0.0f, 0.0f, 1.0f, 1.0f);
+        gfxSetQuadUvRect(0.0f, 0.0f, 1.0f, 1.0f);
         {
             int al = (s16)(d->age - 0x3C);
             if (al > 0xFF) {
@@ -115,9 +116,9 @@ static inline void Draw(Part* d) {
             if (al < 0) {
                 al = 0;
             }
-            fn_800804F4(al);
+            gfxSetAlpha(al);
         }
-        fn_80080308();
+        gfxDrawEnd();
     }
 }
 
@@ -138,7 +139,7 @@ static inline void Heading2(Emit* p, f32& a) {
         a += 128.0f;
     }
 }
-void fn_8014DC50(Emit* p) {
+void orbitEmitterUpdate(Emit* p) {
     /*P*/
     f32 dx;
     Part* q;
@@ -181,27 +182,27 @@ void fn_8014DC50(Emit* p) {
         if (q == 0) {
             break;
         }
-        life = fn_80089ED0() % 200 + 400;
-        {u8 sp=p->s0 + fn_80089ED0() % p->s1; f32 yy=p->y; f32 xx=p->x; Spawn(q, ang, xx, yy, sp);}
-        q->b = fn_80089ED0();
+        life = randStir() % 200 + 400;
+        {u8 sp=p->s0 + randStir() % p->s1; f32 yy=p->y; f32 xx=p->x; Spawn(q, ang, xx, yy, sp);}
+        q->b = randStir();
         q->life = life;
         q->age = 0;
     }
     if (p->dbg) {
         c = 32.0f * (f32)fn_80295534(0.024543693f * ang);
         s = 32.0f * (f32)fn_80295940(0.024543693f * ang);
-        fn_8007E154();
-        fn_8007E4E4(0.0f, 0.0f, 300.0f, 1.0f);
-        fn_8007E174(0, 0);
-        fn_8007E164();
-        fn_800800D4(1);
-        fn_80080388(p->x - 4.0f, p->y - 4.0f, 8.0f, 8.0f);
-        fn_800804D4(0xFF, 0, 0, 0xFF);
-        fn_80080308();
-        fn_800800D4(4);
-        fn_80080388(p->x, p->y, c, s);
-        fn_800804D4(0xFF, 0xFF, 0, 0xFF);
-        fn_80080308();
+        gfxStateBegin();
+        transformSetTranslateScale(0.0f, 0.0f, 300.0f, 1.0f);
+        gfxStateLoadTexture(0, 0);
+        gfxStateEnd();
+        gfxDrawBegin(1);
+        gfxSetQuadRect(p->x - 4.0f, p->y - 4.0f, 8.0f, 8.0f);
+        gfxSetColour(0xFF, 0, 0, 0xFF);
+        gfxDrawEnd();
+        gfxDrawBegin(4);
+        gfxSetQuadRect(p->x, p->y, c, s);
+        gfxSetColour(0xFF, 0xFF, 0, 0xFF);
+        gfxDrawEnd();
     }
     for (j = 0, ofs = 0; j < 0x400; j++, ofs += 0x10) {
         q2 = (Part*)((u8*)p->parts + ofs);

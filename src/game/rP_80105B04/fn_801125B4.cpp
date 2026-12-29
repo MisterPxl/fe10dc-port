@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rP_80105B04/rp.h"
 struct Color { u8 r, g, b, a; };
 struct IT { u8 pad[0x2C]; u8 kind; };
@@ -18,7 +19,7 @@ static Color k6 = {0x80,0x20,0x80,0xff};
 static Color k7 = {0x80,0x40,0x20,0xff};
 static Color k8 = {0x20,0x80,0x80,0xff};
 static Color k9 = {0x80,0x80,0x80,0xff};
-const Color* fn_80108774(CS* s);
+const Color* colourRecordTint(CS* s);
 #if TARGET_PC   /* host: no dangling stack copy (see fn_80108678.cpp) */
 #define DEFCOL { return &lbl_804CDC40; }
 #else
@@ -27,14 +28,14 @@ const Color* fn_80108774(CS* s);
 static inline const Color* T1() DEFCOL
 static inline const Color* T2() { return T1(); }
 #pragma auto_inline off
-static inline const Color* A0(CS* s) { if (s->f20) { return fn_80108774(s); } DEFCOL }
+static inline const Color* A0(CS* s) { if (s->f20) { return colourRecordTint(s); } DEFCOL }
 static inline const Color* A1(CS* s) { if (s->f20) { if (s->f20) return &s->col; return A0(s); } return T1(); }
 static inline const Color* A2(CS* s) { if (s->f20) { if (s->f20) return &s->col; return A1(s); } return T2(); }
 static inline const Color* A3(CS* s) { if (s->f20) { if (s->f20) return &s->col; return A2(s); } DEFCOL }
 static inline const Color* A4(CS* s) { if (s->f20) { if (s->f20) return &s->col; return A3(s); } DEFCOL }
 static inline const Color* A5(CS* s) { if (s->f20) { if (s->f20) return &s->col; return A4(s); } DEFCOL }
 static inline const Color* Ax(CS* s) { if (s->f20) return &s->col; return A5(s); }
-Color fn_801125B4(CS* s) {
+Color itemSlotColour(CS* s) {
     Color c = k9;
     if (s->f20) { c = *Ax(s); } else {
         switch (s->item ? s->item->kind : 0) {

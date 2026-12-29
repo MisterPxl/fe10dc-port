@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rG_800A3D88/chr.h"
 
 #pragma auto_inline off
@@ -19,25 +20,25 @@ extern const f32 lbl_804CD470;
 extern const f32 lbl_804CD4B0;
 extern const f32 lbl_804CD4B8;
 
-void fn_800E4904(void*, int, void*);
-int fn_80007630(void*, const char*);
-int fn_800B4000(Chr*, int, Vec*, int, int);
-void fn_800E48AC(void*, f32, f32, f32);
-f32 fn_800A84A4(const char*);
-void* fn_80081050(void*, void*);
-void* fn_80081194(void*, void*);
-void fn_8001A954(void*);
-void fn_8001AA84(void*);
-void fn_800829CC(void*, void*);
-void fn_80006EE0(void*);
-void fn_8023F1A8(void*);
-void fn_80011CBC(void (*)(void*), void*);
-int fn_800A6844(void*, int);
-void fn_80008F20(void*, u8);
-void fn_80008F10(void*, u8, u8, u8);
-void* fn_800A7FAC(int);
-void fn_80108618(void*, void*);
-void fn_801780B0(void*);
+void effectSetSlotAlt(void*, int, void*);
+int gActorFindBoneByName(void*, const char*);
+int fxEntityJointPosition(Chr*, int, Vec*, int, int);
+void effectSetPosition(void*, f32, f32, f32);
+f32 battleSetupValue(const char*);
+void* procCreate(void*, void*);
+void* spriteCreateActive(void*, void*);
+void gModelQueueShadowDraw(void*);
+void gModelFlatGreyLayerQueue(void*);
+void nodeDestroyChildrenWithScript(void*, void*);
+void gActorDestroy(void*);
+void fileTableReleaseByHandle(void*);
+void gSceneDeferredCallAdd(void (*)(void*), void*);
+int fxKindForMode(void*, int);
+void gActorSetAlpha(void*, u8);
+void gActorSetRgb(void*, u8, u8, u8);
+void* battleWeaponAt(int);
+void cc0TextureRecord(void*, void*);
+void trailProcStop(void*);
 
 /* Effect attached to a battle character */
 #if TARGET_PC
@@ -172,25 +173,25 @@ struct ChrE {
 };
 #endif
 
-void fn_800C0EFC(Eff*);
-void fn_800C0F20(Eff*);
+void modelChildShadowQueue(Eff*);
+void modelChildFlatGreyQueue(Eff*);
 
-void fn_800BE340(ChrE* c) {
+void fxEntityFlatGreyDraw(ChrE* c) {
     if (c->mdl != NULL && !(c->flags & 1)) {
-        fn_8001AA84(c->mdl);
+        gModelFlatGreyLayerQueue(c->mdl);
         for (int i = 0; i < 2; i++) {
             if (c->e[i] != NULL) {
-                fn_800C0F20(c->e[i]);
+                modelChildFlatGreyQueue(c->e[i]);
             }
         }
     }
 }
 
-void* fn_800BEEA0(void* parent) {
-    return fn_80081050(lbl_80382580, parent);
+void* procBUnitActorSpawn(void* parent) {
+    return procCreate(lbl_80382580, parent);
 }
 
-u32 fn_800BEEB0(Chr* c, u32 m) {
+u32 fxEntityGetFlagsMasked(Chr* c, u32 m) {
     return c->flags & m;
 }
 
@@ -199,7 +200,7 @@ struct S56 {
     u8 m56;
 };
 
-void fn_800BEEBC(S56* s) {
+void fxEntityAttackAnimUsedClear(S56* s) {
     s->m56 = 0;
 }
 
@@ -212,15 +213,15 @@ struct Small {
     u32 m14;
 };
 
-s16 fn_800BEEC8(Small* s) {
+s16 battleEventRecordCode(Small* s) {
     return s->m2;
 }
 
-u8 fn_800BEED0(Small* s) {
+u8 battleEventRecordIsFinishing(Small* s) {
     return s->m8;
 }
 
-u32 fn_800BEED8(Small* s, int b) {
+u32 fxEntityGetFlagBit14(Small* s, int b) {
     return s->m14 & (1 << b);
 }
 
@@ -229,17 +230,17 @@ struct S48 {
     u8 m48;
 };
 
-void fn_800BEEEC(S48* s, u8 v) {
+void soundObjSetPriorityOverride(S48* s, u8 v) {
     s->m48 = v;
 }
 
-void fn_800BF0B4(Eff* e) {
+void procBWeaponActorEnd(Eff* e) {
     e->m46 |= 1;
     if (e->m34 != NULL) {
-        fn_800829CC(e, lbl_803825A8);
-        fn_80011CBC(fn_80006EE0, e->m34);
+        nodeDestroyChildrenWithScript(e, lbl_803825A8);
+        gSceneDeferredCallAdd(gActorDestroy, e->m34);
         if (e->m30 != NULL) {
-            fn_80011CBC(fn_8023F1A8, e->m30);
+            gSceneDeferredCallAdd(fileTableReleaseByHandle, e->m30);
         }
         e->m34 = NULL;
         e->m30 = NULL;
@@ -247,53 +248,53 @@ void fn_800BF0B4(Eff* e) {
     }
 }
 
-void* fn_800BF138(void* parent) {
-    return fn_80081050(lbl_803825A8, parent);
+void* procBWeaponActorSpawn(void* parent) {
+    return procCreate(lbl_803825A8, parent);
 }
 
-void fn_800C1064(Eff*, int);
-void fn_800C0F44(Eff*, int);
-void fn_800BF444(Eff*, int, int);
+void fxWeaponFadeOut(Eff*, int);
+void fxWeaponFadeIn(Eff*, int);
+void fxWeaponChildrenRebuild(Eff*, int, int);
 
-void fn_800BF568(Eff* e, int n) {
+void fxWeaponChildrenReset(Eff* e, int n) {
     if (e->m38 != NULL) {
         if (e->m38->m21 & 2) {
             e->m46 &= ~0x10;
-            fn_800C1064(e, 0);
-            fn_800829CC(e, lbl_803825A8);
+            fxWeaponFadeOut(e, 0);
+            nodeDestroyChildrenWithScript(e, lbl_803825A8);
         } else {
             e->m46 |= 0x10;
-            fn_800C0F44(e, -1);
+            fxWeaponFadeIn(e, -1);
             if (n > 1) {
-                fn_800BF444(e, n - 1, -1);
+                fxWeaponChildrenRebuild(e, n - 1, -1);
             }
         }
     }
 }
 
-void fn_800BF750(Eff* e, Chr* c, const char* name) {
-    int i = fn_80007630(c->mdl, name);
+void actorBoneAttach(Eff* e, Chr* c, const char* name) {
+    int i = gActorFindBoneByName(c->mdl, name);
     e->m3c = c;
     e->m44 = i;
 }
 
-void fn_800C0988(Eff* e) {
+void fxWeaponSpinStart(Eff* e) {
     e->m6c = lbl_804CD470;
     e->m46 |= 0x40;
     if (e->m40 != NULL) {
-        fn_801780B0(e->m40);
+        trailProcStop(e->m40);
         e->m40 = NULL;
     }
 }
 
-u8 fn_800C09E0(Eff* e, int i) {
+u8 fxWeaponKindForMode(Eff* e, int i) {
     if (e->m38 == NULL) {
         return 0;
     }
-    return fn_800A6844(e->m38, i);
+    return fxKindForMode(e->m38, i);
 }
 
-void* fn_800C0A18(Eff* e) {
+void* fxWeaponHitEffectName(Eff* e) {
     EffData* d = e->m38;
     if (d == NULL) {
         return NULL;
@@ -301,7 +302,7 @@ void* fn_800C0A18(Eff* e) {
     return d->mc;
 }
 
-void* fn_800C0A34(Eff* e) {
+void* fxWeaponCritEffectName(Eff* e) {
     EffData* d = e->m38;
     if (d == NULL) {
         return NULL;
@@ -309,7 +310,7 @@ void* fn_800C0A34(Eff* e) {
     return d->m10;
 }
 
-void* fn_800C0A50(Eff* e) {
+void* fxWeaponAttackEffectName(Eff* e) {
     EffData* d = e->m38;
     if (d == NULL) {
         return NULL;
@@ -317,7 +318,7 @@ void* fn_800C0A50(Eff* e) {
     return d->m14;
 }
 
-void* fn_800C0A6C(Eff* e) {
+void* fxWeaponExtraEffectName(Eff* e) {
     EffData* d = e->m38;
     if (d == NULL) {
         return NULL;
@@ -329,26 +330,26 @@ static inline u16 EffFlag(Eff* e, u16 m) {
     return e->m46 & m;
 }
 
-BOOL fn_800C0EE4(Eff* e) {
+BOOL fxWeaponInFlight(Eff* e) {
     return EffFlag(e, 2) != 0;
 }
 
-void fn_800C0EFC(Eff* e) {
+void modelChildShadowQueue(Eff* e) {
     if (e->m34 != NULL && (e->m46 & 0x10)) {
-        fn_8001A954(e->m34);
+        gModelQueueShadowDraw(e->m34);
     }
 }
 
-void fn_800C0F20(Eff* e) {
+void modelChildFlatGreyQueue(Eff* e) {
     if (e->m34 != NULL && (e->m46 & 0x10)) {
-        fn_8001AA84(e->m34);
+        gModelFlatGreyLayerQueue(e->m34);
     }
 }
 
-void fn_800C0F44(Eff* e, int t) {
+void fxWeaponFadeIn(Eff* e, int t) {
     if (e->m34 != NULL) {
         if (t < 0) {
-            t = fn_800A84A4(lbl_80365B64 + 0xC7);
+            t = battleSetupValue(lbl_80365B64 + 0xC7);
         }
         if (e->m38->m21 & 8) {
             if (e->ma4 != 0 && lbl_804CD4B0 == e->ma0) {
@@ -357,7 +358,7 @@ void fn_800C0F44(Eff* e, int t) {
             e->m9c = e->m34->mb;
             e->ma0 = lbl_804CD4B0;
             if (t == 0) {
-                fn_80008F20(e->m34, lbl_804CD4B0);
+                gActorSetAlpha(e->m34, lbl_804CD4B0);
             }
         } else {
             if (e->ma4 != 0 && lbl_804CD460 == e->ma0) {
@@ -374,10 +375,10 @@ void fn_800C0F44(Eff* e, int t) {
     }
 }
 
-void fn_800C1064(Eff* e, int t) {
+void fxWeaponFadeOut(Eff* e, int t) {
     if (e->m34 != NULL) {
         if (t < 0) {
-            t = fn_800A84A4(lbl_80365B64 + 0xC7);
+            t = battleSetupValue(lbl_80365B64 + 0xC7);
         }
         if (e->m38->m21 & 8) {
             if (e->ma4 != 0 && lbl_804CD470 == e->ma0) {
@@ -386,7 +387,7 @@ void fn_800C1064(Eff* e, int t) {
             e->m9c = e->m34->mb;
             e->ma0 = lbl_804CD470;
             if (t == 0) {
-                fn_80008F20(e->m34, lbl_804CD470);
+                gActorSetAlpha(e->m34, lbl_804CD470);
             }
         } else {
             if (e->ma4 != 0 && lbl_804CD470 == e->ma0) {
@@ -403,25 +404,25 @@ void fn_800C1064(Eff* e, int t) {
     }
 }
 
-void fn_800C1184(Eff* e, int i) {
-    e->m38 = (EffData*)fn_800A7FAC(i);
+void fxWeaponSetEntryByIndex(Eff* e, int i) {
+    e->m38 = (EffData*)battleWeaponAt(i);
 }
 
-void fn_800C11B8(Eff* e, u8* c) {
+void fxWeaponSetRgb(Eff* e, u8* c) {
     if (e->m34 != NULL) {
-        fn_80008F10(e->m34, c[0], c[1], c[2]);
-        fn_80008F20(e->m34, c[3]);
+        gActorSetRgb(e->m34, c[0], c[1], c[2]);
+        gActorSetAlpha(e->m34, c[3]);
     }
 }
 
-void fn_800C1218(Eff* e, void* p) {
-    fn_80108618(e->m34, p);
+void fxWeaponSetTextureRecord(Eff* e, void* p) {
+    cc0TextureRecord(e->m34, p);
 }
 
 void fn_80079210(void*);
 void* fn_80079150(u32);
-void fn_800B2710(Chr*);
-void fn_800B29D0(Chr*);
+void fxEntityRelease(Chr*);
+void effectStateReset(Chr*);
 
 struct Blend {
     u32 mode;
@@ -489,9 +490,9 @@ static inline Blend* NewBlend(u32 mode) {
     return b;
 }
 
-void fn_800BED98(ChrB* c) {
+void fxEntityDestroy(ChrB* c) {
     c->flags |= 1;
-    fn_800B2710((Chr*)c);
+    fxEntityRelease((Chr*)c);
     if (c->m8c != NULL) {
         fn_80079210(c->m8c);
         c->m8c = NULL;
@@ -506,18 +507,18 @@ void fn_800BED98(ChrB* c) {
     }
 }
 
-void fn_800BEC84(ChrB* c);
+void fxEntityInit(ChrB* c);
 
-void fn_800BEE18(ChrB* c) {
-    fn_800BEC84(c);
+void procBUnitActorInit(ChrB* c) {
+    fxEntityInit(c);
 }
 
-void fn_800BEE1C() {
+void procBUnitActorUpdateNop() {
 }
 
-void fn_800BEE20(ChrB* c) {
+void procBUnitActorEnd(ChrB* c) {
     c->flags |= 1;
-    fn_800B2710((Chr*)c);
+    fxEntityRelease((Chr*)c);
     if (c->m8c != NULL) {
         fn_80079210(c->m8c);
         c->m8c = NULL;
@@ -532,8 +533,8 @@ void fn_800BEE20(ChrB* c) {
     }
 }
 
-void* fn_800E4060(void*, void*);
-void fn_800BEA14(void*);
+void* effectNodeCreateByNameFlagged(void*, void*);
+void fxEntityEffectPositionUpdate(void*);
 
 #if TARGET_PC
 struct Spawned {
@@ -580,26 +581,26 @@ struct ChrSpawn {
 };
 #endif
 
-void fn_80081A90(void*);
+void nodeDestroy(void*);
 
-void fn_800BEBD4(ChrSpawn* c) {
+void fxEntityEffectReplace(ChrSpawn* c) {
     if (c->m78 != NULL) {
         if (c->m98 != NULL) {
-            fn_80081A90(c->m98);
+            nodeDestroy(c->m98);
             c->m98 = NULL;
         }
         if (c->m78->mc != NULL) {
-            Spawned* s = (Spawned*)fn_800E4060(c->m78->mc, c);
+            Spawned* s = (Spawned*)effectNodeCreateByNameFlagged(c->m78->mc, c);
             c->m98 = s;
-            s->s->cb = fn_800BEA14;
-            fn_800E4904(c->m98, 0, c);
+            s->s->cb = fxEntityEffectPositionUpdate;
+            effectSetSlotAlt(c->m98, 0, c);
             c->m98->s->flags |= 0x2004;
             c->m98->s->flags &= ~0x8000;
         }
     }
 }
 
-void fn_800BEEF4(Eff* e) {
+void procBWeaponActorInit(Eff* e) {
     Vec v;
     *(u32*)&v.x = 0;
     *(u32*)&v.y = 0;

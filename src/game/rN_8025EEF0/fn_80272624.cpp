@@ -1,4 +1,5 @@
-/* Sound handle wrapper: slot id into fn_8024F484's sound table. */
+#include "game/names.h"
+/* Sound handle wrapper: slot id into soundEnvSlotGet's sound table. */
 #include "game/rN_8025EEF0/calls.h"
 
 #pragma use_lmw_stmw on
@@ -26,7 +27,7 @@ public:
 };
 #endif
 
-SndObj* fn_8024F484(int id);
+SndObj* soundEnvSlotGet(int id);
 
 struct Vec3i { f32 x, y, z; };
 struct VecW { u32 a, b, c; };
@@ -44,7 +45,7 @@ static inline SndObj* handleObj(SndHandle* h) {
     if (id < 0) {
         return 0;
     }
-    return fn_8024F484(id);
+    return soundEnvSlotGet(id);
 }
 
 static inline void handleInit(SndHandle* h) {
@@ -60,7 +61,7 @@ static inline void handleInit(SndHandle* h) {
     h->m14 = 0;
 }
 
-void fn_80272624(SndHandle* h, f32 vol) {
+void sceneryEntrySoundVolumeSet(SndHandle* h, f32 vol) {
     SndObj* o = handleObj(h);
     if (o != 0 && o->isPlaying() != 0) {
         o->setVol(vol, 0.0f);
@@ -68,7 +69,7 @@ void fn_80272624(SndHandle* h, f32 vol) {
     h->vol = vol;
 }
 
-void fn_802726C8(SndHandle* h, int a) {
+void sceneryEntrySoundStop(SndHandle* h, int a) {
     SndObj* o = handleObj(h);
     if (o != 0 && o->isPlaying() != 0) {
         o->stop(a);
@@ -76,13 +77,13 @@ void fn_802726C8(SndHandle* h, int a) {
     handleInit(h);
 }
 
-void fn_802729A8(SndHandle* h) { handleInit(h); }
+void sceneryEntryReset(SndHandle* h) { handleInit(h); }
 
-SndObj* fn_802729F8(SndHandle* h) { return handleObj(h); }
+SndObj* sceneryEntrySoundSlotGet(SndHandle* h) { return handleObj(h); }
 
 
 void fn_80312DB4(void* m, Vec3i* a, Vec3i* b);
-#if TARGET_PC   /* fn_800622B8 returns its struct by value on the host (arm64: registers / x8, not an out pointer) */
+#if TARGET_PC   /* mapShownPointWithHeight returns its struct by value on the host (arm64: registers / x8, not an out pointer) */
 #ifndef FE10_SRET_fn_800622B8
 #define FE10_SRET_fn_800622B8
 struct fe10_ret_fn_800622B8 { f32 x, y, z; };
@@ -90,11 +91,11 @@ extern "C" fe10_ret_fn_800622B8 fe10_sret_fn_800622B8(void* p) FE10_ASM_SYM("fn_
 #define fn_800622B8(o, ...) ((void)(*(fe10_ret_fn_800622B8*)(o) = fe10_sret_fn_800622B8(__VA_ARGS__)))
 #endif
 #else
-void fn_800622B8(void* out, void* p);
+void mapShownPointWithHeight(void* out, void* p);
 #endif
 void fn_80313484(Vec3i* a, Vec3i* b, Vec3i* out);
 f32 fn_80313508(Vec3i* v);
-f32 fn_8001EF30(f32 a, f32 b, f32 c, f32 d);
+f32 lerpFloat(f32 a, f32 b, f32 c, f32 d);
 extern u8 lbl_803CAB38[];
 
 #if TARGET_PC
@@ -121,7 +122,7 @@ public:
 };
 #endif
 
-void fn_802727A0(SndHandle* h, void* mtx) {
+void sceneryEntrySoundUpdate(SndHandle* h, void* mtx) {
     Snd3D* o = (Snd3D*)handleObj(h);
     if (o != 0 && o->isPlaying() != 0) {
         Vec3i p = h->pos;
@@ -154,13 +155,13 @@ void fn_802727A0(SndHandle* h, void* mtx) {
             t2.z = z;
             o->setPos(&t2);
             if (h->m2 != 0) {
-                fn_800622B8(&r, lbl_803CAB38);
+                mapShownPointWithHeight(&r, lbl_803CAB38);
                 *(VecW*)&c = *(VecW*)&r;
                 fn_80313484(&p, &c, &d);
                 f32 dist = fn_80313508(&d);
                 f32 vol = h->vol;
                 if (dist < (f32)h->m2) {
-                    vol *= fn_8001EF30(1.0f, 0.0f, h->m2, dist);
+                    vol *= lerpFloat(1.0f, 0.0f, h->m2, dist);
                 } else {
                     vol *= 0.0f;
                 }

@@ -1,9 +1,10 @@
+#include "game/names.h"
 /* MSL-style red-black tree (std::set<u16> of glyph codes): insert a new node below `at`.
  * Names guessed. The string pool scaffold dumps the file's two real strings at lbl_803630C4. */
 #include "game/rJ_800799AC/types.h"
 
 #if TARGET_PC
-/* Host: Wii layout (0x10-byte nodes from the game heap; m2c fn_8008BD3C reads the
+/* Host: Wii layout (0x10-byte nodes from the game heap; m2c treeFindLowerBound reads the
    links at Wii offsets), links as 32-bit window addresses: docs/port/P3_BOOT.md 3 */
 struct Node {
     FE10_P32(Node) left;   /* 0x00 */
@@ -38,7 +39,7 @@ int fn_80290B48(File*, const char*, ...);   /* fprintf */
 void fn_80291BD0(void);                     /* abort */
 void* fn_80079150(u32 size);
 void fn_80079210(void* p);
-void fn_8008B9B8(Node* n, Node* root);
+void rbTreeInsertFixup(Node* n, Node* root);
 }
 
 struct NodeGuard {
@@ -80,7 +81,7 @@ static inline void lengthError(const char* msg) {
     fn_80291BD0();
 }
 #pragma use_lmw_stmw on
-Node* fn_8008B60C(Tree* t, Node* at, u8 left, u8 first, const u16* key) {
+Node* treeInsertNode(Tree* t, Node* at, u8 left, u8 first, const u16* key) {
     if (t->size == 0xFFFFFFFF) {
         lengthError("tree::insert length error");
     }
@@ -94,7 +95,7 @@ Node* fn_8008B60C(Tree* t, Node* at, u8 left, u8 first, const u16* key) {
     if (left) at->left = n;
     else at->right = n;
     t->size++;
-    fn_8008B9B8(n, t->root);
+    rbTreeInsertFixup(n, t->root);
     if (first) t->first = n;
     return n;
 }

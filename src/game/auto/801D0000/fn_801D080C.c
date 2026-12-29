@@ -1,6 +1,7 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 #pragma use_lmw_stmw on
-s32 fn_801D080C(u8 *arg0) {
+s32 battleActingFighterModel(u8 *arg0) {
     s32 var_r4;
     u8 temp_r0;
     s8 **var_r3;

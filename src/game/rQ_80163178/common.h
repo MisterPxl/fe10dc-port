@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rQ_80163178/types.h"
 #pragma use_lmw_stmw on
 #pragma auto_inline off
@@ -50,7 +51,7 @@ struct FF {
 };
 
 extern "C" Unit* lbl_804CB810;
-extern "C" int fn_8010E398(void*, void*);
+extern "C" int armyRelation(void*, void*);
 static inline Unit* UnitGet(int id) {
     id = (u8)id;
     if (id) {

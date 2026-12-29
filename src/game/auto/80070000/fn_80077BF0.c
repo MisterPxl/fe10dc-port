@@ -1,7 +1,8 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 extern s8 *lbl_804CB598;
 
-s32 fn_80077BF0(void) {
+s32 fontCurrentLineAdvance(void) {
     s8 *temp_r4;
 
 #if TARGET_PC

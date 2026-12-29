@@ -1,3 +1,4 @@
+#include "game/names.h"
 // Initialize the two screen-state blocks with the original default values.
 typedef float f32;
 struct ScreenState {
@@ -20,7 +21,7 @@ extern f32 lbl_804D0BD0;
 extern f32 lbl_804D0BD4;
 extern f32 lbl_804D0BD8;
 
-void fn_8028BC54(void) {
+void controllerUiParamsStaticInit(void) {
     lbl_80430D00.x0 = lbl_804D0BC4;
     lbl_80430D00.x4 = lbl_804D0BC8;
     lbl_80430D00.x8 = lbl_804D0BCC;

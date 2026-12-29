@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 #if TARGET_PC
 FE10_PROTO int fn_80291188(char *, char *);
@@ -7,7 +8,7 @@ s32 fn_80291188();
 extern u8 lbl_803631E0[0x110];
 extern s8 *lbl_804CB814;
 
-s32 fn_8008DE5C(void) {
+s32 scriptEnemySelfDefenceCheck(void) {
     s32 *temp_r3;
     s32 var_r30;
     s8 *var_r29;

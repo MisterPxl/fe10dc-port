@@ -1,4 +1,5 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
-s32 fn_8009AE4C(void) {
+s32 scriptDebugDisplayCtrl(void) {
     return 1;
 }

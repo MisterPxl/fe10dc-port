@@ -1,12 +1,13 @@
+#include "game/names.h"
 #include "game/rA_800068A0/types.h"
 
 #if TARGET_PC
 /* Host (P4): TPL resource archives are converted to native order when they are relocated
-   (fn_80006938, once per file): header words, the pair table (32-bit window addresses) and
+   (tplBindOffsets, once per file): header words, the pair table (32-bit window addresses) and
    the texture / palette headers. Entry A (0x24 bytes): h0 u16, h2 u16, p4, p8 (image), pC,
    p10, p14, p18, f1C, b20..b22, relocated @0x23. Entry B: h0 u16, relocated @2, p4, p8
    (palette). Image and palette data stay big-endian (GX reads them as on the Wii).
-   fn_80006A0C hands out a host view of a pair: 73 game files read it as `T**` (8-byte
+   tplGetEntry hands out a host view of a pair: 73 game files read it as `T**` (8-byte
    pointers), so it returns two native pointers in a host slot, refreshed on every call
    (fe10_tex_pair, port/rvl-extra). */
 #define RH32(p, o) (*(const u32*)((const u8*)(p) + (o)))
@@ -19,38 +20,38 @@ static f32 rh_f32(const void* p, int o) {
 static void rh_sw32(u8* p) { *(u32*)p = fe10_ld32(p); }
 static void rh_sw16(u8* p) { *(u16*)p = fe10_ld16(p); }
 
-extern void* fn_8023F1A4(void* a, u32 b);
-extern FE10_PROTO void fn_8023F1A8(unsigned int);
+extern void* fileLoadByName(void* a, u32 b);
+extern FE10_PROTO void fileTableReleaseByHandle(unsigned int);
 extern void fn_80305A40(void* obj, void* p8, u16 h2, u16 h0, u32 p4, u32 pC, u32 p10, BOOL f);
 extern void fn_80305C4C(void* obj, void* p8, u16 h2, u16 h0, u32 p4, u32 pC, u32 p10, BOOL f, u32 arg);
 extern void fn_80305C94(void* obj, u32 p14, u32 p18, BOOL a, u8 b, BOOL c, f32 x, f32 y, f32 z);
 extern void fn_80306018(void* obj, void* p8, u32 p4, u16 h0);
 extern void* fe10_tex_pair(const void* pair);
-void fn_80006938(void* h);
+void tplBindOffsets(void* h);
 
-void fn_800068A0(void* out, void* src) {
-    u8* h = (u8*)fn_8023F1A4(src, 0);
+void tplLoadAndBind(void* out, void* src) {
+    u8* h = (u8*)fileLoadByName(src, 0);
     *(u32*)out = fe10_c32(h);
     if (RH32(h, 0) != 0x20AF31 && fe10_ld32(h) == 0x0020AF30) {   /* only the unconverted file (a cleared magic word must not convert twice) */
-        fn_80006938(h);
+        tplBindOffsets(h);
     }
 }
 
-void fn_800068EC(void* out, void* src, u32 arg) {
-    u8* h = (u8*)fn_8023F1A4(src, arg);
+void tplLoadAndBindFlags(void* out, void* src, u32 arg) {
+    u8* h = (u8*)fileLoadByName(src, arg);
     *(u32*)out = fe10_c32(h);
     if (RH32(h, 0) != 0x20AF31 && fe10_ld32(h) == 0x0020AF30) {   /* only the unconverted file (a cleared magic word must not convert twice) */
-        fn_80006938(h);
+        tplBindOffsets(h);
     }
 }
 
-/* res_slot.h: the T** overloads of fn_800068A0 / fn_800068EC (host pointer variables) */
+/* res_slot.h: the T** overloads of tplLoadAndBind / tplLoadAndBindFlags (host pointer variables) */
 void fe10_res_open(u32* out, const void* src, u32 arg) {
-    fn_800068EC(out, (void*)src, arg);
+    tplLoadAndBindFlags(out, (void*)src, arg);
 }
-void fn_80006A2C(void* p);
+void tplRelease(void* p);
 void fe10_res_close(u32* slot) {
-    fn_80006A2C((void*)slot);
+    tplRelease((void*)slot);
 }
 
 static void rh_entry(u8* slot, u32 base, int rel) {
@@ -78,7 +79,7 @@ static void rh_entry(u8* slot, u32 base, int rel) {
     }
 }
 
-void fn_80006938(void* hv) {
+void tplBindOffsets(void* hv) {
     u8* h = (u8*)hv;
     u32 base = fe10_c32(h);
     u8* t;
@@ -104,12 +105,12 @@ static u8* rh_pair(void* hv, u32 idx) {
     return (u8*)fe10_p32(RH32(h, 8)) + idx * 8;
 }
 
-void* fn_80006A0C(void* hv, u32 idx) {
+void* tplGetEntry(void* hv, u32 idx) {
     return fe10_tex_pair(rh_pair(hv, idx));
 }
 
-void fn_80006A2C(void* p) {
-    fn_8023F1A8(*(u32*)p);
+void tplRelease(void* p) {
+    fileTableReleaseByHandle(*(u32*)p);
     *(u32*)p = 0;
 }
 
@@ -136,21 +137,21 @@ static void rh_tex(u8* e, void* obj, int ci, void* obj2, u8* b, u32 arg) {
     fn_80305C94(obj, RH32(e, 0x14), RH32(e, 0x18), a, bb, c, x, y, z);
 }
 
-void fn_80006A64(void* h, void* obj, u32 idx) {
+void tplGetTextureObject(void* h, void* obj, u32 idx) {
     u8* pair = rh_pair(h, idx);
     rh_tex((u8*)fe10_p32(RH32(pair, 0)), obj, 0, 0, 0, 0);
 }
 
-void fn_80006B84(void* h, void* obj, void* obj2, u32 arg, u32 idx) {
+void tplGetCiTextureAndPalette(void* h, void* obj, void* obj2, u32 arg, u32 idx) {
     u8* pair = rh_pair(h, idx);
     if (RH32(pair, 4) == 0) {   /* no palette here (an index past the table falls back to entry 0,
-                                   while fn_80012F00 tested the unclamped entry): plain texture */
+                                   while gMaterialTexEntryStageEmit tested the unclamped entry): plain texture */
         rh_tex((u8*)fe10_p32(RH32(pair, 0)), obj, 0, 0, 0, 0);
         return;
     }
     rh_tex((u8*)fe10_p32(RH32(pair, 0)), obj, 1, obj2, (u8*)fe10_p32(RH32(pair, 4)), arg);
 }
-BOOL fn_80006CC8(void* h, u32 idx) {
+BOOL tplEntryHasPalette(void* h, u32 idx) {
     return RH32(rh_pair(h, idx), 4) != 0;
 }
 #else
@@ -190,35 +191,35 @@ typedef struct ResHeader {
     ResPair* table;
 } ResHeader;
 
-extern void* fn_8023F1A4(void* a, u32 b);
+extern void* fileLoadByName(void* a, u32 b);
 #if TARGET_PC
-extern FE10_PROTO void fn_8023F1A8(unsigned int);
+extern FE10_PROTO void fileTableReleaseByHandle(unsigned int);
 #else
-extern void fn_8023F1A8(void* p);
+extern void fileTableReleaseByHandle(void* p);
 #endif
 extern void fn_80305A40(void* obj, void* p8, u16 h2, u16 h0, u32 p4, u32 pC, u32 p10, BOOL f);
 extern void fn_80305C4C(void* obj, void* p8, u16 h2, u16 h0, u32 p4, u32 pC, u32 p10, BOOL f, u32 arg);
 extern void fn_80305C94(void* obj, u32 p14, u32 p18, BOOL a, u8 b, BOOL c, f32 x, f32 y, f32 z);
 extern void fn_80306018(void* obj, void* p8, u32 p4, u16 h0);
-void fn_80006938(ResHeader* h);
+void tplBindOffsets(ResHeader* h);
 
-void fn_800068A0(ResHeader** out, void* src) {
-    ResHeader* h = (ResHeader*)fn_8023F1A4(src, 0);
+void tplLoadAndBind(ResHeader** out, void* src) {
+    ResHeader* h = (ResHeader*)fileLoadByName(src, 0);
     *out = h;
     if (h->magic != 0x20AF31) {
-        fn_80006938(h);
+        tplBindOffsets(h);
     }
 }
 
-void fn_800068EC(ResHeader** out, void* src, u32 arg) {
-    ResHeader* h = (ResHeader*)fn_8023F1A4(src, arg);
+void tplLoadAndBindFlags(ResHeader** out, void* src, u32 arg) {
+    ResHeader* h = (ResHeader*)fileLoadByName(src, arg);
     *out = h;
     if (h->magic != 0x20AF31) {
-        fn_80006938(h);
+        tplBindOffsets(h);
     }
 }
 
-void fn_80006938(ResHeader* h) {
+void tplBindOffsets(ResHeader* h) {
     u16 i;
     h->magic++;
     h->table = (ResPair*)((u32)h->table + (u32)h);
@@ -240,20 +241,20 @@ void fn_80006938(ResHeader* h) {
     }
 }
 
-ResPair* fn_80006A0C(ResHeader* h, u32 idx) {
+ResPair* tplGetEntry(ResHeader* h, u32 idx) {
     if (h->count <= idx) {
         idx = 0;
     }
     return &h->table[idx];
 }
 
-void fn_80006A2C(ResHeader** p) {
-    fn_8023F1A8(*p);
+void tplRelease(ResHeader** p) {
+    fileTableReleaseByHandle(*p);
     *p = NULL;
 }
 
-void fn_80006A64(ResHeader* h, void* obj, u32 idx) {
-    ResEntryA* e = fn_80006A0C(h, idx)->a;
+void tplGetTextureObject(ResHeader* h, void* obj, u32 idx) {
+    ResEntryA* e = tplGetEntry(h, idx)->a;
     f32 x = e->b21;
     f32 y = e->b22;
     BOOL f = 0;
@@ -271,8 +272,8 @@ void fn_80006A64(ResHeader* h, void* obj, u32 idx) {
     fn_80305C94(obj, e->p14, e->p18, a, b, c, x, y, z);
 }
 
-void fn_80006B84(ResHeader* h, void* obj, void* obj2, u32 arg, u32 idx) {
-    ResPair* pair = fn_80006A0C(h, idx);
+void tplGetCiTextureAndPalette(ResHeader* h, void* obj, void* obj2, u32 arg, u32 idx) {
+    ResPair* pair = tplGetEntry(h, idx);
     ResEntryA* e = pair->a;
     f32 x = e->b21;
     f32 y = e->b22;
@@ -292,7 +293,7 @@ void fn_80006B84(ResHeader* h, void* obj, void* obj2, u32 arg, u32 idx) {
     fn_80305C94(obj, e->p14, e->p18, a, b, c, x, y, z);
 }
 
-BOOL fn_80006CC8(ResHeader* h, u32 idx) {
-    return fn_80006A0C(h, idx)->b != NULL;
+BOOL tplEntryHasPalette(ResHeader* h, u32 idx) {
+    return tplGetEntry(h, idx)->b != NULL;
 }
 #endif

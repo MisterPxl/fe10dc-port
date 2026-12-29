@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Proc owning a vector of 8-byte items: create, with vector::reserve(0x50) inlined */
 #include "game/rN_8025EEF0/calls.h"
 
@@ -70,8 +71,8 @@ static inline void reserve(VecI* v, const char* msg) {
 
 struct Obj7F { u8 pad[0x38]; int m38; u8 pad3C[0x10]; VecI v; };
 
-void fn_8027F84C(void* parent) {
-    Obj7F* p = (Obj7F*)fn_80081194(lbl_803929E8, parent);
+void warRecordCreate(void* parent) {
+    Obj7F* p = (Obj7F*)spriteCreateActive(lbl_803929E8, parent);
     if (p != 0) {
         p->v.data = 0;
         p->v.size = 0;

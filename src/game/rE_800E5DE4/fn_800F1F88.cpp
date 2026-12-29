@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* C++ TU: the virtual calls only schedule like the original (vtable slot
  * loaded straight into r12) when compiled as real C++ virtual calls. */
 typedef unsigned short u16;
@@ -102,16 +103,16 @@ public:
 
 extern "C" {
 extern SndMgr* lbl_804CB5B8;
-int fn_80008C98(u32*, int);
-u16 fn_80008CF0(u32*, int);
+int gActorHasEventId(u32*, int);
+u16 gActorEventSlotValue(u32*, int);
 
-BOOL fn_800F1F88(u32* f) {
+BOOL animEventSlotValueCheck(u32* f) {
     u16 v;
     if (!f) {
         return 0;
     }
-    if (fn_80008C98(f, 0x2F)) {
-        v = fn_80008CF0(f, 0x2F);
+    if (gActorHasEventId(f, 0x2F)) {
+        v = gActorEventSlotValue(f, 0x2F);
         if (v == 0) {
             lbl_804CB5B8->stop();
         } else {

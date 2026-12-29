@@ -1,10 +1,11 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 #if TARGET_PC
-FE10_PROTO void fn_8013CB90(int, int, void *);
+FE10_PROTO void procBuildPitFallSpawn(int, int, void *);
 #else
-M2C_UNK fn_8013CB90();
+M2C_UNK procBuildPitFallSpawn();
 #endif
 
-void fn_80046F3C(s8 *arg0) {
-    fn_8013CB90((s32) M2C_FIELD(arg0, f32 *, 0x30), (s32) M2C_FIELD(arg0, f32 *, 0x34), arg0);
+void buildPitFallAtFloatPos(s8 *arg0) {
+    procBuildPitFallSpawn((s32) M2C_FIELD(arg0, f32 *, 0x30), (s32) M2C_FIELD(arg0, f32 *, 0x34), arg0);
 }

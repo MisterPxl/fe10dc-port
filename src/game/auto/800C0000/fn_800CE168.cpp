@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 #pragma use_lmw_stmw on
 struct PadBase { u8 pad[0x44]; };
@@ -14,7 +15,7 @@ public:
 };
 #endif
 extern "C" {
-void fn_800CE168(VObj *arg0) {
+void iconSheetReload(VObj *arg0) {
     arg0->v3();
     arg0->v1();
 }

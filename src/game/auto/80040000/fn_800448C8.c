@@ -1,17 +1,18 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
-s32 fn_8007857C();
+s32 heapArenaFreeSize();
 #if TARGET_PC
-FE10_PROTO int fn_800785FC(char *, unsigned int);
-FE10_PROTO void fn_80078C2C(char *);
+FE10_PROTO int heapCreate(char *, unsigned int);
+FE10_PROTO void heapSelectByName(char *);
 #else
-M2C_UNK fn_800785FC();
-M2C_UNK fn_80078C2C();
+M2C_UNK heapCreate();
+M2C_UNK heapSelectByName();
 #endif
-M2C_UNK fn_8012D58C();
+M2C_UNK unitsLoadModelsActiveArmies();
 extern u8 lbl_80361684[0xbc];
 
-void fn_800448C8(void) {
-    fn_800785FC(lbl_80361684 + 0x8B, fn_8007857C());
-    fn_80078C2C(lbl_80361684 + 0x59);
-    fn_8012D58C();
+void mapFileHeapCreateAndLoadModels(void) {
+    heapCreate(lbl_80361684 + 0x8B, heapArenaFreeSize());
+    heapSelectByName(lbl_80361684 + 0x59);
+    unitsLoadModelsActiveArmies();
 }

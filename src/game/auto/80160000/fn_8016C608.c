@@ -1,4 +1,5 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
-s32 fn_8016C608(void) {
+s32 aiUseItemTorch(void) {
     return 0;
 }

@@ -1,13 +1,14 @@
-/* fn_80131DE4 (0x1250): map cursor movement from the pad (names guessed). Complete draft, round 21.
+#include "game/names.h"
+/* mapCursorUpdate (0x1250): map cursor movement from the pad (names guessed). Complete draft, round 21.
  * Level: `sched` (tools/check_regs.py, 65 words differ; 1172 of 1172 instructions, same blocks).
  * Moved/differing lines (tools/equiv/dd.py): in both inlined copies of Step, the four float-to-int scratch
  * doubles of the "occupied tile" test (cur x/y, new x/y) sit in other r1 slots (0x18..0x37) and their stfd/lwz
- * pairs are scheduled one or two lines apart; in Settle the first fn_80062230 call loads f2 (G.f938) before
+ * pairs are scheduled one or two lines apart; in Settle the first mapCameraTargetSet call loads f2 (G.f938) before
  * `mr r3` and f1 where ours loads f1 first.
  * symcheck --anon: 178 blocks, 2 differ, both "stack bytes differ at 0x20..0x37" in the Step test block: these
  * bytes are the fctiwz scratch doubles, each read back in the same block and dead afterwards, so the flag is
  * an artefact of which scratch slot holds which conversion.
- * Port notes: fn_80062230 is (GmC*, f32 x, f32 y) here (the floats are passed in f1/f2). `cs` is the s8
+ * Port notes: mapCameraTargetSet is (GmC*, f32 x, f32 y) here (the floats are passed in f1/f2). `cs` is the s8
  * conversion helper of fn_80133034.cpp. `e` as a named local keeps 0.001f in one register (as the original).
  * The `int ax, cx, cy, ay` locals only reproduce the early conversions and the 0xb0 frame.
  *
@@ -17,9 +18,9 @@
  *     moves one tile per press (v3C), or every other frame at double speed while v34 & 0x800 is held
  *     (lbl_804CB828 counts frames, reset on the press v48 & 0x800). (G.x, G.y) then follows the target by
  *     0.5 (fast, lbl_804CB819 = 2) or 0.25 (lbl_804CB819 = 1; also when idle) per frame.
- *   analogue: the stick vector is rotated by the camera yaw (fn_8000F470()->f108) and added at 1/133.33 per unit
+ *   analogue: the stick vector is rotated by the camera yaw (gCameraGetActive()->f108) and added at 1/133.33 per unit
  *     (fast, v34 & 0x800) or 1/400; with the stick released the cursor settles toward the tile centre.
- * Tile 0xA7 (fn_80118098) blocks the cursor; movement then slides along one axis when that tile is free.
+ * Tile 0xA7 (mapCellTerrainId) blocks the cursor; movement then slides along one axis when that tile is free.
  * A change of tile plays SFX_SYS_CURSOR_MAP_MOVE1.
  */
 #include "game/rH_80112B48/campad.h"
@@ -55,12 +56,12 @@ extern char lbl_80386018[];
 extern u32 lbl_804CB700;
 extern u8 lbl_804CB819;
 extern int lbl_804CB828;
-u8 fn_80118098(Map* m, s8 x, s8 y);
-void fn_80062230(GmC*, f32, f32);
-CamS* fn_8000F470(void);
+u8 mapCellTerrainId(Map* m, s8 x, s8 y);
+void mapCameraTargetSet(GmC*, f32, f32);
+CamS* gCameraGetActive(void);
 double fn_80295534(double);
 double fn_80295940(double);
-void fn_80253EE4(const char*, f32);
+void soundSfxStart(const char*, f32);
 
 #define W lbl_80413510
 #define G lbl_803CAB38
@@ -102,10 +103,10 @@ static inline void Step(int pad) {
             f32 ny = oy + lbl_80369430[d][1];
             if (nx <= M.x0 || nx >= M.x1) nx = ox;
             if (ny <= M.y0 || ny >= M.y1) ny = oy;
-            if (fn_80118098(&M, cs(nx), cs(ny)) == 0xA7) {
-                if (fn_80118098(&M, cs(ox), cs(ny)) != 0xA7) {
+            if (mapCellTerrainId(&M, cs(nx), cs(ny)) == 0xA7) {
+                if (mapCellTerrainId(&M, cs(ox), cs(ny)) != 0xA7) {
                     nx = ox;
-                } else if (fn_80118098(&M, cs(nx), cs(oy)) != 0xA7) {
+                } else if (mapCellTerrainId(&M, cs(nx), cs(oy)) != 0xA7) {
                     ny = oy;
                 } else {
                     return;
@@ -140,14 +141,14 @@ static inline void Follow(f32 k) {
         if (G.f938 > y + e) y += k;
         G.x = x;
         G.y = y;
-        fn_80062230(&G, x, y);
+        mapCameraTargetSet(&G, x, y);
     }
 }
 static inline void Stick(f32 div) {
     if (!(lbl_804CB700 & 0x80) && W.b6D5) {
         f32 ox = G.x;
         f32 oy = G.y;
-        f32 yaw = -fn_8000F470()->yaw;
+        f32 yaw = -gCameraGetActive()->yaw;
         f32 sx = (f32)lbl_804CB5B8->v50() / div;
         f32 sy = (f32)lbl_804CB5B8->v54() / div;
         f32 c = fn_80295534(0.017453292f * yaw);
@@ -158,10 +159,10 @@ static inline void Stick(f32 div) {
         if (nx >= M.x1) nx = M.x1 - 0.01f;
         if (ny < M.y0) ny = M.y0;
         if (ny >= M.y1) ny = M.y1 - 0.01f;
-        if (fn_80118098(&M, cs(nx), cs(ny)) == 0xA7) {
-            if (fn_80118098(&M, cs(ox), cs(ny)) != 0xA7) {
+        if (mapCellTerrainId(&M, cs(nx), cs(ny)) == 0xA7) {
+            if (mapCellTerrainId(&M, cs(ox), cs(ny)) != 0xA7) {
                 nx = ox;
-            } else if (fn_80118098(&M, cs(nx), cs(oy)) != 0xA7) {
+            } else if (mapCellTerrainId(&M, cs(nx), cs(oy)) != 0xA7) {
                 ny = oy;
             } else {
                 return;
@@ -171,12 +172,12 @@ static inline void Stick(f32 div) {
         G.f938 = ny;
         G.x = nx;
         G.y = ny;
-        fn_80062230(&G, nx, ny);
+        mapCameraTargetSet(&G, nx, ny);
     }
 }
 static inline void Settle(void) {
     f32 x, y, cx, cy;
-    fn_80062230(&G, G.f934, G.f938);
+    mapCameraTargetSet(&G, G.f934, G.f938);
     x = G.x;
     y = G.y;
     W.f0 = W.f4 = 0.0f;
@@ -188,10 +189,10 @@ static inline void Settle(void) {
     G.y = y;
     G.f934 = x;
     G.f938 = y;
-    fn_80062230(&G, x, y);
+    mapCameraTargetSet(&G, x, y);
 }
 
-void fn_80131DE4(void) {
+void mapCursorUpdate(void) {
     int tx, ty;
     if (W.b6D5) {
         if (lbl_804CB5B8->v3C() & 0xF) {
@@ -254,7 +255,7 @@ void fn_80131DE4(void) {
             }
         }
         if (tx != (int)G.x || ty != (int)G.y) {
-            fn_80253EE4(lbl_80386018, 0.0f);
+            soundSfxStart(lbl_80386018, 0.0f);
         }
 #if TARGET_PC
         {

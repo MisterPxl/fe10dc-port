@@ -1,4 +1,5 @@
-/* Round 20, functionally equal (check_regs.py: sched): fn_80069428. Self-contained. Parent file with exported bodies removed plus the fragment from wip/near.cpp, use_lmw_stmw set from the original. Moved (harmless): in the entry block the loads lbz 0xa4, lha 0xa and the first lwz of lbl_804CB700 plus extsb/rlwinm are scheduled in another order; no store between them. */
+#include "game/names.h"
+/* Round 20, functionally equal (check_regs.py: sched): actionMenuSlot34MoveCursor. Self-contained. Parent file with exported bodies removed plus the fragment from wip/near.cpp, use_lmw_stmw set from the original. Moved (harmless): in the entry block the loads lbz 0xa4, lha 0xa and the first lwz of lbl_804CB700 plus extsb/rlwinm are scheduled in another order; no store between them. */
 /* Menu window drawing, 80068EC4..80069B7C. */
 #include "game/rO_80065D64/menu.h"
 #pragma auto_inline off
@@ -12,39 +13,39 @@ struct MoveState { Unit* unit; u8 pad[0x20]; };
 #endif
 extern "C" {
 extern MoveState lbl_803CA870;
-extern f32 fn_800D58FC(Widget*);
-extern f32 fn_8017F68C(int, f32, f32, f32, f32);
-extern void fn_8007E154(void);
-extern void fn_8007E164(void);
-extern void fn_8007E5C0(f32, f32, f32, f32, f32, f32, f32, f32);
-extern void fn_8007E7DC(u8);
-extern void fn_8006E610(int, int, int, int, int, int);
-extern void fn_8007E720(f32);
-extern int fn_800CB0FC(int, f32);
-extern void fn_80072ACC(int, int, int, int, int, int, int);
-extern u8* fn_80085EF8(int);
-extern void fn_800712E8(int, int, int);
-extern Color* fn_800CD204(int);
+extern f32 menuNodeOpenCloseProgress(Widget*);
+extern f32 easeValue(int, f32, f32, f32, f32);
+extern void gfxStateBegin(void);
+extern void gfxStateEnd(void);
+extern void transformApply2D(f32, f32, f32, f32, f32, f32, f32, f32);
+extern void gfxSetAlphaScale(u8);
+extern void windowFrameDrawMain(int, int, int, int, int, int);
+extern void gfxDepthAdd(f32);
+extern int textLineHeightScaled(int, f32);
+extern void captionLabelDraw(int, int, int, int, int, int, int);
+extern u8* nodeTableAt(int);
+extern void cursorArrowBounceDraw(int, int, int);
+extern Color* textColourGet(int);
 #if TARGET_PC
-extern FE10_PROTO void fn_80080508(fe10_rgba);  /* FE10_PROTO: argument convention of the definition (tools/port/byvalfix.py) */
-#define fn_80080508(a0) fn_80080508(*(const fe10_rgba*)(a0))  /* FE10_PROTO */
+extern FE10_PROTO void gfxSetColourPacked(fe10_rgba);  /* FE10_PROTO: argument convention of the definition (tools/port/byvalfix.py) */
+#define fn_80080508(a0) gfxSetColourPacked(*(const fe10_rgba*)(a0))  /* FE10_PROTO */
 #else
-extern void fn_80080508(Color*);
+extern void gfxSetColourPacked(Color*);
 #endif
 #if TARGET_PC
-extern FE10_PROTO void fn_8007E174(p32arg, int);
+extern FE10_PROTO void gfxStateLoadTexture(p32arg, int);
 #else
-extern void fn_8007E174(int, int);
+extern void gfxStateLoadTexture(int, int);
 #endif
-extern void fn_80193054(void);
-extern void fn_80193120(void);
-extern void fn_8019315C(void);
+extern void ctrlInfoStripStartHideNow(void);
+extern void ctrlInfoStripHoldOn(void);
+extern void ctrlInfoStripHoldOff(void);
 extern u8 lbl_803CAB38[];
-void fn_80068EC4(void* a, Widget* w);
+void menuNodeSlot90DrawSetup(void* a, Widget* w);
 
-void fn_80068FEC(MenuBase* m, Widget* w);
+void menuFrameDrawWithCursorBar(MenuBase* m, Widget* w);
 
-void fn_80069140(void* a, Widget* w);
+void menuPaneDrawCursor(void* a, Widget* w);
 
 
 #pragma push
@@ -56,7 +57,7 @@ static inline void ClampY(Widget* w) {
     }
 }
 
-void fn_80069220(MenuBase* m, Widget* w);
+void actionMenuSlot1CLayout(MenuBase* m, Widget* w);
 #pragma pop
 
 #if TARGET_PC
@@ -106,10 +107,10 @@ public:
 extern volatile u32 lbl_804CB700;
 extern Input* lbl_804CB5B8;
 extern u8 lbl_8041EB20[];
-extern int fn_801A2224(u8*);
-extern void fn_801A1DCC(u8*, void*, f32, f32);
-extern void fn_801A1F64(u8*, void*, f32, f32);
-extern void fn_80253EE4(void*, f32);
+extern int helpWindowIsOpen(u8*);
+extern void helpWindowShowText(u8*, void*, f32, f32);
+extern void helpWindowShowItem(u8*, void*, f32, f32);
+extern void soundSfxStart(void*, f32);
 
 static inline BOOL Blocked(void) {
     u32 f1 = lbl_804CB700;
@@ -121,14 +122,14 @@ static inline BOOL Blocked(void) {
     return r;
 }
 
-void fn_80069428(MenuBase* m, Widget* w);
-void fn_80069834(void);
+void actionMenuSlot34MoveCursor(MenuBase* m, Widget* w);
+void actionMenuSlot38Nop(void);
 
-void fn_80069838(MenuBase* m, Widget* w);
+void actionMenuSlot10CaptionDraw(MenuBase* m, Widget* w);
 
 
 struct WItem { u8 pad[0x39]; u8 st; };
-void fn_80069984(void* a, WItem* w);
+void menuRowTintPulseCommon(void* a, WItem* w);
 
 
 class DrawA {
@@ -154,33 +155,33 @@ public:
     virtual void v50(Widget*);
     virtual void v54(Widget*);
 };
-extern int fn_800CA3DC(char*, int, f32);
-extern void fn_800800D4(int);
-extern void fn_80080330(f32, f32);
-extern void fn_80080C24(char*);
-extern void fn_80080308(void);
-void fn_800699DC(DrawA* a, Widget* w, Widget* it);
+extern int textWidthEscaped(char*, int, f32);
+extern void gfxDrawBegin(int);
+extern void gfxSetQuadPos(f32, f32);
+extern void gfxAppendText(char*);
+extern void gfxDrawEnd(void);
+void menuRowDrawCommon(DrawA* a, Widget* w, Widget* it);
 
-void fn_80069B0C(void);
+void menuRowDrawSetupDefault(void);
 
-void fn_80069B44(void);
+void menuLeftPaneOnOpen(void);
 
-void fn_80069B78(void);
-
-
-extern void fn_8006E278(int, int, int);
-void fn_80069B7C(MenuBase* m, Widget* w);
+void ctrlInfoStripHoldOffThunk(void);
 
 
-extern void fn_8007E4E4(f32, f32, f32, f32);
-extern void fn_800720F4(void*, int, int);
-extern void fn_80069F14(MenuBase*, Widget*, int, f32, f32);
-extern void fn_8006A434(MenuBase*, Widget*, int, f32, f32);
-extern void fn_8007309C(int, f32, f32);
+extern void frameWithEdgesDraw(int, int, int);
+void menuLeftPaneDraw(MenuBase* m, Widget* w);
+
+
+extern void transformSetTranslateScale(f32, f32, f32, f32);
+extern void listFrameDrawWithHp(void*, int, int);
+extern void dialogFrameDrawDetail(MenuBase*, Widget*, int, f32, f32);
+extern void dialogCaptionFrameDrawDetail(MenuBase*, Widget*, int, f32, f32);
+extern void weaponInfoFrameDraw(int, f32, f32);
 extern u8 lbl_803C8E80[];
-extern void** fn_80030CF4(void*);
-extern void fn_800739A4(int, f32, f32);
-extern void fn_800718D0(int, int, int, int, int, int);
+extern void** battleUnitSecondSlotPtr(void*);
+extern void weaponTriangleDraw(int, f32, f32);
+extern void windowFrameDrawThunk(int, int, int, int, int, int);
 
 #if TARGET_PC
 struct MenuUnit { u8 pad[8]; FE10_P32(Unit) unit; };
@@ -195,31 +196,31 @@ static inline int IdOf(u8* q) {
     return 0x13;
 }
 
-void fn_80069CE4(MenuBase* m, Widget* w, int f);
+void dialogFrameDraw(MenuBase* m, Widget* w, int f);
 
-void fn_80069F14(MenuBase* m, Widget* w, int c, f32 x, f32 y);
-void fn_8006A128(MenuUnit* m);
+void dialogFrameDrawDetail(MenuBase* m, Widget* w, int c, f32 x, f32 y);
+void dialogStoreActiveUnit(MenuUnit* m);
 
-void fn_8006A138(void);
+void dialogueBoxSlot18Nop(void);
 
-void fn_8006A13C(MenuBase* m, Widget* w);
+void dialogCE8Slot10DrawMode1(MenuBase* m, Widget* w);
 
 
-extern void fn_80027228(u8*, Unit*, void*);
-extern void fn_80107C80(void*, int, int, int);
+extern void battleInitFromTable(u8*, Unit*, void*);
+extern void itemRowDrawInfoPanel(void*, int, int, int);
 #if TARGET_PC
-extern FE10_PROTO void fn_801080CC(void*, int, int, int, p32arg);
+extern FE10_PROTO void skillRowDrawEntry(void*, int, int, int, p32arg);
 #else
-extern void fn_801080CC(void*, int, int, int, int);
+extern void skillRowDrawEntry(void*, int, int, int, int);
 #endif
-extern void fn_8011A0A8(void*);
-extern void fn_800722B8(void*, int, int);
-extern void fn_8007265C(int, int);
-extern void fn_800804D4(int, int, int, int);
+extern void skillGetDescription(void*);
+extern void listFrameDrawWithSkillCapacity(void*, int, int);
+extern void captionPlateDraw(int, int);
+extern void gfxSetColour(int, int, int, int);
 extern s8 lbl_804CA389[1];
 extern u8 lbl_8037A1E8[];
-extern u8* fn_80083B84(void*);
-extern void fn_80192FD4(u8*);
+extern u8* procFindByScript(void*);
+extern void ctrlInfoStripStartShow(u8*);
 
 class DrawB {
 public:
@@ -246,21 +247,21 @@ public:
     virtual void* v58(Unit*, int, Widget*);
     virtual void** v5C(Widget*);
 };
-int fn_8006A144(DrawB* a, Widget* w, Widget* x);
+int menuRowItemBattlePrepare(DrawB* a, Widget* w, Widget* x);
 
-void fn_8006A19C(DrawB* a, void* x, Widget* it);
+void menuItemRowDraw(DrawB* a, void* x, Widget* it);
 
-Inv* fn_8006A210(void* x, Widget* it);
+Inv* menuRowItemSlotByIndex(void* x, Widget* it);
 
-void fn_8006A230(MenuUnit* m);
+void menuPaneStoreActiveUnit(MenuUnit* m);
 
-void fn_8006A240(MenuBase* m, Widget* w);
+void dialogCaptionFrameDraw(MenuBase* m, Widget* w);
 
 
-void fn_8006A434(MenuBase* m, Widget* w, int c, f32 x, f32 y);
-void fn_8006A648(DrawB* a, void* x, Widget* it);
+void dialogCaptionFrameDrawDetail(MenuBase* m, Widget* w, int c, f32 x, f32 y);
+void dropSkillLineSlot2CRowDraw(DrawB* a, void* x, Widget* it);
 
-void fn_8006A6D8(DrawB* a, Widget* x);
+void dropSkillLineSlot1CSkillDescription(DrawB* a, Widget* x);
 
 
 #if TARGET_PC
@@ -272,17 +273,17 @@ struct Skill { u8* data; u32 b; };
 static inline Skill* SkillAt(Unit* u, int i) {
     return (Skill*)(u->skills + i * 8);
 }
-Skill* fn_8006A70C(void* x, Unit* u, u8 k);
+Skill* dropSkillLineNthUsableSkillSlot(void* x, Unit* u, u8 k);
 
-void* fn_8006A7C8(DrawB* a, Widget* it);
+void* dropSkillLineSlot5CForwardRow(DrawB* a, Widget* it);
 
-void fn_8006A7EC(void* x, Widget* m);
+void dialogueBoxOnClose(void* x, Widget* m);
 
 
-void fn_8006A834(MenuBase* m, Widget* w);
-void fn_8006A950(MenuBase* m);
+void dialogRowsLayout(MenuBase* m, Widget* w);
+void intrConfirmSlot10CaptionDraw(MenuBase* m);
 
-void fn_8006C028(MenuBase* m, Widget* w);
+void dialogD7CSlot10CaptionDraw(MenuBase* m, Widget* w);
 
 
 }
@@ -291,7 +292,7 @@ void fn_8006C028(MenuBase* m, Widget* w);
 /* ---- from build/tmp/r20small/rO/frag_fn_80069428.cpp ---- */
 extern "C" {
 /* from fn_80068EC4.cpp: 79 of 259 words differ */
-void fn_80069428(MenuBase* m, Widget* w) {
+void actionMenuSlot34MoveCursor(MenuBase* m, Widget* w) {
     u32 keys;
     int cols;
     int n;
@@ -361,25 +362,25 @@ void fn_80069428(MenuBase* m, Widget* w) {
             }
         }
         if ((s8)w->cur != (s8)w->prev) {
-            Widget* it = (Widget*)fn_80085EF8(w->ids[(s8)w->prev]);
+            Widget* it = (Widget*)nodeTableAt(w->ids[(s8)w->prev]);
             it->obj->v48(w, it);
-            it = (Widget*)fn_80085EF8(w->ids[(s8)w->cur]);
+            it = (Widget*)nodeTableAt(w->ids[(s8)w->cur]);
             it->obj->v44(w, it);
-            if (fn_801A2224(lbl_8041EB20)) {
-                it = (Widget*)fn_80085EF8(w->ids[(s8)w->cur]);
+            if (helpWindowIsOpen(lbl_8041EB20)) {
+                it = (Widget*)nodeTableAt(w->ids[(s8)w->cur]);
                 f32 x = w->x + it->x;
-                it = (Widget*)fn_80085EF8(w->ids[(s8)w->cur]);
+                it = (Widget*)nodeTableAt(w->ids[(s8)w->cur]);
                 f32 y = w->y + it->y;
-                void* p = ((Widget*)fn_80085EF8(w->ids[(s8)w->cur]))->obj->v10();
+                void* p = ((Widget*)nodeTableAt(w->ids[(s8)w->cur]))->obj->v10();
                 if (p != 0) {
-                    fn_801A1DCC(lbl_8041EB20, p, x, y);
+                    helpWindowShowText(lbl_8041EB20, p, x, y);
                 } else {
-                    it = (Widget*)fn_80085EF8(w->ids[(s8)w->cur]);
-                    fn_801A1F64(lbl_8041EB20, it->obj->v4C(it), x, y);
+                    it = (Widget*)nodeTableAt(w->ids[(s8)w->cur]);
+                    helpWindowShowItem(lbl_8041EB20, it->obj->v4C(it), x, y);
                 }
             }
             if (m->v88()) {
-                fn_80253EE4(m->v88(), 0.0f);
+                soundSfxStart(m->v88(), 0.0f);
             }
         }
     }

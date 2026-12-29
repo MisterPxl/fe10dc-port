@@ -1,3 +1,4 @@
+#include "game/names.h"
 // WIP, does not match: 19/264 lines, right size. nm wants r31 and k1/b/e want r22; ours has them swapped. Moving e's body into an inline gives nm r31 but shifts the hoisted addresses by one. Replaces wip/fn_800B1120.cpp.
 #include "game/rG_800A3D88/types.h"
 
@@ -50,33 +51,33 @@ extern u8 lbl_80382550[];
 #define S(a) (lbl_803657E8 + ((a) - 0x803657E8))
 long long OSGetTime();
 int fn_80290DDC(char*, const char*, ...);
-int fn_8023F9F4(const char*);
-void fn_800B2710(ChrL*);
-void* fn_8023F1A4(const char*, int);
-MdlB* fn_80006E1C();
-void fn_80009214(MdlB*, const char*, int);
-void fn_80009274(MdlB*, const char*, int);
-void fn_80006F20(MdlB*);
-void fn_80009C7C(MdlB*, int);
-void fn_80008F64(MdlB*, int);
-void* fn_80007F3C(MdlB*);
-void fn_80014E24(void*, const char*, void*, int);
-void fn_800B053C(void*, void*);
-void fn_800B0554(void*, void*);
-void fn_800B0340(void*);
-void fn_80008F54(MdlB*, int);
-void fn_80008F5C(MdlB*, int);
-void* fn_800A7460(Data*, const char*);
-f32 fn_800A7370(Data*, const char*);
-u8 fn_8001E044(f32);
-void* fn_800AAD2C();
-int fn_80007630(MdlB*, const char*);
-void* fn_80007EE4(MdlB*);
-Bone* fn_8000F3D4(void*, int);
-EyeP* fn_80081050(void*, void*);
-f32 fn_800A84A4(const char*);
-void fn_800AFC3C(EyeP*);
-void fn_800B33F4(ChrL*, int);
+int fileTableFlagsOfName(const char*);
+void fxEntityRelease(ChrL*);
+void* fileLoadByName(const char*, int);
+MdlB* gActorCreate();
+void gActorMaterialsReplaceMode(MdlB*, const char*, int);
+void gActorSkeletonReplaceMode(MdlB*, const char*, int);
+void gActorBuffersAllocate(MdlB*);
+void gActorMeshPartsSetFlags(MdlB*, int);
+void gActorSetAltAlpha(MdlB*, int);
+void* gActorOwnerMeshData(MdlB*);
+void gModelMaterialHookAddByName(void*, const char*, void*, int);
+void fxAlphaUpdateOnIfFlag2000(void*, void*);
+void fxAlphaUpdateOffIfFlag2000(void*, void*);
+void fxMaterialTexAnimApply(void*);
+void gActorSetDrawPriority(MdlB*, int);
+void gActorLightGroupSet(MdlB*, int);
+void* fxEntryHasNamedFlag(Data*, const char*);
+f32 battleParamValue(Data*, const char*);
+u8 floatToFixedS8(f32);
+void* procBMapActorFind();
+int gActorFindBoneByName(MdlB*, const char*);
+void* gActorOwnerSkeleton(MdlB*);
+Bone* gAnimSkeletonNodeAt(void*, int);
+EyeP* procCreate(void*, void*);
+f32 battleSetupValue(const char*);
+void fxFootprintPoolCreate(EyeP*);
+void fxEntityPoseRefresh(ChrL*, int);
 static inline int Flag(ChrL* c) {
     int f = 0x40;
     if (c->m50 & 0x4000000) f = 0x20;
@@ -87,17 +88,17 @@ static inline const char* Nm(int i, const char** q) {
     return *q;
 }
 static inline Bone* Find(ChrL* c, const char* n, int& k) {
-    k = fn_80007630(c->mdl, n);
+    k = gActorFindBoneByName(c->mdl, n);
     if (k < 0) return NULL;
-    return fn_8000F3D4(fn_80007EE4(c->mdl), k);
+    return gAnimSkeletonNodeAt(gActorOwnerSkeleton(c->mdl), k);
 }
 static inline BOOL Exists(ChrL* c, char* buf) {
     if (c->data == NULL) return 0;
     fn_80290DDC(buf, S(0x8036583B), c->data->name);
-    return fn_8023F9F4(buf) != 0x40000;
+    return fileTableFlagsOfName(buf) != 0x40000;
 }
 #pragma use_lmw_stmw on
-int fn_800B1120(ChrL* c) {
+int fxEntityLoad(ChrL* c) {
     char buf[0x40];
 /*P*/
 Bone* b;
@@ -118,40 +119,40 @@ void* eye;
     OSGetTime();
     if (c->data == NULL) return 0;
     if (!Exists(c, buf)) return 0;
-    fn_800B2710(c);
-    c->m34 = fn_8023F1A4(buf, c->m50 & 0x4000000 ? 0x20 : 0x40);
-    c->mdl = fn_80006E1C();
+    fxEntityRelease(c);
+    c->m34 = fileLoadByName(buf, c->m50 & 0x4000000 ? 0x20 : 0x40);
+    c->mdl = gActorCreate();
     c->mdl->flags |= 0x800;
     c->mdl->flags |= 0x40000;
     fn_80290DDC(buf, S(0x80365873), c->data->name);
-    fn_80009214(c->mdl, buf, c->m50 & 0x4000000 ? 0x20 : 0x40);
+    gActorMaterialsReplaceMode(c->mdl, buf, c->m50 & 0x4000000 ? 0x20 : 0x40);
     fn_80290DDC(buf, S(0x80365881), c->data->name);
-    fn_80009274(c->mdl, buf, c->m50 & 0x4000000 ? 0x20 : 0x40);
-    fn_80006F20(c->mdl);
-    fn_80009C7C(c->mdl, 0x100);
-    fn_80008F64(c->mdl, 0xFF);
-    fn_80014E24(fn_80007F3C(c->mdl), 0, fn_800B053C, 2);
-    fn_80014E24(fn_80007F3C(c->mdl), 0, fn_800B0554, 4);
+    gActorSkeletonReplaceMode(c->mdl, buf, c->m50 & 0x4000000 ? 0x20 : 0x40);
+    gActorBuffersAllocate(c->mdl);
+    gActorMeshPartsSetFlags(c->mdl, 0x100);
+    gActorSetAltAlpha(c->mdl, 0xFF);
+    gModelMaterialHookAddByName(gActorOwnerMeshData(c->mdl), 0, fxAlphaUpdateOnIfFlag2000, 2);
+    gModelMaterialHookAddByName(gActorOwnerMeshData(c->mdl), 0, fxAlphaUpdateOffIfFlag2000, 4);
     c->mdl->m88 = c;
-    fn_80014E24(fn_80007F3C(c->mdl), S(0x80365892), fn_800B0340, 2);
-    fn_80008F54(c->mdl, 0x87);
-    fn_80008F5C(c->mdl, 2);
-    if (fn_800A7460(c->data, S(0x80365898))) c->m50 |= 2;
+    gModelMaterialHookAddByName(gActorOwnerMeshData(c->mdl), S(0x80365892), fxMaterialTexAnimApply, 2);
+    gActorSetDrawPriority(c->mdl, 0x87);
+    gActorLightGroupSet(c->mdl, 2);
+    if (fxEntryHasNamedFlag(c->data, S(0x80365898))) c->m50 |= 2;
     else c->m50 &= ~2;
-    c->m60 = fn_8001E044(fn_800A7370(c->data, S(0x8036589F)));
-    eye = fn_800AAD2C();
+    c->m60 = floatToFixedS8(battleParamValue(c->data, S(0x8036589F)));
+    eye = procBMapActorFind();
     if (eye != NULL) {
         for (nm = lbl_80382538, i = 0; i < 6; i++, nm++) {
             b = Find(c, Nm(i, nm), k1);
             if (b != NULL) {
-                e = fn_80081050(lbl_80382550, c);
+                e = procCreate(lbl_80382550, c);
                 w = b->ec >> 20;
                 e->m30 = eye;
                 e->m34 = c;
-                e->m44 = fn_800A84A4(S(0x803657E8));
-                e->m48 = fn_800A84A4(S(0x803657F3));
-                e->m54 = (int)fn_800A84A4(S(0x803657FE));
-                e->m52 = (int)fn_800A84A4(S(0x80365805));
+                e->m44 = battleSetupValue(S(0x803657E8));
+                e->m48 = battleSetupValue(S(0x803657F3));
+                e->m54 = (int)battleSetupValue(S(0x803657FE));
+                e->m52 = (int)battleSetupValue(S(0x80365805));
                 e->m56 = w;
                 n = 0;
                 for (nm2 = lbl_80382538, j = 0; j < 6; j++, nm2++) {
@@ -160,13 +161,13 @@ void* eye;
                 e->m3c = n;
                 e->m50 = i;
                 e->m38 = 0;
-                fn_800AFC3C(e);
+                fxFootprintPoolCreate(e);
             }
         }
     }
     b3 = Find(c, S(0x803658AA), k3);
     if (b3 != NULL) b3->mC |= 0x20000000;
-    fn_800B33F4(c, 0);
+    fxEntityPoseRefresh(c, 0);
     OSGetTime();
     return 1;
 }

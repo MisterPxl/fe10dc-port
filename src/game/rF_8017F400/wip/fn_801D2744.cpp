@@ -1,9 +1,10 @@
+#include "game/names.h"
 /* wip (round 19): `other` by 3 words. Everything matches except the scheduling of two `li` in the first widget
    constructor: the original loads 0x190 (y0) into r0 before the vtable store and -1 (id) into r5 after it; ours loads
    -1 into r0 first and 0x190 into r11, using one more temporary (r12 for zero). Tried: int/s16 parameters, id through
    an inline/local/u16, rect setter inlines, placement ctor. A non-volatile lbl_804CB700 is needed for the epilogue
    order (rI types.h declares it volatile). */
-/* fn_801D2744: base (camp) screen setup. Copies the background name of the current chapter data into
+/* baseScreenBuild: base (camp) screen setup. Copies the background name of the current chapter data into
    lbl_8041EEE0 (with the "-wide" suffix in widescreen), loads it, builds the help text box (0x68 bytes) and the
    0x40 widget kept at +0x54, and starts the BGM unless bit 4 of the global flags is set. */
 #define lbl_804CB700 lbl_804CB700_vol
@@ -42,38 +43,38 @@ extern char lbl_8041EEE0[0x80];
 extern char lbl_804CA928[8]; /* "-wide" in Shift-JIS */
 extern char lbl_804CA920[8]; /* "" */
 extern char lbl_8036EA88[];
-Chap* fn_8006074C(void*);
-void* fn_80068528(Chap*);
+Chap* gameDataCurrentChapterRecord(void*);
+void* soundMapBgmBaseFind(Chap*);
 char* fn_802910CC(char*, const char*, u32); /* strncpy */
 char* fn_80291110(char*, const char*);      /* strcat */
-int fn_801D09F0(void);
-void fn_800D42A0(const char*);
-void* fn_800D4188(const char*, void*);
-void fn_800D3D00(f32, void*, int);
-WB* fn_801E5640(void*, int, int);
-void fn_80084F0C(void*);
-void fn_80250E38(f32, f32, int);
-s8 fn_8024F7EC(void* bgm);
-void fn_80251838(f32, int, void*);
-void fn_801D2744(Scn* s);
+int widescreenFlagGet(void);
+void rectNodeUnlinkNamed(const char*);
+void* menuObjectSpawn(const char*, void*);
+void rectFloatSet(f32, void*, int);
+WB* uiTaskWindowFindById(void*, int, int);
+void nodeTableDestroyByName(void*);
+void soundEnvVolumeRamp(f32, f32, int);
+s8 soundBgmFindByName(void* bgm);
+void soundBgmStartInSlot(f32, int, void*);
+void baseScreenBuild(Scn* s);
 }
 static inline void LoadBg(Scn* s, const char* name) {
     if (name != 0) {
         s->bg = name;
-        void* r = fn_800D4188(name, s);
-        fn_800D3D00(90.0f, r, 2);
-        fn_800D3D00(89.9f, fn_800D4188(lbl_8036EA88, r), 2);
+        void* r = menuObjectSpawn(name, s);
+        rectFloatSet(90.0f, r, 2);
+        rectFloatSet(89.9f, menuObjectSpawn(lbl_8036EA88, r), 2);
     }
 }
 
-void fn_801D2744(Scn* s) {
-    fn_802910CC(lbl_8041EEE0, fn_8006074C(lbl_803CAB38)->bgName, 0x7f);
+void baseScreenBuild(Scn* s) {
+    fn_802910CC(lbl_8041EEE0, gameDataCurrentChapterRecord(lbl_803CAB38)->bgName, 0x7f);
     lbl_8041EEE0[0x7f] = 0;
-    if (fn_801D09F0()) {
+    if (widescreenFlagGet()) {
         fn_80291110(lbl_8041EEE0, lbl_804CA928);
     }
     if (s->bg != 0) {
-        fn_800D42A0(s->bg);
+        rectNodeUnlinkNamed(s->bg);
     }
     LoadBg(s, lbl_8041EEE0);
     WB* b = (WB*)fn_80079150(0x68);
@@ -86,13 +87,13 @@ void fn_801D2744(Scn* s) {
     b->w.flags |= 0x10;
     b->a60 = 0;
     b->w.a28 = 8;
-    fn_801E5448(s, b);
-    WB* h = fn_801E5640(s, -0x1000, 0);
+    uiSlideTaskInsertEntry(s, b);
+    WB* h = uiTaskWindowFindById(s, -0x1000, 0);
     if (h != 0) {
         h->a64 = lbl_8038C10C;
     }
     lbl_804CB700 &= ~1;
-    fn_80084F0C(lbl_8038C100);
+    nodeTableDestroyByName(lbl_8038C100);
     WF* p = (WF*)fn_80079150(0x40);
     if (p != 0) {
         wfInit(p, 0x1ae, 0x24, 0x260, 0x38, 0xb2, 0x14, 0x320, 0x10);
@@ -104,12 +105,12 @@ void fn_801D2744(Scn* s) {
     }
     s->x54->id = 0;
     s->x54->a28 = 0;
-    fn_801E5448(s, s->x54);
+    uiSlideTaskInsertEntry(s, s->x54);
     if (!(lbl_804CB700 & 0x10)) {
-        fn_80250E38(0.0f, 0.0f, 6);
-        void* m = fn_80068528(fn_8006074C(lbl_803CAB38));
-        if (fn_8024F7EC(m)) {
-            fn_80251838(0.0f, 0, m);
+        soundEnvVolumeRamp(0.0f, 0.0f, 6);
+        void* m = soundMapBgmBaseFind(gameDataCurrentChapterRecord(lbl_803CAB38));
+        if (soundBgmFindByName(m)) {
+            soundBgmStartInSlot(0.0f, 0, m);
         }
     }
     lbl_804CB700 |= 0xF0000;

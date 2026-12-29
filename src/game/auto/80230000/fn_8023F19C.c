@@ -1,6 +1,7 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
-M2C_UNK fn_8023DE84();
+M2C_UNK fileTableDebugDump();
 
-void fn_8023F19C(void) {
-    fn_8023DE84();
+void fileTableDebugDumpThunk(void) {
+    fileTableDebugDump();
 }

@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rE_800E5DE4/types.h"
 #pragma auto_inline off
 
@@ -16,21 +17,21 @@ typedef struct Grp { u8 pad[3]; u8 n; u16 ids[1]; } Grp;
 
 extern u8 lbl_803674B4[];
 extern void* lbl_804CB7C4;
-extern u32 fn_80109A2C(void**);
+extern u32 bufReadBE16(void**);
 extern int fn_80291188(char*, char*);
-extern IdTbl* fn_80076F54(char*);
-extern IdTbl* fn_80077064(char*);
-extern void* fn_80007F10(void*);
-extern int fn_80009E20(void*, Grp**);
-extern u32 fn_800F173C(u32);
+extern IdTbl* residentSymbolFind(char*);
+extern IdTbl* residentDataFindByName(char*);
+extern void* gActorOwnerClip(void*);
+extern int gAnimEventEntriesCopy(void*, Grp**);
+extern u32 effectNameById(u32);
 #if TARGET_PC
-extern FE10_PROTO void fn_800E24F8(char *);
+extern FE10_PROTO void effectRecordPreload(char *);
 #else
-extern void fn_800E24F8(u32);
+extern void effectRecordPreload(u32);
 #endif
-extern int fn_80008C98(void*, int);
-extern int fn_80008CF0(void*, int);
-extern void fn_8017EA78(int, int, int, int, int, void*);
+extern int gActorHasEventId(void*, int);
+extern int gActorEventSlotValue(void*, int);
+extern void lightChangeStart(int, int, int, int, int, void*);
 
 static inline int Spec(char* s) {
     char* base = (char*)lbl_803674B4;
@@ -39,12 +40,12 @@ static inline int Spec(char* s) {
     r = fn_80291188(base + 0x4A5, s) == 0;
     return -r;
 }
-int fn_800F080C(char* s) {
+int weaponAnimSetIndexByName(char* s) {
     void* b = lbl_804CB7C4;
-    int n = (u16)fn_80109A2C(&b);
+    int n = (u16)bufReadBE16(&b);
     Pair* t;
     int i;
-    fn_80109A2C(&b);
+    bufReadBE16(&b);
 #if TARGET_PC
     t = (Pair *)b;
 #else
@@ -56,13 +57,13 @@ int fn_800F080C(char* s) {
     return Spec(s);
 }
 
-u32 fn_800F14B4(u32 id) {
+u32 animEventTagResolve(u32 id) {
     IdTbl* t;
     u32 r;
     if (id == 0xFFFF) return 0;
     if (id < 1000) return 0;
     r = 0;
-    t = fn_80076F54((char*)lbl_803674B4 + 0x580);
+    t = residentSymbolFind((char*)lbl_803674B4 + 0x580);
     if (t == 0) return 0;
     {
         int n = FE10_LD(t->n);
@@ -93,11 +94,11 @@ u32 fn_800F14B4(u32 id) {
     return r;
 }
 
-u32 fn_800F173C(u32 id) {
+u32 effectNameById(u32 id) {
     IdTbl* t;
     if (id == 0xFFFF) return 0;
     if (id < 300 || id >= 1000) return 0;
-    t = fn_80077064((char*)lbl_803674B4 + 0x595);
+    t = residentDataFindByName((char*)lbl_803674B4 + 0x595);
     {
         int lo = 0;
         int n = FE10_LD(t->n);
@@ -129,7 +130,7 @@ u32 fn_800F173C(u32 id) {
 }
 
 #pragma use_lmw_stmw on
-int fn_800F18BC(void* m) {
+int animEventEffectsPreload(void* m) {
     u32 out[64];
     Grp* grp[64];
     u32* r;
@@ -144,18 +145,18 @@ int fn_800F18BC(void* m) {
     int j2;
     if (m == 0) return 0;
     {
-        void* o = fn_80007F10(m);
+        void* o = gActorOwnerClip(m);
         if (o == 0) return 0;
         q = out;
         cnt = 0;
-        ng = fn_80009E20(o, grp);
+        ng = gAnimEventEntriesCopy(o, grp);
     }
     gp = grp;
     for (i = 0; i < ng; gp++, i++) {
         g = *gp;
         ip = (u16*)g;
         for (j = 0; j < g->n; ip += 2, j++) {
-            u32 v = fn_800F173C(ip[2]);
+            u32 v = effectNameById(ip[2]);
             if (v) {
                 *q++ = v;
                 cnt++;
@@ -165,13 +166,13 @@ int fn_800F18BC(void* m) {
     r = out;
     for (j2 = 0; j2 < cnt; r++, j2++) {
 #if TARGET_PC
-        fn_800E24F8((char*)fe10_p32(*r));
+        effectRecordPreload((char*)fe10_p32(*r));
 #else
-        fn_800E24F8(*r);
+        effectRecordPreload(*r);
 #endif
     }
     return cnt;
 }
 #pragma use_lmw_stmw off
 
-static inline void Set4(int i, int a, int b, void* p) { fn_8017EA78(i, a, a, b, 0, p); }
+static inline void Set4(int i, int a, int b, void* p) { lightChangeStart(i, a, a, b, 0, p); }

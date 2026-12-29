@@ -1,5 +1,6 @@
-/* fn_80021EF8: near miss, 26 of 27 words differ. Depends on types and helpers from ../fn_80021754.c; goes there in address order. */
-void fn_80021EF8(int i, u32 key) {
+#include "game/names.h"
+/* gfxSetCombinerOpCached: near miss, 26 of 27 words differ. Depends on types and helpers from ../fn_80021754.c; goes there in address order. */
+void gfxSetCombinerOpCached(int i, u32 key) {
     GXCache* g = &lbl_803B7878;
     u32* k = g->a8040;
     if (key != k[i]) {

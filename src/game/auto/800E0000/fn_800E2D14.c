@@ -1,12 +1,13 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 #if TARGET_PC
-FE10_PROTO int fn_800E272C(char *);
-#define fn_800E272C(s) fn_800E272C((char *)fe10_p32((u32)(s)))   /* FE10_PROTO: name address in an s32 */
+FE10_PROTO int effectRecordIsLoaded(char *);
+#define fn_800E272C(s) effectRecordIsLoaded((char *)fe10_p32((u32)(s)))   /* FE10_PROTO: name address in an s32 */
 #else
-s32 fn_800E272C();
+s32 effectRecordIsLoaded();
 #endif
 
-s32 fn_800E2D14(s8 *arg0) {
+s32 procEffectTaskLoadedCheck(s8 *arg0) {
     s32 var_r3;
     s8 *temp_r3;
 
@@ -24,7 +25,7 @@ s32 fn_800E2D14(s8 *arg0) {
         var_r3 = M2C_FIELD(temp_r3, s32 *, 4);
 #endif
     }
-    if (fn_800E272C(var_r3) == 0) {
+    if (effectRecordIsLoaded(var_r3) == 0) {
         return 1;
     }
     return 0;

@@ -18,7 +18,7 @@ screenshot tooling).
 The game's file menu has six fixed entries filling the screen (Resume Chapter … Extras, six
 window slots in its 0x4F0-byte state at `lbl_804CB934`) and the US version has no options menu on
 the title, so a seventh row was not practical. Instead the help bar text that
-`rF fn_80194840` builds (modes 1/2: "Select Cancel Confirm") gets "  #P073Mod Settings" appended
+`rF fileMenuSetHelpText` builds (modes 1/2: "Select Cancel Confirm") gets "  #P073Mod Settings" appended
 (`fe10_filemenu_help`, gamemenu.cpp): `#P073` is the Wii Remote Minus cell of `window/icon.cms`
 (row 0x60.. = sideways remote; `#P063` = 2, `#P062` = 1), so the game draws the glyph itself and
 the button-icons mod shows it as View/Share/−. Other controller types (GameCube) have no Minus
@@ -62,7 +62,7 @@ switches and F2), so the HD pack's 4x images are used:
 | pointer | `window/route.tpl` image 19 (the gauntlet, 40x40, bobbing) |
 | text | `Fonts/system.cms` read through the disc layer, so the sharp-font mod's file is used when it is on; glyph sheets HD when available. UTF-8 is mapped to the game's cp1252 codes |
 | button hints | `window/icon.cms` image 0, Wii Remote row (CI8; key includes the palette hash), so the button-icons mod's Xbox/PlayStation/Switch glyphs show |
-| sounds | `fn_80253EE4(name)`: SFX_SYS_WINDOW_OPEN1 / _CLOSE1, _CURSOR_WINDOW_MOVE1, _SELECT1, _CANCEL1, _MISS1 (names copied into game memory) |
+| sounds | `soundSfxStart(name)`: SFX_SYS_WINDOW_OPEN1 / _CLOSE1, _CURSOR_WINDOW_MOVE1, _SELECT1, _CANCEL1, _MISS1 (names copied into game memory) |
 
 Textures are uploaded with `aurora_imgui_add_texture` and drawn on ImGui's foreground draw list;
 they reload when a texture/mod switch changes. Sizes are in game pixels: 1 unit = picture

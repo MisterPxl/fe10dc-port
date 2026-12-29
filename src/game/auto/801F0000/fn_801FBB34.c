@@ -1,14 +1,15 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 #if TARGET_PC
-FE10_PROTO void fn_801288D4(void *);
-FE10_PROTO int fn_8012CA88(void *);
+FE10_PROTO void unitSwapToAlternateClass(void *);
+FE10_PROTO int unitHoldsTransformItem(void *);
 #else
-M2C_UNK fn_801288D4();
-s32 fn_8012CA88();
+M2C_UNK unitSwapToAlternateClass();
+s32 unitHoldsTransformItem();
 #endif
 extern u8 lbl_803CA870[0x130];
 
-void fn_801FBB34(void) {
+void transformItemSwitchClassStepTrade(void) {
     s8 *temp_r31;
     s8 *temp_r30;
 
@@ -22,10 +23,10 @@ void fn_801FBB34(void) {
 #else
     temp_r31 = M2C_FIELD(lbl_803CA870, s8 **, 4);
 #endif
-    if ((temp_r30 != NULL) && (M2C_FIELD(temp_r30, s32 *, 0x10C) & 0x800000) && (fn_8012CA88(temp_r30) == 0)) {
-        fn_801288D4(temp_r30);
+    if ((temp_r30 != NULL) && (M2C_FIELD(temp_r30, s32 *, 0x10C) & 0x800000) && (unitHoldsTransformItem(temp_r30) == 0)) {
+        unitSwapToAlternateClass(temp_r30);
     }
-    if ((temp_r31 != NULL) && (M2C_FIELD(temp_r31, s32 *, 0x10C) & 0x800000) && (fn_8012CA88(temp_r31) == 0)) {
-        fn_801288D4(temp_r31);
+    if ((temp_r31 != NULL) && (M2C_FIELD(temp_r31, s32 *, 0x10C) & 0x800000) && (unitHoldsTransformItem(temp_r31) == 0)) {
+        unitSwapToAlternateClass(temp_r31);
     }
 }

@@ -1,14 +1,15 @@
+#include "game/names.h"
 /* Unit support levels (Unit +0x300), 8012E830..8012EDA0. */
 #include "game/rH_80112B48/unit.h"
 #pragma auto_inline off
 
 extern "C" {
 
-extern Unit* fn_8012CECC(void*);
-extern void* fn_8010B250(int);
-extern s8 fn_801197F4(void*, int);
+extern Unit* unitFindByPersonId(void*);
+extern void* divineRecordAt(int);
+extern s8 supportBonusIndexForPartner(void*, int);
 
-#if TARGET_PC   /* RelianceData: big-endian FE10Data records (as fn_801198C8) */
+#if TARGET_PC   /* RelianceData: big-endian FE10Data records (as supportResolvePartners) */
 struct SupItem {
     FE10_BP32(void) pid;
     u8 flag;
@@ -52,7 +53,7 @@ static inline SupData* SupOf(Person* p) {
 #endif
 }
 
-u8 fn_8012E830(Unit* u) {
+u8 unitSupportPartnerCount(Unit* u) {
     SupData* d = SupOf(u->person);
     if (d == 0) {
         return 0;
@@ -67,13 +68,13 @@ static inline void* SupPid(Unit* u, int i) {
     return SupOf(u->person)->e[i].pid;
 }
 
-void fn_8012E88C(Unit* u, int i, u8 v) {
+void unitSetSupportPoints(Unit* u, int i, u8 v) {
     if (i >= 0) {
         u->sup[i] = v;
     }
 }
 
-u8 fn_8012E8A0(Unit* u, int i) {
+u8 unitGetSupportPoints(Unit* u, int i) {
     if (i < 0) {
         return 0;
     }
@@ -87,7 +88,7 @@ static inline u32 SupVal(Unit* u, int i) {
     return u->sup[i];
 }
 
-int fn_8012E8BC(Unit* u, int i) {
+int unitSupportRankAt(Unit* u, int i) {
     SupCfg* c;
     SupItem* e;
     u32 v;
@@ -136,20 +137,20 @@ static inline int SupIdx(Person* p, void* pid) {
     return r;
 }
 
-void fn_8012EC10(Unit* u, int i) {
+void unitAddSupportPoint(Unit* u, int i) {
     if (i >= 0) {
         u->sup[i]++;
     }
 }
 
-void fn_8012ECF8(Unit* u) {
+void unitClearSupportBytes(Unit* u) {
     int i;
     for (i = 0; i < 0x48; i++) {
         u->sup[i] = 0;
     }
 }
 
-void fn_8012ED88(Unit* u, int i) {
+void unitClearSupportPoints(Unit* u, int i) {
     if (i >= 0) {
         u->sup[i] = 0;
     }

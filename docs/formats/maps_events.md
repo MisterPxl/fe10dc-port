@@ -25,7 +25,7 @@ All `fn_*`/`lbl_*` names refer to `fe10-decomp/build/ghidra_c`.
 
 `ChapterData` in FE10Data.cms (entries of 0xB4 bytes) links each chapter id
 (CID) to its map and script, for example `C0101 / MCT0101 / bmap0101 / C0101`.
-The scripts are `Scripts/<CID>.cmb`, loaded by `fn_80092A00` through
+The scripts are `Scripts/<CID>.cmb`, loaded by `chapterScriptAndMessageLoad` through
 `"Scripts/%s.cmb"`. **[V]**
 
 | map dir | chapter |
@@ -59,10 +59,10 @@ that is not decoded. The pack also holds the prop models `<name>.g/.gs[/.ga]` an
 shared `texpack.tpl` (see graphics.md). `map.bin` is an **IS binary container** with
 labels `<map>:<section>`. **[V]**
 
-Loader (80138000.c ~l.1170): `fn_8010DB48` (dispos preload) → `fn_80136164` mapdata →
-`fn_80136348` maplight → `fn_8013677C` mapfog → `fn_801369BC` mapshader →
-`fn_801C9FC4` ×N mapdesc → `fn_8013608C` / `fn_801CBA60` ×N mapinst → `fn_801379F8`
-(panels `fn_80137BC8`, roof `fn_80138000`, links `fn_80136C34`). The zmap path sets
+Loader (80138000.c ~l.1170): `disposFilesLoad` (dispos preload) → `sceneryLoadMapData` mapdata →
+`sceneryLoadLight` maplight → `sceneryLoadFog` mapfog → `sceneryLoadShader` mapshader →
+`sceneryEntryLoadFromBuffer` ×N mapdesc → `sceneryLoadMapInst` / `sceneryEntryRead` ×N mapinst → `sceneryRefreshTerrainAfterChange`
+(panels `sceneryLoadTerrainGrid`, roof `sceneryLoadRoofPanel`, links `sceneryLoadLinks`). The zmap path sets
 `k = map+0xD0 = 0.2` (`lbl_804CDEC0`); the zbg path sets `k = 3.0` (`lbl_804CDEC4`). **[V]**
 
 Tools: `mapdata.py` (ASCII grid), `--props` (descriptors and placed instances
@@ -87,7 +87,7 @@ Checks:
 - The placed bbox centre of 98% of 15230 props falls inside its `rect`.
   The remainder are fences that sit on tile edges.
 
-### 2.1 `mapdata` header (fn_80136164)
+### 2.1 `mapdata` header (sceneryLoadMapData)
 
 | off | type | meaning | conf |
 |---|---|---|---|
@@ -98,9 +98,9 @@ Checks:
 | 0x04 | u16 | mapdesc count | V |
 | 0x06 | u16 | mapinst count | V |
 | 0x08 | f32 | height divisor (2000.0). Runtime: map+0xC4 = 1/value | V |
-| 0x0C | s8,s8 | `bg_origin` → map+0xAB/AC. Equals −(x,y) of the big ground instance in 94/128 maps. Used as `(64 − v)·5k` in the shadow projection (`fn_80141650`) | C |
+| 0x0C | s8,s8 | `bg_origin` → map+0xAB/AC. Equals −(x,y) of the big ground instance in 94/128 maps. Used as `(64 − v)·5k` in the shadow projection (`mapCursorOverlayDraw`) | C |
 | 0x0E | s8,s8 | `shadow_center` → map+0xAD/AE, about (w/2, h/2) | C |
-| 0x10 | u8 | `shadow_size` → map+0xAF (32 or 64); half of it is the ortho extent (`fn_80141DCC`) | C |
+| 0x10 | u8 | `shadow_size` → map+0xAF (32 or 64); half of it is the ortho extent (`mapOverheadTextureStageSetup`) | C |
 | 0x11 | u8 | → map+0xB0, 0..20, unknown | – |
 | 0x12 | u8 | `fow_fill` → `lbl_804CA734`: fill byte of the fog/shadow tile texture (`fn_80144xxx` l.2871) | C |
 | 0x13 | u8 | skipped | V |
@@ -110,62 +110,62 @@ Checks:
 | 0x1C | u8 | scroll enable (`lbl_804CB84C`). Only bmap0201 (2-P, the sea flight) sets it. Tile lookups then wrap (80118000.c) | V |
 | 0x1D | s8,s8 | scroll step x,y (`lbl_804CB84F/50`; bmap0201: −1, 0) | C |
 | 0x1F | u8 | scroll period (`lbl_804CB851`, 64) | C |
-| 0x20 | ptr | (v≥3) affinity/effect name → `fn_801194FC` → map+0x4E (`invalid`, `fire`, `thunder`, `wind`, `water`, …) | C |
-| 0x24 | f32 | (v≥4) `depth_clamp` → map+0xC8 = grid+0x1D428. Tile heights (+down) are clamped to it in `fn_8011843C` (10.0 typical) | C |
+| 0x20 | ptr | (v≥3) affinity/effect name → `affinityIndexFromName` → map+0x4E (`invalid`, `fire`, `thunder`, `wind`, `water`, …) | C |
+| 0x24 | f32 | (v≥4) `depth_clamp` → map+0xC8 = grid+0x1D428. Tile heights (+down) are clamped to it in `mapTriangleAtPoint` (10.0 typical) | C |
 
 Flags @0x14:
 
 | bits | meaning | conf |
 |---|---|---|
 | 0x10000000 | roof layer active. Set in exactly the 33 maps that have `roofpanel`/`roofindex` and roof props | V |
-| 0x40000000 | props drawn in 3 extra passes (`fn_80134ECC`) | C |
+| 0x40000000 | props drawn in 3 extra passes (`sceneryDrawEntriesByFlags`) | C |
 | 0x000C0000 | `lbl_804CB830`: 0x80000 → 1, 0xC0000 → 2, 0x40000 → 3. Value 1 appears on the night maps 2-2, 3-P, 3-1, 3-6, 4-1 and is excluded by several systems (`!= 1 && != 2`), so it is probably fog of war. Value 3 builds a darkened tile texture with `fow_fill` | G |
-| 0x01F00000 | `lbl_804CB834` enum (0..0x15, `fn_8013A35C`), copied into the battle struct +0x15FC (battle background set?) | G |
+| 0x01F00000 | `lbl_804CB834` enum (0..0x15, `sceneryPickSightAndWeather`), copied into the battle struct +0x15FC (battle background set?) | G |
 | 0x20000000, low bits 0x01..0x80 | set on almost all maps, meaning unknown | – |
 
 ### 2.2 Terrain panels: `uniquepanel` + `panelindex` **[V]**
 
 - `panelindex`: one u16 per tile (`width*height`, padded to 4 bytes), indexing `uniquepanel`.
 - `uniquepanel` entries are 0x0C bytes: s16 h[4] corner heights, ptr terrain name.
-  - Corner order (from the edge vectors in `fn_80137BC8` and the quad order 0,1,3,2 in `fn_80136E74`):
+  - Corner order (from the edge vectors in `sceneryLoadTerrainGrid` and the quad order 0,1,3,2 in `sceneryOverlayBuild`):
     0 = (x0,z0), 1 = (x1,z0), 2 = (x0,z1), 3 = (x1,z1). **[V]**
-  - The terrain name is hashed to a TerrainData id (`fn_8011D17C` / `fn_8011D1E4`), as before. The result goes to `DAT_803ed8a5[y*64+x]`.
-- Runtime: `fn_80137BC8` copies the panel corners to grid+0x15422 ("top" heights) and the
+  - The terrain name is hashed to a TerrainData id (`databaseTerrainHashAll` / `databaseTerrainIdFind`), as before. The result goes to `DAT_803ed8a5[y*64+x]`.
+- Runtime: `sceneryLoadTerrainGrid` copies the panel corners to grid+0x15422 ("top" heights) and the
   base corners to grid+0x1D42C. It then marks planar tiles (both triangle normals
   within 0.999..1.001) in the bit set grid+0x2542C. Planar tiles are interpolated as one plane,
-  other tiles as two triangles (`fn_801142F0`). **[C]**
+  other tiles as two triangles (`mapSurfaceHeightAt`). **[C]**
 
 ### 2.3 Layers: main / base / roof
 
 - **base** (`basepanel`/`baseindex`, all maps): corner heights only (terrain still comes
-  from `uniquepanel`). This is the ground used for units, cursor and tile overlays: `fn_80114728`,
-  `fn_801146A8`, `fn_80136E74`. Where a house stands, `uniquepanel` gives the roof top
+  from `uniquepanel`). This is the ground used for units, cursor and tile overlays: `mapGridCellHeightAverage`,
+  `mapGridCornerHeightChecked`, `sceneryOverlayBuild`. Where a house stands, `uniquepanel` gives the roof top
   (e.g. −12199 = 6.1 tiles) and base gives the street level (−6000 = 3.0). Without a base
   layer, both arrays come from `uniquepanel`. **[V]** (prop heights match base)
 - **roof** (`roofpanel`/`roofindex`, 33 maps): if header flag 0x10000000 is set,
-  `fn_801379F8` walks every prop whose descriptor is a roof object (`fn_801CA1E8`:
+  `sceneryRefreshTerrainAfterChange` walks every prop whose descriptor is a roof object (`sceneryEntryIsBlocking`:
   desc flag 0x800 or 0x1000, not 0x10) and that is still present (instance
-  state bits 0x0C clear, `fn_801CA260`). For those props it calls `fn_80138000(map, rect clamped to the map, desc&2)`,
+  state bits 0x0C clear, `sceneryEntryIsClosed`). For those props it calls `sceneryLoadRoofPanel(map, rect clamped to the map, desc&2)`,
   which overwrites terrain and "top" heights in the rect with roof panels. With desc flag 2 it also overwrites the base heights.
   When the object is removed (bits 0x0C set, e.g. a broken wall), the tiles revert to the main layer. **[C]**
 
-### 2.4 `mapdesc`: model descriptors (0x24 bytes, fn_801C9FC4 → 0xC0 runtime)
+### 2.4 `mapdesc`: model descriptors (0x24 bytes, sceneryEntryLoadFromBuffer → 0xC0 runtime)
 
 | off | type | meaning | conf |
 |---|---|---|---|
-| 0x00 | f32[6] | model-space bbox min xyz, max xyz (equals the .gs vertex bounds). Runtime +0xA0; used for culling (`fn_801CCA38`) | V |
+| 0x00 | f32[6] | model-space bbox min xyz, max xyz (equals the .gs vertex bounds). Runtime +0xA0; used for culling (`sceneryEntryBoundsUpdate`) | V |
 | 0x18 | u32 | flags (runtime +0xB8), see below | C |
-| 0x1C | ptr | model name. Loads `<name>.g` (`fn_8000EB68`), `<name>.gs` (`fn_80017F10`), `texpack.tpl`, and `<name>.ga` if flag 0x200 | V |
+| 0x1C | ptr | model name. Loads `<name>.g` (`gAnimSkeletonOpenDefault`), `<name>.gs` (`gModelResourceOpen`), `texpack.tpl`, and `<name>.ga` if flag 0x200 | V |
 | 0x20 | u8,u8 | footprint w (x) and d (z) in tiles (runtime +0xBC/BD). Pivot for scaling and mirroring | V |
 | 0x22 | u16 | skipped | V |
 
-Descriptor flags. Draw-pass ids go to `fn_80008F54`; their materials are documented in materials.md.
+Descriptor flags. Draw-pass ids go to `gActorSetDrawPriority`; their materials are documented in materials.md.
 
 | bit | meaning | conf |
 |---|---|---|
 | 0x2 | roof also rewrites base heights | C |
 | 0x10 | pass 0x80; never a roof | C |
-| 0x20 / 0x40 / 0x80 | passes 0x95 / 0x8C / 0x8B. 0x40 also sets object flags 0x30000 and enables ground snapping (`fn_8012FCD0`) | C |
+| 0x20 / 0x40 / 0x80 | passes 0x95 / 0x8C / 0x8B. 0x40 also sets object flags 0x30000 and enables ground snapping (`cameraGetActive`) | C |
 | 0x200 | animated, `.ga` loaded | V |
 | 0x800 / 0x1000 | roof object (0x800 also pass 0x94) | C |
 | 0x2000 | translucent (pass 0x93 when a material named `map_trans` exists) | C |
@@ -173,13 +173,13 @@ Descriptor flags. Draw-pass ids go to `fn_80008F54`; their materials are documen
 | 0x20000 | pass 0x8A. With 0x40000000 the instance gets flag 4 (not drawn) | C |
 | 0x40000 | hidden while a unit stands on or next to the rect | C |
 | 0x800000 | random animation start frame | C |
-| 0x1000000 | door-like open animation (`fn_801CA688`, 8013C000 l.192) | G |
+| 0x1000000 | door-like open animation (`procBuildAnimStep`, 8013C000 l.192) | G |
 | 0x4000000 | sand pass on backgrounds | C |
 | 0x8000000 | culling bbox min.y lerped by mapshader+0x58 | C |
-| 0x10000000 | y scale = `fn_8001ECE4(0,1,1,s,2)` instead of s (curve not decoded; mapdata.py uses s) | C |
+| 0x10000000 | y scale = `easeInCurve(0,1,1,s,2)` instead of s (curve not decoded; mapdata.py uses s) | C |
 | 0x100, 0x1, 0x100000 | common, meaning unknown | – |
 
-### 2.5 `mapinst`: placed props (0x14 bytes, fn_801CBA60 → 0xD0 runtime)
+### 2.5 `mapinst`: placed props (0x14 bytes, sceneryEntryRead → 0xD0 runtime)
 
 | off | type | meaning | conf |
 |---|---|---|---|
@@ -188,12 +188,12 @@ Descriptor flags. Draw-pass ids go to `fn_80008F54`; their materials are documen
 | 0x03 | u8 | rotation: `deg = 360 − (rot·360 >> 8)`, stored as s16 1/64 deg at +0x0A | V |
 | 0x04 | s8,s8 | sub-tile offset x, z in 1/64 tile (multiples of 8, ±32) | C |
 | 0x06 | u16 | mapdesc index | V |
-| 0x08 | s8[4] | rect x0, y0, x1, y1 (tiles). Used for roofs, hide-near-units and blocking (`fn_8013818C`) | V |
+| 0x08 | s8[4] | rect x0, y0, x1, y1 (tiles). Used for roofs, hide-near-units and blocking (`sceneryEntryCoversTile`) | V |
 | 0x0C | f32 | height in tiles, **negative = up** (equals −ground) | V |
 | 0x10 | u8 | uniform scale × 64 (64 = 1.0; 40..112 seen) | C |
 | 0x11 | u8[3] | skipped (always 0) | V |
 
-Instance matrix (`fn_801CC5CC`, animation offsets 0), map space, column vectors.
+Instance matrix (`sceneryEntryMatrixUpdate`, animation offsets 0), map space, column vectors.
 `U = 5k`, `h = U/2`, `w,d = footprint·h`:
 
 ```
@@ -209,7 +209,7 @@ world = E4 · M
 Missing asset: bmap0312, zbg/bmap0312 and zbg/bmap0314 reference `ｌid_day01`
 (full-width ｌ), which is not in the pack, so the prop is not drawn in the game either.
 
-### 2.6 `maplight` (32 bytes, fn_80136348 / fn_801364AC) **[C]**, data **[V]**
+### 2.6 `maplight` (32 bytes, sceneryLoadLight / sceneryLightsInit) **[C]**, data **[V]**
 
 | off | type | meaning |
 |---|---|---|
@@ -217,8 +217,8 @@ Missing asset: bmap0312, zbg/bmap0312 and zbg/bmap0314 reference `ｌid_day01`
 | 0x02 | s16[3] | light rotation a, b, c in **degrees** (`lbl_804CB840..44`). Not a vector |
 | 0x08 | 4 × {u8 ambient RGB, u8 light RGB} | colour sets 0..3 (`lbl_80413BF8[i]` ambient, `lbl_80413BE8[i]` light). Scripts can change them (800DC000.c l.84) |
 
-`fn_801364AC` fills the light environment ("GCamera.c" light sets at
-`lbl_803B6710`, 9 × 0x128 bytes; `fn_80010BB0(i)`):
+`sceneryLightsInit` fills the light environment ("GCamera.c" light sets at
+`lbl_803B6710`, 9 × 0x128 bytes; `gLightAt(i)`):
 - Light set 0: ambient = set 0 ambient, plus one type-1 light (directional) with colour = set 0 light and angles (a,b,c).
 - Light set 1: the same with colour set 1. Light set 2 is a copy of set 1.
 - Light set 3: ambient only (`lbl_804CDE88`, white).
@@ -226,17 +226,17 @@ Missing asset: bmap0312, zbg/bmap0312 and zbg/bmap0314 reference `ｌid_day01`
 
 Which models use set 0 versus set 1 (map versus units?) is still open.
 
-Direction (`fn_800110F4`): `dir = Rz(c)·Ry(b)·Rx(a)·(0,0,−1)` in map space, then through
+Direction (`gLightDirectionsBuild`): `dir = Rz(c)·Ry(b)·Rx(a)·(0,0,−1)` in map space, then through
 the view and E4. All 252 files give a unit vector; 251 point down (indoor bg0103rom points up).
 bmap0101: (−30, −150, −40)° → (0.010, −0.661, 0.750).
 
-GX upload in `fn_80011280` (per light slot 0..7, `GXLoadLightObjImm(1<<i)`):
+GX upload in `gLightsUpload` (per light slot 0..7, `GXLoadLightObjImm(1<<i)`):
 - type 1/2 directional: `GXInitLightPos(dir·−10000)` in view space, `GXInitLightDistAttn(0,0,GX_DA_OFF)`, `GXInitLightSpot(0,GX_SP_OFF)`.
 - type 3/4 specular: `GXInitSpecularDir`, `GXInitLightAttn`.
 - types 5/7 point and 6 spot: `GXInitLightPos`, `GXInitLightDistAttn(ref, 0.5, GX_DA_STEEP)`, `GXInitLightSpot(30)`.
 - Every type also calls `GXInitLightColor`, with colour scaled by an optional percentage byte.
 
-### 2.7 `mapfog` (12 bytes, fn_8013677C / fn_801368DC / fn_800109B8) **[C]**, data **[V]**
+### 2.7 `mapfog` (12 bytes, sceneryLoadFog / sceneryFogApply / gFogApply) **[C]**, data **[V]**
 
 | off | type | meaning |
 |---|---|---|
@@ -251,10 +251,10 @@ GX upload in `fn_80011280` (per light slot 0..7, `GXLoadLightObjImm(1<<i)`):
 `GXSetFog(table[type], start, end, cam_near, cam_far, rgb+alpha)` with the type
 table `{0, GX_FOG_PERSP_LIN, PERSP_EXP, PERSP_EXP2, PERSP_REVEXP, PERSP_REVEXP2}`.
 After it come `GXInitFogAdjTable(width 608)` and `GXSetFogRangeAdj(1, 304)`. The fog colour is also
-copied to `lbl_804CB0B4` (`fn_80021754`, clear colour).
+copied to `lbl_804CB0B4` (`gfxClearColourSet`, clear colour).
 Sweep: 205 files have fog enabled, all with start < end. Battle maps typically use 30..85 tiles.
 
-### 2.8 `mapshader` (fn_801369BC) **[C]**
+### 2.8 `mapshader` (sceneryLoadShader) **[C]**
 
 | off | type | → map+ | meaning |
 |---|---|---|---|
@@ -268,9 +268,9 @@ Sweep: 205 files have fog enabled, all with start < end. Battle maps typically u
 | 0x12 | u8 desc+1, u8, u8, u8[3] | – | (v≥2) material override on model `desc` (0 = none): material+0x25, +0x28, +0x2B..2D (+0x2E = `lbl_804CDE8F`) |
 
 The rest of the section is the container's string pool (model names and so on). The consumers of
-+0x54..0x69 are not traced yet (they go through `fn_8013B9A8()` = the current map). **[–]**
++0x54..0x69 are not traced yet (they go through `sceneryRootGet()` = the current map). **[–]**
 
-### 2.9 `maplink` / `maplinkAt` / `maplinkAbs` (fn_80136C34) **[C]**
+### 2.9 `maplink` / `maplinkAt` / `maplinkAbs` (sceneryLoadLinks) **[C]**
 
 Each is: u8[2] skipped, u16 count, count × {s8 x, s8 y, u8 v}. They write the per-tile
 link word `DAT_803f1926[y*64+x]`:
@@ -278,7 +278,7 @@ link word `DAT_803f1926[y*64+x]`:
 - `maplinkAt` sets bits 8..11 = v.
 - `maplinkAbs` sets `v + (~v & 0xF)·16`.
 
-The bits are neighbour connections, read by `fn_800392FC` / `fn_800394E0`:
+The bits are neighbour connections, read by `neighbourUnitsOpenVisit` / `neighboursTilesOpenVisit`:
 1 = −x, 2 = +x, 4 = +y, 8 = −y. The `At` copy is tested together (0x101 …).
 24 maps use maplink, 19 use maplinkAt, none use maplinkAbs. They probably mark walls and cliffs between tiles. **[G]**
 
@@ -290,12 +290,12 @@ and 123 zbg `bf.cmp/.pak`. The 6 failures are the old-layout zbg test files.
 
 ## 3. Unit placement: `dispos_{n,h,c}.bin`
 
-`dispos.py`. These are IS binary containers, LZ10-optional. Path built by `fn_8010DD58` /
-`fn_8010DE10`: `zmap/<map>/dispos_<x>.bin`.
+`dispos.py`. These are IS binary containers, LZ10-optional. Path built by `disposFilePathForKind` /
+`disposRankNameForKind`: `zmap/<map>/dispos_<x>.bin`.
 
 ### 3.1 Which file **[C]**
 
-The selector is the byte at `fn_80060728(lbl_803CAB38)+0x11` (save/game settings,
+The selector is the byte at `gameDataSettingsPtr(lbl_803CAB38)+0x11` (save/game settings,
 probably difficulty):
 
 | value | file | label suffix |
@@ -316,7 +316,7 @@ The mapping to the US menu names Easy, Normal and Hard is unproven. The settings
 0/1/2/3 sends JP "Normal" (US Easy?) to n, and the two harder settings both to h. **[G]**
 US Hard therefore seems to share placements with Normal, with the difference coming from code (stat bonuses). This should be checked at runtime.
 
-### 3.2 Layout **[C]** (loader fn_8010BED8, unit reader fn_8010BCBC)
+### 3.2 Layout **[C]** (loader disposReadAndFind, unit reader spawnRecordRead)
 
 Labels: `<map>_date_<x>` holds a pointer to a build-date string. Every other label is a group,
 named `<map>_mikata_<x>` (player), `_teki_` (enemy), `_midori_` (green/ally),
@@ -363,8 +363,8 @@ Unit (0x68 bytes):
 ## 4. Event scripts: `Scripts/*.cmb`
 
 `cmb.py`. Files are not compressed. **Header and table integers are little-endian.**
-Bytecode operands are big-endian. Loading is done by `fn_800C3840`, which byte-swaps the header
-when the platform needs it, then `fn_800C358C` (relocation, symbol registration). Scripts form a linked list
+Bytecode operands are big-endian. Loading is done by `scriptCmLoadScript`, which byte-swaps the header
+when the platform needs it, then `scriptTableRegister` (relocation, symbol registration). Scripts form a linked list
 `lbl_804CB6A0`; `startup.cmb` is always loaded. **[V]**
 
 ### 4.1 Container **[V]**
@@ -384,7 +384,7 @@ Function / event header (0x14 + 2n bytes, followed by code):
 
 | off | type | meaning |
 |---|---|---|
-| 0x00 | u32 | name offset (0 = anonymous). Named functions go into the global symbol table (`fn_80076D48`), so they can be called by name from any script |
+| 0x00 | u32 | name offset (0 = anonymous). Named functions go into the global symbol table (`residentSymbolAdd`), so they can be called by name from any script |
 | 0x04 | u32 | code offset |
 | 0x08 | u32 | runtime: owning script |
 | 0x0C | u8 | trigger kind (0 = plain function) |
@@ -400,9 +400,9 @@ The code starts at the next 4-byte boundary and runs up to the next header.
 ### 4.2 Trigger kinds
 
 The game scans all loaded functions by kind. The checks live in 8009C000.c and 800A0000.c, for example
-`fn_8009EB54` (kinds 3 and 6), `fn_8009EDEC`, `fn_8009F768`, `fn_8009FC94`, `fn_8009FFE4`, `fn_800A0330`.
+`turnWindowActive` (kinds 3 and 6), `eventFlagBitFromNodeName`, `eventNodeMatchActionArea`, `nodePairFlagsMatch`, `kind9NodeMatchTest`, `eventNodeCriteriaMatch`.
 String parameters named "flag/cond" are looked up first as a script function; if one exists, it is
-called as the condition (`fn_801D0C88`). Otherwise the parameter is treated as a flag name, and the event fires only while that flag is **not** set.
+called as the condition (`scriptVmLoadByName`). Otherwise the parameter is treated as a flag name, and the event fires only while that flag is **not** set.
 
 | kind | name in cmb.py | params | conf |
 |---|---|---|---|
@@ -424,10 +424,10 @@ called as the condition (`fn_801D0C88`). Otherwise the parameter is treated as a
 
 ### 4.3 VM and opcodes **[V]**
 
-The interpreter is `fn_801D0EC0`, a switch on the opcode byte. The VM state has:
+The interpreter is `scriptVmRun`, a switch on the opcode byte. The VM state has:
 +0x08 the current function header, +0x0C the PC, +0x14 the frame base (locals), +0x18 the stack pointer.
 Global variables live at `lbl_804CB6A8` (absolute slot numbers). All values are 32-bit.
-Function calls go through `fn_801D0D58`: the args become the first locals, the rest of the frame is
+Function calls go through `scriptVmPushFrame`: the args become the first locals, the rest of the frame is
 zeroed, and four slots of saved state are pushed. Return values are pushed to the caller.
 
 Operands: B = u8, H = u16 BE, b = s8, I = u32 BE.
@@ -453,14 +453,14 @@ Operands: B = u8, H = u16 BE, b = s8, I = u32 BE.
 | 2F–34 | eq ne lt le gt ge | – | signed compare, a = second, b = top: `a OP b` |
 | 35/36 | streq/strne | – | strcmp of two string pointers |
 | 37 | call | B, or (B&0x7F)<<8 \| B2 when B&0x80 | call function #idx of the same script |
-| 38 | callname | H str, B argc | resolve name in the global symbol table. Native builtin (entry+8 == 0) → `fn_801D20D4`, otherwise a script function. Unknown name → pop args, push 0 |
+| 38 | callname | H str, B argc | resolve name in the global symbol table. Native builtin (entry+8 == 0) → `scriptVmCallNative`, otherwise a script function. Unknown name → pop args, push 0 |
 | 39 | retv | – | return pop() |
 | 3A | jmp | H | pc = (address of operand) + s16 |
 | 3B | jnz | H | jump if pop() ≠ 0 |
 | 3C | orjmp | H | `\|\|` short-circuit: if top ≠ 0 then top=1 and jump, else pop |
 | 3D | jz | H | jump if pop() == 0 |
 | 3E | andjmp | H | `&&` short-circuit: if top == 0 then keep 0 and jump, else pop |
-| 3F | yield | – | suspend the script (resumes later; `fn_800C3584(6)`) |
+| 3F | yield | – | suspend the script (resumes later; `scriptVmSetStatus(6)`) |
 | 40 | nop4 | I | skipped |
 | 41 | popn | b | drop n values. Used for compiled-out debug `printf(fmt, …)` arguments |
 | 42/43 | inc/dec | – | a=pop; (*a)++ / (*a)-- |
@@ -473,9 +473,9 @@ These checks pass over all 50 scripts (≈137k instructions):
 - Every function ends in a return.
 - Every `callname` argc matches the builtin registration table, except `VOICEAllStop`, `StaffRoll` and `WarRecord`, which are registered with 0 args but called with 1.
 
-`fn_8009D958` is a separate operand-length scanner used to find strings in code.
+`scriptStreamFindByName` is a separate operand-length scanner used to find strings in code.
 
-**Builtins.** There are 656 natives, registered with `fn_800C3C3C(name, fn, argc)`. The registry is
+**Builtins.** There are 656 natives, registered with `scriptRegisterCommand(name, fn, argc)`. The registry is
 `lbl_804CB6B0`, 16-byte entries {name, fn, 0, u8 0, u8 argc}. cmb.py embeds the table
 (`cmb.BUILTINS[name] = (argc, address)`), which was extracted from the Ghidra C and main.dol.
 Script-defined helpers such as `UnitCheckLive` and `DisposUnitGetByPID` live in `startup.cmb`
@@ -511,7 +511,7 @@ Control flow stays as `if (...) goto loc_XXXX`.
 - Unit bytes 0x11 (high values), 0x13, 0x14..0x1B (stat modifiers?), 0x1C, and the 0x1D/0x1E facing encoding. Also group byte 3.
 - map.bin: header byte 0x11 and the low flag bits; what the `lbl_804CB834` enum (flags 0x1F00000) selects; whether fow_mode 1 really is fog of war.
 - map.bin: which light set (0 or 1) lights props versus units; consumers of mapshader +0x54..0x69 and the shader version-2 material override fields.
-- map.bin: the `fn_8001ECE4` y-scale curve (desc flag 0x10000000), several descriptor flag bits, the exact meaning of the maplink bits, and the old 'B' layout of 6 zbg files.
+- map.bin: the `easeInCurve` y-scale curve (desc flag 0x10000000), several descriptor flag bits, the exact meaning of the maplink bits, and the old 'B' layout of 6 zbg files.
 - Trigger kinds 2, 13, 17, 18, 19 and the int parameter of talk/battle_talk. Exact hook points of kinds 3 vs 6 and 7 vs 15.
 - Which runtime pointer is used for global variable slots (`lbl_804CB6A8`) versus the per-script static base (+0x10 of the VM state is set but not used by any opcode seen).
 - The meaning of lmap01..12 for the Part 4 sub-chapters.

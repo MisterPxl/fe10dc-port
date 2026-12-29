@@ -1,4 +1,5 @@
-/* fn_800D1D14: exact (round m25a). From equiv/fn_800D1D14.cpp with the CapCreate inline of the exact sibling fn_800D1EDC.cpp
+#include "game/names.h"
+/* moviePlayWithCaptions: exact (round m25a). From equiv/fn_800D1D14.cpp with the CapCreate inline of the exact sibling fn_800D1EDC.cpp
    (reads `const char* s = p->name;` itself, locals cnt, n, i, c). Helpers from fn_800D1818.cpp (exported bodies removed). */
 #include "game/rK_800CF8BC/types.h"
 
@@ -73,92 +74,92 @@ struct ChapProc {
 static const Color k1 = {0, 0, 0, 0xFF};
 static const Color k2 = {0, 0, 0, 0xFF};
 extern "C" {
-int fn_801D09F0();
-void* fn_802356AC();
-void fn_80236218(int);
-int fn_8024DE78();
-int fn_80236384(void*, int, int);
-void fn_8023731C(void*);
-void fn_80237364(void*);
-int fn_80236680();
-void* fn_80078D9C(int, char*, int);
-void fn_80236738(void* buf);
-int fn_80236A5C(int, int, int);
-void fn_80237958(int, int);
-void fn_80236CDC();
-void fn_80083DC4(void*, int);
-void fn_80083B78(void*);
-void fn_8007E154();
-void fn_8007E164();
-void fn_8007E4E4(f32, f32, f32, f32);
-void fn_8007E7DC(int);
-void fn_8007E7E8(int);
-void fn_8007E84C(int);
-void fn_8007E174(void*, int);
-void fn_8007E7B4();
-void fn_8007E374(void*, int, int);
-void fn_800800D4(int);
-void fn_80080388(f32, f32, f32, f32);
-void fn_80080348(f32, f32, f32, f32);
-void fn_80080368(f32, f32, f32, f32);
-void fn_80080508(Color);
-void fn_800804D4(int, int, int, int);
-void fn_80080308();
-void fn_80080928(void*, void*);
-int fn_802373AC();
-void fn_802373BC();
-void fn_8023721C(void*, int, int, int, Color, int, int);
-void fn_80236D3C();
-void fn_8023662C();
-void fn_80236334();
-void fn_80079474(void*);
-void fn_80078E24(void*);
-int fn_8023F9F4(const char*);
-void* fn_80081050(u8*, void*);
-void* fn_800791B0(int);
+int widescreenFlagGet();
+void* displayRenderModeGet();
+void moviePlayerInit(int);
+int soundOutputModeGetLocked();
+int moviePlayerOpenFile(void*, int, int);
+void moviePlayerGetVideoInfo(void*);
+void moviePlayerGetAudioInfo(void*);
+int moviePlayerGetBufferSize();
+void* heapAllocFileCacheMode(int, char*, int);
+void moviePlayerSetBuffer(void* buf);
+int moviePlayerStartTransfer(int, int, int);
+void moviePlayerSetVolume(int, int);
+void moviePlayerPlay();
+void procScriptGotoState(void*, int);
+void nodeUnblock(void*);
+void gfxStateBegin();
+void gfxStateEnd();
+void transformSetTranslateScale(f32, f32, f32, f32);
+void gfxSetAlphaScale(int);
+void gfxSetRgbScale(int);
+void drawStateWidescreenSqueeze(int);
+void gfxStateLoadTexture(void*, int);
+void gfxClearStateCallback();
+void gfxStateLoadSheetTexture(void*, int, int);
+void gfxDrawBegin(int);
+void gfxSetQuadRect(f32, f32, f32, f32);
+void gfxSetQuadCorner0(f32, f32, f32, f32);
+void gfxSetQuadCorner1(f32, f32, f32, f32);
+void gfxSetColourPacked(Color);
+void gfxSetColour(int, int, int, int);
+void gfxDrawEnd();
+void drawStateCallbackSetAlt(void*, void*);
+int moviePlayerGetState();
+void moviePlayerDrawDoneCallback();
+void moviePlayerDrawFrame(void*, int, int, int, Color, int, int);
+void moviePlayerStop();
+void moviePlayerCloseFile();
+void moviePlayerShutdown();
+void heapFreeMainTwin(void*);
+void gameHeapFree(void*);
+int fileTableFlagsOfName(const char*);
+void* procCreate(u8*, void*);
+void* heapAllocMain(int);
 void fn_802910CC(char*, const char*, int);
-void* fn_80075FB4(u8*, int);
-void* fn_80076F54(const char*);
+void* residentFileLoadLinkedFlags(u8*, int);
+void* residentSymbolFind(const char*);
 char* fn_80291314(const char*, int);
 int fn_80291C44(const char*, const char*);
-u8* fn_8024BC94();
+u8* saveSystemBlockAddress();
 int fn_80290D04(char*, int, const char*, ...);
-void fn_8023F1A0(char*, int);
-void* fn_80085708(const char*);
-int fn_8010B100(int);
-void fn_80081A90(void*);
-void fn_800068A0(void*, char*);
-f32 fn_8017F68C(int, f32, f32, f32, f32);
-void fn_800D1B4C(MovProc* p, Color c, int a, int b, f32 f);
-void fn_800D1818(MovProc* p);
+void filePreloadByName(char*, int);
+void* nodeTableFindByName(const char*);
+int chapterRecordByName(int);
+void nodeDestroy(void*);
+void tplLoadAndBind(void*, char*);
+f32 easeValue(int, f32, f32, f32, f32);
+void moviePlayerDrawScaled(MovProc* p, Color c, int a, int b, f32 f);
+void moviePlayerStart(MovProc* p);
 
 
 static inline BOOL IsEnd(MovProc* p) {
     BOOL r = 0;
     if (p->b58 == 0) {
-        r = fn_802373AC() == 3;
+        r = moviePlayerGetState() == 3;
     }
     return r;
 }
 
 static inline void BarTop() {
-    fn_800800D4(1);
+    gfxDrawBegin(1);
     {
         int h = 0x34;
-        fn_80080388(0.0f, 0.0f, 608.0f, h);
+        gfxSetQuadRect(0.0f, 0.0f, 608.0f, h);
     }
-    fn_80080508(k1);
-    fn_80080308();
+    gfxSetColourPacked(k1);
+    gfxDrawEnd();
 }
 
 static inline void BarBottom() {
-    fn_800800D4(1);
+    gfxDrawBegin(1);
     {
         int y = 0x18C;
-        fn_80080388(0.0f, y, 608.0f, 448.0f);
+        gfxSetQuadRect(0.0f, y, 608.0f, 448.0f);
     }
-    fn_80080508(k2);
-    fn_80080308();
+    gfxSetColourPacked(k2);
+    gfxDrawEnd();
 }
 
 static inline void Bars() {
@@ -166,14 +167,14 @@ static inline void Bars() {
     BarBottom();
 }
 
-void fn_800D194C(MovProc* p);
-void fn_800D1B4C(MovProc* p, Color c, int a, int b, f32 f);
+void moviePlayerUpdate(MovProc* p);
+void moviePlayerDrawScaled(MovProc* p, Color c, int a, int b, f32 f);
 
-void fn_800D1CA4(MovProc* p);
+void moviePlayerDestroy(MovProc* p);
 
 
 static inline s8 Lang() {
-    return fn_8024BC94()[0x1BC8];
+    return saveSystemBlockAddress()[0x1BC8];
 }
 
 static inline const char* LangStr() {
@@ -187,51 +188,51 @@ static inline void CapCreate(MovProc* p) {
     CapName* n;
     u32 i;
     CapMain* c;
-    c = (CapMain*)fn_80081050(lbl_80383C70, p);
+    c = (CapMain*)procCreate(lbl_80383C70, p);
     c->o30 = 0;
-    c->o34 = fn_80075FB4(lbl_80383D28, 0x80);
+    c->o34 = residentFileLoadLinkedFlags(lbl_80383D28, 0x80);
     c->o38 = 0;
     c->o3C = 0;
     c->t = 0;
     {
-        u32* t = (u32*)fn_80076F54(lbl_80383D18);
+        u32* t = (u32*)residentSymbolFind(lbl_80383D18);
         cnt = t[0];
         n = (CapName*)(t + 1);
     }
     for (i = 0; i < cnt; i++, n++) {
         if (fn_80291C44(n->name, fn_80291314(s, '/') + 1) == 0) {
-            c->o30 = (char*)fn_800791B0(0x100);
+            c->o30 = (char*)heapAllocMain(0x100);
             {
                 const char* l = LangStr();
                 fn_80290D04(c->o30, 0xFF, lbl_804CA48C, n->e[0], l, n->e[1]);
             }
             c->o30[0xFF] = 0;
-            if (fn_8023F9F4(c->o30) != 0x40000) {
-                fn_8023F1A0(c->o30, 0x2080);
+            if (fileTableFlagsOfName(c->o30) != 0x40000) {
+                filePreloadByName(c->o30, 0x2080);
                 c->o3C = n->e + 2;
                 break;
             }
         }
     }
     if (c->o3C == 0) {
-        fn_80083DC4(c, 2);
+        procScriptGotoState(c, 2);
     }
 }
 
-void fn_800D1D14(const char* name, u8 a, u8 b);
+void moviePlayWithCaptions(const char* name, u8 a, u8 b);
 
-void fn_800D1EDC(const char* name, int vol, u8 a, u8 b);
-void fn_800D20A4();
+void moviePlayWithCaptionsVolume(const char* name, int vol, u8 a, u8 b);
+void movieVolumeMute();
 
-void fn_800D20B0();
+void movieStopRequest();
 
-int fn_800D20EC();
+int movieIsPlaying();
 
-int fn_800D2150();
+int movieProcIsActive();
 
-void fn_800D2188(ChapProc* p);
+void chapterNamePlayLoad(ChapProc* p);
 
-void fn_800D2294(ChapProc* p);
+void chapterNamePlayUpdate(ChapProc* p);
 
 }
 
@@ -239,14 +240,14 @@ void fn_800D2294(ChapProc* p);
 extern "C" {
 
 
-/* fn_800D1D14: ['DIFF fn_800D1D14: 18 of 114 words differ'] */
-void fn_800D1D14(const char* name, u8 a, u8 b) {
+/* moviePlayWithCaptions: ['DIFF moviePlayWithCaptions: 18 of 114 words differ'] */
+void moviePlayWithCaptions(const char* name, u8 a, u8 b) {
     MovProc* p;
-    if (fn_8023F9F4(name) == 0x40000) {
+    if (fileTableFlagsOfName(name) == 0x40000) {
         name = lbl_80366474;
     }
-    p = (MovProc*)fn_80081050(lbl_80383CC0, (void*)3);
-    p->name = (char*)fn_800791B0(0x100);
+    p = (MovProc*)procCreate(lbl_80383CC0, (void*)3);
+    p->name = (char*)heapAllocMain(0x100);
     fn_802910CC(p->name, name, 0xFE);
     p->name[0xFF] = 0;
     CapCreate(p);

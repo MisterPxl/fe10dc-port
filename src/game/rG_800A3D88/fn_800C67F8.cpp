@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rG_800A3D88/types.h"
 
 // Face object idle timing, chosen by its animation flags.
@@ -8,10 +9,10 @@ struct FP { u8 p[0x18]; FE10_P32(FO) m18; u8 p1c[0x30 - 0x1C]; FE10_P32(FO) m30;
 #else
 struct FP { u8 p[0x18]; FO* m18; u8 p1c[0x30 - 0x1C]; FO* m30; s16 m34; s16 m36; int m38; u8 p3c[2]; s16 m3e; u8 p40[2]; s16 m42; };
 #endif
-u32 fn_80089ED0();
-void fn_80083DC4(void*, int);
+u32 randStir();
+void procScriptGotoState(void*, int);
 static inline int Wait(FP* p) {
-    int r = fn_80089ED0() >> 16;
+    int r = randStir() >> 16;
     switch (p->m34) {
     case 3:
         r = (r >> 7) + 0x12C;
@@ -40,9 +41,9 @@ static inline void Arm(FP* p, s16 a, s16 b, s16 c, int st) {
     p->m42 = c;
     p->m3e = c;
     p->m38 = Wait(p);
-    fn_80083DC4(p, st);
+    procScriptGotoState(p, st);
 }
-void fn_800C67F8(FP* p) {
+void faceEyeCtrlInit(FP* p) {
     p->m30 = p->m18;
     switch (p->m18->m48 & 6) {
     case 2:

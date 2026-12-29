@@ -1,26 +1,27 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 #if TARGET_PC
-FE10_PROTO void fn_80083B78(void *);
+FE10_PROTO void nodeUnblock(void *);
 #else
-M2C_UNK fn_80083B78();
+M2C_UNK nodeUnblock();
 #endif
-M2C_UNK fn_80185720();
+M2C_UNK infoPanelsHide();
 #if TARGET_PC
-FE10_PROTO void fn_801E5890(void *);
+FE10_PROTO void procLockDec(void *);
 #else
-M2C_UNK fn_801E5890(s32);
+M2C_UNK procLockDec(s32);
 #endif
 
-void fn_80024058(s32 arg0) {
+void reinforceProcUpdate3(s32 arg0) {
 #if TARGET_PC
-    fn_801E5890(fe10_i2p(arg0));
+    procLockDec(fe10_i2p(arg0));
 #else
-    fn_801E5890(arg0);
+    procLockDec(arg0);
 #endif
-    fn_80185720();
+    infoPanelsHide();
 #if TARGET_PC
-    fn_80083B78(fe10_i2p(arg0));
+    nodeUnblock(fe10_i2p(arg0));
 #else
-    fn_80083B78(arg0);
+    nodeUnblock(arg0);
 #endif
 }

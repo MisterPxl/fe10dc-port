@@ -1,25 +1,26 @@
+#include "game/names.h"
 #include "game/rI_801DD7D4/types.h"
 extern "C" {
 #pragma pool_strings on
 void* memset(void*, int, u32);
 #if TARGET_PC
-FE10_PROTO int fn_8022B620(ptr32<const void>);
+FE10_PROTO int nameEntryRowCountForKind(ptr32<const void>);
 #else
-int fn_8022B620(void*);
+int nameEntryRowCountForKind(void*);
 #endif
 #if TARGET_PC
-FE10_PROTO int fn_8022B6A0(ptr32<const void>);
+FE10_PROTO int nameEntryColumnCount(ptr32<const void>);
 #else
-int fn_8022B6A0(void*);
+int nameEntryColumnCount(void*);
 #endif
-int fn_800CAB40(const char*);
-int fn_800CAF38(int, f32);
-int fn_800CABA0(const char*, int, f32);
+int escapeCodeLength(const char*);
+int textCellWidthScaled(int, f32);
+int textCharWidthScaled(const char*, int, f32);
 u32 strlen(const char*);
 int fn_80290DDC(char*, const char*, ...);
 char* fn_80291110(char*, const char*);
-void fn_80253EE4(const char*, f32);
-u32* fn_801E2204(void*, s16*, s16*);
+void soundSfxStart(const char*, f32);
+u32* uiNodeMapPoint(void*, s16*, s16*);
 extern s16 lbl_804CAA78[4], lbl_804CAA80, lbl_804CAA82;
 
 #if TARGET_PC
@@ -37,40 +38,40 @@ static inline const s16& mn(const s16& a, const s16& b) { return b < a ? b : a; 
 struct W4 { int v; };
 typedef struct C4 { u8 r, g, b, a; } C4;
 #if TARGET_PC
-FE10_PROTO void fn_801D6F1C(s16, s16, s16, s16, ptr32<const void>, const C4*);
+FE10_PROTO void panelBorderCornersDraw(s16, s16, s16, s16, ptr32<const void>, const C4*);
 #else
-void fn_801D6F1C(s16, s16, s16, s16, void*, const C4*);
+void panelBorderCornersDraw(s16, s16, s16, s16, void*, const C4*);
 #endif
 int fn_8028DB44(int);
-void fn_8007E154(void);
-void fn_8007E164(void);
+void gfxStateBegin(void);
+void gfxStateEnd(void);
 #if TARGET_PC
-FE10_PROTO void fn_8007E174(p32arg, int);
+FE10_PROTO void gfxStateLoadTexture(p32arg, int);
 #else
-void fn_8007E174(int, int);
+void gfxStateLoadTexture(int, int);
 #endif
-void fn_8007E720(f32);
+void gfxDepthAdd(f32);
 #if TARGET_PC
-FE10_PROTO void fn_801D9788(int, int, ptr32<const void>);
+FE10_PROTO void unitInfoCardFrameDraw(int, int, ptr32<const void>);
 #else
-void fn_801D9788(int, int, void*);
+void unitInfoCardFrameDraw(int, int, void*);
 #endif
-int fn_800CB0FC(int, f32);
-void fn_800800D4(int);
-void fn_80080330(f32, f32);
-const C4* fn_800CD204(int);
+int textLineHeightScaled(int, f32);
+void gfxDrawBegin(int);
+void gfxSetQuadPos(f32, f32);
+const C4* textColourGet(int);
 #if TARGET_PC
-FE10_PROTO void fn_80080508(fe10_rgba);  /* FE10_PROTO: argument convention of the definition (tools/port/byvalfix.py) */
-#define fn_80080508(a0) fn_80080508(*(const fe10_rgba*)(a0))  /* FE10_PROTO */
+FE10_PROTO void gfxSetColourPacked(fe10_rgba);  /* FE10_PROTO: argument convention of the definition (tools/port/byvalfix.py) */
+#define fn_80080508(a0) gfxSetColourPacked(*(const fe10_rgba*)(a0))  /* FE10_PROTO */
 #else
-void fn_80080508(C4*);
+void gfxSetColourPacked(C4*);
 #endif
-void fn_80080ABC(int, f32);
-void fn_80080C24(const char*);
-void fn_80080308(void);
-int fn_8017F990(int, int);
+void gfxTextSetOffsetX(int, f32);
+void gfxAppendText(const char*);
+void gfxDrawEnd(void);
+int timeCycleMs(int, int);
 double fn_80295940(double);
-void fn_80083B78(void*);
+void nodeUnblock(void*);
 struct D44 { u8 p[0x44]; };
 #if TARGET_PC
 struct FontV : D44 { uint32_t fe10_vt; /* MWCC vptr (fe10/vcall.h, tools/port/vconv.py) */
@@ -109,14 +110,14 @@ static inline int isSJ(const char* const& s) {
     }
     return 0;
 }
-void fn_8022B758(TE* o, const char* s) {
+void nameEntryBufferSet(TE* o, const char* s) {
     const char* p = s;
     Ch* q = o->ch;
     u32 i;
     memset(q, 0, 0x34);
     for (i = 0; *p != 0 && i < 0xc; i++) {
 
-        p += fn_800CAB40(p);
+        p += escapeCodeLength(p);
         if (!*(char*)p) break;
 
         if (isSJ(p)) {
@@ -133,12 +134,12 @@ void fn_8022B758(TE* o, const char* s) {
     o->x76 = -0x8000;
     o->x78 = -0x8000;
 }
-void fn_8022B880(TE* o, char* buf) {
+void nameEntryBufferWidthTrim(TE* o, char* buf) {
     Ch* q = o->ch;
     s16 n = 0;
-    s16 w = fn_800CAF38(-1, 1.0f) * 7;
+    s16 w = textCellWidthScaled(-1, 1.0f) * 7;
     for (; *(int*)q != 0; q++) {
-        n += fn_800CABA0(q->c, -1, 1.0f);
+        n += textCharWidthScaled(q->c, -1, 1.0f);
     }
     buf[0] = 0;
     if (w < n) {
@@ -159,7 +160,7 @@ static inline s16 teLen(TE* o) {
     return n;
 }
 
-int fn_8022B9B8(TE* o, int wrap) {
+int nameCursorLeft(TE* o, int wrap) {
     s16 n = teLen(o);
     const s16& m = mn(n, lbl_804CAA80);
     s16 mx; int prev = o->cur;
@@ -169,11 +170,11 @@ int fn_8022B9B8(TE* o, int wrap) {
         o->cur = wrap != 0 ? mx : 0;
     }
     if (prev != o->cur) {
-        fn_80253EE4("SFX_SYS_NAME_WINDOW_MOVE2", 0.0f);
+        soundSfxStart("SFX_SYS_NAME_WINDOW_MOVE2", 0.0f);
     }
     return o->cur;
 }
-int fn_8022BA6C(TE* o, int wrap) {
+int nameCursorRight(TE* o, int wrap) {
     s16 n = teLen(o);
     const s16& m = mn(n, lbl_804CAA82);
     s16 mx; int prev = o->cur;
@@ -183,18 +184,18 @@ int fn_8022BA6C(TE* o, int wrap) {
         o->cur = wrap != 0 ? 0 : mx;
     }
     if (prev != o->cur) {
-        fn_80253EE4("SFX_SYS_NAME_WINDOW_MOVE2", 0.0f);
+        soundSfxStart("SFX_SYS_NAME_WINDOW_MOVE2", 0.0f);
     }
     return o->cur;
 }
-Ch* fn_8022BB24(TE* o) {
+Ch* nameEntryCharDelete(TE* o) {
     u32 n = teLen(o);
     if (n == o->cur) return &o->ch[o->cur];
     W4* q = (W4*)&o->ch[o->cur];
     for (int i = o->cur; i < n; i++, q++) { *q = q[1]; }
     return &o->ch[o->cur];
 }
-Ch* fn_8022BC00(TE* o, const char* s) {
+Ch* nameEntryCharPut(TE* o, const char* s) {
     Ch* q = &o->ch[o->cur];
     *(int*)q = 0;
     if (isSJ(s)) {
@@ -205,7 +206,7 @@ Ch* fn_8022BC00(TE* o, const char* s) {
     }
     return &o->ch[o->cur];
 }
-u32 fn_8022C9DC(const TW* o) {
+u32 nameEntryCommandListCursorPoint(const TW* o) {
     s16 k = *(s16*)((u8*)o + 0x54);
     s16 q[2]; s16 p[2];
     int i = ((VT*)o)->v34();
@@ -218,7 +219,7 @@ u32 fn_8022C9DC(const TW* o) {
     case 3: y = 0xba; break;
     }
     p[0] = x; p[1] = y;
-    return *fn_801E2204((void*)o, q, p);
+    return *uiNodeMapPoint((void*)o, q, p);
 }
 
 }

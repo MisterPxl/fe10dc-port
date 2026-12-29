@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Round 17: 2 words. Loop y as 0x3e + ib*0x38 fixed the slot loop; an SInit(&st, buf, 0x1000) inline fixed the Stream registers. Left: store order vt before p. */
 /* File menu: save-data inherit state machine. The statics s_c1..s_b2 stand in for lbl_8041C9F8 and neighbours, as in fn_80196E14.cpp. */
 #include "game/rF_8017F400/types.h"
@@ -25,24 +26,24 @@ extern char lbl_804CB778[8];
 #endif
 extern void* memset(void*, int, u32);
 extern char* strcpy(char*, const char*);
-extern void fn_80245C88(void*);
-extern void fn_8019FAC8(void*, int);
+extern void saveSlotHeaderInit(void*);
+extern void saveBufferFreeIfPositive(void*, int);
 extern void __register_global_object(void*, void*, void*);
 #if TARGET_PC
-extern FE10_PROTO void fn_8024B978(int, ptr32<const void>, p32arg);
-extern FE10_PROTO void fn_8024BB8C(int, ptr32<const void>, p32arg);
+extern FE10_PROTO void saveStartReadSlotHeaderA(int, ptr32<const void>, p32arg);
+extern FE10_PROTO void saveStartReadSuspendHeader(int, ptr32<const void>, p32arg);
 #else
-extern void fn_8024B978(int, void*, int);
-extern void fn_8024BB8C(int, void*, int);
+extern void saveStartReadSlotHeaderA(int, void*, int);
+extern void saveStartReadSuspendHeader(int, void*, int);
 #endif
-extern void fn_80246494(void);
-extern int fn_80067FE8(int);
-extern void* fn_80106A6C(void*, int);
-extern int fn_80105B88(void*);
-extern int fn_80105BBC(void*);
-extern void fn_80105DC0(void*, int*, int*, int*);
-extern void* fn_80105DB8(void*);
-extern int fn_80105F94(void*);
+extern void saveWaitUntilReady(void);
+extern int chapterPreviousPlayableFind(int);
+extern void* saveBlockFindById(void*, int);
+extern int saveFileHeaderCheck(void*);
+extern int saveHeaderIsLoadable(void*);
+extern void playTimeSplit(void*, int*, int*, int*);
+extern void* saveHeaderDataPtr(void*);
+extern int saveBlocksCountUsed(void*);
 extern char lbl_803889DC[], lbl_803889CC[], lbl_803889BC[], lbl_803889AC[], lbl_803889A0[], lbl_80388994[], lbl_80388988[], lbl_8038897C[], lbl_80388970[], lbl_80388964[], lbl_80388958[], lbl_8038894C[], lbl_80388940[], lbl_80388934[], lbl_80388928[];
 #if TARGET_PC
 #define OS_BUS_CLOCK (*(u32*)FE10_ABS(0x800000F8))
@@ -51,36 +52,36 @@ extern char lbl_803889DC[], lbl_803889CC[], lbl_803889BC[], lbl_803889AC[], lbl_
 #endif
 static inline SInfo* Sv1(int slot) {
     if (!lbl_804CB938) {
-        fn_80245C88(s_b1);
-        __register_global_object(s_b1, fn_8019FAC8, s_c1);
+        saveSlotHeaderInit(s_b1);
+        __register_global_object(s_b1, saveBufferFreeIfPositive, s_c1);
         lbl_804CB938 = 1;
     }
-    fn_8024B978(slot, s_b1, 0);
-    fn_80246494();
+    saveStartReadSlotHeaderA(slot, s_b1, 0);
+    saveWaitUntilReady();
     if (lbl_804CBFCC == 0) return (SInfo*)(s_b1);
     return 0;
 }
 static inline SInfo* Sv2(int slot) {
     if (!lbl_804CB939) {
-        fn_80245C88(s_b2);
-        __register_global_object(s_b2, fn_8019FAC8, s_c2);
+        saveSlotHeaderInit(s_b2);
+        __register_global_object(s_b2, saveBufferFreeIfPositive, s_c2);
         lbl_804CB939 = 1;
     }
-    fn_8024BB8C(slot, s_b2, 0);
-    fn_80246494();
+    saveStartReadSuspendHeader(slot, s_b2, 0);
+    saveWaitUntilReady();
     if (lbl_804CBFCC == 0) return (SInfo*)(s_b2);
     return 0;
 }
-static inline void P2(SEnt* e) { void* p = fn_80106A6C(lbl_804CB778, e->x4);
+static inline void P2(SEnt* e) { void* p = saveBlockFindById(lbl_804CB778, e->x4);
         if (p == 0) return;
-        if (fn_80105B88(p) == 0) return;
+        if (saveFileHeaderCheck(p) == 0) return;
         e->flags |= 4;
-        if (fn_80105BBC(p)) e->flags |= 8;
+        if (saveHeaderIsLoadable(p)) e->flags |= 8;
         e->x26 = *((u8*)p + 0x64);
-        fn_80105DC0(p, &e->x28, &e->x2c, &e->x30);
+        playTimeSplit(p, &e->x28, &e->x2c, &e->x30);
         if (e->x28 >= 0x63) { e->x28 = 0x63; e->x2c = 0x3b; e->x30 = 0x3b; }
         e->x34 = *((u8*)p + 0x66);
-        e->x36 = (u8)fn_80105F94(fn_80105DB8(p)) - 1;
+        e->x36 = (u8)saveBlocksCountUsed(saveHeaderDataPtr(p)) - 1;
         if (e->x36 < 0) e->x36 = 0;
         if (e->x26 == 0x20) e->flags |= 0x10; }
 static inline void Fill(SEnt* e) {
@@ -111,7 +112,7 @@ static inline void Fill(SEnt* e) {
         case 6: strcpy(e->x38, lbl_80388964); break;
         case 7: strcpy(e->x38, lbl_80388958); break;
         case 9:
-            if (e->x26 != 0x37) { e->x26 = (u8)fn_80067FE8(e->x26); strcpy(e->x38, lbl_8038894C); }
+            if (e->x26 != 0x37) { e->x26 = (u8)chapterPreviousPlayableFind(e->x26); strcpy(e->x38, lbl_8038894C); }
             else e->x38[0] = 0;
             break;
         case 8:
@@ -152,26 +153,26 @@ extern s16 lbl_804CB93E;
 extern s16 lbl_804CC0CC;
 extern u8 lbl_803886D8[0x14];
 extern const char lbl_8036C5E8[0x3D0];
-extern void fn_80106A28(void*);
+extern void saveBufferFree(void*);
 #if TARGET_PC
-extern FE10_PROTO void fn_801060FC(void*, void*, p32arg);
+extern FE10_PROTO void cardOpen(void*, void*, p32arg);
 #else
-extern void fn_801060FC(void*, void*, int);
+extern void cardOpen(void*, void*, int);
 #endif
-extern int fn_80079E5C(void);
-extern void fn_802839C4(const char*, const char*, int, const char*, const char*, const char*, int, void*, int);
+extern int scriptMCResult(void);
+extern void sysMessWinOpenWithSounds(const char*, const char*, int, const char*, const char*, const char*, int, void*, int);
 #if TARGET_PC
-extern FE10_PROTO void fn_8028392C(const char*, int, const char*, int, void*, int);
+extern FE10_PROTO void sysMessWinOpenConfirm(const char*, int, const char*, int, void*, int);
 #else
-extern void fn_8028392C(const char*, int, const char*, int, void*, int);
+extern void sysMessWinOpenConfirm(const char*, int, const char*, int, void*, int);
 #endif
-extern void fn_80283A58(void);
-extern u8* fn_80081194(void*, void*);
-extern void fn_800C835C(int, int);
-extern void fn_80083B78(void*);
-extern void fn_80253EE4(const char*, f32);
-extern u32 fn_8026C1C8(void*, const char*, void*);
-extern void fn_80078E24(void*);
+extern void sysMessWinRequestClose(void);
+extern u8* spriteCreateActive(void*, void*);
+extern void fadeOverlayStartMapped(int, int);
+extern void nodeUnblock(void*);
+extern void soundSfxStart(const char*, f32);
+extern u32 fe8DataImportFile(void*, const char*, void*);
+extern void gameHeapFree(void*);
 extern u8 lbl_80388858[], lbl_80380928[], lbl_80380940[];
 #define STR(n) (lbl_8036C5E8 + (n))
 #if TARGET_PC
@@ -180,7 +181,7 @@ struct Stream { void* p; void* q; int n; int nHi; u8 own; void* vt; int z; void*
 struct Stream { void* p; void* q; int n; u8 own; void* vt; int z; void* vt2; };
 #endif
 static inline void SInit(Stream* s, void* b, int n) { s->vt2 = lbl_80388858; s->vt = lbl_80380928; s->own = 0; s->p = b; s->q = b; s->n = n; s->z = 0; }
-static inline void Wait(void* proc, f32 end) { u8* p = fn_80081194(lbl_803886D8, proc); *(f32*)(p + 0x30) = 0.0f; *(f32*)(p + 0x34) = end; }
+static inline void Wait(void* proc, f32 end) { u8* p = spriteCreateActive(lbl_803886D8, proc); *(f32*)(p + 0x30) = 0.0f; *(f32*)(p + 0x34) = end; }
 static inline void Clr(void) {
     lbl_804CB934->ent[0].flags = 0; lbl_804CB934->ent[1].flags = 0; lbl_804CB934->ent[2].flags = 0; lbl_804CB934->ent[3].flags = 0; lbl_804CB934->ent[4].flags = 0; lbl_804CB934->ent[5].flags = 0;
 }
@@ -188,7 +189,7 @@ static inline void CurMove(FMRect* c, int x, int y, int d) {
     c->xc = c->x8 ;
 }
 #define CURHIDE { FMRect* c = &lbl_804CB934->cur; c->xa = c->x6; c->xc = c->x8; c->xe = -1000; c->x10 = -1000; c->x14 = 0; c->x12 = 0; c->x6 = -1000; c->x8 = -1000; c->flags |= 1; }
-void fn_801959A0(void* proc) {
+void fileMenuInheritUpdate(void* proc) {
     /*P*/
     u32 rep;
     u32 trig;
@@ -205,12 +206,12 @@ void fn_801959A0(void* proc) {
     rep = lbl_804CB5B8->v3C();
     switch (lbl_804CB93C) {
     case 0:
-        fn_80106A28(lbl_804CB778);
-        fn_801060FC(lbl_804CB778, proc, 0);
+        saveBufferFree(lbl_804CB778);
+        cardOpen(lbl_804CB778, proc, 0);
         lbl_804CB93C = 10;
         break;
     case 10:
-        switch (fn_80079E5C()) {
+        switch (scriptMCResult()) {
         case 0: lbl_804CB93C = 0x14; break;
         case -1: lbl_804CB93C = 0; break;
         case -2: lbl_804CB93C = 400; break;
@@ -225,15 +226,15 @@ void fn_801959A0(void* proc) {
         int i;
         lbl_804CB93C = 0x46;
         for (i = 0; i < 5; i++) {
-            u8* p = (u8*)fn_80106A6C(lbl_804CB778, i);
-            if (p && fn_80105B88(p) && p[0x64] == 0x20) { lbl_804CB93C = 0x1e; break; }
+            u8* p = (u8*)saveBlockFindById(lbl_804CB778, i);
+            if (p && saveFileHeaderCheck(p) && p[0x64] == 0x20) { lbl_804CB93C = 0x1e; break; }
         }
-        fn_80106A28(lbl_804CB778);
+        saveBufferFree(lbl_804CB778);
         break;
     }
     case 0x1e:
         lbl_804CB934->mode = 2;
-        fn_802839C4(STR(0xad), STR(0xba), 1, STR(0x71), STR(0x71), STR(0x81), 0, proc, 2);
+        sysMessWinOpenWithSounds(STR(0xad), STR(0xba), 1, STR(0x71), STR(0x71), STR(0x81), 0, proc, 2);
         lbl_804CB93C = 0x28;
         break;
     case 0x28:
@@ -244,7 +245,7 @@ void fn_801959A0(void* proc) {
         }
         break;
     case 0x32:
-        fn_800C835C(7, 500);
+        fadeOverlayStartMapped(7, 500);
         lbl_804CB93E = 0;
         lbl_804CB93C = 0x3c;
         break;
@@ -256,14 +257,14 @@ void fn_801959A0(void* proc) {
         Wait(proc, 30.0f);
         break;
     case 0x46:
-        fn_80106A28(lbl_804CB778);
+        saveBufferFree(lbl_804CB778);
         lbl_804CB93E = 1;
-        fn_80083B78(proc);
+        nodeUnblock(proc);
         break;
     case 0x50:
-        fn_80106A28(lbl_804CB778);
+        saveBufferFree(lbl_804CB778);
         lbl_804CB93E = 2;
-        fn_80083B78(proc);
+        nodeUnblock(proc);
         break;
     case 100:
         Clr();
@@ -275,11 +276,11 @@ void fn_801959A0(void* proc) {
     case 0x6e:
         Clr();
         lbl_804CB93C = 0x78;
-        fn_80106A28(lbl_804CB778);
-        fn_801060FC(lbl_804CB778, proc, 0);
+        saveBufferFree(lbl_804CB778);
+        cardOpen(lbl_804CB778, proc, 0);
         break;
     case 0x78:
-        switch (fn_80079E5C()) {
+        switch (scriptMCResult()) {
         case 0: lbl_804CB93C = 0x82; break;
         case -1: lbl_804CB93C = 0x6e; break;
         case -3: lbl_804CB93C = 600; break;
@@ -335,7 +336,7 @@ void fn_801959A0(void* proc) {
     case 0x87:
         if (lbl_804CB934->sel == -1) {
             lbl_804CB93C = 600;
-            fn_8028392C(STR(0xd7), 0, 0, 1, proc, 1);
+            sysMessWinOpenConfirm(STR(0xd7), 0, 0, 1, proc, 1);
         } else {
             lbl_804CB934->ent[lbl_804CB934->sel].flags |= 2;
             {
@@ -350,14 +351,14 @@ void fn_801959A0(void* proc) {
     case 0x8c:
         if (trig & 0x400) {
             lbl_804CB93C = 0x96;
-            fn_80253EE4(STR(0x71), 0.0f);
+            soundSfxStart(STR(0x71), 0.0f);
             lbl_804CB934->mode = 2;
-            fn_8028392C(STR(0xec), 0, STR(0x71), 0, proc, 2);
+            sysMessWinOpenConfirm(STR(0xec), 0, STR(0x71), 0, proc, 2);
         } else if (trig & 0x800) {
             lbl_804CB93C = 0xa0;
-            fn_80253EE4(STR(0x81), 0.0f);
+            soundSfxStart(STR(0x81), 0.0f);
             lbl_804CB934->mode = 2;
-            fn_8028392C(STR(0xfe), 1, STR(0x71), 0, proc, 2);
+            sysMessWinOpenConfirm(STR(0xfe), 1, STR(0x71), 0, proc, 2);
         } else {
             int old = lbl_804CB934->sel;
             if ((rep & 0x800008) || (trig & 0x800008)) {
@@ -384,7 +385,7 @@ void fn_801959A0(void* proc) {
                 c->xa = c->x6; c->xc = c->x8; c->xe = x; c->x10 = y; c->x14 = 4; c->x12 = 4; c->flags |= 1;
                 lbl_804CB934->ent[old].flags &= ~2;
                 lbl_804CB934->ent[lbl_804CB934->sel].flags |= 2;
-                fn_80253EE4(STR(0x91), 0.0f);
+                soundSfxStart(STR(0x91), 0.0f);
             }
         }
         break;
@@ -392,17 +393,17 @@ void fn_801959A0(void* proc) {
         if (lbl_804CC0CC == 1) {
             Stream st;
             SInit(&st, lbl_804CB934->x88, 0x1000);
-            if (fn_8026C1C8(&st, STR(0x118), fn_80106A6C(lbl_804CB778, lbl_804CB934->sel)) == 1) {
+            if (fe8DataImportFile(&st, STR(0x118), saveBlockFindById(lbl_804CB778, lbl_804CB934->sel)) == 1) {
                 lbl_804CB93C = 200;
                 lbl_804CB934->flags |= 8;
                 lbl_804CB934->flags &= ~4;
             } else {
                 lbl_804CB93C = 0x87;
                 lbl_804CB934->mode = 1;
-                fn_8028392C(STR(0x124), 0, 0, 1, proc, 0);
+                sysMessWinOpenConfirm(STR(0x124), 0, 0, 1, proc, 0);
             }
             st.vt = lbl_80380940;
-            if (st.own) { fn_80078E24(st.p); st.p = 0; st.own = 0; }
+            if (st.own) { gameHeapFree(st.p); st.p = 0; st.own = 0; }
         } else {
             lbl_804CB934->mode = 1;
             lbl_804CB93C = 0x87;
@@ -413,34 +414,34 @@ void fn_801959A0(void* proc) {
         else { lbl_804CB93C = 0x87; lbl_804CB934->mode = 1; }
         break;
     case 200:
-        fn_80106A28(lbl_804CB778);
+        saveBufferFree(lbl_804CB778);
         lbl_804CB93C = 0xd2;
         lbl_804CB934->flags &= ~4;
         Wait(proc, 5.0f);
         break;
     case 0xd2:
-        fn_80083B78(proc);
-        fn_800C835C(7, 500);
+        nodeUnblock(proc);
+        fadeOverlayStartMapped(7, 500);
         break;
-    case 400: fn_8028392C(STR(0x133), 0, 0, 1, proc, 1); lbl_804CB93C = 500; break;
-    case 0x19a: fn_8028392C(STR(0x140), 0, 0, 1, proc, 1); lbl_804CB93C = 500; break;
-    case 0x1a4: fn_8028392C(STR(0x14d), 0, 0, 1, proc, 1); lbl_804CB93C = 500; break;
-    case 0x1ae: fn_8028392C(STR(0x15b), 0, 0, 1, proc, 1); lbl_804CB93C = 500; break;
+    case 400: sysMessWinOpenConfirm(STR(0x133), 0, 0, 1, proc, 1); lbl_804CB93C = 500; break;
+    case 0x19a: sysMessWinOpenConfirm(STR(0x140), 0, 0, 1, proc, 1); lbl_804CB93C = 500; break;
+    case 0x1a4: sysMessWinOpenConfirm(STR(0x14d), 0, 0, 1, proc, 1); lbl_804CB93C = 500; break;
+    case 0x1ae: sysMessWinOpenConfirm(STR(0x15b), 0, 0, 1, proc, 1); lbl_804CB93C = 500; break;
     case 500: lbl_804CB93C = 0x1fe; lbl_804CB934->mode = 3; break;
     case 0x1fe:
-        if (trig & 0x400) { fn_80283A58(); lbl_804CB93C = 0; }
-        else if (trig & 0x800) { fn_80283A58(); lbl_804CB93C = 0x46; }
+        if (trig & 0x400) { sysMessWinRequestClose(); lbl_804CB93C = 0; }
+        else if (trig & 0x800) { sysMessWinRequestClose(); lbl_804CB93C = 0x46; }
         break;
-    case 600: fn_8028392C(STR(0x165), 0, 0, 1, proc, 1); lbl_804CB93C = 700; break;
-    case 0x262: fn_8028392C(STR(0x133), 0, 0, 1, proc, 1); lbl_804CB93C = 700; break;
-    case 0x26c: fn_8028392C(STR(0x140), 0, 0, 1, proc, 1); lbl_804CB93C = 700; break;
-    case 0x276: fn_8028392C(STR(0x14d), 0, 0, 1, proc, 1); lbl_804CB93C = 700; break;
-    case 0x280: fn_8028392C(STR(0x15b), 0, 0, 1, proc, 1); lbl_804CB93C = 700; break;
-    case 0x28a: fn_8028392C(STR(0x173), 0, 0, 1, proc, 1); lbl_804CB93C = 700; break;
+    case 600: sysMessWinOpenConfirm(STR(0x165), 0, 0, 1, proc, 1); lbl_804CB93C = 700; break;
+    case 0x262: sysMessWinOpenConfirm(STR(0x133), 0, 0, 1, proc, 1); lbl_804CB93C = 700; break;
+    case 0x26c: sysMessWinOpenConfirm(STR(0x140), 0, 0, 1, proc, 1); lbl_804CB93C = 700; break;
+    case 0x276: sysMessWinOpenConfirm(STR(0x14d), 0, 0, 1, proc, 1); lbl_804CB93C = 700; break;
+    case 0x280: sysMessWinOpenConfirm(STR(0x15b), 0, 0, 1, proc, 1); lbl_804CB93C = 700; break;
+    case 0x28a: sysMessWinOpenConfirm(STR(0x173), 0, 0, 1, proc, 1); lbl_804CB93C = 700; break;
     case 700: lbl_804CB93C = 0x2c6; lbl_804CB934->mode = 4; break;
     case 0x2c6:
-        if (trig & 0x400) { fn_80283A58(); lbl_804CB93C = 0x6e; }
-        else if (trig & 0x800) { fn_80283A58(); lbl_804CB93C = 200; }
+        if (trig & 0x400) { sysMessWinRequestClose(); lbl_804CB93C = 0x6e; }
+        else if (trig & 0x800) { sysMessWinRequestClose(); lbl_804CB93C = 200; }
         break;
     }
 }

@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rL_80133EB4/types.h"
 struct Color { u8 r, g, b, a; };
 #if TARGET_PC
@@ -27,8 +28,8 @@ struct MM { u8 pad[0xB1]; u8 xb1; };
 extern "C" {
 extern u8 lbl_80386540[];
 extern Color lbl_804CA720;
-extern WP* fn_80081050(void*, void*);
-extern MM* fn_8013B9A8(void);
+extern WP* procCreate(void*, void*);
+extern MM* sceneryRootGet(void);
 static inline void SetC(WP* w, Color c) { w->x78 = c; }
 static inline void Set2(WP* w) {
     Vec a = {0.0f, 0.0f, 0.0f};
@@ -36,8 +37,8 @@ static inline void Set2(WP* w) {
     Vec b = {0.0f, 0.0f, 0.0f};
     w->x60 = b;
 }
-WP* fn_80146A4C(void* parent) {
-    WP* w = fn_80081050(lbl_80386540, parent);
+WP* procMapWeatherSpawn(void* parent) {
+    WP* w = procCreate(lbl_80386540, parent);
     w->x30 = 1;
     w->x7c = 0;
     w->x33 = 0;
@@ -49,7 +50,7 @@ WP* fn_80146A4C(void* parent) {
     w->x36 = 300;
     Set2(w);
     SetC(w, lbl_804CA720);
-    w->x32 = fn_8013B9A8()->xb1;
+    w->x32 = sceneryRootGet()->xb1;
     return w;
 }
 }

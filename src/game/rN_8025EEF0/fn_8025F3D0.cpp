@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Streamed DVD sound reader: DVD file open, async read with a completion callback.
  * +0x0 vtable, +0xC is a thread-queue-like block, +0x18 a heap block,
  * +0x1C a buffer block, +0x20 DVDFileInfo-style reader, +0xAC archive handle, +0xC8 a heap block. */
@@ -8,7 +9,7 @@
 extern "C" {
 
 void fn_80079210(void* p);
-void fn_80079978(void* p);
+void heapFreeAligned(void* p);
 void fn_8030EB68(void* p);
 void* fn_8030EB98(void* p);
 void fn_80314818(void* p);
@@ -59,7 +60,7 @@ struct Reader {
     void* mC8;      /* 0xC8 */
 };
 
-void fn_8025F3D0(int result, void* arg) {
+void archiveReadDoneCallback(int result, void* arg) {
     ReadReq* req = (ReadReq*)arg;
     void (*cb)(int, void*) = req->cb;
     if (cb != 0) {
@@ -68,23 +69,23 @@ void fn_8025F3D0(int result, void* arg) {
     fn_8031F324(fn_8031447C(req));
 }
 
-void fn_8025F41C(Reader* r) {
+void archiveReaderInit(Reader* r) {
     r->vt = lbl_80391910;
     r->m18 = 0;
     r->m1C = 0;
     r->mC8 = 0;
 }
 
-Reader* fn_8025F43C(Reader* r, int del) {
+Reader* archiveObjectDtor(Reader* r, int del) {
     if (r != 0) {
         r->vt = lbl_80391910;
         if (r->mC8 != 0) {
             if (r->mC8 != 0) {
                 fn_8030EB68(r->m1C);
                 r->m1C = 0;
-                fn_80079978(r->m18);
+                heapFreeAligned(r->m18);
                 r->m18 = 0;
-                fn_80079978(r->mC8);
+                heapFreeAligned(r->mC8);
                 r->mC8 = 0;
                 fn_80314818(r->m20);
             }
@@ -96,14 +97,14 @@ Reader* fn_8025F43C(Reader* r, int del) {
     return r;
 }
 
-BOOL fn_8025F4E0(Reader* r, const char* path) {
+BOOL archiveHasFile(Reader* r, const char* path) {
     if (r->mC8 != 0) {
         return fn_802BD65C(r->mAC, path) >= 0;
     }
     return 0;
 }
 
-int fn_8025F520(
+int archiveGetFileSize(
 #if TARGET_PC
 Reader* r, const char* a
 #else
@@ -121,7 +122,7 @@ Reader* r, int a
     return v & (fn_802BDAAC(info) != 0 ? -1 : 0);
 }
 
-BOOL fn_8025F598(
+BOOL archiveReadAsync(
 #if TARGET_PC
 Reader* r, const char* id, void* dst, void (*cb)(int, void*), void* arg
 #else
@@ -145,7 +146,7 @@ Reader* r, int id, int dst, void (*cb)(int, void*), void* arg
     if (fn_80313E54(r->m20, ofs, 0) < 0) {
         return 0;
     }
-    if (fn_80313CFC(r->m20, dst, size, fn_8025F3D0, req) < 0) {
+    if (fn_80313CFC(r->m20, dst, size, archiveReadDoneCallback, req) < 0) {
         return 0;
     }
     return fn_802BDAAC(info) != 0;

@@ -1,13 +1,14 @@
+#include "game/names.h"
 /* Equipment-and-aura stat bonuses, 80124CF0..801264E8. */
 #include "game/rH_80112B48/unit.h"
 #pragma auto_inline off
 
 extern "C" {
 
-extern int fn_8011B77C(void*, void*);
-extern u8* fn_801116B8(Inv*);
-extern f32 fn_801070A4(Unit*);
-extern u32 fn_80076D18(const char*);
+extern int skillTableHasName(void*, void*);
+extern u8* itemSlotAttrsPtr(Inv*);
+extern f32 unitBiorhythmWaveNow(Unit*);
+extern u32 stringHash(const char*);
 extern int fn_80291188(const char*, const char*);
 extern char lbl_80385DD0[];
 extern char lbl_80385DBC[];
@@ -23,14 +24,14 @@ struct Bonus {
 #if TARGET_PC   /* the definition takes the result buffer as its first argument (unit.h) */
 #define fn_80107864(s, bio) FE10_BONUS7(Bonus, s, bio)
 #else
-extern Bonus fn_80107864(u8*, f32);
+extern Bonus bioParamRowPick(u8*, f32);
 #endif
-extern int fn_80124A4C(Unit*, void*, void*);
-extern s8 fn_8010F0C8(void);
-extern s8 fn_8010F160(void);
-extern s8 fn_8010F3C0(void);
-extern s8 fn_8010F328(void);
-extern s8 fn_8010F458(void);
+extern int unitAdjacentAlliesWithSkill(Unit*, void*, void*);
+extern s8 difficultyYuneBlessingStrength(void);
+extern s8 difficultyYuneBlessingMagic(void);
+extern s8 difficultyYuneBlessingDefense(void);
+extern s8 difficultyYuneBlessingLuck(void);
+extern s8 difficultyYuneBlessingResistance(void);
 
 #if TARGET_PC
 struct FlagTable {
@@ -50,7 +51,7 @@ struct FlagTable {
 extern FlagTable lbl_803CAB38;
 
 static inline int flagFind(FlagTable* t, const char* name) {
-    u32 h = fn_80076D18(name);
+    u32 h = stringHash(name);
     int i;
     FlagTable* p;
     for (i = 0, p = t; i < 0x80; i++, p = (FlagTable*)((u8*)p + 4)) {
@@ -79,7 +80,7 @@ static inline bool flagHasA(FlagTable* t, const char* name) {
     return flagFind(t, name) >= 0;
 }
 static inline int flagFind2(FlagTable* t, const char* name) {
-    u32 h = fn_80076D18(name);
+    u32 h = stringHash(name);
     FlagTable* p = t;
     int i;
     for (i = 0; i < 0x80; i++) {
@@ -137,7 +138,7 @@ static inline int EquipIdx(Unit* u) {
         if (it->item == 0) {
             break;
         }
-        if ((*(u32*)(fn_801116B8(it) + 4) & 0x11) && it->equipped) {
+        if ((*(u32*)(itemSlotAttrsPtr(it) + 4) & 0x11) && it->equipped) {
             return (s8)i;
         }
         it++;
@@ -152,7 +153,7 @@ static inline int EquipIdx2(Unit* u) {
         if (it->item == 0) {
             break;
         }
-        if ((*(u32*)(fn_801116B8(it) + 4) & 0x11) && it->equipped) {
+        if ((*(u32*)(itemSlotAttrsPtr(it) + 4) & 0x11) && it->equipped) {
             return (s8)i;
         }
     }
@@ -178,7 +179,7 @@ static inline int EquipIdx2(Unit* u) {
         }                                                               \
         t = base->item ? base->item[0x12] : 0x13;                       \
         if (t == 0xe) {                                                 \
-            if (base->equipped || (*(u32*)fn_801116B8(base) & 0x2000000)) { \
+            if (base->equipped || (*(u32*)itemSlotAttrsPtr(base) & 0x2000000)) { \
                 r += (s8)base->item[off];                               \
             }                                                           \
         }                                                               \
@@ -204,7 +205,7 @@ static inline int EquipIdx2(Unit* u) {
         }                                                               \
         t = base->item ? base->item[0x12] : 0x13;                       \
         if (t == 0xe) {                                                 \
-            if (base->equipped || (*(u32*)fn_801116B8(base) & 0x2000000)) { \
+            if (base->equipped || (*(u32*)itemSlotAttrsPtr(base) & 0x2000000)) { \
                 r += (s8)base->item[off];                               \
             }                                                           \
         }                                                               \
@@ -218,11 +219,11 @@ s8 name(Unit* u) {                                                      \
     Inv* e;                                                             \
     int i;                                                              \
     EQUIP_SUM(off)                                                      \
-    r += fn_80124A4C(u, sk, 0) * 5;                                     \
-    f32 bio = fn_801070A4(u);                                           \
+    r += unitAdjacentAlliesWithSkill(u, sk, 0) * 5;                                     \
+    f32 bio = unitBiorhythmWaveNow(u);                                           \
     {                                                                   \
         Bonus b;                                                        \
-        b = fn_80107864(u->skills, bio);                                \
+        b = bioParamRowPick(u->skills, bio);                                \
         r += b.v[idx];                                                  \
     }                                                                   \
     if (AuraOn(u)) {                                                    \
@@ -239,8 +240,8 @@ s8 name(Unit* u) {                                                      \
 
 #pragma push
 #pragma use_lmw_stmw on
-BONUS_A(fn_80124CF0, 0x23, lbl_804CA65C, 0, fn_8010F0C8)
-BONUS_A(fn_80124FF4, 0x24, lbl_804CA660, 0, fn_8010F160)
+BONUS_A(unitItemModifierStrength, 0x23, lbl_804CA65C, 0, difficultyYuneBlessingStrength)
+BONUS_A(unitItemModifierMagic, 0x24, lbl_804CA660, 0, difficultyYuneBlessingMagic)
 #pragma pop
 
 #if TARGET_PC
@@ -293,14 +294,14 @@ static inline s16 Stat5(Unit* u) {
     return v;
 }
 
-s8 fn_80125EB8(Unit* u) {
+s8 unitItemModifierLuck(Unit* u) {
     Inv* base = u->inv;
     int r = 0;
     Inv* e;
     int i;
     EQUIP_SUM2(0x27)
     if (AuraOn2(u)) {
-        r += fn_8010F328();
+        r += difficultyYuneBlessingLuck();
     }
     if (UB(u)->d) {
         r -= Stat5(u);
@@ -314,24 +315,24 @@ s8 fn_80125EB8(Unit* u) {
     return r;
 }
 
-BONUS_A(fn_801261E4, 0x28, lbl_804CA664, 1, fn_8010F3C0)
+BONUS_A(unitItemModifierDefense, 0x28, lbl_804CA664, 1, difficultyYuneBlessingDefense)
 
-s8 fn_801264E8(Unit* u) {
+s8 unitItemModifierResistance(Unit* u) {
     Inv* base = u->inv;
     int r = 0;
     Inv* e;
     int i;
     EQUIP_SUM(0x29)
     r += UB(u)->c;
-    r += fn_80124A4C(u, lbl_804CA664, 0) * 5;
-    f32 bio = fn_801070A4(u);
+    r += unitAdjacentAlliesWithSkill(u, lbl_804CA664, 0) * 5;
+    f32 bio = unitBiorhythmWaveNow(u);
     {
         Bonus b;
-        b = fn_80107864(u->skills, bio);
+        b = bioParamRowPick(u->skills, bio);
         r += b.v[1];
     }
     if (AuraOn(u)) {
-        r += fn_8010F458();
+        r += difficultyYuneBlessingResistance();
     }
     if (r > 0x7f) {
         r = 0x7f;

@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rT_80026898/types.h"
 #pragma use_lmw_stmw on
 struct Cmd;
@@ -52,62 +53,62 @@ extern char lbl_8037D294[];
 extern char lbl_8037D2A0[];
 extern void* lbl_804CA4D8;
 extern void* lbl_804CA4EC;
-u32 fn_80076D18(const char*);
+u32 stringHash(const char*);
 int fn_80291188(const char*, const char*);
-void fn_800453B4(CmdState*, int);
-void fn_800D5448(void*, void*, int);
-int fn_8011B77C(void*, void*);
-void fn_800451D4(CmdState*, Unit*);
-int fn_8012CA88(Unit*);
-void fn_80128460(Unit*);
-void fn_80081A90(void*);
-void fn_801038D0(Unit*, void*);
-void fn_801288D4(Unit*);
-s8 fn_8012408C(Unit*);
-void fn_801408AC(int);
-void fn_800314CC(Slot*, void*, Unit*);
-void fn_800315F8(Slot*, void*, Unit*);
-int fn_80060754(void*);
-void* fn_801059B0(void);
-void fn_801053EC(void*, Slot*);
-void fn_80110D38(Slot*);
-void fn_8012A850(Unit*);
-s8 fn_80127520(Unit*);
-void fn_80129CB8(Unit*, int);
-int fn_8012A0F4(Unit*, Slot*);
-void fn_80111C78(Slot*, Slot*);
-void* fn_80081194(void*, void*);
-void fn_8011B32C(void*, void*);
-void* fn_8011A158(void*);
-void fn_80111B34(Item*);
-void fn_80110BB4(Item*, void*);
-void fn_80111B64(Item*, Item*);
+void actionStateSet(CmdState*, int);
+void menuNodeCreate(void*, void*, int);
+int skillTableHasName(void*, void*);
+void moveSessionStartForUnitView(CmdState*, Unit*);
+int unitHoldsTransformItem(Unit*);
+void unitResetTransformGauge(Unit*);
+void nodeDestroy(void*);
+void muTransformSpawn(Unit*, void*);
+void unitSwapToAlternateClass(Unit*);
+s8 unitEffectiveMovement(Unit*);
+void cursorPathShiftEntriesThunk(int);
+void getItemPlayerNotice(Slot*, void*, Unit*);
+void getItemEnemyNotice(Slot*, void*, Unit*);
+int gameDataHasConvoy(void*);
+void* convoyListForCurrentArmy(void);
+void itemListStoreDiscardingCheapest(void*, Slot*);
+void itemSlotClear(Slot*);
+void unitCompactItems(Unit*);
+s8 unitEquippedWeaponIndex(Unit*);
+void unitEquipWeapon(Unit*, int);
+int unitAddItemAndEquip(Unit*, Slot*);
+void itemSlotAssign(Slot*, Slot*);
+void* spriteCreateActive(void*, void*);
+void skillTableRemoveKey(void*, void*);
+void* skillGetItem(void*);
+void itemSlotClearReturnSelf(Item*);
+void itemSlotInit(Item*, void*);
+void itemSlotCopyFull(Item*, Item*);
 struct Slot;
-void fn_80111C24(Item*, int);
-void fn_8011ABCC(void*, void*);
-u8 fn_8011AB30(void*);
-int fn_80127A90(Unit*);
-int fn_8011B8A4(void*);
-void fn_80031B24(void*, void*, Unit*);
-void fn_8011A36C(void*);
-void fn_80083DC4(void*, int);
-int fn_801A2224(void*);
+void itemSlotDtor(Item*, int);
+void skillTableStoreEntry(void*, void*);
+u8 skillTableCountRestricted(void*);
+int unitSkillCapacityMax(Unit*);
+int skillTableCapacityUsed(void*);
+void getSkillNotice(void*, void*, Unit*);
+void skillTableCompact(void*);
+void procScriptGotoState(void*, int);
+int helpWindowIsOpen(void*);
 #if TARGET_PC
-FE10_PROTO char * fn_8011A054(void*);
+FE10_PROTO char * skillGetName(void*);
 #else
-int fn_8011A054(void*);
+int skillGetName(void*);
 #endif
 int fn_80290D04(char*, int, const char*, ...);
-void fn_800D0B38(int, const char*);
-void fn_800D0864(const char*);
+void messageArgSetString(int, const char*);
+void messageTextResolve(const char*);
 #if TARGET_PC
-FE10_PROTO char * fn_80110F08(Slot*);
+FE10_PROTO char * itemSlotNameText(Slot*);
 #else
-int fn_80110F08(Slot*);
+int itemSlotNameText(Slot*);
 #endif
 
 static inline int flagFind(GameState* t, const char* name) {
-    u32 h = fn_80076D18(name);
+    u32 h = stringHash(name);
     int i;
     for (i = 0; i < 0x80; i++) {
         if (h == t->hashes[i] && fn_80291188(t->names[i], name) == 0) {
@@ -166,7 +167,7 @@ struct ItemRef {
 #endif
 
 
-void fn_8004AD18(Unit* u, Slot* s, void* proc) {
+void unitItemAddWithFlags(Unit* u, Slot* s, void* proc) {
     Slot* p;
     s->f80 = 0;
     s->f40 = 0;
@@ -179,11 +180,11 @@ void fn_8004AD18(Unit* u, Slot* s, void* proc) {
     }
 
 skip:
-    if (fn_8012A0F4(u, s)) {
+    if (unitAddItemAndEquip(u, s)) {
         if (u->f4[8] != 1) {
-            fn_800314CC(s, proc, u);
+            getItemPlayerNotice(s, proc, u);
         } else {
-            fn_800315F8(s, proc, u);
+            getItemEnemyNotice(s, proc, u);
         }
     } else {
         switch (u->f4[8]) {
@@ -194,8 +195,8 @@ skip:
         case 9:
         case 10:
             lbl_804CB3D8 = u;
-            fn_80111C78(&lbl_803CAAE0, s);
-            fn_80081194(lbl_8037B428, proc);
+            itemSlotAssign(&lbl_803CAAE0, s);
+            spriteCreateActive(lbl_8037B428, proc);
             break;
         }
     }
@@ -205,14 +206,14 @@ skip:
 
 static inline SkillEnt* At(Unit* u, int i) { return &u->skills[i]; }
 static inline SkillEnt* At2(Unit* u, int i) { return (SkillEnt*)(u->x12c + i * 8); }
-void fn_8004B120(Unit* u, void* proc) {
+void skillTableLearnWithPopup(Unit* u, void* proc) {
     SkillEnt* e;
     u8* d;
     int f;
     int i;
     if (u == 0) return;
-    if (fn_8011AB30(u->x12c) <= 6 && fn_80127A90(u) - fn_8011B8A4(u->x12c) >= 0) {
-        fn_8011A36C(u->x12c);
+    if (skillTableCountRestricted(u->x12c) <= 6 && unitSkillCapacityMax(u) - skillTableCapacityUsed(u->x12c) >= 0) {
+        skillTableCompact(u->x12c);
         return;
     }
     f = 0;
@@ -221,9 +222,9 @@ for (i = 0; i < 18; i++) { e = At2(u, i); if (e && (d = e->d) && d[0x1f] && !(e-
     if (f) {
         lbl_804CB3E0 = u;
         lbl_804CB3E8 = 0;
-        fn_80083DC4(fn_80081194(lbl_8037B490, proc), 10);
+        procScriptGotoState(spriteCreateActive(lbl_8037B490, proc), 10);
     } else {
-        fn_8011A36C(u->x12c);
+        skillTableCompact(u->x12c);
     }
 }
 }

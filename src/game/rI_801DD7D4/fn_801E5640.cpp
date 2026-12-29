@@ -1,6 +1,7 @@
-/* EXACT (round 23a): fn_801E5640, from equiv/fn_801E5640.cpp; same const W* parameter as fn_801E31D4 */
-/* fn_801E5640 (0xF4): find a child widget by id, searching the child list (header at +0x34) back to front;
- * with `deep` set, each child's own find (vtable +0x10) is tried too. fn_801E31D4 and fn_801E5640 are the
+#include "game/names.h"
+/* EXACT (round 23a): uiTaskWindowFindById, from equiv/fn_801E5640.cpp; same const W* parameter as uiWindowFindChildById */
+/* uiTaskWindowFindById (0xF4): find a child widget by id, searching the child list (header at +0x34) back to front;
+ * with `deep` set, each child's own find (vtable +0x10) is tried too. uiWindowFindChildById and uiTaskWindowFindById are the
  * same template code for two list offsets (+0x40 and +0x34).
  * Class `sched` (round 20). Moved instructions (read with tools/equiv/dd.py): the load of the list head
  * (`lwz r31,0x48(r3)`-style) and the load of rbegin()'s uninitialised scratch word are scheduled a few
@@ -57,7 +58,7 @@ struct RList { int size; LNode* prev; LNode* next; };
 struct W { u8 p[0x34]; RList list; };
 static inline RIt rbegin(W* w) { It i; i.p = (LNode*)&w->list.prev; return RIt(i); }
 static inline RIt rend(W* w) { It i; i.p = w->list.next; return RIt(i); }
-extern "C" RObj* fn_801E5640(const W* wc, int id, int deep) { W* w = (W*)wc;
+extern "C" RObj* uiTaskWindowFindById(const W* wc, int id, int deep) { W* w = (W*)wc;
     RObj* r = NULL;
     RIt it = rbegin(w); RIt e = rend(w);
     for (; ne(it, e); ++it) {

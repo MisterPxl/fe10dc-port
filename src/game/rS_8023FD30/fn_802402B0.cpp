@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rS_8023FD30/types.h"
 /* Column headers of the talk list. */
 struct Col4 { u8 r, g, b, a; };
@@ -44,32 +45,32 @@ public:
 };
 #endif
 extern "C" {
-void fn_8007E154(void);
+void gfxStateBegin(void);
 #if TARGET_PC
-FE10_PROTO void fn_8007E174(p32arg, u16);
+FE10_PROTO void gfxStateLoadTexture(p32arg, u16);
 #else
-void fn_8007E174(s32, u16);
+void gfxStateLoadTexture(s32, u16);
 #endif
-void fn_8007E164(void);
-void fn_800800D4(s32);
-void fn_80080330(f32, f32);
+void gfxStateEnd(void);
+void gfxDrawBegin(s32);
+void gfxSetQuadPos(f32, f32);
 #if TARGET_PC
-FE10_PROTO void fn_80080508(fe10_rgba);  /* FE10_PROTO: argument convention of the definition (tools/port/byvalfix.py) */
-#define fn_80080508(a0) fn_80080508(*(const fe10_rgba*)(a0))  /* FE10_PROTO */
+FE10_PROTO void gfxSetColourPacked(fe10_rgba);  /* FE10_PROTO: argument convention of the definition (tools/port/byvalfix.py) */
+#define fn_80080508(a0) gfxSetColourPacked(*(const fe10_rgba*)(a0))  /* FE10_PROTO */
 #else
-void fn_80080508(Col4*);
+void gfxSetColourPacked(Col4*);
 #endif
-void fn_80080ABC(f32, s32);
-void fn_80080A94(f32);
-const char* fn_800D0864(const char*);
-void fn_80080C24(const char*);
-void fn_80080308(void);
+void gfxTextSetOffsetX(f32, s32);
+void gfxSetQuadCorner1Y(f32);
+const char* messageTextResolve(const char*);
+void gfxAppendText(const char*);
+void gfxDrawEnd(void);
 extern char lbl_80372780[];
 }
-static inline void setCol(Col4 c) { fn_80080508(&c); }
-static inline void pos(int x, int y) { fn_80080330(x, y); }
+static inline void setCol(Col4 c) { gfxSetColourPacked(&c); }
+static inline void pos(int x, int y) { gfxSetQuadPos(x, y); }
 extern "C" {
-void fn_802402B0(DrawW* w, void* a) {
+void conversationListDrawHeader(DrawW* w, void* a) {
     /*P*/
     const char* s;
     int x;
@@ -79,17 +80,17 @@ void fn_802402B0(DrawW* w, void* a) {
     Col4 t1; Col4 t2;
     w->v30();
     w->v18(a);
-    fn_8007E154();
-    fn_8007E174(0, (u16)(w->flags | 3));
-    fn_8007E164();
+    gfxStateBegin();
+    gfxStateLoadTexture(0, (u16)(w->flags | 3));
+    gfxStateEnd();
     Col4 c = {0xA2, 0x7A, 0x5C, 0xFF};
     x = w->x; y = w->y;
-    fn_800800D4(5); yy = y + 1;
-    pos(x, yy); *(u32*)&t1 = *(u32*)&c; fn_80080508(&t1);
-    fn_80080ABC(2.0f, 1); fn_80080A94(0.75f); s = lbl_80372780; fn_80080C24(fn_800D0864(s)); fn_80080308();
-    fn_800800D4(5);
+    gfxDrawBegin(5); yy = y + 1;
+    pos(x, yy); *(u32*)&t1 = *(u32*)&c; gfxSetColourPacked(&t1);
+    gfxTextSetOffsetX(2.0f, 1); gfxSetQuadCorner1Y(0.75f); s = lbl_80372780; gfxAppendText(messageTextResolve(s)); gfxDrawEnd();
+    gfxDrawBegin(5);
     pos(x + 0x108, yy);
-    *(u32*)&t2 = *(u32*)&c; fn_80080508(&t2);
-    fn_80080ABC(2.0f, 1); fn_80080A94(0.75f); fn_80080C24(fn_800D0864(lbl_80372780 + 0x15)); fn_80080308();
+    *(u32*)&t2 = *(u32*)&c; gfxSetColourPacked(&t2);
+    gfxTextSetOffsetX(2.0f, 1); gfxSetQuadCorner1Y(0.75f); gfxAppendText(messageTextResolve(lbl_80372780 + 0x15)); gfxDrawEnd();
 }
 }

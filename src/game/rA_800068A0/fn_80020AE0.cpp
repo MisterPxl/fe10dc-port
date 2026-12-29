@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rA_800068A0/types.h"
 #if TARGET_PC
 #include "fe10/wgpipe.h" /* host: pipe stores go to the GX layer without a store fault */
@@ -21,7 +22,7 @@ extern void fn_803031CC(void);
 extern void fn_80302B80(int, int);
 extern void fn_80303200(int, int, int, int, int);
 extern void fn_80305794(int);
-extern void fn_80021A08(int, int, int, int, int, int, int);
+extern void gfxSetChannelControlCached(int, int, int, int, int, int, int);
 extern void fn_8030385C(int);
 extern void fn_80307274(int);
 extern void fn_80306C18(int, int);
@@ -32,7 +33,7 @@ extern void fn_80307054(int, int, int, int, int);
 extern void fn_803045DC(int);
 extern void fn_80307798(int);
 extern void fn_80304314(int, int, int);
-extern void fn_80011838(int);
+extern void gSceneDrawPassSet(int);
 #if TARGET_PC
 #define WGF fe10_wgpipe.f32
 #else
@@ -58,7 +59,7 @@ static inline void sE4(int n) {
         lbl_804CB0E4 = n;
     }
 }
-void fn_80020AE0(int x, int y, int w, int h, f32 z) {
+void screenRectDepthFill(int x, int y, int w, int h, f32 z) {
     fn_803031CC();
     fn_80302B80(9, 1);
     fn_80302B80(0xB, 1);
@@ -68,7 +69,7 @@ void fn_80020AE0(int x, int y, int w, int h, f32 z) {
         fn_80305794(1);
         lbl_804CB0D8 = 1;
     }
-    fn_80021A08(4, 0, 1, 1, 0, 0, 2);
+    gfxSetChannelControlCached(4, 0, 1, 1, 0, 0, 2);
     if (lbl_804CB0E5 != 0) {
         fn_8030385C(0);
         lbl_804CB0E5 = 0;
@@ -109,6 +110,6 @@ void fn_80020AE0(int x, int y, int w, int h, f32 z) {
     vtx(x, y + h, z);
     vtx(x + w, y + h, z);
     fn_80307798(1);
-    fn_80011838(-1);
+    gSceneDrawPassSet(-1);
 }
 }

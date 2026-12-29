@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rF_8017F400/types.h"
 #pragma auto_inline off
 extern "C" {
@@ -15,12 +16,12 @@ typedef struct LList { u32 n; LNode* last; LNode* first; } LList;
 #endif
 struct Cmp { Cmp() {} Cmp(const Cmp& o) : c(o.c) {} char c; };
 extern void fn_80079210(void*);
-extern void fn_801B3D3C(LList* a, LList* b, Cmp c);
-extern void fn_801B3B3C(LList* l, Cmp c);
-extern void fn_801B3E68(LList* l, Cmp c);
-extern void fn_801B40B0(LList* a, LList* b, Cmp c);
-extern void fn_801B4280(LList* l, Cmp c);
-extern void fn_801B4480(LList* a, LList* b, Cmp c);
+extern void listMergeBySignedId(LList* a, LList* b, Cmp c);
+extern void listSortBySignedId(LList* l, Cmp c);
+extern void listSortBySlotThenByte3(LList* l, Cmp c);
+extern void listMergeBySlotThenByte3(LList* a, LList* b, Cmp c);
+extern void listSortByByteAt3(LList* l, Cmp c);
+extern void listMergeByByteAt3(LList* a, LList* b, Cmp c);
 
 static inline void Sw(LNode*& x, LNode*& y) { LNode* t = x; x = y; y = t; }
 static inline LNode* End(LList* l) { return (LNode*)&l->last; }
@@ -29,7 +30,7 @@ static inline LNode* End(LList* l) { return (LNode*)&l->last; }
 #define LT1(a, b) (KEYA(a) < KEYA(b))
 #define LT3(a, b) ((a)[3] < (b)[3])
 static inline BOOL LT2(s8* a, s8* b) { if (a[1] == b[1]) return a[3] < b[3]; return a[1] < b[1]; }
-void fn_801B3B3C(LList* l, Cmp c) {
+void listSortBySignedId(LList* l, Cmp c) {
     switch (l->n) {
     case 0: case 1: goto done;
     case 2: {
@@ -85,9 +86,9 @@ void fn_801B3B3C(LList* l, Cmp c) {
         e->next = s;
         }
     }
-    fn_801B3B3C(l, c);
-    fn_801B3B3C(&t, c);
-    fn_801B3D3C(l, &t, c);
+    listSortBySignedId(l, c);
+    listSortBySignedId(&t, c);
+    listMergeBySignedId(l, &t, c);
     {
     LNode* e;
     LNode* q = t.first;
@@ -108,7 +109,7 @@ void fn_801B3B3C(LList* l, Cmp c) {
 done: ;
 }
 
-void fn_801B4280(LList* l, Cmp c) {
+void listSortByByteAt3(LList* l, Cmp c) {
     switch (l->n) {
     case 0: case 1: goto done;
     case 2: {
@@ -164,9 +165,9 @@ void fn_801B4280(LList* l, Cmp c) {
         e->next = s;
         }
     }
-    fn_801B4280(l, c);
-    fn_801B4280(&t, c);
-    fn_801B4480(l, &t, c);
+    listSortByByteAt3(l, c);
+    listSortByByteAt3(&t, c);
+    listMergeByByteAt3(l, &t, c);
     {
     LNode* e;
     LNode* q = t.first;
@@ -187,7 +188,7 @@ void fn_801B4280(LList* l, Cmp c) {
 done: ;
 }
 
-void fn_801B3E68(LList* l, Cmp c) {
+void listSortBySlotThenByte3(LList* l, Cmp c) {
     switch (l->n) {
     case 0: case 1: goto done;
     case 2: {
@@ -243,9 +244,9 @@ void fn_801B3E68(LList* l, Cmp c) {
         e->next = s;
         }
     }
-    fn_801B3E68(l, c);
-    fn_801B3E68(&t, c);
-    fn_801B40B0(l, &t, c);
+    listSortBySlotThenByte3(l, c);
+    listSortBySlotThenByte3(&t, c);
+    listMergeBySlotThenByte3(l, &t, c);
     {
     LNode* e;
     LNode* q = t.first;

@@ -1,16 +1,17 @@
-/* near miss: fn_801CC5CC, 16 words: t0/t1 want f24/f25 swapped; K (0.015625f) wants a higher FP register than the first conversion. Declarations in ../fn_801CC06C.cpp. Declaration order from sw.py. */
+#include "game/names.h"
+/* near miss: sceneryEntryMatrixUpdate, 16 words: t0/t1 want f24/f25 swapped; K (0.015625f) wants a higher FP register than the first conversion. Declarations in ../fn_801CC06C.cpp. Declaration order from sw.py. */
 typedef struct Mt { f32 m[3][4]; } Mt;
 extern void fn_8031292C(f32, f32, f32, Mt*);
 extern void fn_80312654(f32, Mt*, int);
 extern void fn_80312344(Mt*, void*);
-extern u8* fn_8012FCD0(void);
-extern f32 fn_8001ECE4(int, f32, f32, f32, f32);
-extern void fn_801CCA38(MObj*, f32);
+extern u8* cameraGetActive(void);
+extern f32 easeInCurve(int, f32, f32, f32, f32);
+extern void sceneryEntryBoundsUpdate(MObj*, f32);
 static inline f32 Fx(int v) { return 0.015625f * (f32)v; }
 static inline f32 Fy(f32 k, int v) { return k * (f32)v; }
 static inline f32 Px(int i, int f) { f32 fr = Fx(f); return (f32)i + fr; }
 static inline void PosOf(MObj* o, Vc& v) { f32 a = Fx(o->xCE); f32 x1=(f32)o->x1; f32 b = Fx(o->xCF); f32 y1=(f32)o->x2; v.z = Fx(o->xA); v.x = x1 + a; v.y = y1+b; }
-void fn_801CC5CC(MObj* o, f32 dx, f32 dy, f32 dz, f32 dr) {
+void sceneryEntryMatrixUpdate(MObj* o, f32 dx, f32 dy, f32 dz, f32 dr) {
     MDef* d;
     u8* m;
     Mt r0, r2, r1, r3;
@@ -31,10 +32,10 @@ void fn_801CC5CC(MObj* o, f32 dx, f32 dy, f32 dz, f32 dr) {
     f32 h0;
     f32 o3;
 /*E*/
-    m = (u8*)fn_8013B9A8();
+    m = (u8*)sceneryRootGet();
     d = o->def;
     if (m == 0) {
-        m = (u8*)fn_8013B9A8();
+        m = (u8*)sceneryRootGet();
         if (m == 0) return;
     }
     {
@@ -57,7 +58,7 @@ void fn_801CC5CC(MObj* o, f32 dx, f32 dy, f32 dz, f32 dr) {
     switch (m[0xB1]) {
     case 0:
         if (d->fl & 0x40) {
-            u8* q = fn_8012FCD0();
+            u8* q = cameraGetActive();
             if (q != 0) {
                 Vc t = *(Vc*)(q + 0x38);
                 x = t.x;
@@ -73,7 +74,7 @@ void fn_801CC5CC(MObj* o, f32 dx, f32 dy, f32 dz, f32 dr) {
         f32 t0 = 0.015625f * (f32)o->x3;
         f32 t1 = t0;
         f32 px, pz;
-        if (d->fl & 0x10000000) t1 = fn_8001ECE4(2, 0.0f, 1.0f, 1.0f, t0);
+        if (d->fl & 0x10000000) t1 = easeInCurve(2, 0.0f, 1.0f, 1.0f, t0);
         px = (f32)((u8*)d)[0xBC] * hs;
         pz = (f32)((u8*)d)[0xBD] * hs;
         fn_803128AC(-px, 0.0f, -pz, &r3);
@@ -100,6 +101,6 @@ void fn_801CC5CC(MObj* o, f32 dx, f32 dy, f32 dz, f32 dr) {
     fn_80312378(&r3, &r0, &r0);
     fn_80312378(m + 0xE4, &r0, &r0);
     fn_80312344(&r0, (u8*)o + 0x24);
-    if (m[0x56] != 0) fn_801CCA38(o, *(f32*)(m + 0x58));
-    else fn_801CCA38(o, 0.0f);
+    if (m[0x56] != 0) sceneryEntryBoundsUpdate(o, *(f32*)(m + 0x58));
+    else sceneryEntryBoundsUpdate(o, 0.0f);
 }

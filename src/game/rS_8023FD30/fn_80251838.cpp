@@ -1,3 +1,4 @@
+#include "game/names.h"
 #pragma inline_max_size(8192)
 #pragma inline_max_total_size(30000)
 #include "game/rS_8023FD30/sndmgr.h"
@@ -169,23 +170,23 @@ extern char lbl_80391180[];
 extern char lbl_80391600[];
 extern char lbl_80391480[];
 extern char lbl_80391300[];
-int fn_8025041C(void);
-int fn_802505DC(void);
-int fn_8025079C(void);
-int fn_802501A4(const char*);
-int fn_802502E0(const char*);
-int fn_8024FD40(const char*);
-int fn_8024FED4(const char*);
-SndCfg* fn_80076F54(const char*);
-int fn_80250068(const char*);
-int fn_8024FBAC(const char*);
+int soundEnvFreeSlot(void);
+int soundSfxFreeSlot(void);
+int soundVoiceFreeSlot(void);
+int soundSfxCountPlaying(const char*);
+int soundVoiceCountPlaying(const char*);
+int soundSfxOldestPlaying(const char*);
+int soundVoiceOldestPlaying(const char*);
+SndCfg* residentSymbolFind(const char*);
+int soundEnvCountPlaying(const char*);
+int soundEnvOldestPlaying(const char*);
 #if TARGET_PC
 FE10_PROTO void* fn_8030E344(ptr32<const void>, u32, s32);
 #else
 void* fn_8030E344(void*, u32, s32);
 #endif
 s32 fn_80290EAC(void);
-f32 fn_8017F68C(s32, f32, f32, f32, f32);
+f32 easeValue(s32, f32, f32, f32, f32);
 #if TARGET_PC   /* float width of the definition: PowerPC registers hold both, host registers do not */
 double fn_80295AA4(double, double);
 #else
@@ -232,11 +233,11 @@ static inline void* heapAlloc(u32 size) {
 #define SND_RAND() fn_80290EAC()
 #endif
 static inline f32 randA(SndCfg* cfg) {
-    return fn_8017F68C(0, cfg->rndB, cfg->rndA, SND_RAND(), 32767.0f);
+    return easeValue(0, cfg->rndB, cfg->rndA, SND_RAND(), 32767.0f);
 }
 
 static inline f32 randB(SndCfg* cfg) {
-    return fn_8017F68C(0, cfg->v1B, cfg->v1A, SND_RAND(), 32767.0f);
+    return easeValue(0, cfg->v1B, cfg->v1A, SND_RAND(), 32767.0f);
 }
 
 static inline f32 pitchVar(SndCfg* cfg, f32 r) {
@@ -367,7 +368,7 @@ int fn(const char* name, f32 ms) { \
     SndGuard g(*m); \
     r = FREE(); \
     if ((s8)r >= 0) { \
-        cfg = fn_80076F54(name); \
+        cfg = residentSymbolFind(name); \
         EVICT(X, COUNT, OLDEST) \
         p = create(cfg); \
         if (p != 0 && p->isActive()) { \
@@ -391,7 +392,7 @@ int fn(const char* name, void* arg, f32 ms) { \
     SndGuard g(*m); \
     r = FREE(); \
     if ((s8)r >= 0) { \
-        cfg = fn_80076F54(name); \
+        cfg = residentSymbolFind(name); \
         EVICT(X, COUNT, OLDEST) \
         p = 0; \
         if (cfg != 0) { \
@@ -440,7 +441,7 @@ int fn(s32 r, const char* name, f32 ms) { \
             } \
         } \
     } \
-    cfg = fn_80076F54(name); \
+    cfg = residentSymbolFind(name); \
     p = create(cfg); \
     if (p != 0 && p->isActive()) { \
         p->start(ms); \
@@ -452,11 +453,11 @@ int fn(s32 r, const char* name, f32 ms) { \
 }
 
 PLAY_SLOT(fn_80251838, A)
-PLAY_ANY(fn_80252C38, B, fn_8025041C, fn_80250068, fn_8024FBAC)
-PLAY_ARG(fn_80253848, B, fn_8025041C, fn_80250068, fn_8024FBAC)
-PLAY_ANY(fn_80253EE4, C, fn_802505DC, fn_802501A4, fn_8024FD40)
-PLAY_ARG(fn_802549C4, C, fn_802505DC, fn_802501A4, fn_8024FD40)
-PLAY_ANY(fn_80255368, D, fn_8025079C, fn_802502E0, fn_8024FED4)
+PLAY_ANY(soundEnvStart, B, soundEnvFreeSlot, soundEnvCountPlaying, soundEnvOldestPlaying)
+PLAY_ARG(soundEnvStartAt, B, soundEnvFreeSlot, soundEnvCountPlaying, soundEnvOldestPlaying)
+PLAY_ANY(soundSfxStart, C, soundSfxFreeSlot, soundSfxCountPlaying, soundSfxOldestPlaying)
+PLAY_ARG(soundSfxStartAt, C, soundSfxFreeSlot, soundSfxCountPlaying, soundSfxOldestPlaying)
+PLAY_ANY(soundVoiceStart, D, soundVoiceFreeSlot, soundVoiceCountPlaying, soundVoiceOldestPlaying)
 PLAY_SLOT(fn_80255E48, D)
 
 }

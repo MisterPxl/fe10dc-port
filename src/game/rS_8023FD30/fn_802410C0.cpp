@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rS_8023FD30/types.h"
 /* List window update: smoothed cursor box and input. */
 #if TARGET_PC   /* Wii layout: 32-bit pointer slots */
@@ -86,28 +87,28 @@ extern u32 lbl_804CB700;
 extern Pad* lbl_804CB5B8;
 extern char lbl_80372780[];
 int fn_8028DB44(int);
-void fn_8007E154(void);
-void fn_8007E164(void);
-void fn_8007E720(f32);
-void fn_8007E7B4(void);
-void fn_8007E7E8(int);
-int fn_800CB0FC(int, f32);
-void fn_800712E8(int, int, int);
-void fn_80072ACC(int, int, int, int, int, int, int);
-void fn_80253EE4(const char*, f32);
-void fn_801E1CC0(void*, s16);
+void gfxStateBegin(void);
+void gfxStateEnd(void);
+void gfxDepthAdd(f32);
+void gfxClearStateCallback(void);
+void gfxSetRgbScale(int);
+int textLineHeightScaled(int, f32);
+void cursorArrowBounceDraw(int, int, int);
+void captionLabelDraw(int, int, int, int, int, int, int);
+void soundSfxStart(const char*, f32);
+void uiPagedWindowSetPage(void*, s16);
 }
 static inline s16 gx(LW* w) { return w->bx; }
 #if TARGET_PC   /* mouse pointing (port/rvl-extra/mouse.cpp): the visible row under the mouse (rows of 0x1E,
-                   7 shown); the input step fn_802412A8 sets it */
+                   7 shown); the input step conversationListMoveCursor sets it */
 extern "C" int fe10_mouse_rows(int x0, int y0, int w, int rh, int vis, const float* m60);
 extern "C" void fe10_mouse_grid_defer(const void* o, int t);
 extern "C" int fe10_mouse_grid_take(const void* o);
-extern "C" f32* fn_8007E4C4(f32*);
+extern "C" f32* drawStateMatrixGet(f32*);
 #endif
 static inline int gi(LW* w) { return w->bx; }
 extern "C" {
-void fn_802410C0(LW* w, Input* in) {
+void conversationListDrawCursor(LW* w, Input* in) {
     /*P*/
     int tx;
     int cw;
@@ -139,23 +140,23 @@ void fn_802410C0(LW* w, Input* in) {
 #if TARGET_PC
         if (on && (s16)(int)w->scroll == 0) {
             int vis = w->count - w->top; if (vis > 7) vis = 7;
-            int k = fe10_mouse_rows(w->x, w->y, (s16)(w->v16 - w->v12) - 0x40, 0x1E, vis, fn_8007E4C4(0));
+            int k = fe10_mouse_rows(w->x, w->y, (s16)(w->v16 - w->v12) - 0x40, 0x1E, vis, drawStateMatrixGet(0));
             if (k >= 0 && w->top + k != w->cursor) fe10_mouse_grid_defer(w, w->top + k);
         }
 #endif
-        fn_8007E154();
-        fn_8007E720(-2.0f);
-        fn_8007E164();
-        int h = (0x1E - fn_800CB0FC(-1, 1.0f)) >> 1; fn_800712E8(w->bx, w->by + h, on);
-        fn_8007E154();
-        fn_8007E720(3.0f);
-        fn_8007E164();
-        fn_80072ACC((cw >> 1) + (tx - w->x), ty + 0xF, cw, 0x17, 0x19, 0x33, on);
+        gfxStateBegin();
+        gfxDepthAdd(-2.0f);
+        gfxStateEnd();
+        int h = (0x1E - textLineHeightScaled(-1, 1.0f)) >> 1; cursorArrowBounceDraw(w->bx, w->by + h, on);
+        gfxStateBegin();
+        gfxDepthAdd(3.0f);
+        gfxStateEnd();
+        captionLabelDraw((cw >> 1) + (tx - w->x), ty + 0xF, cw, 0x17, 0x19, 0x33, on);
     }
-    fn_8007E154();
-    fn_8007E7B4();
-    fn_8007E7E8(0x80);
-    fn_8007E164();
+    gfxStateBegin();
+    gfxClearStateCallback();
+    gfxSetRgbScale(0x80);
+    gfxStateEnd();
 }
 static inline s16 smin(s16 a, s16 b) { s16 r = b; if (a < b) r = a; return r; }
 static inline int imin(int a, int b) { int r = b; if (a < b) r = a; return r; }
@@ -168,7 +169,7 @@ static inline BOOL inputBlocked() {
     if ((a & 0x10) && !(b & 0x20)) r = 1;
     return r;
 }
-void fn_802412A8(LW* w) {
+void conversationListMoveCursor(LW* w) {
     /*P*/
     u32 hold;
     s16 cur;
@@ -176,7 +177,7 @@ void fn_802412A8(LW* w) {
     s16 n;
 /*E*/
 #if TARGET_PC
-    { int t = fe10_mouse_grid_take(w); if (t >= 0 && t < w->count && t != w->cursor && (s16)(int)w->scroll == 0) { w->cursor = t; fn_80253EE4(lbl_80372780 + 0x9A, 0.0f); } }
+    { int t = fe10_mouse_grid_take(w); if (t >= 0 && t < w->count && t != w->cursor && (s16)(int)w->scroll == 0) { w->cursor = t; soundSfxStart(lbl_80372780 + 0x9A, 0.0f); } }
 #endif
     n = w->count;
     v = 7; if (n < 7) v = n;
@@ -221,9 +222,9 @@ void fn_802412A8(LW* w) {
             }
         }
         if (old != w->cursor) {
-            fn_80253EE4(lbl_80372780 + 0x9A, 0.0f);
+            soundSfxStart(lbl_80372780 + 0x9A, 0.0f);
         }
     }
-    fn_801E1CC0(w->scr, w->top * 0x1E - (int)w->scroll);
+    uiPagedWindowSetPage(w->scr, w->top * 0x1E - (int)w->scroll);
 }
 }

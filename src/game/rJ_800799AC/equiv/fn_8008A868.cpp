@@ -1,9 +1,10 @@
-/* fn_8008A868: functionally equal (regs level per tools/check_regs.py; registers differ from the original). From wip/fn_8008A868.cpp. */
-/* fn_8008A868 near miss (round 16): 5 words. Only two hoisted loop invariants are swapped in the glyph loop: the tree header address &tree.root must be r25 and the zero for the terminator bytes r26. A for(;;) { if (n == end) break; } loop gets the registers right but keeps the test at the top. Tried: iterator classes, named end/zero locals, begin()/end() members, the loop as a Tree member, helper inlines for the string. Builds the glyph cache for every character used by the game text tables. */
+#include "game/names.h"
+/* glyphWidthTableBuild: functionally equal (regs level per tools/check_regs.py; registers differ from the original). From wip/fn_8008A868.cpp. */
+/* glyphWidthTableBuild near miss (round 16): 5 words. Only two hoisted loop invariants are swapped in the glyph loop: the tree header address &tree.root must be r25 and the zero for the terminator bytes r26. A for(;;) { if (n == end) break; } loop gets the registers right but keeps the test at the top. Tried: iterator classes, named end/zero locals, begin()/end() members, the loop as a Tree member, helper inlines for the string. Builds the glyph cache for every character used by the game text tables. */
 #include "game/rJ_800799AC/types.h"
 
 #if TARGET_PC
-/* Host: Wii layout (0x10-byte nodes from the game heap; m2c fn_8008BD3C reads the
+/* Host: Wii layout (0x10-byte nodes from the game heap; m2c treeFindLowerBound reads the
    links at Wii offsets), links as 32-bit window addresses: docs/port/P3_BOOT.md 3 */
 struct Node {
     FE10_P32(Node) left;   /* 0x00 */
@@ -46,12 +47,12 @@ extern const u8** lbl_80381190[];
 extern const u8* lbl_803810C8[];
 extern GlyphCache lbl_804CB5E8;
 u16 fn_8031C044(void);
-Node* fn_8008BD3C(Tree* t, const u16* key, Node** out, u8* a, u8* b);
-void fn_8008B60C(Tree* t, Node* at, u8 a, u8 b, const u16* key);
-void fn_8008B730(Tree* t, Node* n);
-void* fn_80078D9C(int size, const char* name, int flags);
-void* fn_80078D28(int heap, int size, const char* name, int flags);
-void fn_80078E24(void* p);
+Node* treeFindLowerBound(Tree* t, const u16* key, Node** out, u8* a, u8* b);
+void treeInsertNode(Tree* t, Node* at, u8 a, u8 b, const u16* key);
+void treeNodeFreeSubtree(Tree* t, Node* n);
+void* heapAllocFileCacheMode(int size, const char* name, int flags);
+void* heapAllocFromHeap(int heap, int size, const char* name, int flags);
+void gameHeapFree(void* p);
 void fn_80079210(void* p);
 void fn_8031C418(void* a, void* b);
 void fn_8031C7F8(const char* s, Glyph* g, int a, int b, int* w);
@@ -60,8 +61,8 @@ void DCFlushRange(void* p, u32 n);
 }
 
 static inline void del0(Tree* t, Node* n) {
-    if (n->left) fn_8008B730(t, n->left);
-    if (n->right) fn_8008B730(t, n->right);
+    if (n->left) treeNodeFreeSubtree(t, n->left);
+    if (n->right) treeNodeFreeSubtree(t, n->right);
     fn_80079210(n);
 }
 static inline void del1(Tree* t, Node* n) {
@@ -94,8 +95,8 @@ struct Tree {
     void insert(const u16* key) {
         Node* out;
         u8 a, b;
-        Node* at = fn_8008BD3C(this, key, &out, &a, &b);
-        if (out == 0 || out->key < *key) fn_8008B60C(this, at, a, b, key);
+        Node* at = treeFindLowerBound(this, key, &out, &a, &b);
+        if (out == 0 || out->key < *key) treeInsertNode(this, at, a, b, key);
     }
 };
 
@@ -133,7 +134,7 @@ void StringPool(const char** p) {
 }
 
 #pragma use_lmw_stmw on
-void fn_8008A868(void) {
+void glyphWidthTableBuild(void) {
     Tree tree;
     const u8*** pp;
     const u8** tbl;
@@ -164,15 +165,15 @@ void fn_8008A868(void) {
         }
     }
     if (fn_8031C044() == 1) {
-        h1 = fn_80078D9C(-0x90EE4, "", 0);
-        h2 = fn_80078D9C(-0x4D000, "", 0);
+        h1 = heapAllocFileCacheMode(-0x90EE4, "", 0);
+        h2 = heapAllocFileCacheMode(-0x4D000, "", 0);
     } else {
-        h1 = fn_80078D9C(-0x10120, "", 0);
-        h2 = fn_80078D9C(-0x3000, "", 0);
+        h1 = heapAllocFileCacheMode(-0x10120, "", 0);
+        h2 = heapAllocFileCacheMode(-0x3000, "", 0);
     }
     fn_8031C418(h1, h2);
     GlyphCache* gc = &lbl_804CB5E8;
-    lbl_804CB5E8.buf = (Glyph*)fn_80078D28(0, tree.size * 0x140, "", 0);
+    lbl_804CB5E8.buf = (Glyph*)heapAllocFromHeap(0, tree.size * 0x140, "", 0);
     memset(lbl_804CB5E8.buf, 0, tree.size * 0x140);
     lbl_804CB5E8.count = tree.size;
     {
@@ -195,8 +196,8 @@ void fn_8008A868(void) {
         }
     }
     DCFlushRange(gc->buf, tree.size * 0x140);
-    fn_80078E24(h2);
-    fn_80078E24(h1);
+    gameHeapFree(h2);
+    gameHeapFree(h1);
 }
 #pragma use_lmw_stmw off
 

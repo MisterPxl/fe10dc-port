@@ -1,17 +1,18 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 #if TARGET_PC
-FE10_PROTO void fn_8008A5AC(char *, char);
-FE10_PROTO void fn_8008A5C0(void *, unsigned short);
-FE10_PROTO void fn_8008A5E4(void *, unsigned int);
-FE10_PROTO void fn_8008A780(char *, int, void *);
+FE10_PROTO void streamWriteU8(char *, char);
+FE10_PROTO void streamWriteU16(void *, unsigned short);
+FE10_PROTO void streamWriteU32Be(void *, unsigned int);
+FE10_PROTO void streamWriteBytes(char *, int, void *);
 #else
-M2C_UNK fn_8008A5AC();
-M2C_UNK fn_8008A5C0();
-M2C_UNK fn_8008A5E4();
-M2C_UNK fn_8008A780();
+M2C_UNK streamWriteU8();
+M2C_UNK streamWriteU16();
+M2C_UNK streamWriteU32Be();
+M2C_UNK streamWriteBytes();
 #endif
 
-void fn_8010940C(
+void settingsWriteToStream(
 #if TARGET_PC
 s8 *arg0, s8 *arg1
 #else
@@ -21,20 +22,20 @@ s8 *arg0, s32 arg1
 #if TARGET_PC   /* big-endian in the save (fe10/saveio.h) */
     fe10_save_raw(arg1, 8, arg0, "4");
 #else
-    fn_8008A780(arg1, 8, arg0);
+    streamWriteBytes(arg1, 8, arg0);
 #endif
-    fn_8008A5AC(arg1, M2C_FIELD(arg0, u8 *, 8));
-    fn_8008A5AC(arg1, M2C_FIELD(arg0, u8 *, 9));
-    fn_8008A5AC(arg1, M2C_FIELD(arg0, u8 *, 0xA));
-    fn_8008A5AC(arg1, M2C_FIELD(arg0, u8 *, 0xB));
-    fn_8008A5AC(arg1, M2C_FIELD(arg0, u8 *, 0xC));
-    fn_8008A5AC(arg1, M2C_FIELD(arg0, u8 *, 0xD));
-    fn_8008A5AC(arg1, M2C_FIELD(arg0, u8 *, 0xE));
-    fn_8008A5AC(arg1, M2C_FIELD(arg0, u8 *, 0xF));
-    fn_8008A5AC(arg1, M2C_FIELD(arg0, u8 *, 0x10));
-    fn_8008A5AC(arg1, M2C_FIELD(arg0, u8 *, 0x11));
-    fn_8008A5C0(arg1, M2C_FIELD(arg0, u16 *, 0x12));
-    fn_8008A5E4(arg1, M2C_FIELD(arg0, s32 *, 0x14));
-    fn_8008A5E4(arg1, M2C_FIELD(arg0, s32 *, 0x18));
-    fn_8008A5E4(arg1, M2C_FIELD(arg0, s32 *, 0x1C));
+    streamWriteU8(arg1, M2C_FIELD(arg0, u8 *, 8));
+    streamWriteU8(arg1, M2C_FIELD(arg0, u8 *, 9));
+    streamWriteU8(arg1, M2C_FIELD(arg0, u8 *, 0xA));
+    streamWriteU8(arg1, M2C_FIELD(arg0, u8 *, 0xB));
+    streamWriteU8(arg1, M2C_FIELD(arg0, u8 *, 0xC));
+    streamWriteU8(arg1, M2C_FIELD(arg0, u8 *, 0xD));
+    streamWriteU8(arg1, M2C_FIELD(arg0, u8 *, 0xE));
+    streamWriteU8(arg1, M2C_FIELD(arg0, u8 *, 0xF));
+    streamWriteU8(arg1, M2C_FIELD(arg0, u8 *, 0x10));
+    streamWriteU8(arg1, M2C_FIELD(arg0, u8 *, 0x11));
+    streamWriteU16(arg1, M2C_FIELD(arg0, u16 *, 0x12));
+    streamWriteU32Be(arg1, M2C_FIELD(arg0, s32 *, 0x14));
+    streamWriteU32Be(arg1, M2C_FIELD(arg0, s32 *, 0x18));
+    streamWriteU32Be(arg1, M2C_FIELD(arg0, s32 *, 0x1C));
 }

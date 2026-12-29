@@ -1,8 +1,9 @@
+#include "game/names.h"
 /* video.cpp: screen adjust menu, creation. Names guessed. */
 #include "game/rJ_800799AC/types.h"
 
 extern "C" {
-void* fn_80081194(void* script, void* parent);
+void* spriteCreateActive(void* script, void* parent);
 void* fn_80079150(int size);
 extern u8 lbl_80381330[];
 extern void* lbl_8038C294[];
@@ -11,7 +12,7 @@ extern void* lbl_8038C294[];
 struct SprV { virtual void v08(); virtual void v0C(); };
 struct Spr {
 #if TARGET_PC
-    FE10_P32(void) vt;   /* Wii layout: fn_801DD7D4 works on it */
+    FE10_P32(void) vt;   /* Wii layout: arrowSpriteLoad works on it */
 #else
     void* vt;
 #endif
@@ -83,8 +84,8 @@ struct AdjProc {
 };
 #endif
 
-extern "C" void fn_8008D058(void* parent) {
-    AdjProc* p = (AdjProc*)fn_80081194(lbl_80381330, parent);
+extern "C" void screenAdjustSpawn(void* parent) {
+    AdjProc* p = (AdjProc*)spriteCreateActive(lbl_80381330, parent);
     if (p != NULL) {
         p->img = NULL;
         p->dirty = 0;

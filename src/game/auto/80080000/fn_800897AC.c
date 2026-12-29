@@ -1,14 +1,15 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 #pragma use_lmw_stmw on
 #if TARGET_PC
-FE10_PROTO void * fn_80076F54(char *, ...);
-FE10_PROTO void fn_80083DC4(void *, int);
+FE10_PROTO void * residentSymbolFind(char *, ...);
+FE10_PROTO void procScriptGotoState(void *, int);
 #else
-s32 fn_80076F54();
-M2C_UNK fn_80083DC4();
+s32 residentSymbolFind();
+M2C_UNK procScriptGotoState();
 #endif
 
-s32 fn_800897AC(s8 *arg0) {
+s32 nodeOpGotoIfMissing(s8 *arg0) {
     u32 temp_r4;
     s32 v;
     s16 h;
@@ -28,11 +29,11 @@ s32 fn_800897AC(s8 *arg0) {
 #endif
     h = (s16) temp_r4;
 #if TARGET_PC
-    if (fn_80076F54(fe10_i2p(v), temp_r4, temp_r5) == 0) {
+    if (residentSymbolFind(fe10_i2p(v), temp_r4, temp_r5) == 0) {
 #else
-    if (fn_80076F54(v, temp_r4, temp_r5) == 0) {
+    if (residentSymbolFind(v, temp_r4, temp_r5) == 0) {
 #endif
-        fn_80083DC4(arg0, (u8) h);
+        procScriptGotoState(arg0, (u8) h);
     }
     return 1;
 }

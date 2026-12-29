@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Talk: open a text box slot, measuring the widest line of the script for the portrait's window. */
 #include "game/rL_80133EB4/types.h"
 #pragma use_lmw_stmw off
@@ -70,27 +71,27 @@ extern "C" {
 extern u32 lbl_804CB700;
 extern u32 lbl_804CB878;
 extern Pos lbl_803E50F0[];
-extern char* fn_80148728(u8**);
-extern u8* fn_80077D44(u8*);
-extern int fn_800CAD6C(u8**, int, f32);
-extern int fn_801D09F0(void);
-extern R9 fn_8022A174(int, int, int);
-extern void fn_80150AFC(Portrait*, int, int);
-extern void fn_80150AC0(Portrait*, int, int);
+extern char* messageReadToken(u8**);
+extern u8* characterStepOver(u8*);
+extern int textNextCharWidthScaled(u8**, int, f32);
+extern int widescreenFlagGet(void);
+extern R9 talkWindowLayoutForSlot(int, int, int);
+extern void talkWindowSetKeyMarkerPos(Portrait*, int, int);
+extern void talkWindowSetPos(Portrait*, int, int);
 #if TARGET_PC
-extern FE10_PROTO void fn_80151CC4(Portrait*, p32arg);
+extern FE10_PROTO void talkWindowFadeIn(Portrait*, p32arg);
 #else
-extern void fn_80151CC4(Portrait*, int);
+extern void talkWindowFadeIn(Portrait*, int);
 #endif
-extern int fn_800C4020(Slot*);
-extern Actor* fn_800C6118(Slot*, int, int, u32, int);
-extern void fn_800C4104(Actor*, int, int, int);
-extern u8 fn_800D3CF4(void*);
-extern u32 fn_800C7FE8(void);
+extern int portraitNameIsSpecial(Slot*);
+extern Actor* faceCreateInFreeSlot(Slot*, int, int, u32, int);
+extern void faceSlotPlace(Actor*, int, int, int);
+extern u8 rectPortraitBrightness(void*);
+extern u32 fadeOverlayGetStateBits(void);
 #if TARGET_PC
-extern FE10_PROTO void fn_800C70BC(Actor*, p32arg);
+extern FE10_PROTO void faceFadeIn(Actor*, p32arg);
 #else
-extern void fn_800C70BC(Actor*, int);
+extern void faceFadeIn(Actor*, int);
 #endif
 
 static inline int Hex(u8 c) {
@@ -108,17 +109,17 @@ static inline void Place(TalkA* t, int k, const R9& v) {
     t->x240->x5a = r.e;
     t->x240->x74 = r.f;
     t->x240->x76 = r.g;
-    fn_80150AFC(t->x240, r.f, r.g);
-    fn_80150AC0(t->x240, r.d, r.e);
+    talkWindowSetKeyMarkerPos(t->x240, r.f, r.g);
+    talkWindowSetPos(t->x240, r.d, r.e);
     lbl_803E50F0[(s8)k].x = r.h;
     lbl_803E50F0[(s8)k].y = r.i;
 }
 static inline u8 Alpha(TalkA* t) {
-    if (t->x14 && fn_800D3CF4(t->x14) && fn_800D3CF4(t->x14) != 0xFF) return fn_800D3CF4(t->x14);
+    if (t->x14 && rectPortraitBrightness(t->x14) && rectPortraitBrightness(t->x14) != 0xFF) return rectPortraitBrightness(t->x14);
     return 0xFF;
 }
 
-void fn_8014A6CC(TalkA* t, u8** cur) {
+void messageCmdSelectWindow(TalkA* t, u8** cur) {
     /*P*/
     int k;
     int mx;
@@ -169,11 +170,11 @@ void fn_8014A6CC(TalkA* t, u8** cur) {
                                 break;
                             case 4:
                                 s += 1;
-                                fn_80148728(&s);
+                                messageReadToken(&s);
                                 break;
                             case 5:
                                 s += 1;
-                                while (fn_80148728(&s)) {}
+                                while (messageReadToken(&s)) {}
                                 break;
                             case 7:
                             case 12:
@@ -214,11 +215,11 @@ void fn_8014A6CC(TalkA* t, u8** cur) {
                             break;
                         case 4:
                             s = old + 1;
-                            fn_80148728(&s);
+                            messageReadToken(&s);
                             break;
                         case 5:
                             s = old + 1;
-                            while (fn_80148728(&s)) {}
+                            while (messageReadToken(&s)) {}
                             break;
                         case 7:
                         case 12:
@@ -245,9 +246,9 @@ void fn_8014A6CC(TalkA* t, u8** cur) {
                         }
                         if (old == s) {
                             if (on) {
-                                w += fn_800CAD6C(&s, 2, 1.0f);
+                                w += textNextCharWidthScaled(&s, 2, 1.0f);
                             } else {
-                                s = fn_80077D44(s);
+                                s = characterStepOver(s);
                             }
                         }
                     }
@@ -255,14 +256,14 @@ void fn_8014A6CC(TalkA* t, u8** cur) {
                 }
             done:
                 if (mx < w) mx = w;
-                if (fn_801D09F0()) mx = 796.0f * (f32)mx / 608.0f;
-                Place(t, k, fn_8022A174(k, mx + 0xE0, t->x21c[k]->x57));
+                if (widescreenFlagGet()) mx = 796.0f * (f32)mx / 608.0f;
+                Place(t, k, talkWindowLayoutForSlot(k, mx + 0xE0, t->x21c[k]->x57));
             }
-            fn_80151CC4(t->x240, t->x0);
+            talkWindowFadeIn(t->x240, t->x0);
         }
         if (lbl_804CB700 & 3) t->x1f8 = 0x300;
-        if (fn_800C4020(&t->slots[t->x200]) == 0) t->x1f8 |= 0x8000;
-        fn_800C4104(t->actor[i] = fn_800C6118(&t->slots[t->x200], 0, 0, t->x1f8, t->x0), (s8)k, dir, (lbl_804CB878 >> 21) & 1);
+        if (portraitNameIsSpecial(&t->slots[t->x200]) == 0) t->x1f8 |= 0x8000;
+        faceSlotPlace(t->actor[i] = faceCreateInFreeSlot(&t->slots[t->x200], 0, 0, t->x1f8, t->x0), (s8)k, dir, (lbl_804CB878 >> 21) & 1);
         u8 a;
         if (lbl_804CB878 & 1) {
             a = Alpha(t);
@@ -271,10 +272,10 @@ void fn_8014A6CC(TalkA* t, u8** cur) {
         }
         t->actor[i]->x41 = a;
         if ((t->x1f8 & 0x100) == 0) {
-            if (fn_800C7FE8() & 0xC) {
+            if (fadeOverlayGetStateBits() & 0xC) {
                 t->actor[i]->x42 = 0xFF;
             } else {
-                fn_800C70BC(t->actor[i], t->x0);
+                faceFadeIn(t->actor[i], t->x0);
             }
         }
         t->x1f8 = 0x808;

@@ -1,4 +1,5 @@
-/* fn_8024953C: copies one save slot to another inside the save file. Round 21,
+#include "game/names.h"
+/* saveJobCopySlotA: copies one save slot to another inside the save file. Round 21,
    exact. Helpers from fn_80248154.cpp (same source file); the argument is the
    {from, to} pair of signed slot numbers. */
 #include "game/rS_8023FD30/types.h"
@@ -17,21 +18,21 @@ s32 fn_80314598(char*, void*, s32);
 s32 fn_80313E54(void*, s32, s32);
 s32 fn_80313C94(void*, void*, s32);
 s32 fn_80314818(void*);
-void* fn_80079958(u32, u32);
-void fn_80079978(void*);
-void fn_8008A48C(void*, void*);
-void fn_8024BED8(void*);
-void fn_80245D00(void*, s32, u8, u8);
+void* heapAllocAlignedTail(u32, u32);
+void heapFreeAligned(void*);
+void streamInitRead(void*, void*);
+void saveLoadGameState(void*);
+void saveHeaderInit(void*, s32, u8, u8);
 s64 OSGetTime(void);
-void fn_8017F480(void*, void*, u32);
-void fn_8026D01C(void*, void*);
-void fn_8026D0F8(void*);
-void fn_8024BD18(void*);
-void fn_80245A74(void*, void*);
-void fn_80245F9C(void*, void*);
-void fn_80078E24(void*);
-void fn_8017F44C(void*, s32, u32);
-void fn_80245888(void*, void*);
+void copyWords(void*, void*, u32);
+void fe8DataReaderInit(void*, void*);
+void fe8DataApplySupportsToSave(void*);
+void saveGameStateToStream(void*);
+void saveSystemDataRead(void*, void*);
+void saveSlotHeaderRead(void*, void*);
+void gameHeapFree(void*);
+void wordFill(void*, s32, u32);
+void saveSystemDataWrite(void*, void*);
 s32 fn_8031490C(char*, void*, s32, void*, u32);
 s32 fn_80313D74(void*, void*, u32);
 s32 fn_80314C40(void*);
@@ -97,7 +98,7 @@ static inline u32 crcCalc(u32* t, u8* p, int n) {
 static inline s32 slotPos(s8 s) { return s * 0x18000 + 0x4000; }
 static inline s32 slotPos2(s8* s) { return *s * 0x18000 + 0x4000; }
 static inline u32* crcTableNew() {
-    u32* t = (u32*)fn_80079958(0x400, 0x40);
+    u32* t = (u32*)heapAllocAlignedTail(0x400, 0x40);
     for (u32 i = 0; i < 0x100; i++) {
         u32 c = i;
         for (int j = 0; j < 8; j++) {
@@ -117,7 +118,7 @@ static inline BOOL crcOk(SaveHeader* h, int size) {
     h->crc = 0;
     u32 got = crcCalc(t, (u8*)h, size);
     h->crc = stored;
-    fn_80079978(t);
+    heapFreeAligned(t);
     return stored == got;
 }
 static inline BOOL headerCrcOk(SaveHeader* h) {
@@ -188,11 +189,11 @@ struct LoadArg {
 #define READ_INTO(fn2, dst) \
         { \
             Reader r; \
-            fn_8008A48C(&r, buf); \
+            streamInitRead(&r, buf); \
             fn2(dst, &r); \
             r.vt = lbl_80380940; \
             if (r.own) { \
-                fn_80078E24(r.data); \
+                gameHeapFree(r.data); \
                 r.data = 0; \
                 r.own = 0; \
             } \
@@ -200,7 +201,7 @@ struct LoadArg {
 
 
 
-#if TARGET_PC   /* the JobArg of rS fn_8024B450.cpp: d is its 32-bit word (as fn_80248154) */
+#if TARGET_PC   /* the JobArg of rS fn_8024B450.cpp: d is its 32-bit word (as saveJobWriteSlot) */
 struct SaveArg {
     s8 a;
     u8 b;
@@ -279,7 +280,7 @@ extern "C" SysHeader lbl_80429400;
 
 #pragma use_lmw_stmw on
 extern "C" {
-void fn_80246ADC(void*);
+void saveJobVerifyBanner(void*);
 
 struct DataHeader {
     u64 magic;
@@ -296,7 +297,7 @@ static inline void headerSeal(SaveHeader* h, int size) {
         u32* t = crcTableNew();
         h->crc = 0;
         h->crc = crcCalc(t, (u8*)h, size);
-        fn_80079978(t);
+        heapFreeAligned(t);
     }
 }
 
@@ -307,13 +308,13 @@ struct CopyArg { s8 a; s8 b; };
 #if TARGET_PC
 void fe10_restart_copied(int from, int to);   /* port/rvl-extra/restart.cpp */
 #endif
-int fn_8024953C(CopyArg* arg) {
+int saveJobCopySlotA(CopyArg* arg) {
     SaveHeader* buf;
     void* work;
     s32 err;
-    fn_80246ADC(arg);
-    buf = (SaveHeader*)fn_80079958(0x18000, 0x40);
-    work = fn_80079958(0x2000, 0x40);
+    saveJobVerifyBanner(arg);
+    buf = (SaveHeader*)heapAllocAlignedTail(0x18000, 0x40);
+    work = heapAllocAlignedTail(0x2000, 0x40);
     do {
         u32 info[0x24];
         char tmp[0x40];
@@ -377,8 +378,8 @@ int fn_8024953C(CopyArg* arg) {
 #if TARGET_PC
     if (err == 0) fe10_restart_copied(arg->a, arg->b);
 #endif
-    fn_80079978(buf);
-    fn_80079978(work);
+    heapFreeAligned(buf);
+    heapFreeAligned(work);
     return 0;
 }
 }

@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rE_800E5DE4/types.h"
 #pragma auto_inline off
 #if TARGET_PC
@@ -27,16 +28,16 @@ struct V : Vec { V(const Vec& o) { x = o.x; y = o.y; z = o.z; } };
 extern "C" {
 extern Snd* lbl_804CB5B8;
 extern u8 lbl_803EC898[];
-extern f32 fn_801142F0(void*, f32, f32);
-extern f32 fn_8001EF30(f32, f32, f32, f32);
-extern f32 fn_8001EBC8(int, f32, f32, f32, f32);
-extern f32 fn_8001ECE4(int, f32, f32, f32, f32);
+extern f32 mapSurfaceHeightAt(void*, f32, f32);
+extern f32 lerpFloat(f32, f32, f32, f32);
+extern f32 easeOutCurve(int, f32, f32, f32, f32);
+extern f32 easeInCurve(int, f32, f32, f32, f32);
 extern void fn_80312654(f32 (*)[4], int, f32);
 extern void fn_80312DB4(f32 (*)[4], const Vec*, Vec*);
-extern void fn_800E48AC(Cmd*, f32, f32, f32);
-extern void fn_800E4918(Cmd*, f32);
-extern void fn_8013C14C(int, int, void*, f32);
-extern void fn_802549C4(const char*, const Vec&, f32);
+extern void effectSetPosition(Cmd*, f32, f32, f32);
+extern void effectSetAngleXOrRandom(Cmd*, f32);
+extern void procMapQuakeSpawn(int, int, void*, f32);
+extern void soundSfxStartAt(const char*, const Vec&, f32);
 #pragma pool_strings on
 void pool_707c() {
     const char* volatile s;
@@ -84,7 +85,7 @@ void pool_707c() {
 }
 
 static inline void SetCol(Cmd* c, int a) { GXColor col = {0x80, 0x80, 0x80, a}; GXColor t = col; c->ctl->col = t; }
-void fn_800EA894(Cmd* c) {
+void stoneFly(Cmd* c) {
     Sh2* p = (Sh2*)c->ctl->a4;
     int st = c->ctl->a8;
     if (c->ctl->flags & 0x800) {
@@ -115,9 +116,9 @@ void fn_800EA894(Cmd* c) {
         case 3: by -= 1.0f; break;
         case 4: by += 1.0f; break;
         }
-        x = fn_8001EF30(ax, bx, p->h8A, p->h88);
-        y = fn_8001EF30(ay, by, p->h8A, p->h88);
-        z = fn_8001EF30(az, bz, p->h8A, p->h88);
+        x = lerpFloat(ax, bx, p->h8A, p->h88);
+        y = lerpFloat(ay, by, p->h8A, p->h88);
+        z = lerpFloat(az, bz, p->h8A, p->h88);
         int a = 0xFF;
         f32 m[3][4];
         Vec v = {0.0f, 0.0f, 0.0f};
@@ -128,22 +129,22 @@ void fn_800EA894(Cmd* c) {
         h = p->h8A / 2.0f;
         s = 0.0f;
         if (p->h88 < h) {
-            z += fn_8001EBC8(2, -0.25f, -d, h, p->h88);
-            a = fn_8001EBC8(2, 0.0f, 255.0f, h, p->h88);
+            z += easeOutCurve(2, -0.25f, -d, h, p->h88);
+            a = easeOutCurve(2, 0.0f, 255.0f, h, p->h88);
         } else {
-            z += fn_8001ECE4(2, -d, s, h, p->h88 - h);
+            z += easeInCurve(2, -d, s, h, p->h88 - h);
         }
         s += 4.0f;
         if (p->h88 >= p->h8A) {
             lbl_804CB5B8->shake(0x10);
-            fn_8013C14C(6, 2, p, 30.0f);
-            fn_802549C4("SFX_BMP_ROCK_BREAK2", V(W(bx, by, bz)), 0.0f);
+            procMapQuakeSpawn(6, 2, p, 30.0f);
+            soundSfxStartAt("SFX_BMP_ROCK_BREAK2", V(W(bx, by, bz)), 0.0f);
             c->ctl->flags &= ~0x800;
             s = 0.0f;
         }
-        fn_800E48AC(c, x, y, z);
+        effectSetPosition(c, x, y, z);
         SetCol(c, a);
-        fn_800E4918(c, s);
+        effectSetAngleXOrRandom(c, s);
     }
 }
 }

@@ -1,4 +1,5 @@
-/* fn_8022130C (0xAB0): builds the widgets of a unit-list screen with a header bar (0x80), the unit list
+#include "game/names.h"
+/* eduExpAssignScreenBuild (0xAB0): builds the widgets of a unit-list screen with a header bar (0x80), the unit list
  * (0x81), two info panels (0x82, 0x83) and a 0x114 panel (0x84); all start with sy = 0 for a fade-in.
  * Class `regs` (round 20): same instructions, order and references as the original; 6 words differ, all
  * in the header-bar block (the string base and the constants 0x80/8 use r3/r5/r0 in another rotation).
@@ -9,14 +10,14 @@
 #pragma inline_max_size(20000)
 #pragma inline_depth(16)
 extern "C" {
-f32 fn_80062850(void*);
-void* fn_801E5640(void*, int, int);
-void fn_801E5558(void*, void*, int);
+f32 gameDataBonusExpGet(void*);
+void* uiTaskWindowFindById(void*, int, int);
+void uiTaskWindowRemove(void*, void*, int);
 extern u8 lbl_803CAB38[];
 extern u8 lbl_803CA870[0x130];
 extern char lbl_80371CCC[];
 extern u8 lbl_8038FC08[], lbl_8038CD98[], lbl_8038CE68[], lbl_8038CE30[], lbl_8038CA50[], lbl_8038CA18[];
-void fn_8021FEC8(void* p);
+void eduExpCanAssignAny(void* p);
 struct Col { u8 r, g, b, a; Col() {} Col(u8 x, u8 y, u8 z, u8 w) { r = x; g = y; b = z; a = w; } Col& operator=(const Col& o) { if (this != &o) { r = o.r; g = o.g; b = o.b; a = o.a; } return *this; } };
 #if TARGET_PC   /* WF-family window: Wii layout (32-bit vptr word and pointer slots) */
 struct Ea { FE10_P32(void) vt; int a4; int a8; u8 ac, ad; s16 ax, ay, az; s16 a14; u8 p16[2]; f32 a18, a1c; Col c; f32 a24; };
@@ -60,7 +61,7 @@ static inline W114* newW114(void) {
         wfInit(&o->w, 0, 0x3b, 0x260, 0xb1, 0x260, 0x76, 0x1f4, 0x10);
         o->w.vt = lbl_8038FC08;
         o->a40 = 0;
-        o->a44 = fn_80062850(lbl_803CAB38);
+        o->a44 = gameDataBonusExpGet(lbl_803CAB38);
         o->a48 = 0;
         { Ea* m = &o->e[0]; eaArrow(m, 2, k0); }
         { Ea* m = &o->e[1]; eaArrow(m, 3, k1); }
@@ -167,15 +168,15 @@ static inline void s5(S15* s, const char* q, s16 i, s16 k) { s->a54->w.id = i; s
 static inline void s6(S15* s, const char* const& q) { s->a54->w.id = 0x80; s->a54->w.a28 = 8; s->a54->w.sy = 0.0f; s->a54->a40 = q; }
 static inline void iq(const char*& r) { r = lbl_80371CCC + 0x75; }
 static inline void iq2(const char** r) { *r = lbl_80371CCC + 0x75; }
-void fn_8022130C(S15* s) {
+void eduExpAssignScreenBuild(S15* s) {
 #if TARGET_PC
     void* g = ((void*)fe10_p32(*(u32*)(lbl_803CA870)));
 #else
     void* g = *(void**)lbl_803CA870;
 #endif
     {
-        HH* h = (HH*)fn_801E5640(s, -0x1000, 0);
-        if (h != NULL) fn_801E5558(s, h, 0);
+        HH* h = (HH*)uiTaskWindowFindById(s, -0x1000, 0);
+        if (h != NULL) uiTaskWindowRemove(s, h, 0);
     }
     {
         WA* r = newWA();
@@ -195,7 +196,7 @@ void fn_8022130C(S15* s) {
     addAll((Lst*)s->a48, (u8*)lbl_804CB814[0xf]);
     {
         L84* l = s->a48;
-        l->a7c = fn_8021FEC8;
+        l->a7c = eduExpCanAssignAny;
         l->a80 = 0;
     }
     s->a48->w.sz = 0.5f;
@@ -207,7 +208,7 @@ void fn_8022130C(S15* s) {
     s->a4c->w.id = 0x82;
     s->a4c->w.a28 = 8;
     s->a4c->w.sy = 0.0f;
-    s->a4c->a40 = fn_801E7A28(s->a48);
+    s->a4c->a40 = unitListWindowEntryAtCursor(s->a48);
     {
         K50* r = newK50();
         s->a50 = r;
@@ -217,7 +218,7 @@ void fn_8022130C(S15* s) {
     s->a50->w.a28 = 8;
     s->a50->w.sy = 0.0f;
     s->a50->a44 = 1;
-    s->a50->a40 = fn_801E7A28(s->a48);
+    s->a50->a40 = unitListWindowEntryAtCursor(s->a48);
     {
         W114* r = newW114();
         s->a58 = r;

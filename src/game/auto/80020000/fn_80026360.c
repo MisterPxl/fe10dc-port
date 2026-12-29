@@ -1,5 +1,6 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
-void fn_80026360(s8 *arg0, s32 arg1) {
+void eventMarkEntry(s8 *arg0, s32 arg1) {
     s8 *temp_r3;
     s8 *temp_r5;
 

@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Model viewport: read the angles back from the camera */
 #include "game/rN_8025EEF0/calls.h"
 
@@ -31,13 +32,13 @@ void fn_803134C4(Vec3* a, Vec3* b);
 f32 fn_8031354C(Vec3* a, Vec3* b);
 void fn_8031356C(Vec3* a, Vec3* b, Vec3* c);
 double fn_80295A90(double a);
-Cam* fn_8000F470(void);
+Cam* gCameraGetActive(void);
 #if TARGET_PC
-FE10_PROTO void fn_8000F954(Cam* c, p32arg, int b);
+FE10_PROTO void gCameraSetPerspectiveFlag(Cam* c, p32arg, int b);
 #else
-void fn_8000F954(Cam* c, int a, int b);
+void gCameraSetPerspectiveFlag(Cam* c, int a, int b);
 #endif
-void fn_8000FA98(Cam* c);
+void gCameraViewMatrixRebuild(Cam* c);
 
 static inline f32 ang(Vec3* a, Vec3* b, Vec3* cr) {
     f32 r;
@@ -55,8 +56,8 @@ static inline f32 ang(Vec3* a, Vec3* b, Vec3* cr) {
     return r;
 }
 
-void fn_8027E4B8(View* o) {
-    Cam* c = fn_8000F470();
+void cameraAnglesFromDirection(View* o) {
+    Cam* c = gCameraGetActive();
     Vec3 k = lbl_80373748x;
     Vec3 res;
     Vec3 a, b, cr, d;
@@ -101,8 +102,8 @@ void fn_8027E4B8(View* o) {
     o->near0 = c->m148;
     o->m60 = c->m140;
     o->m64 = c->m144;
-    fn_8000F954(c, 0, 1);
-    fn_8000FA98(c);
+    gCameraSetPerspectiveFlag(c, 0, 1);
+    gCameraViewMatrixRebuild(c);
 }
 
 }

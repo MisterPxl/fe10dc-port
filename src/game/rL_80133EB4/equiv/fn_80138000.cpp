@@ -1,4 +1,5 @@
-/* fn_80138000: functionally equal (regs level per tools/check_regs.py; registers differ from the original). Tile height refresh over a rectangle. From wip/near3.cpp with the declarations of fn_8013B74C.cpp (bodies stripped). */
+#include "game/names.h"
+/* sceneryLoadRoofPanel: functionally equal (regs level per tools/check_regs.py; registers differ from the original). Tile height refresh over a rectangle. From wip/near3.cpp with the declarations of fn_8013B74C.cpp (bodies stripped). */
 /* symcheck: (a) block 7: r0/r3 used the other way round as temporaries; the leftover in r3 only looks live because r3 counts as a return value and the function is void (clean with --ret=none). */
 #include "game/rL_80133EB4/map3d.h"
 #pragma use_lmw_stmw on
@@ -19,20 +20,20 @@ extern Mp lbl_803EC898;
 extern u8 lbl_803699B0[];
 extern void fn_80290DDC(char*, const char*, ...);
 #if TARGET_PC
-extern FE10_PROTO void * fn_80076F54(char*);
+extern FE10_PROTO void * residentSymbolFind(char*);
 #else
-extern int fn_80076F54(char*);
+extern int residentSymbolFind(char*);
 #endif
-extern void* fn_80077064(char*);
-extern u8 fn_8011D1E4(void*);
-extern Mesh* fn_80135934(MapModel*, int, u32, u32);
-extern void fn_801CA33C(Mesh*, int, int);
-extern void fn_80272624(void*, f32);
+extern void* residentDataFindByName(char*);
+extern u8 databaseTerrainIdFind(void*);
+extern Mesh* sceneryNthEntryByFlags(MapModel*, int, u32, u32);
+extern void sceneryEntrySetLampLevel(Mesh*, int, int);
+extern void sceneryEntrySoundVolumeSet(void*, f32);
 extern int fn_8030585C(int, int, int, int, int);
-extern u8* fn_80078D9C(u32, void*, int);
+extern u8* heapAllocFileCacheMode(u32, void*, int);
 extern void DCFlushRange(void*, u32);
-extern void fn_8017F464(void*, int, u32);
-extern u32 fn_80089ED0(void);
+extern void wordFill8(void*, int, u32);
+extern u32 randStir(void);
 
 #define H(q) (*(s16*)((u8*)(q) + 0x15422))
 #define L(q) (*(s16*)((u8*)(q) + 0x1D42C))
@@ -50,16 +51,16 @@ static inline MapEntry18* FindE(MapModel* mm, Mesh* m) {
     }
     return 0;
 }
-int fn_8013B74C(MapModel* mm, int pct);
-u32 fn_801436EC(Rain* r);
+int sceneryLampsLightPercent(MapModel* mm, int pct);
+u32 mapWaterRippleBufferCreate(Rain* r);
 }
 
 
 #pragma use_lmw_stmw on
-/* ---- fn_80138000 ---- */
+/* ---- sceneryLoadRoofPanel ---- */
 extern "C" {
-/* ===== fn_80138000: 45 words, lis base must take r18 below the params ===== */
-void fn_80138000(MapModel* mm, int x0, int y0, int x1, int y1, int both) {
+/* ===== sceneryLoadRoofPanel: 45 words, lis base must take r18 below the params ===== */
+void sceneryLoadRoofPanel(MapModel* mm, int x0, int y0, int x1, int y1, int both) {
     char path[0x40];
 /*P*/
     u16* ids;
@@ -72,10 +73,10 @@ void fn_80138000(MapModel* mm, int x0, int y0, int x1, int y1, int both) {
 /*E*/
     u8* base = (u8*)lbl_803694D4;
     fn_80290DDC(path, (char*)base + 0x13B, mm->name);
-    if (fn_80076F54(path)) {
-        nodes = (N*)fn_80077064(path);
+    if (residentSymbolFind(path)) {
+        nodes = (N*)residentDataFindByName(path);
         fn_80290DDC(path, (char*)base + 0x148, mm->name);
-        ids = (u16*)fn_80077064(path);
+        ids = (u16*)residentDataFindByName(path);
         base = (u8*)&lbl_803EC898;
         for (; y0 <= y1; y0++) {
             ofs = (s8)y0 * 0x40;
@@ -85,10 +86,10 @@ void fn_80138000(MapModel* mm, int x0, int y0, int x1, int y1, int both) {
             for (; x <= x1; x++) {
 #if TARGET_PC   /* tile index map: big-endian u16 */
                 n = &nodes[fe10_ld16(q)]; q++;
-                u8 m = fn_8011D1E4((void*)n->x8);
+                u8 m = databaseTerrainIdFind((void*)n->x8);
 #else
                 n = &nodes[*q++];
-                u8 m = fn_8011D1E4(n->x8);
+                u8 m = databaseTerrainIdFind(n->x8);
 #endif
                 int xx = (s8)x;
                 row[0x100D + xx] = m;

@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Ending the children of a process; both inline Proc_End. */
 #include "game/rJ_800799AC/proc_pm.h"
 
@@ -6,7 +7,7 @@ extern "C" {
 #pragma use_lmw_stmw on
 
 /* Proc_EndChildren */
-void fn_80082230(Proc* parent) {
+void nodeDestroyChildren(Proc* parent) {
     Proc* q;
     if (parent == 0) {
         return;
@@ -22,7 +23,7 @@ void fn_80082230(Proc* parent) {
 }
 
 /* Proc_EndChildrenOfClass */
-void fn_800829CC(Proc* parent, void* script) {
+void nodeDestroyChildrenWithScript(Proc* parent, void* script) {
     Proc* q;
     if (parent == 0) {
         return;

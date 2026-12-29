@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Easing: from, to, elapsed t, duration d. */
 #include "game/rF_8017F400/types.h"
 extern "C" {
@@ -5,7 +6,7 @@ extern double fn_80295534(double);
 extern double fn_80295940(double);
 extern const f32 lbl_804CE538;
 extern const f32 lbl_804CE54C;
-f32 fn_8017F68C(int mode, f32 from, f32 to, f32 t, f32 d) {
+f32 easeValue(int mode, f32 from, f32 to, f32 t, f32 d) {
     if (lbl_804CE538 == d) return to;
     switch (mode) {
     case 0:

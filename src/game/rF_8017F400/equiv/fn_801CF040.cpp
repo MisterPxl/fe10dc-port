@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* functionally equal (regs). Helpers from ../fn_801CFA90.cpp, body from wip/fn_801CFA90.cpp */
 #include "game/rF_8017F400/types.h"
 #pragma auto_inline off
@@ -48,13 +49,13 @@ static inline BOOL Has(SK* s, int v) {
     }
     return 0;
 }
-EQ* fn_801D0784(SK* s, int i);
+EQ* battleFighterSlotAddress(SK* s, int i);
 static inline EQ* EqAt(SK* s, int i) {
     if (i < 0) return 0;
     return (EQ*)((u8*)s + (i << 5) + 0x50);
 }
 
-BOOL fn_801CFD50(SK* s);
+BOOL battleEventListHasCode7eTo87(SK* s);
 
 
 
@@ -72,7 +73,7 @@ extern const f32 lbl_804CF770;
 #if TARGET_PC
 extern FE10_PROTO void fn_803080DC(u32, u32, u32, u32);
 
-extern FE10_PROTO void* fn_8010B23C(p32arg);
+extern FE10_PROTO void* skillRecordByName(p32arg);
 FE10_PROTO extern void *lbl_804CA5DC;
 FE10_PROTO extern void *lbl_804CA5E4;
 FE10_PROTO extern void *lbl_804CA5E8;
@@ -115,7 +116,7 @@ FE10_PROTO extern void *lbl_804CA6F4;
 #else
 extern u32 fn_803080DC(u32, u32, u32, u32);
 
-extern void* fn_8010B23C(u32);
+extern void* skillRecordByName(u32);
 extern u32 lbl_804CA5DC;
 extern u32 lbl_804CA5E4;
 extern u32 lbl_804CA5E8;
@@ -182,14 +183,14 @@ typedef struct SKC {
 } SKC;
 
 #pragma use_lmw_stmw off
-extern int* fn_80030CF4(void*);
+extern int* battleUnitSecondSlotPtr(void*);
 #if TARGET_PC
-extern FE10_PROTO BOOL fn_8011B77C(void*, p32arg);
+extern FE10_PROTO BOOL skillTableHasName(void*, p32arg);
 #else
-extern BOOL fn_8011B77C(void*, u32);
+extern BOOL skillTableHasName(void*, u32);
 #endif
 extern u32 lbl_804CA4E8, lbl_804CA4EC;
-extern u32* fn_801116B8(void*);
+extern u32* itemSlotAttrsPtr(void*);
 #if TARGET_PC
 typedef struct UA { u8 pad[0x3F0]; FE10_P32(u8) x3F0; } UA;
 #else
@@ -209,9 +210,9 @@ static inline EQ* At2(SK* s, int i) {
 }
 static inline void* Wpn(EW* e) {
     if (e->u) {
-        void* w = fn_80030CF4(e->u);
+        void* w = battleUnitSecondSlotPtr(e->u);
         u8* v = e->u ? e->u->x3F0 : 0;
-        if (w && v && fn_8011B77C(v + 0x12C, lbl_804CA4E8) && !fn_8011B77C(v + 0x12C, lbl_804CA4EC)) {
+        if (w && v && skillTableHasName(v + 0x12C, lbl_804CA4E8) && !skillTableHasName(v + 0x12C, lbl_804CA4EC)) {
 #if TARGET_PC
             if (ItT(((ItemT*)fe10_p32(*(u32*)(w)))) == 5) return 0;
 #else
@@ -260,7 +261,7 @@ done:
 #endif
 
 
-void fn_801CF040(SKW* s) {
+void battleEventRecordClassify(SKW* s) {
     s->x1 = 0;
     switch (s->x6) {
     case 0x28:
@@ -272,14 +273,14 @@ void fn_801CF040(SKW* s) {
             s->x1 = 1;
             w = Wpn((EW*)w);
             if (w) {
-                if (fn_801116B8(w)[1] & 2) s->x1 = 2;
-                if (fn_801116B8(w)[0] & 0x800) s->x1 = 3;
-                if (*(FE10_WU64*)fn_801116B8(w) & 0x800000000000ULL) s->x1 = 2;
-                if (fn_801116B8(w)[1] & 0x80) s->x1 = 6;
-                if (fn_801116B8(w)[1] & 8) s->x1 = 2;
+                if (itemSlotAttrsPtr(w)[1] & 2) s->x1 = 2;
+                if (itemSlotAttrsPtr(w)[0] & 0x800) s->x1 = 3;
+                if (*(FE10_WU64*)itemSlotAttrsPtr(w) & 0x800000000000ULL) s->x1 = 2;
+                if (itemSlotAttrsPtr(w)[1] & 0x80) s->x1 = 6;
+                if (itemSlotAttrsPtr(w)[1] & 8) s->x1 = 2;
                 if (*(int*)(lbl_803C8E80 + 0x15E8) > 1) {
-                    if (fn_801116B8(w)[1] & 0x200) s->x1 = 2;
-                    if (fn_801116B8(w)[0] & 0x4000) s->x1 = 4;
+                    if (itemSlotAttrsPtr(w)[1] & 0x200) s->x1 = 2;
+                    if (itemSlotAttrsPtr(w)[0] & 0x4000) s->x1 = 4;
 #if TARGET_PC
                     if (ItT(((ItemT*)fe10_p32(*(u32*)(w)))) == 4) s->x1 = 5;
 #else

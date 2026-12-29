@@ -1,32 +1,33 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 #if TARGET_PC
-FE10_PROTO int fn_800C3C3C(char *, void *, unsigned char);
+FE10_PROTO int scriptRegisterCommand(char *, void *, unsigned char);
 #else
-M2C_UNK fn_800C3C3C();
+M2C_UNK scriptRegisterCommand();
 #endif
-extern u8 fn_8008DA3C[0x110];
-extern u8 fn_8008DD14[0x14];
-extern u8 fn_8008DD28[0x14];
-extern u8 fn_8008DD3C[0x74];
-extern u8 fn_8008DDB0[0xac];
-extern u8 fn_8008DE5C[0x78];
-extern u8 fn_8008DED4[0x78];
-extern u8 fn_8008DF4C[0x130];
-extern u8 fn_8008E07C[0x134];
-extern u8 fn_8008E1B0[0xa8];
-extern u8 fn_8008E258[0x38];
+extern u8 scriptAchieveSet[0x110];
+extern u8 scriptPlayerDeadCheck[0x14];
+extern u8 scriptEnemyDeadCheck[0x14];
+extern u8 scriptEnemyUnitCheckByPID[0x74];
+extern u8 scriptEnemyMonkCheck[0xac];
+extern u8 scriptEnemySelfDefenceCheck[0x78];
+extern u8 scriptEnemyTigerCheck[0x78];
+extern u8 scriptPlayerEscapeCheck[0x130];
+extern u8 scriptPlayerEscapeCount[0x134];
+extern u8 scriptShooterBulletCheck[0xa8];
+extern u8 scriptGetDiedPlayerCount[0x38];
 extern u8 lbl_803631E0[0x110];
 
-void fn_8008E290(void) {
-    fn_800C3C3C(lbl_803631E0 + 0x4D, fn_8008DA3C, 2);
-    fn_800C3C3C(lbl_803631E0 + 0x58, fn_8008DD14, 0);
-    fn_800C3C3C(lbl_803631E0 + 0x68, fn_8008DD28, 0);
-    fn_800C3C3C(lbl_803631E0 + 0x77, fn_8008DD3C, 1);
-    fn_800C3C3C(lbl_803631E0 + 0x8B, fn_8008DDB0, 0);
-    fn_800C3C3C(lbl_803631E0 + 0x9A, fn_8008DE5C, 0);
-    fn_800C3C3C(lbl_803631E0 + 0xB0, fn_8008DED4, 0);
-    fn_800C3C3C(lbl_803631E0 + 0xC0, fn_8008DF4C, 0);
-    fn_800C3C3C(lbl_803631E0 + 0xD2, fn_8008E07C, 0);
-    fn_800C3C3C(lbl_803631E0 + 0xE4, fn_8008E1B0, 0);
-    fn_800C3C3C(lbl_803631E0 + 0xF7, fn_8008E258, 0);
+void scriptApiRegisterAchieve(void) {
+    scriptRegisterCommand(lbl_803631E0 + 0x4D, scriptAchieveSet, 2);
+    scriptRegisterCommand(lbl_803631E0 + 0x58, scriptPlayerDeadCheck, 0);
+    scriptRegisterCommand(lbl_803631E0 + 0x68, scriptEnemyDeadCheck, 0);
+    scriptRegisterCommand(lbl_803631E0 + 0x77, scriptEnemyUnitCheckByPID, 1);
+    scriptRegisterCommand(lbl_803631E0 + 0x8B, scriptEnemyMonkCheck, 0);
+    scriptRegisterCommand(lbl_803631E0 + 0x9A, scriptEnemySelfDefenceCheck, 0);
+    scriptRegisterCommand(lbl_803631E0 + 0xB0, scriptEnemyTigerCheck, 0);
+    scriptRegisterCommand(lbl_803631E0 + 0xC0, scriptPlayerEscapeCheck, 0);
+    scriptRegisterCommand(lbl_803631E0 + 0xD2, scriptPlayerEscapeCount, 0);
+    scriptRegisterCommand(lbl_803631E0 + 0xE4, scriptShooterBulletCheck, 0);
+    scriptRegisterCommand(lbl_803631E0 + 0xF7, scriptGetDiedPlayerCount, 0);
 }

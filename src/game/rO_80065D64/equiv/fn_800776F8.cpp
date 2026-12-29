@@ -1,5 +1,6 @@
+#include "game/names.h"
 /* Font: advance width of the character at s in the current font; returns the
-   next character. Same lookup as fn_80077524/fn_800778A8 (in
+   next character. Same lookup as fontGlyphLookup/fn_800778A8 (in
    rJ_800799AC/fn_80077360.cpp, the same source file).
    Level: sched. In the two-byte branch the original loads s[1] before s[0]
    (`lbz r30,1(r3); addi; lbz r3,0(r3); rlwimi`), ours s[0] first; the two
@@ -80,20 +81,20 @@ void __register_global_object(void* o, void* dtor, void* chain);
 extern Font lbl_803CD858;
 extern Font* lbl_804CB598;
 extern int lbl_804CA3B0;
-void fn_80078E24(void* p);
+void gameHeapFree(void* p);
 #if TARGET_PC
-FE10_PROTO void fn_8023F1A8(ptr32<const void>);
+FE10_PROTO void fileTableReleaseByHandle(ptr32<const void>);
 #else
-void fn_8023F1A8(void* p);
+void fileTableReleaseByHandle(void* p);
 #endif
-void* fn_8023F1A4(const char* name, int flags);
+void* fileLoadByName(const char* name, int flags);
 #if TARGET_PC
-FE10_PROTO void fn_8023F1A0(const char* name, int flags);
+FE10_PROTO void filePreloadByName(const char* name, int flags);
 #else
-int fn_8023F1A0(const char* name, int flags);
+int filePreloadByName(const char* name, int flags);
 #endif
 void fn_80079210(void* p);
-int fn_801D09F0(void);
+int widescreenFlagGet(void);
 
 static inline int dist(Glyph* const& a, Glyph* const& b) {
     return b - a;
@@ -147,7 +148,7 @@ static inline BOOL isSjis(const u8* s) {
     }
 
 
-u8* fn_800776F8(const u8* s, int* adv) {
+u8* fontGlyphAdvanceNext(const u8* s, int* adv) {
     Glyph* mid2;
     int half2;
     int len;

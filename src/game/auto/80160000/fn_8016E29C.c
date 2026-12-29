@@ -1,18 +1,19 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 #pragma use_lmw_stmw on
 #if TARGET_PC
-FE10_PROTO int fn_8016D944(void *, unsigned int, unsigned int, short *, short *);
+FE10_PROTO int aiFindEventMoveTileForKey(void *, unsigned int, unsigned int, short *, short *);
 #else
-M2C_UNK fn_8016D944();
+M2C_UNK aiFindEventMoveTileForKey();
 #endif
 
 #if TARGET_PC
-s32 fn_8016E29C(void *arg0, s32 arg1, s16 *arg2, s16 *arg3) {
-    return fn_8016D944(arg0, arg1, 0x2D, arg2, arg3);
+s32 aiFindEventMoveTileForDefaultKey(void *arg0, s32 arg1, s16 *arg2, s16 *arg3) {
+    return aiFindEventMoveTileForKey(arg0, arg1, 0x2D, arg2, arg3);
 }
 #else
-void fn_8016E29C(s32 arg0, s32 arg1, s32 arg2, s32 arg3) {
-    fn_8016D944(arg0, arg1, 0x2D, arg2, arg3);
+void aiFindEventMoveTileForDefaultKey(s32 arg0, s32 arg1, s32 arg2, s32 arg3) {
+    aiFindEventMoveTileForKey(arg0, arg1, 0x2D, arg2, arg3);
 }
 #endif
 

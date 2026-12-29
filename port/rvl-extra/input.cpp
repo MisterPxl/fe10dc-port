@@ -1310,7 +1310,7 @@ uint32_t fe10_input_port_buttons(void) {
     return m;
 }
 
-/* help bar (rF fn_801912E0): the Status action's button in place of the game's "B + 1" while it
+/* help bar (rF controlHelpLineBuild): the Status action's button in place of the game's "B + 1" while it
    has a controller binding. Cell 0x48 of window/icon.cms = the Classic Controller's ZL, which the
    button-icons mod draws as LT / L2 / ZL (tools/mods/button_icons/mapping.tsv, role lt). */
 const char* fe10_input_status_glyph(void) {
