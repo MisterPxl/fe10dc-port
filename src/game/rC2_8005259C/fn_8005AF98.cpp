@@ -1,4 +1,5 @@
 #include "game/names.h"
+#include "game/rules.h"
 #include "game/rC2_8005259C/base.h"
 #if TARGET_PC
 class Pad { public:
@@ -111,7 +112,7 @@ extern "C" void prepViewMapUpdate(Pr* p) {
     UX* c = unitAtCursor();
     u32 m;
     showHelp(p, c);
-    if (gameDataSettingsPtr(lbl_803CAB38)->b11 != 2 && gameDataSettingsPtr(lbl_803CAB38)->f != 1) {
+    if (FE10_NOT_HARD(gameDataSettingsPtr(lbl_803CAB38)->b11, FE10_HELP_RANGES) && gameDataSettingsPtr(lbl_803CAB38)->f != 1) {
         UX* v = unitAtCursor();
         if (!v) {
             PANEL_OFF()
@@ -143,7 +144,7 @@ extern "C" void prepViewMapUpdate(Pr* p) {
     }
     if (m & 0x400) {
         if (c && armyRelationById(0, c->f4->b8) == 1) {
-            if (gameDataSettingsPtr(lbl_803CAB38)->b11 == 2) {
+            if (FE10_IS_HARD(gameDataSettingsPtr(lbl_803CAB38)->b11, FE10_HELP_RANGES)) {
                 return;
             }
             if (c->flags & 0x800) {

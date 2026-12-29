@@ -45,7 +45,7 @@ int fe10_aspect_boot(void);     /* setting at the first call (fixed for the sess
    levelups: how a level-up decides each stat gain. fe10_levelup_gain() replaces the game's
    per-stat roll statGrowthRollCount in levelUpGainsRoll (level = the unit's level, stat 0..7 HP..Res);
    in mode ORIGINAL it is that roll. */
-enum { FE10_LEVELUP_ORIGINAL = 0, FE10_LEVELUP_FIXED = 1, FE10_LEVELUP_MAX = 2 };
+enum { FE10_LEVELUP_ORIGINAL = 0, FE10_LEVELUP_FIXED = 1, FE10_LEVELUP_MAX = 2, FE10_LEVELUP_HALF = 3, FE10_LEVELUP_NONE = 4 };
 int fe10_levelup_mode(void);
 int fe10_levelup_gain(int growth, int blossom, int level, int stat);
 /* unlock_hard: 1 = Hard selectable in the new-game difficulty window without a Normal clear */

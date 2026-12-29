@@ -292,7 +292,7 @@ for (attacks, spells, doors, fades) stay fast.
 
 ## Level-ups (item 17, 2026-11-19)
 
-Menu section "Game rules", settings.ini `[rules] levelups = original | fixed | max` (default
+Menu section "Game rules", settings.ini `[rules] levelups = original | fixed | max | half | none` (default
 original), live. The level-up stat roll is `statGrowthRollCount(growth, blossom)` (rO, one 0..99 roll per
 stat via `randPercentCheck`; growths of 100+ give whole points first, Blossom rolls twice), called
 for the 8 stats by `levelUpGainsRoll` (caps each gain at the room left, at least one stat) and,
@@ -304,6 +304,29 @@ round((growth x level)/100) minus the same for level-1 (a counter starting at 50
 its doubled chance); max = every stat with growth > 0 rises. Caps, the at-least-one rule and the
 BEXP rule stay. Test (Edward lv 4 -> 5): original +HP +Str +Spd +Def, fixed +HP +Str +Spd +Lck +Def,
 max all eight.
+
+Since 2026-12-29 also half (the game's roll with half of every growth) and none (nothing rises, without the
+at-least-one rule, and with bonus EXP too).
+
+## Rules of the player's army and Hard (2026-12-29)
+
+Launcher and F1 pages **Rules** and **Hard**, settings.ini `[rules]`, live. All are off by default, change nothing in the save and
+are ideas from Path to Dawn ([SOURCES.md](SOURCES.md)), written here from the game's own code. The game asks for them through
+`src/game/rules.h`; the answers are in `port/rvl-extra/gameplay.cpp`.
+
+| Key | Values | Effect | Where |
+|---|---|---|---|
+| `casual` | off, on | Who falls leaves the map healed and is back for the next chapter, with items and supports. This is what the game does for `SID_LIVE_PARTY`. Not once `gf_gameover` is set: a lord's fall still ends the game | `unitHandleZeroHp` |
+| `exp` | 1, 2, 3, 5, 10 | EXP from fights and staves, 100 at most. Not bonus EXP. `on_exp` handlers of mods get the result | `CalcExp`, `unitExperienceAwardWithGrowth` |
+| `weapon_exp` | 1, 2, 3, 5, 10 | How fast weapon ranks rise | `unitGainWeaponExp` |
+| `weapon_uses` | original, unlimited | Weapons do not wear out. Staves and items do | `battleWeaponUseDecrement` |
+| `bow_range` | original, half, none | The 30 hit that bows lose for each tile away from range 2, for every army | `battleBowRangeModCompute` |
+| `hard_triangle` | off, on | The weapon triangle on Hard, and its arrows | `weaponTriangleBonus`, `weaponTriangleDraw` |
+| `hard_affinity` | off, on | The bonus of the chapter's affinity on Hard | `unitAffinityBonusFill`, `unitAffinityIconDraw` |
+| `hard_ranges` | off, on | Ranges of enemies on Hard, under the cursor and marked, also in the preparations | `mapCursorFrameUpdate` and four more |
+
+Check: `tools/port/script_checks/rules/check.sh NEW_FOLDER` (macOS ARM64, Rev 0). It plays a small campaign. Not seen in the game:
+`hard_affinity`, the ranges in the preparations, and Casual in the chapters of the disc, where a script may count the dead.
 
 ## Unlock Hard mode (2026-11-23)
 

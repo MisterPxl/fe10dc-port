@@ -1,4 +1,5 @@
 #include "game/names.h"
+#include "game/rules.h"
 /* Weapon triangle and frame icon draw with animated arrows, split from fn_8006E610.cpp's helpers. */
 #include "game/rO_80065D64/types.h"
 #pragma auto_inline off
@@ -162,7 +163,7 @@ void weaponTriangleDraw(int k, f32 x, f32 y) {
     int w8;
     int w6;
 /*E*/
-    if (gameDataSettingsPtr(lbl_803CAB38)[0x11] == 2) {
+    if (FE10_IS_HARD(gameDataSettingsPtr(lbl_803CAB38)[0x11], FE10_HELP_TRIANGLE)) {
         return;
     }
     T9 ic = sIc;

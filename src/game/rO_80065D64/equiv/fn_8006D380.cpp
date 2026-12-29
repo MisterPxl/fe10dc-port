@@ -1,4 +1,5 @@
 #include "game/names.h"
+#include "game/rules.h"
 /* Round 20, functionally equal (check_regs.py: sched): levelUpGainsRoll. Self-contained. Parent file with exported bodies removed plus the fragment from wip/near.cpp, use_lmw_stmw set from the original. Moved (harmless): the eight byte loads and adds that sum base and growth stats are interleaved differently (the original also holds one of them in r14); the addi r3,r3,0x12c that forms the call argument is scheduled later in the original. No store to those bytes in the block. */
 /* Battle: experience, 8006C2D0..8006DE18. */
 #include "game/rO_80065D64/trap.h"
@@ -547,6 +548,9 @@ void levelUpGainsRoll(BU* u, u8* d) {
             }
         }
     }
+#if TARGET_PC
+    if (fe10_levelup_none()) return;
+#endif
     if (idx >= 0 && !any) {
         SetD(d, idx, 1);
     }

@@ -761,17 +761,19 @@ void menu() {
         if (sOpenInput) ImGui::SetNextItemOpen(true, ImGuiCond_Once);
         if (header("Controls", false)) fe10_input_menu();
         if (header("Game rules", false)) {
-            static const char* kLvVals[] = {"original", "fixed", "max"};
-            static const char* kLvNames[] = {"Random", "Average", "Maximum"};
+            static const char* kLvVals[] = {"original", "fixed", "max", "half", "none"};
+            static const char* kLvNames[] = {"Random", "Average", "Maximum", "Halved", "None"};
             static const char* kLvTips[] = {
                 "As in the game: one roll per stat against its growth rate.",
                 "Fixed, no randomness: each stat rises as often as its growth rate gives on average "
                 "(40% = about every second or third level). The same unit always gets the same stats.",
-                "Every stat with a growth rate above 0 rises on every level-up."};
+                "Every stat with a growth rate above 0 rises on every level-up.",
+                "As in the game, with half of each growth rate.",
+                "Nothing rises, with bonus EXP too."};
             int lv = fe10_levelup_mode();
             ImGui::TextUnformatted("Level-up growth");
             ImGui::SameLine(160);
-            for (int i = 0; i < 3; i++) {
+            for (int i = 0; i < 5; i++) {
                 if (i) ImGui::SameLine();
                 if (ImGui::RadioButton(kLvNames[i], lv == i)) fe10_setting_set("rules.levelups", kLvVals[i]), changed = true;
                 if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", kLvTips[i]);
@@ -1309,11 +1311,26 @@ void fe10_rows_tempo(GRows& r) {
 }
 
 void fe10_rows_rules(GRows& r) {
-    r.push_back(grow_choice("Level-up growth", "rules.levelups", {"original", "fixed", "max"}, {"Random", "Average", "Maximum"},
+    r.push_back(grow_choice("Level-up growth", "rules.levelups", {"original", "fixed", "max", "half", "none"}, {"Random", "Average", "Maximum", "Halved", "None"},
                             "Random: as in the game. Average: no luck, stats rise as often as their growth rates say. "
-                            "Maximum: every stat with a growth rate rises."));
+                            "Maximum: every stat with a growth rate rises. Halved: rolled with half of each growth rate. None: nothing rises."));
     r.push_back(grow_info("Stat caps and the bonus EXP rules still apply."));
     r.push_back(grow_toggle("Unlock Hard mode", "rules.unlock_hard",
                             "Hard can be chosen when starting a new game. In the original it is locked until "
                             "the game was cleared on Normal. Your save files are not changed.", 1));
+    r.push_back(grow_toggle("Casual", "rules.casual",
+                            "A unit that falls is back for the next chapter. A lord who falls still ends the game.", 0));
+    r.push_back(grow_choice("EXP", "rules.exp", {"1", "2", "3", "5", "10"}, {"1x", "2x", "3x", "5x", "10x"},
+                            "Multiplies the EXP of your units from fights and staves."));
+    r.push_back(grow_choice("Weapon EXP", "rules.weapon_exp", {"1", "2", "3", "5", "10"}, {"1x", "2x", "3x", "5x", "10x"},
+                            "Multiplies how fast the weapon ranks of your units rise."));
+    r.push_back(grow_choice("Weapon uses", "rules.weapon_uses", {"original", "unlimited"}, {"Original", "Unlimited"},
+                            "Unlimited: the weapons of your units do not wear out. Staves and items still do."));
+    r.push_back(grow_choice("Bow range penalty", "rules.bow_range", {"original", "half", "none"}, {"Original", "Halved", "None"},
+                            "Bows lose 30 hit for each tile away from range 2. Applies to every army."));
+    r.push_back(grow_toggle("Weapon triangle on Hard", "rules.hard_triangle", "Keeps the weapon triangle, which Hard removes.", 0));
+    r.push_back(grow_toggle("Chapter affinity on Hard", "rules.hard_affinity",
+                            "Keeps the bonus of the chapter's affinity, which Hard removes.", 0));
+    r.push_back(grow_toggle("Enemy ranges on Hard", "rules.hard_ranges",
+                            "Shows and marks the ranges of enemies on the map, which Hard hides.", 0));
 }

@@ -1,4 +1,5 @@
 #include "game/names.h"
+#include "game/rules.h"
 #include "game/rB_8002E1C4/types.h"
 
 /* skill ids (pointers in .sdata) */
@@ -162,6 +163,9 @@ void battleWeaponUseDecrement(BUnit* p, void* anim, int flag)
     if (bunit_weapon(p)->b5_4) return;
     if (eventStateIsBattle() != 0) return;
     if (p->x445 == 0x70 && itemFlagsHaveRangeBits(bunit_weapon(p)->data) == 0) return;
+#if TARGET_PC
+    if (p->x445 != 0x70 && fe10_rule_unbreakable(p->unit)) return;
+#endif
     if (!(lbl_803C8E80.flags & 4) && (itemSlotAttrsPtr(bunit_weapon(p))->flags & 0x10)) return;
     p->x47c--;
     if (p->x47b == 0 && p->x47c == 0) {
@@ -180,6 +184,9 @@ void battleWeaponUseDecrementRepeat(BUnit* p, void* anim, int n, int flag)
         if (itemSlotAttrsPtr(bunit_weapon(p))->x0 & 0x10000) return;
         if (bunit_weapon(p)->b5_4) return;
         if (eventStateIsBattle() != 0) return;
+#if TARGET_PC
+        if (p->x445 != 0x70 && fe10_rule_unbreakable(p->unit)) return;
+#endif
         p->x47c--;
         if (p->x47b == 0 && p->x47c == 0) {
             p->x47b = 1;

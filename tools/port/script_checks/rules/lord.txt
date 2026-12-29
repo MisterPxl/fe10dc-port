@@ -1,0 +1,15 @@
+# The chapter is lost with Nell, who has 1 HP and stands beside an enemy.
+wait 5830
+need 0 40 60000
+press 0x200 4 40
+press 0x200 4 40
+press 0x200 4 40
+wait 200
+rnglow 1
+sethp 1 1
+phase 1 6000
+wait 1500
+shot
+log MARK lost
+dump
+quit

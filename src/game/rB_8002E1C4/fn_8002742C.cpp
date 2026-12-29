@@ -1,4 +1,5 @@
 #include "game/names.h"
+#include "game/rules.h"
 #include "game/rB_8002E1C4/battle.h"
 
 struct Rec7 { u8 a, b, c, d, e; s8 f; u8 g; };
@@ -99,7 +100,7 @@ void weaponTriangleBonus(Battle* b, BU* a, BU* d) {
     a->x476 = 0;
     d->x474 = 0;
     d->x476 = 0;
-    if (gameDataSettingsPtr(lbl_803CAB38)->x11 == 2) return;
+    if (FE10_IS_HARD(gameDataSettingsPtr(lbl_803CAB38)->x11, FE10_HELP_TRIANGLE)) return;
     if (battleUnitSecondSlotPtr(a)->data == 0) return;
     if (battleUnitSecondSlotPtr(d)->data == 0) return;
     if (a->x47b || a->x47d) return;

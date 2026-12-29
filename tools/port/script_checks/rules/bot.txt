@@ -1,0 +1,49 @@
+# The flat map has a margin of 7 columns and 6 rows.
+wait 5830
+need 0 40 60000
+press 0x200 4 40
+press 0x200 4 40
+press 0x200 4 40
+wait 200
+rnglow 1
+dump
+peek 1 0x2D4 24
+setexp 2 99
+sethp 4 1
+act 1 1 1
+wait 100
+peek 1 0x2D4 24
+act 2 1 1
+wait 100
+act 3 3 3
+wait 100
+shot
+nextturn 30000
+wait 200
+dump
+log MARK victory
+cursor 9 6
+wait 30
+press 0x100 4 60
+cursor 8 6
+wait 20
+press 0x100 4 150
+pick Arrive
+wait 60
+press 0x8 4 60
+press 0x100 4 400
+press 0x100 4 400
+press 0x2 4 60
+press 0x100 4 90
+press 0x8 4 60
+press 0x100 4 400
+press 0x100 4 200
+need 1 40 6000
+need 0 40 6000
+press 0x200 4 40
+press 0x200 4 40
+press 0x200 4 40
+wait 300
+dump
+shot
+quit

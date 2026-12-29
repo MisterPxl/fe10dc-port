@@ -1,4 +1,5 @@
 #include "game/names.h"
+#include "game/rules.h"
 #include "game/rA_800068A0/types.h"
 /* Enemy-range / unit-mark selection proc: updates the help text, the info window and handles the pad. */
 typedef unsigned long long u64;
@@ -152,7 +153,7 @@ void reinforceViewMapInput(Proc* p) {
             { const char* s = lbl_80361118 + 0x80; setHelp(p, s); }
         }
     }
-    if (gameDataSettingsPtr(lbl_803CAB38)->b11 != 2) {
+    if (FE10_NOT_HARD(gameDataSettingsPtr(lbl_803CAB38)->b11, FE10_HELP_RANGES)) {
         cur = unitAtCursor();
         if (cur == 0 && (lbl_804CB700 & 0x400)) {
             moveLimitViewStop();
@@ -183,7 +184,7 @@ void reinforceViewMapInput(Proc* p) {
         procScriptGotoState(p, 10);
     } else if (in & 0x400) {
         if (sel != 0 && armyRelationById(0, sel->def->x8) == 1) {
-            if (gameDataSettingsPtr(lbl_803CAB38)->b11 == 2) return;
+            if (FE10_IS_HARD(gameDataSettingsPtr(lbl_803CAB38)->b11, FE10_HELP_RANGES)) return;
             if (!(sel->flags & MARK)) {
                 sel->flags |= MARK;
                 mapUnitsAndFogRefresh(lbl_803EC898);

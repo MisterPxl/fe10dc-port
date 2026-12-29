@@ -1,4 +1,5 @@
 #include "game/names.h"
+#include "game/rules.h"
 /* Weapon rank gain, 8012C260. */
 #include "game/rH_80112B48/unit.h"
 #pragma auto_inline off
@@ -22,6 +23,9 @@ BOOL unitGainWeaponExp(Unit* u, u8* it) {
     if (old >= 0x14b) return 0;
     if (skillTableHasName(u->skills, lbl_804CA67C)) g = it[0x1a] * 2; else g = it[0x1a];
     v = (s16)(old + (s16)((f32)g * ((f32)difficultyWeaponExpPercent() / 100.0f)));
+#if TARGET_PC
+    v = old + fe10_rule_weapon_exp(u, v - old);
+#endif
     if (v > 0x14b) v = 0x14b;
     now = unitWeaponRankAdjust(u, i, v);
     u->s2D4[i] = now;

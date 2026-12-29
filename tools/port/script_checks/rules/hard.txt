@@ -1,0 +1,17 @@
+# On Hard: Wren strikes an axe with a sword, then an enemy is asked for its range.
+wait 6200
+need 0 40 60000
+press 0x200 4 40
+press 0x200 4 40
+press 0x200 4 40
+wait 200
+rnglow 1
+act 2 1 1
+wait 100
+cursor 10 6
+wait 60
+press 0x100 4 60
+shot
+log MARK marked
+dump
+quit

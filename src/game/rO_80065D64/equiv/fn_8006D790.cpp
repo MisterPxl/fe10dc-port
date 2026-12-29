@@ -1,4 +1,5 @@
 #include "game/names.h"
+#include "game/rules.h"
 /* symcheck: r21 review, flag was an artefact. levelUpGainsApply: (a) block 1: same eight sums, leftovers in r14/r17/r18
    are dead (reassigned at ins 206-212 before any use); 5 blocks: jump tables unnamed in the original asm, all 9
    tables found byte-equal in the DOL. See docs/SCHED_REVIEW.md. */
@@ -510,6 +511,9 @@ extern "C" {
    unsolved schedule as levelUpGainsRoll: the original delays the sums of 0x123, 0x126, 0x127 and 0x128. */
 void levelUpGainsApply(BU* u, u8* d) {
     levelUpGainsRoll(u, d);
+#if TARGET_PC
+    if (fe10_levelup_none()) return;
+#endif
     Grow t = GrowOf(u);
     u8 a0 = *(u8*)&t;
     u8 a1 = t.v[1];

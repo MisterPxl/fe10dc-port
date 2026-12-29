@@ -1,4 +1,5 @@
 #include "game/names.h"
+#include "game/rules.h"
 #include "game/rC2_8005259C/base.h"
 #if TARGET_PC
 #include "fe10/input.h"
@@ -121,7 +122,7 @@ extern "C" void inputDispatchForNode(void* p) {
             if (c->flags & 0x10000000) {
                 return;
             }
-            if (gameDataSettingsPtr(lbl_803CAB38)->b11 == 2) {
+            if (FE10_IS_HARD(gameDataSettingsPtr(lbl_803CAB38)->b11, FE10_HELP_RANGES)) {
                 return;
             }
             if (c->flags & 0x800) {

@@ -1,4 +1,5 @@
 #include "game/names.h"
+#include "game/rules.h"
 #include "game/rE_800E5DE4/mapunit.h"
 #pragma auto_inline off
 
@@ -138,7 +139,7 @@ void unitAffinityIconDraw(MapUnit* m, void* a, void* b) {
     {
         int x = (s8)Kind(m);
         int t = affinityIconIndex(x);
-        if (x == lbl_803CAB38[0x92] && gameDataSettingsPtr(lbl_803CAB38)->b11 != 2) {
+        if (x == lbl_803CAB38[0x92] && FE10_NOT_HARD(gameDataSettingsPtr(lbl_803CAB38)->b11, FE10_HELP_AFFINITY)) {
             ((KVt*)lbl_803E7290)->Play2(a, b, t, 1, 0x60, 0x708);
         } else {
             ((KVt*)lbl_803E7290)->Play(a, b, t);

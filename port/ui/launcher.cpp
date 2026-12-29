@@ -97,6 +97,13 @@ void Launcher::show(bool ready, const std::string& error, const std::string& bus
         visible.add(button);
     }
     focus(initial);
+    // Tests and pictures: the first home screen goes on to a page of the settings, by its title.
+    static const char* first = std::getenv("FE10_LAUNCHER_PAGE");
+    if (first && busy.empty())
+        if (const int index = pageIndex(std::exchange(first, nullptr)); index >= 0) {
+            loadSettings();
+            openTab(index);
+        }
 }
 
 Launcher::Action Launcher::takeAction(bool ready) {

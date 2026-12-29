@@ -148,7 +148,8 @@ Create/Options), or from **Mod Settings** in the map menu.
 - **HD movies** from your own Blu-ray or your own WebM files, with English subtitles
   ([how to](docs/port/HD_MOVIES.md))
 - **Battle models on the map** instead of the small map models
-- **Game rules:** average or maximum level-ups, Hard mode without a Normal clear
+- **Game rules:** Casual mode, five kinds of level-ups, faster EXP and weapon ranks, unbreakable weapons, no range penalty for
+  bows; Hard mode without a Normal clear, with the weapon triangle, affinity or enemy ranges if you like
 - **Saves:** import and export Dolphin saves, and bring over your *Path of Radiance* clear data
   (a GameCube save or a save from the Path of Radiance port)
 - **Updates** from the mod menu: looks for a new version when you ask it to (or at every start, if

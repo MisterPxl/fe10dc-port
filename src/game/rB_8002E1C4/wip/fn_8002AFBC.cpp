@@ -1,4 +1,5 @@
 #include "game/names.h"
+#include "game/rules.h"
 /* NEAR MISS: battleBowRangeModCompute 6 of 188 words: the index wants `extsb y; slwi r3; extsb x into r0; add r0,r0,r3`; every spelling gives `extsb x; slwi; add r0,r3,r0`. battleSequenceRunCommand in this file is matched in fn_8002B2AC.cpp. */
 #include "game/rB_8002E1C4/battle.h"
 
@@ -115,7 +116,11 @@ static inline void dist(BU* a, BU* d, void* buf1) {
         {
         int i = d->u.x102 + d->u.y103 * 64;
         if (lbl_803EC898.xd18e[i]) {
+#if TARGET_PC
+            a->x478 += fe10_rule_bow_penalty(fn_8028DB44(lbl_803EC898.dist[i] - 2) * -0x1e);
+#else
             a->x478 += fn_8028DB44(lbl_803EC898.dist[i] - 2) * -0x1e;
+#endif
         }
         }
     }

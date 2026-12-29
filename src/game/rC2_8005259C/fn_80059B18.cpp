@@ -1,4 +1,5 @@
 #include "game/names.h"
+#include "game/rules.h"
 /* prepRepositionPickUnit: deployment-phase map cursor handler (help text, unit panel, select/toggle/cancel). Round 16. */
 #include "game/rC2_8005259C/base.h"
 #if TARGET_PC
@@ -168,7 +169,7 @@ extern "C" void prepRepositionPickUnit(Pr* p) {
             HELP(p, 6)
         }
     }
-    if (gameDataSettingsPtr(&lbl_803CAB38)->b11 != 2 && gameDataSettingsPtr(&lbl_803CAB38)->f != 1) {
+    if (FE10_NOT_HARD(gameDataSettingsPtr(&lbl_803CAB38)->b11, FE10_HELP_RANGES) && gameDataSettingsPtr(&lbl_803CAB38)->f != 1) {
         panel(unitAtCursor());
     }
     if (inputBlocked()) {
@@ -188,7 +189,7 @@ extern "C" void prepRepositionPickUnit(Pr* p) {
             deployTile(x, y, ok);
             if (!ok) {
                 if (armyRelationById(0, c->f4->b8) == 1) {
-                    if (gameDataSettingsPtr(&lbl_803CAB38)->b11 == 2) {
+                    if (FE10_IS_HARD(gameDataSettingsPtr(&lbl_803CAB38)->b11, FE10_HELP_RANGES)) {
                         return;
                     }
                     if (c->flags & 0x800) {

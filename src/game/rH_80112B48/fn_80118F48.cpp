@@ -1,4 +1,5 @@
 #include "game/names.h"
+#include "game/rules.h"
 /* Support/relationship data and text helpers, 80118F48..8011A298. */
 #include "game/rH_80112B48/types.h"
 #pragma auto_inline off
@@ -272,7 +273,7 @@ void unitAffinityBonusFill(Aff2* d, u32 x, u32 y) {
     if (lbl_804CB700 & 0x40000) {
         return;
     }
-    if (((u8*)gameDataSettingsPtr(lbl_803CAB38))[0x11] == 2) {
+    if (FE10_IS_HARD(((u8*)gameDataSettingsPtr(lbl_803CAB38))[0x11], FE10_HELP_AFFINITY)) {
         return;
     }
     e = &lbl_80412B18[0][0];

@@ -1,4 +1,5 @@
 #include "game/names.h"
+#include "game/rules.h"
 
 
 /* Unit death and removal, level-based stats, class change, 8011E414..80120378. */
@@ -254,6 +255,12 @@ s8 k;
             } else {
                 t = (*((u8*)u->person + 0xe0) & (p[0x8e] & 0x1f)) != 0;
             }
+#if TARGET_PC   /* Casual: as with SID_LIVE_PARTY, back for the next chapter. Not once the game is lost */
+            if (fe10_rule_casual() && !flagGet(&lbl_803CAB38, "gf_gameover")) {
+                unitSetHp(u, unitEffectiveMaxHp(u));
+                return unitLeaveField(u);
+            }
+#endif
             if (t) {
                 if (skillTableHasName(u->skills, lbl_804CA598)) {
                     unitSetHp(u, unitEffectiveMaxHp(u));

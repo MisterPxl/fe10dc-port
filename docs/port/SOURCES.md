@@ -33,7 +33,8 @@ State on 2026-12-29. "Next" is a proposal, not a decision.
 | macOS, Linux | Cenzo port | Keep |
 | Windows | Ours, now in Cenzo port too | Keep |
 | Frames between frames, FXAA, SMAA | None | Idea from PtD port. Start from Dusklight (CC0) |
-| Casual, Ironman, reclassing, weapon choice in the forecast, direct movement | None | Idea from PtD port, to write in the engine |
+| Casual, level-up kinds, EXP factors, unbreakable weapons, bow penalty, helps on Hard | Ours since 2026-12-29, ideas from PtD port ([MODS.md](MODS.md)) | Try them in long play |
+| Ironman, reclassing, enemy growths, weapon choice in the forecast, direct movement | None | Idea from PtD port, to write in the engine. The last two come from ATMachine/Forerunner: ask first |
 | Randomizer | Two small example mods, ours | Extend them as Luau mods, ideas from PtD port |
 | Rom hacks as xdelta patches | None | Idea from PtD port, in the launcher, installed as a mod |
 | Android | None | Later. Ask how PtD port does it |

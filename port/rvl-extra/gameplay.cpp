@@ -1,6 +1,6 @@
 /* Gameplay rules of the mod menu (settings.ini [rules], docs/port/MODS.md "Level-ups").
 
-   levelups = original | fixed | max
+   levelups = original | fixed | max | half | none
      original  the game's own roll (statGrowthRollCount: one 0..99 roll per stat below its growth,
                Blossom rolls twice; growths of 100+ give whole points first)
      fixed     no randomness: each stat gains what its growth adds up to over the levels, as if a
@@ -9,12 +9,26 @@
                stats). Blossom counts as its doubled chance.
      max       every roll succeeds: each stat with a growth above 0 rises (the maximum the
                original roll can give).
+     half      the original roll with half of every growth.
+     none      nothing rises, not even the one stat that a level-up always gives, nor with bonus EXP.
    The game's own rules stay in place around it: caps (levelUpGainsRoll limits each gain to the
    room left), the "at least one stat" fallback and the BEXP three-stat rule (levelUpGainsApply).
 
    unlock_hard = on | off   (default on)
      Hard, the third choice of the new-game difficulty window, normally needs a game cleared
-     on Normal (system data +0x20 bit 2, set by saveEntryAddRecord). On: it can be picked anyway. */
+     on Normal (system data +0x20 bit 2, set by saveEntryAddRecord). On: it can be picked anyway.
+
+   The rules below change what the player's army can do; the game asks them where src/game/rules.h
+   is included. All of them can be switched at any time and leave nothing in the save.
+
+   casual = off | on                  a fallen unit leaves the map healed and is back for the next chapter,
+                                      as the game does for SID_LIVE_PARTY. Who ends the game still does.
+   exp, weapon_exp = 1 | 2 | 3 | 5 | 10   factor for the EXP of fights and staves, and for weapon ranks
+   weapon_uses = original | unlimited     weapons do not wear out; staves and items do
+   bow_range = original | half | none     hit that bows lose for each tile away from range 2 (30), both sides
+   hard_triangle, hard_affinity, hard_ranges = off | on
+                                      what Hard takes away: the weapon triangle, the bonus of the chapter's
+                                      affinity, and the ranges of enemies on the map */
 #include "fe10/mods.h"
 #include "fe10/scripts.h"
 
@@ -27,6 +41,8 @@ extern "C" int fe10_levelup_mode(void) {
     const char* v = fe10_setting("rules.levelups", "original");
     if (strcmp(v, "fixed") == 0) return FE10_LEVELUP_FIXED;
     if (strcmp(v, "max") == 0) return FE10_LEVELUP_MAX;
+    if (strcmp(v, "half") == 0) return FE10_LEVELUP_HALF;
+    if (strcmp(v, "none") == 0) return FE10_LEVELUP_NONE;
     return FE10_LEVELUP_ORIGINAL;
 }
 
@@ -38,7 +54,8 @@ extern "C" int fe10_unlock_hard(void) { return fe10_setting_bool("rules.unlock_h
 static int levelup_gain_rule(int growth, int blossom, int level) {
     int mode = fe10_levelup_mode();
     if (mode == FE10_LEVELUP_ORIGINAL) return statGrowthRollCount((short)growth, blossom);
-    if (growth <= 0) return 0;
+    if (mode == FE10_LEVELUP_HALF) return statGrowthRollCount((short)(growth / 2), blossom);
+    if (growth <= 0 || mode == FE10_LEVELUP_NONE) return 0;
     int whole = 0, rest = growth;
     while (rest >= 100 && whole < 2) {   /* as the original: at most two whole points */
         rest -= 100;
@@ -51,6 +68,8 @@ static int levelup_gain_rule(int growth, int blossom, int level) {
     int now = (rest * level + 50) / 100, before = (rest * (level - 1) + 50) / 100;
     return whole + (now - before);
 }
+
+extern "C" int fe10_levelup_none(void) { return fe10_levelup_mode() == FE10_LEVELUP_NONE; }
 
 /* the rule above, then the script mods' on_levelup_gain handlers (fe10/scripts.h) */
 extern "C" int fe10_levelup_gain(int growth, int blossom, int level, int stat) {
@@ -102,6 +121,8 @@ struct Cfg {
     int hidden = 0, sure = 0, mapFast = 0, anims = 0, instant = 0, autoMode = 0, skipRead = 0, danger = 0;
     unsigned dangerRgb = 0;   /* 0 = the game's orange; else 0xRRGGBB for the global danger zone */
     float enemy = 1.f, battle = 1.f, windows = 1.f;
+    int casual = 0, exp = 1, weaponExp = 1, unbreakable = 0, bowPercent = 100;
+    int hard[3] = {};   /* FE10_HELP_* of src/game/rules.h */
 };
 Cfg gCfg;
 std::atomic<int> gCfgGen{0};
@@ -133,6 +154,15 @@ void refresh() {
     c.enemy = factor("speed.enemy", 5.f);
     c.battle = factor("speed.battle");
     c.windows = factor("speed.windows");
+    c.casual = fe10_setting_bool("rules.casual", 0);
+    c.exp = (int)factor("rules.exp", 10.f);
+    c.weaponExp = (int)factor("rules.weapon_exp", 10.f);
+    c.unbreakable = strcmp(fe10_setting("rules.weapon_uses", "original"), "unlimited") == 0;
+    const char* bow = fe10_setting("rules.bow_range", "original");
+    c.bowPercent = strcmp(bow, "half") == 0 ? 50 : strcmp(bow, "none") == 0 ? 0 : 100;
+    c.hard[0] = fe10_setting_bool("rules.hard_triangle", 0);
+    c.hard[1] = fe10_setting_bool("rules.hard_affinity", 0);
+    c.hard[2] = fe10_setting_bool("rules.hard_ranges", 0);
     gCfg = c;
     gCfgGen.fetch_add(1, std::memory_order_release);
 }
@@ -367,6 +397,20 @@ float fe10_gameplay_frame(void) {
     return f;
 }
 
+/* the game's Unit, or a fighter, which starts with a copy of one: army at +0xF4 (32-bit slot), its number at +8 */
+static bool playersUnit(const void* unit) {
+    const uint32_t army = unit ? *(const uint32_t*)((const char*)unit + 0xF4) : 0;
+    return army && *((const uint8_t*)fe10_p32(army) + 8) == 0;
+}
+int fe10_rule_casual(void) { return cfg().casual; }
+int fe10_rule_exp(const void* unit, int exp) {
+    const int e = playersUnit(unit) ? exp * cfg().exp : exp;
+    return e > 100 ? 100 : e;
+}
+int fe10_rule_weapon_exp(const void* unit, int gain) { return playersUnit(unit) ? gain * cfg().weaponExp : gain; }
+int fe10_rule_unbreakable(const void* unit) { return cfg().unbreakable && playersUnit(unit); }
+int fe10_rule_bow_penalty(int penalty) { return penalty * cfg().bowPercent / 100; }
+int fe10_hard_help(int which) { return which >= 0 && which < 3 && cfg().hard[which]; }
 int fe10_gamespeed(int mode) { return cfg().mapFast ? 2 : mode; }
 int fe10_animopt(int mode) {
     int a = cfg().anims;

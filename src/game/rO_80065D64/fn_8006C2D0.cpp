@@ -1,4 +1,5 @@
 #include "game/names.h"
+#include "game/rules.h"
 /* Battle: experience, 8006C2D0..8006DE18. */
 #include "game/rO_80065D64/trap.h"
 #pragma auto_inline off
@@ -251,7 +252,7 @@ static inline u8 CalcExp(BU* w, BU* l) {
         }
         exp = CapExp(w, unitAdjustExpGain(w, base));
 #if TARGET_PC
-        exp = CapExp(w, (u8)fe10_scripts_exp(w, l, exp));
+        exp = CapExp(w, (u8)fe10_scripts_exp(w, l, fe10_rule_exp(w, exp)));
 #endif
         w->gain = exp;
     }
@@ -296,7 +297,7 @@ void battleExpPushEventForDuel(Battle* b, u8 x) {
         u8 e = unitAdjustExpGain(&b->a, x);
         e = CapExp(&b->a, e);
 #if TARGET_PC
-        e = CapExp(&b->a, (u8)fe10_scripts_action_exp(&b->a, x, e));
+        e = CapExp(&b->a, (u8)fe10_scripts_action_exp(&b->a, x, fe10_rule_exp(&b->a, e)));
 #endif
         ApplyExp(b, &b->a, e);
     }
@@ -369,7 +370,7 @@ void unitExperienceAwardWithGrowth(Battle* b, BU* u, u8 x, void* o, int f) {
     }
     x = CapExp(u, x);
 #if TARGET_PC
-    if (f != 0) x = CapExp(u, (u8)fe10_scripts_action_exp(u, base, x)); /* not the base's bonus EXP (f 0) */
+    if (f != 0) x = CapExp(u, (u8)fe10_scripts_action_exp(u, base, fe10_rule_exp(u, x))); /* not the base's bonus EXP (f 0) */
 #endif
     if (x != 0) {
         battleInitFromTableWithUnit(b, u, -1);
