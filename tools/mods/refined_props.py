@@ -26,6 +26,7 @@ MODDIR/files/zbg/<bg>/bf.* for every pack with a rounded prop, plus MODDIR/mod.i
 The output is game data: keep it out of git.
 """
 import concurrent.futures
+import gc
 import math
 import multiprocessing
 import os
@@ -34,9 +35,14 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "formats"))
+from fullspeed import full_speed  # noqa: E402
 from gmodel import GModel  # noqa: E402
-from lz10 import decompress, load  # noqa: E402
+from lz10 import compress_fast as lz10_compress, decompress, load  # noqa: E402
+from mathfast import F as _FAST  # noqa: E402
 from pack import Pack  # noqa: E402
+
+_components = _FAST.get("components")
+_around = _FAST.get("around") if sum([0.1] * 10) != 1.0 else None   # Python 3.12 adds floats up in another way
 sys.path.insert(0, os.path.join(HERE, "..", "formats"))
 
 # map/scene models (terrain, rooms, castles): only barrels are rounded inside them
@@ -49,54 +55,6 @@ def lz10_literal(data):
     for i in range(0, len(data), 8):
         out.append(0)
         out += data[i:i + 8]
-    while len(out) % 4:
-        out.append(0)
-    return bytes(out)
-
-
-def lz10_compress(data, chain=24):
-    """Greedy LZ10 (Nintendo LZ77 type 0x10): 3..18 byte matches, distance 1..4096.
-    Keeps the packs about as small as the disc's (the literal-only stream is ~2.3x larger)."""
-    n = len(data)
-    out = bytearray([0x10, n & 0xFF, n >> 8 & 0xFF, n >> 16 & 0xFF])
-    heads = {}
-    i = 0
-    while i < n:
-        flag_pos = len(out)
-        out.append(0)
-        flags = 0
-        for bit in range(8):
-            if i >= n:
-                break
-            best_len, best_dist = 0, 0
-            if i + 3 <= n:
-                key = data[i:i + 3]
-                cands = heads.get(key)
-                if cands:
-                    maxl = min(18, n - i)
-                    for j in reversed(cands[-chain:]):
-                        dist = i - j
-                        if dist > 4096:
-                            break
-                        l = 3
-                        while l < maxl and data[j + l] == data[i + l]:
-                            l += 1
-                        if l > best_len:
-                            best_len, best_dist = l, dist
-                            if l == maxl:
-                                break
-            step = best_len if best_len >= 3 else 1
-            for k in range(i, min(i + step, n - 2)):
-                heads.setdefault(data[k:k + 3], []).append(k)
-            if best_len >= 3:
-                flags |= 0x80 >> bit
-                v = ((best_len - 3) << 12) | (best_dist - 1)
-                out += bytes([v >> 8, v & 0xFF])
-                i += best_len
-            else:
-                out.append(data[i])
-                i += 1
-        out[flag_pos] = flags
     while len(out) % 4:
         out.append(0)
     return bytes(out)
@@ -128,8 +86,13 @@ def build_pack(entries):
 
 
 def norm(v):
-    l = math.sqrt(sum(c * c for c in v)) or 1.0
-    return tuple(c / l for c in v)
+    if len(v) == 2:
+        x, y = v
+        l = math.sqrt(x * x + y * y) or 1.0
+        return x / l, y / l
+    x, y, z = v
+    l = math.sqrt(x * x + y * y + z * z) or 1.0
+    return x / l, y / l, z / l
 
 
 def cross(a, b):
@@ -137,11 +100,11 @@ def cross(a, b):
 
 
 def sub(a, b):
-    return tuple(x - y for x, y in zip(a, b))
+    return tuple([x - y for x, y in zip(a, b)])
 
 
 def lerp(a, b, t):
-    return tuple(x + (y - x) * t for x, y in zip(a, b))
+    return tuple([x + (y - x) * t for x, y in zip(a, b)])
 
 
 def bilerp(c00, c10, c01, c11, t, s):
@@ -190,29 +153,32 @@ class Arrays:
 
     def add_pos(self, p):
         sc = 1 << self.m.pos_frac
-        return self._add("pos", struct.pack(">3h", *(max(-32768, min(32767, round(c * sc))) for c in p)))
+        return self._add("pos", struct.pack(">3h", *[max(-32768, min(32767, round(c * sc))) for c in p]))
 
     def add_nrm(self, n):
         sc = 1 << self.m.nrm_frac
-        return self._add("nrm", struct.pack(">3b", *(max(-128, min(127, round(c * sc))) for c in n)))
+        return self._add("nrm", struct.pack(">3b", *[max(-128, min(127, round(c * sc))) for c in n]))
 
     def add_tex(self, t):
         sc = 1 << self.m.tex_frac
-        return self._add("tex", struct.pack(">2h", *(max(-32768, min(32767, round(c * sc))) for c in t)))
+        return self._add("tex", struct.pack(">2h", *[max(-32768, min(32767, round(c * sc))) for c in t]))
 
     def add_clr(self, c):
-        return self._add("clr", bytes(max(0, min(255, round(x))) for x in c))
+        return self._add("clr", bytes([max(0, min(255, round(x))) for x in c]))
 
 
 # --------------------------------------------------------------------------- barrel analysis
 def components(tris):
     """Group triangles by shared position indices."""
+    if _components:
+        return _components(tris, "pos")
     parent = {}
 
     def find(x):
-        while parent.setdefault(x, x) != x:
-            parent[x] = parent[parent[x]]
-            x = parent[x]
+        p = parent.setdefault(x, x)
+        while p != x:
+            p = parent[x] = parent[p]
+            x, p = p, parent[p]
         return x
 
     for t in tris:
@@ -237,8 +203,8 @@ class Barrel:
         self.mtx = tris[0][0].get("pnmtx", 0)
         pidx = sorted({v["pos"] for t in tris for v in t})
         ys = sorted({round(P[i][1], 3) for i in pidx})
-        if len(ys) < 3:
-            return
+        if len(ys) != 4:
+            return        # (a barrel has 4 rings, see the end)
         self.ring_y = ys
         cx = sum(P[i][0] for i in pidx) / len(pidx)
         cz = sum(P[i][2] for i in pidx) / len(pidx)
@@ -422,7 +388,11 @@ class Prism:
         self.mtx = tris[0][0].get("pnmtx", 0)
         P, T, C, N = model.positions, model.texcoords, model.colors, model.normals
         pidx = sorted({v["pos"] for t in tris for v in t})
+        if len(pidx) < min_m:
+            return        # fewer points than corners asked for
         for ax in axes:
+            if _around and not _around(P, pidx, 3 if ax == "pca" else ax, min_m, max_m):
+                continue
             if self._fit(P, pidx, ax, min_m, max_m) and self._faces(tris, T, C, N):
                 self.ok = True
                 return
@@ -468,8 +438,8 @@ class Prism:
         else:
             o0, o1 = [i for i in (0, 1, 2) if i != ax]
             E = [tuple(1.0 if k == i else 0.0 for k in range(3)) for i in (ax, o0, o1)]
-        dot = lambda a, b: a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-        pts = [(dot(p, E[0]), dot(p, E[1]), dot(p, E[2])) for p in pts0]   # (h, x, y)
+        (a0, a1, a2), (b0, b1, b2), (d0, d1, d2) = E
+        pts = [(x * a0 + y * a1 + z * a2, x * b0 + y * b1 + z * b2, x * d0 + y * d1 + z * d2) for x, y, z in pts0]   # (h, x, y)
         ax, o0, o1 = 0, 1, 2
         c0 = sum(p[o0] for p in pts) / len(pts)
         c1 = sum(p[o1] for p in pts) / len(pts)
@@ -529,16 +499,16 @@ class Prism:
         return True
 
     def _comb(self, a, b, c):
-        E = self.E
-        return tuple(a * E[0][i] + b * E[1][i] + c * E[2][i] for i in range(3))
+        (x0, x1, x2), (y0, y1, y2), (z0, z1, z2) = self.E
+        return a * x0 + b * y0 + c * z0, a * x1 + b * y1 + c * z1, a * x2 + b * y2 + c * z2
 
     def _vec(self, h, r, th):
         return self._comb(h, self.c0 + r * math.cos(th), self.c1 + r * math.sin(th))
 
     def _local_n(self, n, th):
-        E = self.E
-        d = [sum(n[i] * E[k][i] for i in range(3)) for k in range(3)]
-        return (d[0], d[1] * math.cos(th) + d[2] * math.sin(th))
+        x, y, z = n
+        d0, d1, d2 = [0 + x * a + y * b + z * c for a, b, c in self.E]
+        return (d0, d1 * math.cos(th) + d2 * math.sin(th))
 
     def _world_n(self, nh, nr, th):
         return norm(self._comb(nh, nr * math.cos(th), nr * math.sin(th)))
@@ -572,16 +542,24 @@ class Prism:
 def pca_axis(pts):
     """Orthonormal frame (axis = direction of least spread, two in-plane vectors) or None."""
     n = len(pts)
-    m = [sum(p[i] for p in pts) / n for i in range(3)]
-    C = [[sum((p[i] - m[i]) * (p[j] - m[j]) for p in pts) / n for j in range(3)] for i in range(3)]
-    tr = C[0][0] + C[1][1] + C[2][2]
+    m0, m1, m2 = (sum([p[i] for p in pts]) / n for i in range(3))
+    q = [(x - m0, y - m1, z - m2) for x, y, z in pts]
+    xx, xy, xz = sum([x * x for x, _, _ in q]) / n, sum([x * y for x, y, _ in q]) / n, sum([x * z for x, _, z in q]) / n
+    yy, yz, zz = sum([y * y for _, y, _ in q]) / n, sum([y * z for _, y, z in q]) / n, sum([z * z for _, _, z in q]) / n
+    tr = xx + yy + zz
     if tr <= 0:
         return None
-    A = [[(tr if i == j else 0.0) - C[i][j] for j in range(3)] for i in range(3)]
-    v = (0.577, 0.577, 0.577)
+    # tr * identity - covariance
+    a0, a1, a2, b1, b2, c2 = tr - xx, 0.0 - xy, 0.0 - xz, tr - yy, 0.0 - yz, tr - zz
+    x = y = z = 0.577
     for _ in range(200):
-        w = tuple(sum(A[i][j] * v[j] for j in range(3)) for i in range(3))
-        v = norm(w)
+        u, v, w = 0.0 + a0 * x + a1 * y + a2 * z, 0.0 + a1 * x + b1 * y + b2 * z, 0.0 + a2 * x + b2 * y + c2 * z
+        l = math.sqrt(u * u + v * v + w * w) or 1.0
+        u, v, w = u / l, v / l, w / l
+        if u == x and v == y and w == z:   # and so it stays
+            break
+        x, y, z = u, v, w
+    v = (x, y, z)
     a = v
     t = (1.0, 0.0, 0.0) if abs(a[0]) < 0.9 else (0.0, 1.0, 0.0)
     e0 = norm(cross(a, t))
@@ -626,9 +604,11 @@ def emit_tri(out, vs):
     a, b, c = vs
     if a[0][0] in (b[0][0], c[0][0]) or b[0][0] == c[0][0]:
         return
-    fn = cross(sub(b[1], a[1]), sub(c[1], a[1]))
-    n = tuple(x + y + z for x, y, z in zip(a[2], b[2], c[2]))
-    if sum(x * y for x, y in zip(fn, n)) > 0:
+    (ax, ay, az), (bx, by, bz), (cx, cy, cz) = a[1], b[1], c[1]
+    ux, uy, uz, vx, vy, vz = bx - ax, by - ay, bz - az, cx - ax, cy - ay, cz - az
+    n, o, p = a[2], b[2], c[2]
+    if (uy * vz - uz * vy) * (n[0] + o[0] + p[0]) + (uz * vx - ux * vz) * (n[1] + o[1] + p[1]) \
+            + (ux * vy - uy * vx) * (n[2] + o[2] + p[2]) > 0:
         b, c = c, b
     out.append((a[0], b[0], c[0]))
 
@@ -642,35 +622,39 @@ def emit_quad(out, q):
 def rebuild_gs(raw, name="", segments=16, rows=2, report=None, kinds=("barrel", "column", "wheel")):
     """Returns the new .gs bytes, or None when nothing in the model is rounded."""
     m = GModel(raw)
+    found = []       # per mesh: its layout, [(component, the body to round or None)]
+    for me in m.meshes:
+        names = [n for n, _ in me.vertex_layout()]
+        tris = list(me.triangles())
+        if not me.uses_envelope and all(n in ("pnmtx", "pos", "nrm", "clr0", "tex0") for n in names):
+            comps = [(c, kind_of(name, c, m)) for c in components(tris)]
+        else:
+            comps = [(tris, None)]
+        found.append((me, names, [(c, k if k and k[0] in kinds else None) for c, k in comps]))
+    if not any(k for _, _, comps in found for _, k in comps):   # most models
+        if report is not None:
+            report.extend((None, 0, 0, len(c), len(c)) for _, _, comps in found for c, _ in comps)
+        return None
     arr = Arrays(m)
     d = bytearray(m.isb.data)
     new_dls = []
     stats = []
-    changed = False
-    for me in m.meshes:
-        layout = me.vertex_layout()
-        names = [n for n, _ in layout]
-        tris = list(me.triangles())
+    for me, names, comps in found:
         out = []
-        supported = not me.uses_envelope and all(n in ("pnmtx", "pos", "nrm", "clr0", "tex0") for n in names)
-        for comp in (components(tris) if supported else [tris]):
-            k = kind_of(name, comp, m) if supported else None
-            if k and k[0] in kinds:
+        for comp, k in comps:
+            if k:
                 kind, body, radius = k
                 nb = len(out)
                 body.build(arr, segments_for(kind, radius, body.M, segments), rows, out)
                 stats.append((kind, body.M, segments_for(kind, radius, body.M, segments), len(comp), len(out) - nb))
-                changed = True
             else:
                 for t in comp:
-                    out.append(tuple((v["pos"], v.get("nrm", 0), v.get("clr0", 0), v.get("tex0", 0),
-                                      v.get("pnmtx", 0)) for v in t))
+                    out.append(tuple([(v["pos"], v.get("nrm", 0), v.get("clr0", 0), v.get("tex0", 0),
+                                       v.get("pnmtx", 0)) for v in t]))
                 stats.append((None, 0, 0, len(comp), len(comp)))
         new_dls.append((me, names, out))
     if report is not None:
         report.extend(stats)
-    if not changed:
-        return None
     for me, names, out in new_dls:
         if len(out) > 21845:      # one GX triangle list (u16 vertex count); keep such models original
             raise ValueError("mesh too large after rounding (%d triangles)" % len(out))
@@ -693,16 +677,13 @@ def rebuild_gs(raw, name="", segments=16, rows=2, report=None, kinds=("barrel", 
     struct.pack_into(">4H", d, 0x4C, len(arr.pos), len(arr.nrm), len(arr.tex), len(arr.clr))
     for me, names, out in new_dls:
         dl = bytearray()
+        pack = struct.Struct(">" + "".join("B" if nm == "pnmtx" else "H" for nm in names)).pack
+        order = [("pos", "nrm", "clr0", "tex0", "pnmtx").index(nm) for nm in names]
         for ti, t in enumerate(out):
             if ti % 21845 == 0:      # GX vertex count is u16: one triangle list per 21845 triangles
                 dl += struct.pack(">BH", 0x90, 3 * min(21845, len(out) - ti))
-            for (p, n, c, tx, mx) in t:
-                vals = {"pos": p, "nrm": n, "clr0": c, "tex0": tx}
-                for nm in names:
-                    if nm == "pnmtx":
-                        dl.append(mx)
-                    else:
-                        dl += struct.pack(">H", vals[nm])
+            for v in t:
+                dl += pack(*[v[i] for i in order])
         while len(dl) % 32:
             dl.append(0)
         off = append(bytes(dl))
@@ -768,6 +749,8 @@ def map_instances(zdir, mp):
 def do_job(job, a, kinds):
     """one pack (a map or a battle background): (log lines, report rows, packs written)"""
     mp, src, rel, compressed, segs, where = job
+    gc.disable()   # millions of small tuples and hardly any circles: looking for those takes long
+    gc.collect()
     inst = map_instances(*where)
     rep_rows = []
     log = []
@@ -876,8 +859,8 @@ def main(argv):
     results = [None] * len(jobs)
     if n > 1:
         order = sorted(range(len(jobs)), key=lambda i: -os.path.getsize(jobs[i][1]))
-        ctx = multiprocessing.get_context("spawn")
-        with concurrent.futures.ProcessPoolExecutor(n, mp_context=ctx) as ex:
+        ctx = multiprocessing.get_context("fork" if sys.platform.startswith("linux") else "spawn")
+        with concurrent.futures.ProcessPoolExecutor(n, mp_context=ctx, initializer=full_speed) as ex:
             fs = {ex.submit(do_job, jobs[i], a, kinds): i for i in order}
             try:
                 for k, f in enumerate(concurrent.futures.as_completed(fs)):

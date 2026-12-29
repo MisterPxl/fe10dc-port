@@ -46,7 +46,8 @@
      ready [TIMEOUT]        wait for map control: nudge the d-pad until the cursor moves, else OK
      bgm LABEL              play LABEL as the map music (pool A slot 0; tests of the rewind's music restore)
      tutno 1|0              answer every Yes/No prompt with No (tutorial offers in 1-1)
-     rnglow 1|0             the game's random rolls all return 0 (every hit/crit/skill chance succeeds)
+     rnglow 1|2|0           the game's random rolls all return 0 (every hit/crit/skill chance succeeds); 2: the highest value (only what
+                            is certain happens)
      blinkpin 1|0           portraits blink without drawing random numbers, so a conversation does not move the RNG
                             (Dolphin: write 38600003 to 800C6518; docs/port/ORACLE.md)
      phase S [TIMEOUT]      end the player phase (map menu End) and wait for the start of phase side S
@@ -73,6 +74,9 @@
      tabledump PATH         FE10Data runtime tables (verify_tables.cpp)
      shot                   screenshot this frame (FE10_SHOT_DIR)
      lineup U FILE          battle-model review: unit U shows every version of FILE (bmlineup.cpp)
+     bmunit U E KEEP ID PID JID IID SX SY EX EY   attack films: unit U becomes that version on SX,SY, unarmed enemy E on
+                            EX,EY, everybody else leaves the map (KEEP stays hidden so that the phase goes on)
+     film NAME|-|gap N      capture every other frame as NAME_<nnn>.ppm, stop, tiles between the two at the attack
      log TEXT               print TEXT
      quit                   exit(0)
    Game memory used: lbl_803CAB38 (+0x11 phase side, +0x12 turn, +0x934/+0x938 cursor tile as f32),
@@ -136,6 +140,11 @@ extern "C" uint16_t lbl_804CB5D0[3];   /* rngset: game RNG state (rD fn_80089AA8
 extern "C" int fe10_statedump(const char* path, const char* label, int frame);   /* statedump.cpp */
 extern "C" void fe10_statedump_tick(int frame);
 extern "C" bool fe10_lineup_step(uint8_t* unitTable, uint8_t* unit, const char* path);   /* bmlineup.cpp */
+extern "C" void fe10_lineup_trace(uint8_t* unitTable, int frame);
+extern "C" void fe10_bmunit(uint8_t* table, const char* text);   /* bmlineup.cpp: attack films */
+extern "C" void fe10_film(const char* name);
+extern "C" void fe10_film_gap(float tiles);
+extern "C" void fe10_film_tick(uint8_t* table);
 extern "C" int fe10_verify_cmd(const char* op, const char* text);   /* verify.cpp */
 namespace {
 struct Cmd {
@@ -1230,7 +1239,7 @@ void step() {
         fe10_blink_pin = c.a != 0;
         next();
     } else if (c.op == "rnglow") {
-        fe10_rng_force = c.a != 0;
+        fe10_rng_force = (int)c.a;
         next();
     } else if (c.op == "rngset") {   /* rngset A B C: the game RNG state lbl_804CB5D0 (3 x u16, oracle runs) */
         lbl_804CB5D0[0] = (uint16_t)c.a;
@@ -1250,6 +1259,9 @@ void step() {
         fprintf(stderr, "fe10-bot: mem %#llx:", c.a);
         for (long i = 0; i < c.b; i++) fprintf(stderr, "%s%02x", i % 16 ? "" : " ", lbl_803CAB38[c.a + i]);
         fprintf(stderr, "\n");
+        next();
+    } else if (c.op == "pokegd") {   /* pokegd OFF VAL: one byte of lbl_803CAB38 (+0x12 = turn, low byte: wins by turns) */
+        lbl_803CAB38[c.a] = (uint8_t)c.b;
         next();
     } else if (c.op == "grid") {   /* grid OFF SIZE X0 Y0: 14x10 tiles of a Map layer (lbl_803EC898+OFF, SIZE 1 or 2 bytes) */
         for (long y = c.d; y < c.d + 10; y++) {
@@ -1461,6 +1473,13 @@ void step() {
         while (*file && *file != ' ') file++;
         while (*file == ' ') file++;
         if (fe10_lineup_step(lbl_804CB810, unitPtr((int)c.a), file)) { fprintf(stderr, "fe10-bot: lineup done (frame %d)\n", gFrame); next(); }
+    } else if (c.op == "bmunit") {   /* bmunit U E KEEP ID PID JID IID SX SY EX EY (bmlineup.cpp) */
+        fe10_bmunit(lbl_804CB810, c.text.c_str());
+        next();
+    } else if (c.op == "film") {   /* film NAME: capture every other frame; film -: stop */
+        if (c.text.rfind("gap ", 0) == 0) fe10_film_gap((float)atof(c.text.c_str() + 4));
+        else fe10_film(c.text.c_str());
+        next();
     } else if (c.op == "log") {
         fprintf(stderr, "fe10-bot: %s (frame %d)\n", c.text.c_str(), gFrame);
         next();
@@ -1575,6 +1594,8 @@ uint32_t fe10_bot_buttons(int frame, uint32_t* trig) {
     if (!gActive) return 0;
     if (frame != gFrame) {
         gFrame = frame;
+        fe10_lineup_trace(lbl_804CB810, frame);
+        if (lbl_804CB810) fe10_film_tick(lbl_804CB810);
         {   /* log every phase change with the turn (allied/other army phases, rewind tests) */
             static int lastSide = -1, lastTurn = -1;
             int side = phaseSide(), turn = lbl_803CAB38[0x12];

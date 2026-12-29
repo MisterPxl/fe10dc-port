@@ -36,6 +36,7 @@
 #include <windows.h>
 #endif
 #include <algorithm>
+#include <filesystem>
 #include <string>
 #include <unordered_map>
 #include <memory>
@@ -52,6 +53,7 @@
 #include "../editor/host.hpp"
 #include "../editor/campaign_host.hpp"
 #endif
+#include "fe10/replacefile.h"
 
 #ifdef __APPLE__
 #include <CoreFoundation/CoreFoundation.h>
@@ -488,6 +490,15 @@ int32_t lookupPath(const char* path, bool hostForm) {
         fe10_battle_models_touch(p);
         return lookupNew(0, p.c_str(), true);
     }
+    if (const char* b = strrchr(path, '/'); b && !strncmp(b, "/bat_", 5)) {   /* battle stances of a unit (fe10_bm_motion): next to the folder's own files */
+        std::string p = path[0] == '/' ? path + 1 : path;
+        for (unsigned char c : p)
+            if (c >= 0x80) { p = fe10_dvd_host_name(p); break; }
+        fe10_battle_models_touch(p);
+        std::lock_guard<std::mutex> g(gDvdMu);
+        auto it = gVirtual.find(p);
+        return it == gVirtual.end() ? -1 : (int32_t)it->second;
+    }
     uint32_t dir = *path == '/' ? 0 : gCurDir;
     const char* p = path;
     while (*p) {
@@ -574,7 +585,43 @@ void complete(void* p) {
 
 extern "C" {
 
-void fe10_dvd_set_root(const char* files) { gRoot = files; }
+/* The mod builder puts finished mods into <mods>/.new/<mod>, never in place of a folder this run may be
+   using: the list of replaced files and their lengths is read once, so a file replaced under the running
+   game was cut off or missing. They move in here, once, after the setup pages and before anything reads
+   the mods. */
+static void fe10_mods_install() {
+    static bool done = false;
+    if (done) return;
+    done = true;
+    namespace fs = std::filesystem;
+    const fs::path root = fe10_mods_dir(), from = root / ".new";
+    std::error_code ec;
+    std::vector<fs::path> built;
+    for (fs::directory_iterator it(from, ec), end; !ec && it != end; it.increment(ec)) {
+        std::error_code e2;
+        const fs::path& p = it->path();
+        /* .old: left by a build that was broken off */
+        if (p.filename().string()[0] != '.' && p.extension() != ".old" && fs::is_regular_file(p / "mod.ini", e2)) built.push_back(p);
+    }
+    for (const fs::path& n : built) {
+        const std::string name = n.filename().string();
+        const fs::path to = root / name, old = root / (".old-" + name);
+        fs::remove_all(old, ec);
+        const bool had = fs::exists(fs::symlink_status(to, ec));
+        bool ok = !had || !fe10::replaceFile(to, old);   /* a link (a mod of the package) moves as a link */
+        if (ok && fe10::replaceFile(n, to)) {
+            ok = false;
+            if (had) fe10::replaceFile(old, to);
+        }
+        if (ok) fs::remove_all(old, ec);
+        fprintf(stderr, "fe10: mod %s %s\n", name.c_str(), ok ? "installed" : "could not be installed: the old one stays");
+    }
+    fs::remove(from, ec);   /* only when empty */
+}
+void fe10_dvd_set_root(const char* files) {
+    gRoot = files;
+    fe10_mods_install();
+}
 const char* fe10_dvd_root(void) { return gRoot.c_str(); }   /* the disc files/ folder, or the disc image (modtools.cpp, modbuild.cpp) */
 
 void DVDInit(void) { loadFst(); }

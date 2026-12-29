@@ -7,6 +7,7 @@
 #include "fe10/mods.h"
 #include "fe10/mod_catalog.hpp"
 #include "fe10/json.hpp"
+#include "fe10/replacefile.h"
 
 #include <algorithm>
 #include <charconv>
@@ -15,6 +16,7 @@
 #include <fstream>
 #include <system_error>
 #include <cstdlib>
+#include <cstring>
 #include <mutex>
 #include <string>
 #include <sys/stat.h>
@@ -85,6 +87,7 @@ std::string fromAnsi(const std::string& s) {
 void loadLocked() {
     gLoaded = true;
     gEntries.clear();
+    if (FILE* held = fe10::openFile(path(), "r")) fclose(held);   /* waits while another program holds it */
     std::ifstream file(fe10::mods::host_path(path()));
     std::string sec = "general", line;
     while (std::getline(file, line)) {
@@ -158,7 +161,7 @@ int fe10_settings_save(void) {
     std::lock_guard lk{gMu};
     mkdirs(fe10_user_dir());
     std::string tmp = path() + ".tmp";
-    FILE* f = fopen(tmp.c_str(), "w");
+    FILE* f = fe10::openFile(tmp, "w");
     if (!f) return 0;
     fprintf(f, "; fe10_host settings (written by the game; edit while it is not running)\n");
     std::vector<std::string> secs;
@@ -174,20 +177,16 @@ int fe10_settings_save(void) {
     }
     bool ok = !ferror(f);
     if (fclose(f) != 0) ok = false;
-#ifdef _WIN32
-    if (ok) ok = MoveFileExA(tmp.c_str(), path().c_str(), MOVEFILE_REPLACE_EXISTING) != 0;
-#else
-    if (ok) ok = rename(tmp.c_str(), path().c_str()) == 0;
-#endif
-    if (!ok) std::remove(tmp.c_str());
+    if (ok) ok = !fe10::replaceFile(fe10::mods::host_path(tmp), fe10::mods::host_path(path()));
+    if (!ok) fe10::removeFile(fe10::mods::host_path(tmp));   /* disk full: keep the old file */
     return ok;
 }
 /* a copy of settings.ini as it is on disk, next to it; 0 = not copied */
 int fe10_settings_backup(const char* suffix) {
     std::lock_guard lk{gMu};
-    FILE* a = fopen(path().c_str(), "rb");
+    FILE* a = fe10::openFile(path(), "rb");
     if (!a) return 0;
-    FILE* b = fopen((path() + suffix).c_str(), "wb");
+    FILE* b = fe10::openFile(path() + suffix, "wb");
     bool ok = b != nullptr;
     char buf[4096];
     for (size_t n; b && (n = fread(buf, 1, sizeof buf, a)) > 0;) ok &= fwrite(buf, 1, n, b) == n;
@@ -864,6 +863,8 @@ const char* fe10_mod_variants(const char* modsDir, const char* id) {
     thread_local std::string variants;
     variants.clear();
     for (const auto& name : fe10::mods::read_manifest(modsDir, id).variants) {
+        /* the bold variant of the sharp font is gone (2026-12-27): one built before still has it */
+        if (!variants.empty() && !strcmp(id, "sharp-font")) break;
         if (!variants.empty()) variants += ',';
         variants += name;
     }

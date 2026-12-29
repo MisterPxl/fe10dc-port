@@ -1318,6 +1318,8 @@ struct Sound {
     std::unique_ptr<Player> player;
     void* user = nullptr;
     void* actor = nullptr;
+    bool actorLost = false;            /* the actor is gone: its last position counts */
+    std::array<float, 3> lastPos{};
     bool startFlag = false, started = false, dead = false;
     bool fadeOut = false, pauseFlag = false, pauseFade = false;
     Move ext, fade, pauseVol;
@@ -1356,10 +1358,10 @@ void calc3d(Sound* s) {
     s->actorVol = 1.0f;
     s->actorPan = 0.0f;
     if (!s->actor || !gHasListener) return;
-    auto it = gActors.find(s->actor);
-    if (it == gActors.end()) return;
+    auto it = s->actorLost ? gActors.end() : gActors.find(s->actor);
+    if (!s->actorLost && it == gActors.end()) return;
     const float* m = gListener;
-    const auto& p = it->second;
+    const auto& p = s->actorLost ? s->lastPos : it->second;
     float x = m[0] * p[0] + m[1] * p[1] + m[2] * p[2] + m[3];
     float y = m[4] * p[0] + m[5] * p[1] + m[6] * p[2] + m[7];
     float z = m[8] * p[0] + m[9] * p[1] + m[10] * p[2] + m[11];
@@ -1506,7 +1508,12 @@ void start(Sound* s) { if (s && !s->dead) s->startFlag = true; }
 
 void stop(Sound* s, int frames) {
     if (!s || s->dead) return;
-    if (frames <= 0 || !s->started) { shutdown(s); return; }
+    /* as BasicSound::Stop (0x802A1E48): a paused sound ends at once (its fade would never run and it kept its
+       place in the player: after four of them the paused map music was thrown out), a fading one is the
+       first to make room */
+    if (frames <= 0 || !s->started || (s->player && s->player->paused)) { shutdown(s); return; }
+    s->pauseFlag = s->pauseFade = false;
+    s->priority = 0;
     s->fade.set(0.0f, frames);
     s->fadeOut = true;
 }
@@ -1533,7 +1540,7 @@ void fadeIn(Sound* s, int frames) {
 }
 
 bool isPaused(Sound* s) { return s && !s->dead && s->pauseFlag; }
-void setVolume(Sound* s, float v, int frames) { if (s) s->ext.set(std::max(0.0f, v), frames); }
+void setVolume(Sound* s, float v, int frames) { if (s) s->ext.set(std::clamp(v, 0.0f, 1.0f), frames); }   /* limits: 0x802A2F5C */
 void setPitch(Sound* s, float v) { if (s) s->extPitch = v; }
 void setPan(Sound* s, float v) { if (s) s->extPan = v; }
 void setSurroundPan(Sound* s, float v) { if (s) s->extSurround = v; }
@@ -1577,7 +1584,15 @@ void setListenerParams(float interior, float maxVol, float unit) {
     if (unit > 0) gUnitDist = unit;
 }
 void setActorPos(void* actor, const float p[3]) { gActors[actor] = {p[0], p[1], p[2]}; }
-void actorGone(void* actor) { gActors.erase(actor); }
+void actorGone(void* actor) {
+    /* the original keeps the last position for sounds still running (0x802ABA74), else they jump to full
+       volume and the centre while they fade out */
+    auto it = gActors.find(actor);
+    if (it == gActors.end()) return;
+    for (auto& s : gSounds)
+        if (!s->dead && s->actor == actor && !s->actorLost) { s->lastPos = it->second; s->actorLost = true; }
+    gActors.erase(it);
+}
 void* userData(Sound* s) { return s ? s->user : nullptr; }
 void setUserData(Sound* s, void* u) { if (s) s->user = u; }
 

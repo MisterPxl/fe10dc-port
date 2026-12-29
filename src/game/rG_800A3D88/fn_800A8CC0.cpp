@@ -54,7 +54,11 @@ void fn_80080578(int);
 void fn_80080730(f32, f32, f32);
 void fn_800804D4(u8, u8, u8, u8);
 void fn_80080308();
+#if TARGET_PC   /* rounding can give a little more than 1: acos is nan then, and with it the angle of the lens flare */
+static inline f32 Ac(f32 x) { return fn_80295A90(x > 1.0f ? 1.0f : x < -1.0f ? -1.0f : x); }
+#else
 static inline f32 Ac(f32 x) { return fn_80295A90(x); }
+#endif
 void fn_800A8CC0(Fl* p) {
 int a;
 int o;

@@ -66,13 +66,13 @@ The profile holds `settings.ini`, saves, mods, artwork, caches and reports. The 
 `~/Library/Application Support/Radiant Dawn/` on macOS and `%APPDATA%\Radiant Dawn\` on
 Windows. **Settings → General → Open folder** opens the active profile and related folders.
 
-On Linux one window asks for everything instead: your game, and optionally the HD pack and a mod
-folder. **Start** does the rest.
+On Linux one window asks for everything instead: your game, and optionally a mod folder. **Start** does
+the rest and makes the HD pack once (**Skip** starts the game right away).
 
 **HD pack and mod folder.** In the game, open the mod menu → **Mods**:
 
 - **Generate HD Pack** makes battle models for the map, sharp fonts, button icons and rounder map
-  props from your game. It takes 3 to 15 minutes once and 300 to 500 MB of disk space.
+  props from your game. Made only once: this can take up to 5 minutes on slower computers. It needs 300 to 500 MB of disk space.
 - **Set Mod Folder** takes a folder with your HD texture pack (Dolphin format) or your
   *Fire Emblem HD Movie Collection* Blu-ray ([formats](docs/port/HD_MOVIES.md#from-the-blu-ray),
   without copy protection). The movies need about 900 MB of extra disk space.

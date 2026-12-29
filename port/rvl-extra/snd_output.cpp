@@ -69,7 +69,7 @@ std::atomic<bool> gFastMute{false};
 std::atomic<float> gMaster{1.0f};
 FILE* gWav = nullptr;
 uint32_t gWavBytes = 0;
-bool gDevice = false;
+std::atomic<bool> gDevice{false};   /* false: no device (yet, or lost: Windows), the mixer keeps real time */
 
 /* AI DMA (AIInitDMA / AIStartDMA / AIRegisterDMACallback): the movie player's audio.
    On the Wii the AI plays one DMA block after the other; when a block starts it raises the
@@ -357,14 +357,16 @@ bool openWasapi() {
     auto pCoInitEx = (CoInitExFn)GetProcAddress(ole, "CoInitializeEx");
     auto pCoCreate = (CoCreateFn)GetProcAddress(ole, "CoCreateInstance");
     auto pCoUninit = (CoUninitFn)GetProcAddress(ole, "CoUninitialize");
-    if (!pCoInitEx || !pCoCreate || !pCoUninit) return false;
+    using CoFreeFn = void(WINAPI*)(LPVOID);
+    auto pCoFree = (CoFreeFn)GetProcAddress(ole, "CoTaskMemFree");
+    if (!pCoInitEx || !pCoCreate || !pCoUninit || !pCoFree) return false;
 
     std::mutex mu;
     std::condition_variable cv;
     bool ready = false;
     bool ok = false;
 
-    std::thread([pCoInitEx, pCoCreate, pCoUninit, &mu, &cv, &ready, &ok]() {
+    std::thread([pCoInitEx, pCoCreate, pCoUninit, pCoFree, &mu, &cv, &ready, &ok]() {
         HRESULT hrCo = pCoInitEx(nullptr, COINIT_MULTITHREADED);
         bool didCo = SUCCEEDED(hrCo);
         IMMDeviceEnumerator* en = nullptr;
@@ -375,16 +377,28 @@ bool openWasapi() {
         UINT32 bufFrames = 0;
         bool useEvent = false;
 
-        auto cleanup = [&]() {
+        auto closeClient = [&]() {
             if (client) client->Stop();
             if (rc) rc->Release();
             if (client) client->Release();
             if (dev) dev->Release();
             if (en) en->Release();
             if (ev) CloseHandle(ev);
+            rc = nullptr;
+            client = nullptr;
+            dev = nullptr;
+            en = nullptr;
+            ev = nullptr;
+            bufFrames = 0;
+            useEvent = false;
+        };
+        auto cleanup = [&]() {
+            closeClient();
             if (didCo) pCoUninit();
         };
 
+        /* the default device, started */
+        auto openClient = [&]() -> bool {
         HRESULT hr = pCoCreate(kCLSID_MMDeviceEnumerator, nullptr, CLSCTX_ALL, kIID_IMMDeviceEnumerator, (void**)&en);
         if (SUCCEEDED(hr) && en) hr = en->GetDefaultAudioEndpoint(eRender, eConsole, &dev);
         if (SUCCEEDED(hr) && dev) hr = dev->Activate(kIID_IAudioClient, CLSCTX_ALL, nullptr, (void**)&client);
@@ -430,7 +444,10 @@ bool openWasapi() {
             }
         }
 
-        bool started = SUCCEEDED(hr) && client && rc && bufFrames > 0;
+        return SUCCEEDED(hr) && client && rc && bufFrames > 0;
+        };
+
+        bool started = openClient();
         {
             std::lock_guard<std::mutex> lk(mu);
             ok = started;
@@ -443,6 +460,21 @@ bool openWasapi() {
             return;
         }
 
+        /* another default device was chosen in Windows while `dev` still works: asked once a second */
+        ULONGLONG checked = GetTickCount64();
+        auto defaultChanged = [&]() {
+            if (GetTickCount64() - checked < 1000) return false;
+            checked = GetTickCount64();
+            IMMDevice* now = nullptr;
+            LPWSTR a = nullptr, b = nullptr;
+            bool other = SUCCEEDED(en->GetDefaultAudioEndpoint(eRender, eConsole, &now)) && now && SUCCEEDED(now->GetId(&a)) &&
+                         SUCCEEDED(dev->GetId(&b)) && a && b && wcscmp(a, b) != 0;
+            if (a) pCoFree(a);
+            if (b) pCoFree(b);
+            if (now) now->Release();
+            return other;
+        };
+
         while (!gQuit.load()) {
             if (useEvent && ev) {
                 WaitForSingleObject(ev, 20);
@@ -451,7 +483,23 @@ bool openWasapi() {
             }
             if (gQuit.load()) break;
             UINT32 pad = 0;
-            if (FAILED(client->GetCurrentPadding(&pad))) break;
+            const bool lost = FAILED(client->GetCurrentPadding(&pad));
+            if (lost || defaultChanged()) {
+                /* the device is gone (headphones off, monitor off, other format). Without a device the mixer keeps
+                   real time by itself, so movies go on; the new default device is opened as soon as there is one */
+                gDevice.store(false);
+                closeClient();
+                fprintf(stderr, lost ? "fe10-snd: sound device lost\n" : "fe10-snd: another default sound device\n");
+                for (bool wait = lost; !gQuit.load(); wait = true) {
+                    for (int i = 0; wait && i < 25 && !gQuit.load(); i++) Sleep(20);
+                    if (gQuit.load() || openClient()) break;
+                    closeClient();
+                }
+                if (gQuit.load()) break;
+                gDevice.store(true);
+                fprintf(stderr, "fe10-snd: sound device open again\n");
+                continue;
+            }
             UINT32 avail = bufFrames > pad ? bufFrames - pad : 0;
             if (avail == 0) continue;
             BYTE* dst = nullptr;
@@ -605,6 +653,7 @@ void mixerThread() {
     const size_t target = snd::kRate * 40 / 1000;   /* 40 ms ahead of the device */
     auto t0 = clk::now();
     uint64_t produced = 0;
+    bool hadDevice = gDevice.load();
     uint64_t fastNs = 0, fastDone = 0;   /* fast forward: console ns at the start, frames since */
     while (!gQuit.load()) {
         /* fast forward (os_rvl.cpp): the game runs faster than real time, so the sound engine is
@@ -631,7 +680,14 @@ void mixerThread() {
             produced = 0;
             gRd.store(gWr.load());
         }
-        if (gDevice) {
+        const bool dev = gDevice.load();
+        if (dev != hadDevice) {   /* device lost or back: restart the real-time pacing */
+            hadDevice = dev;
+            t0 = clk::now();
+            produced = 0;
+            gRd.store(gWr.load());
+        }
+        if (dev) {
             while (ringFill() < target) produceFrame();
             std::this_thread::sleep_for(std::chrono::milliseconds(2));
         } else {

@@ -85,6 +85,7 @@ std::mutex gGfx;
 }
 static unsigned long gPipeWrites, gBegins;
 static int gFrameNo;
+extern "C" __attribute__((noreturn)) void fe10_exit_now(void);   /* exit_now.cpp */
 extern "C" u32 fe10_bot_buttons(int frame, u32* trig);   /* bot.cpp */
 extern "C" u32 fe10_leave_buttons(u32* trig);   /* leave.cpp */
 extern "C" bool fe10_bot_active(void);
@@ -93,11 +94,18 @@ namespace {
 bool gActive;
 bool gInFrame;
 
+char gPipelineBad[1100];   /* <user dir>/pipeline_cache.bad */
 void logCb(AuroraLogLevel level, const char* module, const char* message, unsigned int) {
     static const char* names[] = {"DEBUG", "INFO", "WARN", "ERROR", "FATAL"};
     if (level < LOG_INFO && !getenv("FE10_AURORA_DEBUG")) return;
     fprintf(stderr, "aurora %s %s: %s\n", names[level < 5 ? level : 4], module, message);
-    if (level == LOG_FATAL) abort();
+    if (level == LOG_FATAL) {
+        /* Aurora saves a pipeline before it builds it: one it cannot build would stop every later
+           start at the same place. The next start drops the cache (gameConfig). */
+        if (gPipelineBad[0])
+            if (FILE* f = fopen(gPipelineBad, "wb")) fclose(f);
+        abort();
+    }
 }
 
 /* ---- texture / TLUT object handles ---- */
@@ -371,6 +379,7 @@ static void gameConfig(AuroraConfig& cfg) {
        platform) instead of SDL's pref path "FE10". Older builds wrote them there: copy them
        over once, the old folder stays as it is. */
     static std::string userCfg;
+    std::filesystem::path cacheDir;
     if (getenv("FE10_USER_DIR")) {
         namespace fs = std::filesystem;
         userCfg = fe10_user_dir();
@@ -392,6 +401,8 @@ static void gameConfig(AuroraConfig& cfg) {
                 if (!fs::exists(to, ec) && fs::exists(from, ec)) fs::copy_file(from, to, ec);
             }
         cfg.userPath = userCfg.c_str();
+        cacheDir = old;
+        snprintf(gPipelineBad, sizeof gPipelineBad, "%s/pipeline_cache.bad", userCfg.c_str());
     }
     /* Radiant Dawn.app (host_main.cpp sets FE10_APP): Aurora's caches (pipeline, Dawn) go to
        <user dir>/cache instead of ~/Library/Application Support/FE10 */
@@ -411,6 +422,15 @@ static void gameConfig(AuroraConfig& cfg) {
         appCache = nativeCache;
 #endif
         cfg.cachePath = appCache.c_str();
+    }
+    if (cfg.cachePath) cacheDir = cfg.cachePath;
+    std::error_code badEc;
+    if (gPipelineBad[0] && std::filesystem::exists(gPipelineBad, badEc)) {
+        fprintf(stderr, "fe10: the last run ended with a graphics error, pipeline cache dropped\n");
+        if (!cacheDir.empty())
+            for (const char* f : {"pipeline_cache.db", "pipeline_cache.db-wal", "pipeline_cache.db-shm"})
+                std::filesystem::remove(cacheDir / f, badEc);
+        std::filesystem::remove(gPipelineBad, badEc);
     }
     fe10_mods_gfx_config(&cfg);   /* settings.ini [graphics]: msaa, anisotropy, vsync */
     /* settings.ini [graphics] fullscreen = on (default, 2026-11-25): start in fullscreen;
@@ -465,6 +485,16 @@ static std::atomic<bool> gTestClose{false};   /* FE10_CLOSE_FRAME */
 /* main thread: window events (returns 0 when the window was closed) */
 int fe10_gfx_pump(void) {
     if (gTestClose) return 0;
+    /* Hidden, on the Mac also minimised: aurora_update waits for the next event, however long that takes.
+       Wait for it here first, without gGfx, or the game thread could not even get to its own wait
+       (fe10_gfx_frame) and its timers would stand still. */
+    if (SDL_Window* w = aurora_get_window()) {
+        SDL_WindowFlags away = SDL_WINDOW_HIDDEN;
+#if defined(__APPLE__)
+        away |= SDL_WINDOW_MINIMIZED;
+#endif
+        if ((SDL_GetWindowFlags(w) & away) && !SDL_WaitEventTimeout(nullptr, 50)) return 1;
+    }
     std::lock_guard lk{gGfx};
     const AuroraEvent* ev = aurora_update();
     for (; ev && ev->type != AURORA_NONE; ++ev)
@@ -533,6 +563,43 @@ static void pictures(int frame, bool drawn) {
 }
 
 }   /* extern "C++" */
+/* attack films (bmlineup.cpp): every other frame of the running game, so several captures are on their
+   way at once (a stream only keeps its latest one) */
+extern "C" bool fe10_film_take(char* name, size_t n, int* crop);
+static void filmShots(int frame, bool drawn) {
+    struct Slot { AuroraReadbackStream s; u32 w, h; int at = -1; int crop[4]; char name[160]; };
+    static Slot slot[10];
+    static int lost;
+    for (Slot& c : slot) {
+        if (c.at < 0) continue;
+        std::vector<u32> px((size_t)c.w * c.h);
+        AuroraReadbackDest d{(u64)c.at, px.data(), (u32)(px.size() * 4), GX_FALSE};
+        if (AuroraReadbackGet(c.s, &d, 1) && d.found) {
+            u32 x0 = 0, y0 = 0, cw = c.w, ch = c.h;
+            if (c.crop[2] > 0) x0 = (u32)c.crop[0], y0 = (u32)c.crop[1], cw = std::min<u32>((u32)c.crop[2], c.w - x0), ch = std::min<u32>((u32)c.crop[3], c.h - y0);
+            std::string path = std::string(getenv("FE10_SHOT_DIR") ? getenv("FE10_SHOT_DIR") : ".") + "/" + c.name + ".ppm";
+            if (FILE* f = fopen(path.c_str(), "wb")) {
+                fprintf(f, "P6\n%u %u\n255\n", cw, ch);
+                std::vector<u8> row((size_t)cw * 3);
+                for (u32 y = y0; y < y0 + ch; y++) {
+                    for (u32 x = 0; x < cw; x++) memcpy(&row[x * 3], &px[(size_t)y * c.w + x0 + x], 3);
+                    fwrite(row.data(), 1, row.size(), f);
+                }
+                fclose(f);
+            }
+            c.at = -1;
+        }
+    }
+    int crop[4];
+    char name[160];
+    if (!drawn || !fe10_film_take(name, sizeof name, crop)) return;
+    for (Slot& c : slot) {
+        if (c.at >= 0) continue;
+        if (!c.s) c.s = AuroraReadbackCreateStream();
+        if (AuroraReadbackCaptureColor(c.s, (u64)frame, &c.w, &c.h)) { c.at = frame, memcpy(c.crop, crop, sizeof crop), strcpy(c.name, name); return; }
+    }
+    fprintf(stderr, "fe10-film: %s lost (%d)\n", name, ++lost);
+}
 static void shots(int frame, bool drawn) {
     static const char* spec = getenv("FE10_SHOT");
     static AuroraReadbackStream stream;
@@ -541,6 +608,7 @@ static void shots(int frame, bool drawn) {
     static std::string pendName;
     static int pendCrop[4];
     if (!spec && !fe10_bot_active()) return;
+    filmShots(frame, drawn);
     if (!stream) stream = AuroraReadbackCreateStream();
     if (pending >= 0) {
         std::vector<u32> px((size_t)w * h);
@@ -658,7 +726,40 @@ static unsigned long gRendered, gSkipped, gCopies, gCopiesDropped;
 extern "C" bool fe10_bot_shot_pending(void);
 extern "C" bool fe10_lineup_shot_pending(void);
 extern "C" int fe10_gfx_skipping(void) { return gSkipping; }
+/* On the Wii an EFB copy lands in main memory. Aurora keeps it as a GPU texture under that address
+   and binds it for every later texture object there, for ever; but the game frees such buffers and
+   loads other textures into them (an old piece of screen in the HP circle of a battle). So a mark is
+   written where the Wii writes the pixels: once something else is there, the copy is dropped. */
+static std::unordered_set<uintptr_t> gCopyDest;
+static void copyMark(uintptr_t d, u32 m[4]) {
+    for (u32 i = 0; i < 4; i++) m[i] = 0x45464200u ^ (u32)d ^ (i * 0x9E3779B9u);
+}
+static bool copyAlive(uintptr_t d) {
+    u32 m[4];
+    copyMark(d, m);
+    return memcmp((const void*)d, m, sizeof m) == 0;
+}
+static void copyDropStale(uintptr_t d) {
+    auto it = gCopyDest.find(d);
+    if (it == gCopyDest.end() || copyAlive(d)) return;
+    GXDestroyCopyTex((void*)d);
+    gCopyDest.erase(it);
+}
+static void copyNote(uintptr_t d) {
+    static unsigned n;
+    if (n++ % 50 == 0)   /* old ones: frees their GPU memory */
+        for (auto it = gCopyDest.begin(); it != gCopyDest.end();)
+            if (*it != d && !copyAlive(*it)) {
+                GXDestroyCopyTex((void*)*it);
+                it = gCopyDest.erase(it);
+            } else ++it;
+    u32 m[4];
+    copyMark(d, m);
+    memcpy((void*)d, m, sizeof m);
+    gCopyDest.insert(d);
+}
 extern "C" void fe10_GXCopyTex(void* dest, GXBool clear) {
+    if (dest) copyNote((uintptr_t)dest);   /* no buffer: the paused tutorial demonstrations of 1-2 */
     gCopies++;
     if (gSkipping) gCopiesDropped++;
     GXCopyTex(dest, clear);
@@ -697,6 +798,7 @@ static void renderSkipReport(int frames) {
 
 u32 VIGetRetraceCount(void);   /* os_rvl.cpp */
 extern "C" void fe10_crash_frame(int frame);   /* crashreport.cpp */
+extern "C" void fe10_vi_wait(void);   /* os_rvl.cpp */
 void fe10_gfx_frame(void) {
     traceProcs(gFrameNo);
     tracePad();
@@ -715,15 +817,19 @@ void fe10_gfx_frame(void) {
            frame). Before the end of this frame, which drains the FIFO: the next one takes the colour then */
         if (gInFrame && fe10_restart_leaving()) GXSetCopyClear(GXColor{0, 0, 0, 255}, 0xFFFFFF);
         if (gInFrame) aurora_end_frame();
-        // Minimize or a surface transition can reject begin_frame. Returning
-        // to the game now would send GX draws to a closed FIFO frame. Let
-        // the main thread process restore/quit events between attempts.
-        while (!(gInFrame = aurora_begin_frame())) {
+        gInFrame = aurora_begin_frame();
+        /* Minimised on the Mac, or hidden: Aurora begins no frame and would keep every GX command until the
+           window is back; one frame then drew all of them, from memory freed long ago, and overflowed its
+           buffers (abort). The game waits here instead, one retrace at a time and without gGfx (the main
+           thread needs it for the event that ends this); sound, timers and quitting go on. Only with a
+           window: headless runs never wait. */
+        while (!gInFrame && aurora_get_window()) {
             lk.unlock();
-            std::this_thread::sleep_for(std::chrono::milliseconds(12));
+            fe10_vi_wait();
             lk.lock();
+            gInFrame = aurora_begin_frame();
         }
-        drawsBlockingForFast();
+        if (gInFrame) drawsBlockingForFast();
     } else {
         gSkipped++;   /* the Aurora frame stays open; its command processor keeps up on its own thread */
     }
@@ -813,8 +919,8 @@ void fe10_gfx_frame(void) {
         fprintf(stderr, "fe10: FE10_QUIT_FRAME %d reached\n", sFrames);
         renderSkipReport(sFrames);
         fe10_wgpipe_report();
-        fflush(stderr);
-        _exit(0);
+        fflush(NULL);
+        fe10_exit_now();
     }
     if (getenv("FE10_TRACE_FRAMES") && sFrames % 60 == 0)
         fprintf(stderr, "fe10: aurora frame %d (pipe writes %lu, GXBegin %lu, arrays %lu/%lu)\n", sFrames, gPipeWrites, gBegins, gArrNew, gArrSets);
@@ -1062,6 +1168,7 @@ void fe10_GXLoadTexObj(void* o, GXTexMapID id) {
     }
     GXTexObj* t = tex(o);
     texRefresh(t);
+    copyDropStale((uintptr_t)GXGetTexObjData(t));
     GXLoadTexObj(t, id);
 }
 GXBool fe10_GXGetTexObjMipMap(const void* o) { return GXGetTexObjMipMap(texc(o)); }
@@ -1103,6 +1210,12 @@ extern "C" {
    A = 0x800, B = 0x400, PLUS = 0x10, MINUS = 0x1000, 1 = 0x200, 2 = 0x100, d-pad 1/2/4/8 ---- */
 s32 fe10_KPADRead(s32 chan, KPADStatus* samples, s32 count) {
     s32 n = KPADRead(chan, samples, count);
+    /* no Home button in the port: Aurora's own mapping ([input] layer = off) or a real remote could send it */
+    for (s32 i = 0; i < n && i < count; i++) {
+        samples[i].hold &= ~0x8000u;
+        samples[i].trig &= ~0x8000u;
+        samples[i].release &= ~0x8000u;
+    }
     /* fast forward (FE10_FAST / turbo Max): Aurora samples the remote in real time (~200 Hz,
        3-4 samples per frame at normal speed), so at several hundred frames per second many
        reads come back empty; the game then rebuilds its pad object (another subclass) and

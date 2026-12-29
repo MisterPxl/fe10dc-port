@@ -21,12 +21,17 @@ extern u8 lbl_804CB0F8;
 extern volatile u32 lbl_804CB5F4;
 extern u32 lbl_804CCC90;
 struct Lang { u8 x0[0x1BC8]; s8 lang; };
+#if TARGET_PC
+/* pad object in the Wii layout: 32-bit vtable word (fe10/vcall.h); reached with the Home button only */
+class Vm { public: uint32_t fe10_vt; u32 v48() { return fe10_vcall_vt<u32>(this, this->fe10_vt, 0x48); } };
+#else
 class Vm {
 public:
     virtual void v08(); virtual void v0C(); virtual void v10(); virtual void v14(); virtual void v18(); virtual void v1C();
     virtual void v20(); virtual void v24(); virtual void v28(); virtual void v2C(); virtual void v30(); virtual void v34();
     virtual void v38(); virtual void v3C(); virtual void v40(); virtual void v44(); virtual u32 v48();
 };
+#endif
 extern void* fn_8031F69C(void);
 extern u32 SCCheckStatus(void);
 extern void fn_80318A80(void);

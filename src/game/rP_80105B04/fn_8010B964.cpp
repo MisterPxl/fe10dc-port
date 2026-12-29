@@ -616,14 +616,14 @@ void fn_8010D770(DProc* p) {
         i = p->idx;
         for (o = i * 4; i < p->n; o += 4, i++) {
 #if TARGET_PC
-            fn_8010D184(((DE*)fe10_p32(*(u32*)((u8*)p->list + o))), p->x61, (void*)p->n, p->list);
+            fn_8010D184((DE*)p->list[i], p->x61, (void*)p->n, p->list);   /* native pointers (FE10_PTRLIST) */
 #else
             fn_8010D184(*(DE**)((u8*)p->list + o), p->x61, (void*)p->n, p->list);
 #endif
         }
         for (i2 = 0, o2 = 0; i2 < p->n; o2 += 4, i2++) {
 #if TARGET_PC
-            DEnt2* e = ((DEnt2*)fe10_p32(*(u32*)((u8*)p->list + o2)));
+            DEnt2* e = (DEnt2*)p->list[i2];
 #else
             DEnt2* e = *(DEnt2**)((u8*)p->list + o2);
 #endif

@@ -143,6 +143,10 @@ if (( RELEASE )); then
   [[ -n "$XXH" ]] || { echo "error: xxhash.h not found (the Aurora build's _deps)" >&2; exit 1; }
   printf '#define XXH_INLINE_ALL\n#include "xxhash.h"\nunsigned long long fe10_xxh64(const void* p, unsigned long n) { return XXH64(p, n, 0); }\n' > "$TMP/xxh64.c"
   cc -O2 -shared -Wl,-S -Wl,-install_name,@loader_path/libxxh64.dylib -I "${XXH:h}" -o "$MB/tools/mods/libxxh64.dylib" "$TMP/xxh64.c"
+  # the C functions of lz10.py and mathfast.py, prebuilt
+  cc -O2 -shared -ffp-contract=off -Wl,-S -Wl,-install_name,@loader_path/libfast.dylib -o "$MB/tools/formats/libfast.dylib" "$ROOT/tools/formats/lz10_fast.c"
+  "$PYB" -B -I -c 'import sys; sys.path.insert(0, sys.argv[1]); import lz10, mathfast; assert lz10.fast_lib() and mathfast.F' "$MB/tools/formats" ||
+    { echo "error: libfast.dylib does not work" >&2; exit 1; }
   # the small ffmpeg for the Blu-ray movies (hd_movies.py)
   FF="${FE10_RELEASE_FFMPEG:-$ROOT/build/ffmpeg}"
   [[ -n "${FE10_RELEASE_FFMPEG:-}" || -x "$FF/ffmpeg" ]] || "$ROOT/tools/ffmpeg/build.sh" -o "$FF"

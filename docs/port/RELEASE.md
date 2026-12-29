@@ -71,27 +71,32 @@ on Mac, Windows and Linux. Everything is chosen there, **Start** does the rest:
 
 - **Your game**: Choose Disc Image... (ISO, WBFS, RVZ, WIA, CISO, GCZ: what the bundled nod library reads) or
   Choose Extracted Folder... (Dolphin's Extract Entire Disc). The checks of `gamesetup.cpp` run at
-  once (RFEE01 revision 1, SHA-1 of main.dol).
-- **Generate HD Pack** (on by default): the sharp font with the runes, controller button icons, rounder map
-  props and battle models on the map, always all of them (single mods are switched in the mod menu).
-  About 20 CPU minutes: 2 to 3 minutes on 16 cores.
+  once (RFEE01 revision 1, SHA-1 of main.dol). The button of a disc that fits turns green ("Disc found",
+  "Folder found"); pressed again it chooses another one.
 - **Mod folder** (optional): one folder for the HD texture pack (Dolphin format, used in place) and the
   Blu-ray "Fire Emblem HD Movie Collection" in any form `tools/mods/hd_movies.py` reads
-  ([HD_MOVIES.md](HD_MOVIES.md#from-the-blu-ray)). The page shows what it found in it.
+  ([HD_MOVIES.md](HD_MOVIES.md#from-the-blu-ray)). The page shows what it found in it. Its button is blue without a choice and turns green ("Folder found") once
+  something for the game is in the folder.
 
-Then a page with a progress row each for the HD pack and the HD movies
+The HD pack is always built then, without a question: the sharp font with the runes, controller button icons, rounder
+map props and battle models on the map (single mods are switched in the mod menu). About 7 CPU minutes: 60 seconds
+on a laptop with 8 threads. The page shows a progress bar for each of these parts and for the HD movies
 (`port/rvl-extra/modbuild.cpp` runs the bundled `tools/mods/build_all.py`, output in
-`<user folder>/mods`), and the game starts; it plays from the disc image where it is
+`<user folder>/mods/.new`, from where the finished mods move into `mods` before the game reads them: a build out
+of the mod menu is used from the next start, never under the running game; the movies go straight into `mods`),
+and the game starts; it plays from the disc image where it is
 ([DISC_IMAGE.md](DISC_IMAGE.md)). While only movies are left,
 **Play Now** starts the game and they go on in the background; a conversion that was broken off
 goes on at the next start (`mods.movies_pending`). `mods.setup=done` in settings.ini keeps the page from
-coming back. The mod menu has **Generate HD Pack** and **Set Mod Folder** for later.
+coming back. **Skip** stops the build and starts the game at once with the mods that are finished; what was
+not finished is not left behind and not built at the next start. After a failure the page offers **Start Game**
+and **Back**. Closing the window stops the build too, and the setup page is shown again at the next start. The mod menu has **Generate HD Pack** and **Set Mod Folder** for later.
 
 After an update that makes a mod differently, "Rebuild Your Mods?" comes once in the same way, with
 **Rebuild Now** and **Later** ([MODS.md](MODS.md), "Versions of the built mods").
 
 Test hooks: `FE10_SETUP_PICK=<path>` and `FE10_SETUP_PICK_MODS=<folder>` instead of the file dialogs,
-`FE10_SETUP_AUTO=disc,mods,start` (also folder, nopack, play, cancel, go, again, rebuild, later) presses buttons
+`FE10_SETUP_AUTO=disc,mods,start` (also folder, nopack, play, skip, go, rebuild, later; in the game's window cancel, again) presses buttons
 after `FE10_SETUP_AUTO_DELAY` frames (300), `FE10_SETUP_PAGES=1` shows the pages in an automated run
 (`FE10_FAST` and so on) too (with `FE10_OFFSCREEN` they need an Aurora patched to draw ImGui without a window), `FE10_NO_MODS_SETUP=1` skips the mods. `FE10_DISC` and the other automated-run
 variables keep the old path without pages.
@@ -103,7 +108,9 @@ folder) or a checkout's `tools/mods/build_all.py` (developer builds; `FE10_MODBU
 Pillow and numpy in site-packages), `tools/mods`, `tools/mods/button_icons`, `tools/formats`,
 `glyphs/` (Kenney input prompts, CC0, pre-rendered to PNG by
 `tools/mods/button_icons/prerender.py`: no SVG renderer is needed on the player's machine),
-the prebuilt XXH64 helper next to `texkeys.py` (`libxxh64.dylib` / `.so` / `xxh64.dll`). The
+the prebuilt XXH64 helper next to `texkeys.py` (`libxxh64.dylib` / `.so` / `xxh64.dll`) and the C functions of
+`lz10.py` and `mathfast.py` in `tools/formats` (`libfast.dylib` / `.so` / `fast.dll`; without them the scripts
+make the same files, only much slower). The
 scripts run with `-B -E -s -X utf8` (no `-I`: build_all.py imports its sibling scripts).
 
 `ffmpeg/` in it holds a small ffmpeg (about 9 MB) for the Blu-ray movies, built by `tools/ffmpeg/build.sh` from

@@ -825,19 +825,20 @@ static inline char* NameOf(Item* p) {
 
 #if TARGET_PC
 /* fn_8011A054/0A8/100 get item records (native slots) and skill records (big-endian file
-   data, fn_8010B23C): take whichever byte order gives a Wii address */
-static inline int WiiAddr(u32 v) {   /* MEM1, the widened data (0x84..) or MEM2: not the gaps between */
-    return v - 0x80000000u < 0x01800000u || v - 0x84000000u < 0x04000000u || v - 0x90000000u < 0x04000000u;
+   data, fn_8010B23C) */
+/* skill record = the big-endian +0 points to a "SID_..." string (always in MEM1). Never guess from
+   the slot itself: 0x80722685 read natively is 0x85267280, also a valid Wii address */
+static inline int BeRecord(const Item* p) {
+    u32 b = __builtin_bswap32(*(const u32*)(const void*)p);
+    if (b - 0x80000000u >= 0x01800000u - 4) return 0;
+    const char* s = (const char*)fe10_p32(b);
+    return s[0] == 'S' && s[1] == 'I' && s[2] == 'D' && s[3] == '_';
 }
-static inline const char* AnyMsg(const void* slot) {
+static inline const char* AnyMsg(const Item* p, const void* slot) {
     u32 v = *(const u32*)slot;
-    if (!WiiAddr(v)) {   /* a native read of 0x80725483 gave 0x83547280 (endgame, item help) */
-        u32 b = __builtin_bswap32(v);
-        if (WiiAddr(b)) v = b;
-    }
-    return (const char*)fe10_p32(v);
+    return (const char*)fe10_p32(BeRecord(p) ? __builtin_bswap32(v) : v);
 }
-#define FE10_MSG(f) (char*)AnyMsg(&p->f)
+#define FE10_MSG(f) (char*)AnyMsg(p, &p->f)
 #else
 #define FE10_MSG(f) p->f
 #endif
@@ -888,7 +889,7 @@ void* fn_8011A158(Item* p) {
         return 0;
     }
 #if TARGET_PC   /* skill record (big-endian file data): +0x18 is the IID of the skill's item */
-    return fn_8010B228((void*)AnyMsg(&p->unk18));
+    return fn_8010B228((void*)AnyMsg(p, &p->unk18));
 #else
     return fn_8010B228(p->unk18);
 #endif

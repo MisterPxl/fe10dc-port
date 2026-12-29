@@ -778,6 +778,15 @@ uint32_t fe10_mouse_pad(void) {
 static bool gSelect;
 void fe10_mouse_select(int on) { std::lock_guard lk{gM}; gSelect = on != 0; }
 
+/* bmlineup.cpp: a map position as a fraction of the picture (camera of the last drawn map) */
+bool fe10_mouse_project(float x, float y, float z, float* u, float* v) {
+    std::lock_guard lk{gM};
+    float sx, sy, d;
+    if (gCamFrame < 0 || !gFbW || !gFbH || !project(x, y, z, sx, sy, d)) return false;
+    *u = sx / gFbW, *v = sy / gFbH;
+    return true;
+}
+
 /* rL fn_8013F3D8 (map tile pass, while the map camera is current) */
 void fe10_mouse_map_drawn(const float* view) {
     std::lock_guard lk{gM};

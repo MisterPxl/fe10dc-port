@@ -25,12 +25,15 @@ CLI:
                                                  an animation) + MTL + PNG textures
     gmodel.py obj FILE.gs OUTDIR [--g F.g] [--tpl F.tpl]
 """
+import ctypes
+import functools
 import math
 import os
 import struct
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from mathfast import F as _FAST  # noqa: E402  (C versions of the functions the mod builder calls most)
 
 
 def _cstr(buf, off):
@@ -43,12 +46,20 @@ def mat_identity():
     return [[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]]
 
 
+_IDENTITY = mat_identity()
+
+
 def mat_mul(a, b):
     """3x4 affine a*b (row-major, column vectors, like PSMTXConcat)."""
-    # written out: the battle models' builder calls this millions of times
-    (b0, b1, b2, b3), (b4, b5, b6, b7), (b8, b9, b10, b11) = b
-    return [[x * b0 + y * b4 + z * b8, x * b1 + y * b5 + z * b9, x * b2 + y * b6 + z * b10,
-             x * b3 + y * b7 + z * b11 + w] for x, y, z, w in a]
+    # written out: the mod builder calls this millions of times
+    (b00, b01, b02, b03), (b10, b11, b12, b13), (b20, b21, b22, b23) = b[0], b[1], b[2]
+    (a0, a1, a2, a3), (c0, c1, c2, c3), (d0, d1, d2, d3) = a[0], a[1], a[2]
+    return [[a0 * b00 + a1 * b10 + a2 * b20, a0 * b01 + a1 * b11 + a2 * b21,
+             a0 * b02 + a1 * b12 + a2 * b22, a0 * b03 + a1 * b13 + a2 * b23 + a3],
+            [c0 * b00 + c1 * b10 + c2 * b20, c0 * b01 + c1 * b11 + c2 * b21,
+             c0 * b02 + c1 * b12 + c2 * b22, c0 * b03 + c1 * b13 + c2 * b23 + c3],
+            [d0 * b00 + d1 * b10 + d2 * b20, d0 * b01 + d1 * b11 + d2 * b21,
+             d0 * b02 + d1 * b12 + d2 * b22, d0 * b03 + d1 * b13 + d2 * b23 + d3]]
 
 
 def mat_trans(x, y, z):
@@ -76,11 +87,31 @@ ROT_ORDERS = {1: "xyz", 2: "yzx", 3: "zxy", 4: "xzy", 5: "yxz", 6: "zyx",
 
 
 def mat_euler(rx, ry, rz, order=1):
+    if order == 1 and rx != 0.0 and ry != 0.0 and rz != 0.0:   # nearly all: Rz * Ry * Rx written out
+        x, y, z = math.radians(rx), math.radians(ry), math.radians(rz)
+        cx, sx, cy, sy, cz, sz = math.cos(x), math.sin(x), math.cos(y), math.sin(y), math.cos(z), math.sin(z)
+        a, b = sy * sx, sy * cx
+        return [[cz * cy, cz * a - sz * cx, cz * b + sz * sx, 0.0],
+                [sz * cy, sz * a + cz * cx, sz * b - cz * sx, 0.0],
+                [-sy, cy * sx, cy * cx, 0.0]]
     vals = {"x": rx, "y": ry, "z": rz}
     m = mat_identity()
     for ax in ROT_ORDERS.get(order, "xyz"):
         if vals[ax] != 0.0:
             m = mat_mul(mat_rot_axis(ax, vals[ax]), m)
+    return m
+
+
+mat_mul, mat_euler = _FAST.get("mat_mul", mat_mul), _FAST.get("mat_euler", mat_euler)
+_EULER = {}
+
+
+def mat_euler_const(rx, ry, rz, order=1):
+    """mat_euler of a node's fixed angles (joint orient, rotate axis), kept: do not change it"""
+    k = rx, ry, rz, order
+    m = _EULER.get(k)
+    if m is None:
+        m = _EULER[k] = mat_euler(rx, ry, rz, order)
     return m
 
 
@@ -154,9 +185,9 @@ class GNode:
         if f & 0x10:
             m = mat_euler(v[3], v[4], v[5], self.rot_order)
             if f & 0x40:
-                m = mat_mul(mat_euler(v[9], v[10], v[11], self.rot_order), m)
+                m = mat_mul(mat_euler_const(v[9], v[10], v[11], self.rot_order), m)
             if f & 0x800:
-                m = mat_mul(m, mat_euler(v[24], v[25], v[26], self.rot_order))
+                m = mat_mul(m, mat_euler_const(v[24], v[25], v[26], self.rot_order))
             if f & 0x80:
                 m = mat_mul(m, mat_trans(-v[12], -v[13], -v[14]))
                 m = mat_mul(mat_trans(v[12], v[13], v[14]), m)
@@ -171,8 +202,102 @@ class GNode:
                     s = mat_mul(mat_trans(v[21], v[22], v[23]), s)
             m = mat_mul(m, s)
         if f & 0x20:
-            m = mat_mul(mat_trans(v[6], v[7], v[8]), m)
+            r0, r1, r2 = m[0], m[1], m[2]
+            m = [[r0[0], r0[1], r0[2], r0[3] + v[6]], [r1[0], r1[1], r1[2], r1[3] + v[7]],
+                 [r2[0], r2[1], r2[2], r2[3] + v[8]]]
         return m
+
+
+class World:
+    """a posed scene's world matrices, see GScene.world"""
+    __slots__ = "scene", "nodes", "pose", "last", "out"
+
+    def __init__(self, scene, pose):
+        self.scene, self.nodes, self.pose = scene, scene.nodes, {} if pose is None else pose
+        # each node's last matrices are kept: most joints stand still from call to call
+        self.last = scene.__dict__.setdefault("_locals", [(None, None, None, None)] * len(scene.nodes))
+        self.out = [None] * len(scene.nodes)
+
+    def __getitem__(self, i):
+        m = self.out[i]
+        if m is not None:
+            return m
+        n = self.nodes[i]
+        up = self[n.parent] if n.parent >= 0 else _IDENTITY
+        p = self.pose.get(i)
+        key = (p["flags"], tuple(p["values"].items())) if p else ()
+        k0, loc, up0, m = self.last[i]
+        if k0 != key:
+            vals = n.values
+            if p:
+                vals = list(vals)
+                for ch, v in p["values"].items():
+                    vals[ch] = v
+            loc = n.local_matrix(vals, p["flags"] if p else 0)
+        if k0 != key or up0 is not up:
+            m = mat_mul(up, loc)
+            self.last[i] = (key, loc, up, m)
+        self.out[i] = m
+        return m
+
+    def changed(self, i):
+        """the pose's entry of joint i was changed: what hangs on it is worked out again"""
+        below = self.scene.__dict__.setdefault("_below", {})
+        if i not in below:
+            sub = {i}
+            grew = True
+            while grew:
+                new = {n.index for n in self.nodes if n.parent in sub} - sub
+                sub |= new
+                grew = bool(new)
+            below[i] = sorted(sub)
+        for k in below[i]:
+            self.out[k] = None
+
+    def __len__(self):
+        return len(self.out)
+
+    def __iter__(self):
+        return iter(self.all())
+
+    def all(self):
+        for i in range(len(self.out)):
+            self[i]
+        return self.out
+
+
+class FastWorld(World):
+    """World with the joints worked out in C (mathfast.c)"""
+    __slots__ = "args",
+
+    def __init__(self, scene, pose):
+        self.scene, self.nodes, self.pose = scene, scene.nodes, {} if pose is None else pose
+        kept = scene.__dict__.get("_joints")
+        n = len(scene.nodes)
+        if kept is None:
+            buf = bytearray(n * _FAST["joint_size"]() + 8)
+            at = ctypes.addressof(ctypes.c_char.from_buffer(buf))
+            at += -at % 8
+            for i, k in enumerate(scene.nodes):
+                _FAST["joint"](at, i, k.parent, k.flags, k.rot_order, k.values)
+            # buf stays alive with the scene; each joint's parent matrix and matrix of the last call
+            kept = scene._joints = (at, [None] * n, [None] * n, tuple(range(n)), buf)
+        self.out = [None] * n
+        self.args = kept
+
+    def __getitem__(self, i):
+        m = self.out[i]
+        if m is None:
+            at, ups, ms, ix, _ = self.args
+            m = _world(at, self.out, ups, ms, self.pose, i, _IDENTITY, ix)
+        return m
+
+    def all(self):
+        at, ups, ms, ix, _ = self.args
+        return _FAST["worlds"](at, self.out, ups, ms, self.pose, _IDENTITY, ix)
+
+
+_world = _FAST.get("world")
 
 
 class GScene:
@@ -205,28 +330,22 @@ class GScene:
         return None
 
     def world_matrices(self, pose=None):
-        """pose: {node_index: {channel: value}} (from GAnim.sample) or None for rest pose."""
-        out = [None] * len(self.nodes)
+        """pose: {node_index: {channel: value}} (from GAnim.sample) or None for rest pose.
+        The matrices are shared between calls: copy one before changing it."""
+        return self.world(pose).all()
 
-        def rec(i, parent_m):
-            while i >= 0:
-                n = self.nodes[i]
-                vals = n.values
-                extra = 0
-                if pose and i in pose:
-                    vals = list(n.values)
-                    for ch, v in pose[i]["values"].items():
-                        vals[ch] = v
-                    extra = pose[i]["flags"]
-                m = mat_mul(parent_m, n.local_matrix(vals, extra))
-                out[i] = m
-                if n.child >= 0:
-                    rec(n.child, m)
-                i = n.next
-        for i, n in enumerate(self.nodes):
-            if n.parent < 0 and out[i] is None:
-                rec(i, mat_identity())
-        return out
+    def world(self, pose=None):
+        """world_matrices worked out joint by joint as they are asked for ([index]): most callers
+        look at a few of a hundred joints. pose must not be changed while it is used"""
+        return (FastWorld if _world else World)(self, pose)
+
+    def clip_worlds(self, flags, chans, n):
+        """world_matrices of n frames of GAnim.channels"""
+        if _world:
+            at, ups, ms, ix, _ = FastWorld(self, None).args
+            return _FAST["clip_worlds"](at, ups, ms, _IDENTITY, ix, flags, chans, n)
+        return [self.world_matrices({i: {"flags": flags[i], "values": {k: x[t] for k, x in c.items()}} for i, c in chans.items()})
+                for t in range(n)]
 
     def skin_matrices(self, world):
         """Matrix that maps bind-pose model-space vertices to posed space
@@ -386,6 +505,9 @@ class GMesh:
 
 def decode_display_list(dl, layout):
     vsize = sum(s for _, s in layout)
+    # single numbers only (nearly all): a whole primitive at once
+    names = [k for k, _ in layout]
+    plain = struct.Struct(">" + "".join("B" if s == 1 else "H" for _, s in layout)) if all(s in (1, 2) for _, s in layout) else None
     p = 0
     n = len(dl)
     while p < n:
@@ -397,6 +519,11 @@ def decode_display_list(dl, layout):
             cnt = struct.unpack_from(">H", dl, p + 1)[0]
             p += 3
             verts = []
+            if plain:
+                verts = [dict(zip(names, v)) for v in plain.iter_unpack(dl[p:p + cnt * vsize])]
+                p += cnt * vsize
+                yield GX_PRIMS[op & 0xF8], verts
+                continue
             for _ in range(cnt):
                 v = {}
                 q = p
@@ -524,6 +651,8 @@ class GEnvelope:
         """sum(w_i * M[node_i]) exactly like fn_8001D2FC (no renormalisation)."""
         if len(influences) == 1:
             return bone_mats[influences[0][0]]
+        if "blend" in _FAST:
+            return _FAST["blend"](influences, bone_mats)
         out = [[0.0] * 4 for _ in range(3)]
         for node, w in influences:
             m = bone_mats[node]
@@ -593,14 +722,15 @@ class GModel:
         self.unk60 = struct.unpack_from(">I", d, 0x60)[0]
 
         ps = 1.0 / (1 << self.pos_frac)
-        self.positions = [tuple(c * ps for c in struct.unpack_from(">3h", d, self.pos_off + 6 * i))
-                          for i in range(self.pos_count)] if self.pos_off else []
+
+        def table(off, count, k, kind, scale):   # count tuples of k numbers
+            v = [c * scale for c in struct.unpack_from(">%d%s" % (k * count, kind), d, off)] if off else []
+            return list(zip(*[iter(v)] * k))
+        self.positions = table(self.pos_off, self.pos_count, 3, "h", ps)
         ns = 1.0 / (1 << self.nrm_frac)
-        self.normals = [tuple(c * ns for c in struct.unpack_from(">3b", d, self.nrm_off + 3 * i))
-                        for i in range(self.nrm_count)] if self.nrm_off else []
+        self.normals = table(self.nrm_off, self.nrm_count, 3, "b", ns)
         ts = 1.0 / (1 << self.tex_frac)
-        self.texcoords = [tuple(c * ts for c in struct.unpack_from(">2h", d, self.tex_off + 4 * i))
-                          for i in range(self.tex_count)] if self.tex_off else []
+        self.texcoords = table(self.tex_off, self.tex_count, 2, "h", ts)
         self.colors = [tuple(d[self.clr_off + 4 * i:self.clr_off + 4 * i + 4])
                        for i in range(self.clr_count)] if self.clr_off else []
         self.materials = [GMaterial(isb, self.mat_off + GMaterial.SIZE * i)
@@ -676,17 +806,28 @@ class GAnim:
         if self.tracks_off != 0x30:
             raise ValueError("not a .ga animation")
         self.mode = "s16" if self.flags & 0x10 else ("packed32" if self.flags & 0x20 else "float")
-        self.tracks = []
-        for i in range(ntracks):
-            node, extra_flags, first, count = struct.unpack_from(">IIII", raw, self.tracks_off + 16 * i)
-            curves = [self._curve(first + k) for k in range(count)]
-            self.tracks.append({"node": node, "flags": extra_flags, "curves": curves})
+        self.ntracks = ntracks
+        # the C functions read the keys right from the file
+        self._file = (raw, ntracks, self.tracks_off, self.curves_off, self.keys_off) if (
+            _file_sample and self.mode == "s16" and type(raw) is bytes) else None
+        self._still = [None] * ntracks
+        if not self._file:
+            self.tracks   # (a damaged file is noticed here)
         self.events = []
         o = self.event_off if self.has_events else 0
         while o:
             typ, ptr, nxt = struct.unpack_from(">III", raw, o)
             self.events.append((typ, ptr))
             o = nxt
+
+    @functools.cached_property
+    def tracks(self):
+        out = []
+        for i in range(self.ntracks):
+            node, extra_flags, first, count = struct.unpack_from(">IIII", self.raw, self.tracks_off + 16 * i)
+            curves = [self._curve(first + k) for k in range(count)]
+            out.append({"node": node, "flags": extra_flags, "curves": curves})
+        return out
 
     def _curve(self, ci):
         r = self.raw
@@ -697,6 +838,9 @@ class GAnim:
                     "keys": [(f, v, a, b) for f, v, a, b in keys]}
         ch, shift, unk3, unk4, nkeys, koff = struct.unpack_from(">HBBHHI", r, self.curves_off + 12 * ci)
         keys = []
+        if self.mode == "s16" and "keys" in _FAST and self.keys_off + 4 * (koff + nkeys) <= len(r) and type(r) is bytes:
+            keys = _FAST["keys"](r, self.keys_off + 4 * koff, nkeys, float(1 << (shift & 0x3F)))
+            nkeys = 0
         for k in range(nkeys):
             if self.mode == "s16":
                 f, v = struct.unpack_from(">hh", r, self.keys_off + 4 * (koff + k))
@@ -715,9 +859,14 @@ class GAnim:
     def check(raw):
         return len(raw) >= 0x30 and struct.unpack_from(">I", raw, 0x20)[0] == 0x30
 
-    def sample(self, frame):
+    def sample(self, frame, shared=False):
         """Evaluate every curve (linear interpolation; float-mode hermite for
-        channels 27..30 is not reproduced). Returns {node: {"flags", "values"}}."""
+        channels 27..30 is not reproduced). Returns {node: {"flags", "values"}}.
+        shared: the caller only reads it (joints that never move have one entry for all frames)."""
+        if self._file and type(frame) is int:
+            return _file_sample(self._file, frame, self._still if shared else None)
+        if _sample:
+            return _sample(self.tracks, frame, int(shared))
         pose = {}
         for t in self.tracks:
             vals = {}
@@ -731,14 +880,35 @@ class GAnim:
                 elif frame >= keys[-1][0]:
                     v = keys[-1][1]
                 else:
-                    for a, b in zip(keys, keys[1:]):
-                        if a[0] <= frame <= b[0]:
-                            t_ = (frame - a[0]) / float(b[0] - a[0]) if b[0] != a[0] else 0.0
-                            v = a[1] + (b[1] - a[1]) * t_
-                            break
+                    lo, hi = 1, len(keys) - 1   # the first key at or after the frame
+                    while lo < hi:
+                        mid = (lo + hi) // 2
+                        if keys[mid][0] < frame:
+                            lo = mid + 1
+                        else:
+                            hi = mid
+                    a, b = keys[lo - 1], keys[lo]
+                    t_ = (frame - a[0]) / float(b[0] - a[0]) if b[0] != a[0] else 0.0
+                    v = a[1] + (b[1] - a[1]) * t_
                 vals[c["channel"]] = v
             pose[t["node"]] = {"flags": t["flags"], "values": vals}
         return pose
+
+    def channels(self, first, last):
+        """sample for whole frames first..last: ({node: flags}, {node: {channel: [value per frame]}})"""
+        if self._file:
+            r = self.raw
+            if len({r[k:k + 4] for k in range(self.tracks_off, self.tracks_off + 16 * self.ntracks, 16)}) == self.ntracks:
+                return _file_channels(self._file, first, last)
+        if _channels and len({t["node"] for t in self.tracks}) == len(self.tracks):
+            return _channels(self.tracks, first, last)
+        flags, chans = {}, {}
+        for f in range(first, last + 1):
+            for i, d in self.sample(f, True).items():
+                flags[i] = d["flags"]
+                for k, x in d["values"].items():
+                    chans.setdefault(i, {}).setdefault(k, []).append(x)
+        return flags, chans
 
     def dump(self, out=sys.stdout, scene=None, max_keys=6):
         p = lambda *a: print(*a, file=out)  # noqa: E731
@@ -751,6 +921,10 @@ class GAnim:
                 ks = " ".join("%d:%.3f" % (k[0], k[1]) for k in c["keys"][:max_keys])
                 p("     %-22s %3d keys  %s%s" % (CHANNELS.get(c["channel"], ("ch%d" % c["channel"],))[0],
                                               len(c["keys"]), ks, " ..." if len(c["keys"]) > max_keys else ""))
+
+
+_sample, _channels = _FAST.get("sample"), _FAST.get("channels")
+_file_sample, _file_channels = _FAST.get("file_sample"), _FAST.get("file_channels")
 
 
 # =========================================================================== OBJ

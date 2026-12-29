@@ -317,6 +317,9 @@ int fn_800D6114(Sel* s, int k) {
 
 void* fn_800D6164() { return fn_800E45B0(1); }
 
+#if TARGET_PC
+void fe10_bm_weapon_hold(const void* m, int on);   /* battlemodels.cpp */
+#endif
 void fn_800D616C(Sel* s) {
     Actor* a = SelActor(s);
     if (a) {
@@ -329,6 +332,9 @@ void fn_800D619C(Sel* s, int k) {
     if (a) {
         s->h18 = a->bD8;
         fn_800F3F30(a, fn_800F002C(fn_801CE474(s), k));
+#if TARGET_PC   /* mod: remember the weapon the fight is fought with */
+        fe10_bm_weapon_hold(a, 1);
+#endif
     } else {
         s->h18 = -1;
     }

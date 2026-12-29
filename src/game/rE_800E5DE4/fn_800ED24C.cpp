@@ -43,6 +43,9 @@ extern void fn_800EE61C(const Vec&, int, BtlProc*);
 extern void* fn_80103234(void*, int, int, void*);
 
 static inline void* Act(Handle* h) { return h->obj ? h->obj->actor : 0; }
+#if TARGET_PC
+extern void fe10_bm_aim(void* attacker, void* target);   /* fn_800F7890.cpp: where an arrow flies */
+#endif
 static inline void Pop(const Vec& v, int n, BtlProc* p) {
     Vec w = v;
     fn_800EE61C(w, n, p);
@@ -57,6 +60,9 @@ static inline void Heal(BtlProc* p) {
 }
 static inline void H2(BtlProc* p) { Heal(p); }
 BOOL fn_800ED24C(BtlProc* p) {
+#if TARGET_PC
+    if ((Handle*)p->h1 && (Handle*)p->h2) fe10_bm_aim(Act(p->h1), Act(p->h2));
+#endif
     switch (p->seq->kind) {
     case 0x6E:
     case 0x6F:

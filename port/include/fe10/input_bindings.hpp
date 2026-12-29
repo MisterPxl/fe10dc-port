@@ -43,7 +43,6 @@ inline constexpr ActionInfo kActs[FE10_ACT_COUNT] = {
     {"plus", "Start / skip", "P", "start", "P", "Skips scenes and movies; on the map it shows the conditions.",
      "Wii Remote +"},
     {"minus", "Wii -", "3", "back", "M", "The Wii Remote's - button. In the file menu it opens the mod menu."},
-    {"home", "Wii Home", "H", "", "H", "The Wii Remote's Home button."},
     {"turbo", "Turbo", "Tab", "rightshoulder", "Tab", "Speeds the game up (page Speed)."},
     {"menu", "Mod menu", "F1", "guide, back+start", "F1", "Opens and closes the mod menu."},
     {"texflip", "HD textures on/off", "F2", "", "F2", "Switches between the original and the HD textures."},
@@ -70,7 +69,7 @@ inline constexpr int kOrder[] = {
     FE10_ACT_PLUS, FE10_ACT_CAM_MODE, FE10_ACT_UP, FE10_ACT_DOWN, FE10_ACT_LEFT, FE10_ACT_RIGHT,
     FE10_ACT_PAN_UP, FE10_ACT_PAN_DOWN, FE10_ACT_PAN_LEFT, FE10_ACT_PAN_RIGHT,
     FE10_ACT_CAM_LEFT, FE10_ACT_CAM_RIGHT, FE10_ACT_CAM_UP, FE10_ACT_CAM_DOWN,
-    FE10_ACT_TURBO, FE10_ACT_REWIND, FE10_ACT_CHECKPOINT_SAVE, FE10_ACT_CHECKPOINT_LOAD, FE10_ACT_MENU, FE10_ACT_FULLSCREEN, FE10_ACT_TEXFLIP, FE10_ACT_MINUS, FE10_ACT_HOME};
+    FE10_ACT_TURBO, FE10_ACT_REWIND, FE10_ACT_CHECKPOINT_SAVE, FE10_ACT_CHECKPOINT_LOAD, FE10_ACT_MENU, FE10_ACT_FULLSCREEN, FE10_ACT_TEXFLIP, FE10_ACT_MINUS};
 static_assert(sizeof kOrder / sizeof kOrder[0] == FE10_ACT_COUNT, "every action has a row");
 inline bool isPan(int action) { return action >= FE10_ACT_PAN_UP && action <= FE10_ACT_PAN_RIGHT; }
 /* The console button, then what the action does. */

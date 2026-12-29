@@ -69,6 +69,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cctype>
 #include <map>
 #include <memory>
 #include <cstdio>
@@ -90,6 +91,7 @@ int fe10_pick_folder_poll(char* buf, size_t n);
 int fe10_pick_folder_busy(void);
 int fe10_bmgen_available(char* why, size_t n);
 int fe10_bmgen_start(void);
+int fe10_bmgen_running(void);
 int fe10_bmgen_poll(char* text, size_t n);
 }
 std::string fe10_input_bind_text(int action, int col);   /* input.cpp */
@@ -712,6 +714,7 @@ void menu() {
             {
                 char why[1024] = "";
                 bool can = fe10_bmgen_available(why, sizeof why) != 0 && gGenState != 1;
+                if (can && fe10_modbuild_models()) can = false, snprintf(why, sizeof why, "The battle models are already being built.");
                 ImGui::BeginDisabled(!can);
                 if (ImGui::Button(findMod(kBattleModels) ? "Regenerate Battle Models" : "Generate Battle Models")) {
                     if (fe10_bmgen_start()) gGenState = 1, gGenStatus = "Generating battle models: starting ...";
@@ -1040,6 +1043,7 @@ void fe10_rows_graphics(GRows& r) {
 static void fe10_rows_bmgen(GRows& r, bool have) {
     char why[1024] = "";
     bool can = fe10_bmgen_available(why, sizeof why) != 0;
+    if (can && fe10_modbuild_models()) can = false, snprintf(why, sizeof why, "The battle models are already being built.");
     GRow g = grow_action(have ? "Regenerate Battle Models" : "Generate Battle Models", [] {
         if (gGenState == 1) return;
         if (fe10_bmgen_start()) gGenState = 1, gGenStatus = "Generating battle models: starting ...";
@@ -1050,7 +1054,7 @@ static void fe10_rows_bmgen(GRows& r, bool have) {
         }
         fe10_menu_sound("SFX_SYS_SELECT1");
     }, can ? std::string(have ? "Builds the animations of all battle models again" : "Builds the animations of all battle models")
-                 + " from your game files: 1 to 10 minutes, depending on your machine. Restart the game afterwards."
+                 + " from your game files. This can take up to 5 minutes on slower computers. Restart the game afterwards."
            : std::string(why));
     g.enabled = can && gGenState != 1;
     r.push_back(g);
@@ -1096,7 +1100,7 @@ void fe10_rows_textures(GRows& r) {
     /* fonts, button icons and the Original/HD compare first (2026-12-20 request) */
     if (const Mod* sf = findMod(kSharpFont))
         r.push_back(modChoice(*sf, "Sharp fonts",
-                              "The game's fonts redrawn at 4x from a vector font. Switching takes effect after a restart."));
+                              "The game's fonts redrawn at 8x from a vector font. Switching takes effect after a restart."));
     else
         r.push_back(grow_info("Sharp fonts: Off (mod \"sharp-font\" not installed)."));
     if (const Mod* bi = findMod(kButtonIcons)) {

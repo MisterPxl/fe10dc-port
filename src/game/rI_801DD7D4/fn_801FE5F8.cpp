@@ -184,7 +184,7 @@ typedef void (T::*PFn)(void*, int, int);
    their callers and keep its first 12 bytes: 8-byte function, low word of the adjustment. */
 typedef struct Bp { u8 pad[0x3c]; FE10_P32(T) x3c; int x40; u8 x44[12]; } Bp;
 static inline PFn fe10_pm12(const u8* p) {
-    struct { void* f; long adj; } r;
+    struct { void* f; long long adj; } r;
     int32_t a;
     PFn m;
     memcpy(&r.f, p, 8);

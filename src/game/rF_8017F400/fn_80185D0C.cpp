@@ -56,7 +56,7 @@ typedef struct BMem { BU u[3]; u8 pad[0x15ec - 0xde0]; int x15ec; u8 pad2[0x1648
 typedef struct BGlob { u8 pad[0x15fc]; s8 x15fc; u8 x15fd; u8 pad15fe[0x1624 - 0x15fe]; char x1624[1]; } BGlob;
 typedef struct PS { u8 pad[0x30]; u8 x30; } PS;
 #if TARGET_PC
-typedef struct EvE { u8 pad[0x98]; FE10_P32(void) x98; FE10_P32(void) x9c; } EvE;
+typedef struct EvE { u8 pad[0x98]; FE10_BP32(void) x98; FE10_BP32(void) x9c; } EvE;   /* FE10Data chapter record: big-endian */
 #else
 typedef struct EvE { u8 pad[0x98]; void* x98; void* x9c; } EvE;
 #endif

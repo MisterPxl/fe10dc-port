@@ -57,6 +57,8 @@ extern uintptr_t fe10_text_lo, fe10_text_hi;
 void fe10_host_init(void);                 /* window, arena, lock objects, static data */
 void fe10_locks_init(void);
 void* fe10_alloc(size_t size, size_t align); /* zeroed memory inside the window */
+__attribute__((noreturn)) void fe10_exit_now(void);   /* end the process at once, no unload code (exit_now.cpp) */
+__attribute__((noreturn)) void fe10_exit_with(int code);   /* the same with an exit code */
 void fe10_stub_called(const char* name);   /* abort-on-call stubs (generated) */
 void fe10_stub_inert(const char* name);    /* log-once stubs of SDK groups not needed to boot */
 void fe10_set_files_root(const char* dir); /* dvd_folder.cpp */

@@ -92,7 +92,13 @@ static inline CData* Data(MapUnit* m, char*& s, CData*& r) {
     }
     return r;
 }
+#if TARGET_PC
+void fe10_bm_weapon_held(const void* m);   /* battlemodels.cpp */
+#endif
 static inline int Weapon(MapUnit* m) {
+#if TARGET_PC   /* mod: in a fight the set is fixed, no lookup */
+    if (m->unkD8 >= 0) fe10_bm_weapon_held(m);
+#endif
     return m->unkD8 >= 0 ? m->unkD8 : fn_800F002C(fn_8012759C(m), 0);
 }
 static inline int Pick(MapUnit* m, int& v, int& ok, char*& s, CData*& r) {

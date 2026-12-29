@@ -1,7 +1,7 @@
 /* setupui.cpp: the page the app shows in its own window before the game starts
  * (docs/port/RELEASE.md "First start"), in the look of the Path of Radiance port's pages, the
- * same on every platform. Everything is chosen on one page: the game disc, "Generate HD Pack" and
- * a mod folder (modbuild.cpp); Start then builds the mods and starts the game. Shown when
+ * same on every platform. Everything is chosen on one page: the game disc and
+ * a mod folder (modbuild.cpp); Start then builds the HD pack and starts the game. Shown when
  * no usable disc is stored (settings.ini game.root) or on the first start (mods.setup unset).
  * They run on the main thread, with Aurora frames of their own (gx_aurora.cpp
  * fe10_gfx_setup_frame); no game code has run yet. Afterwards the window becomes the game's
@@ -23,10 +23,12 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <filesystem>
 #include <map>
 #include <mutex>
 #include <string>
 #include <thread>
+#include <vector>
 #ifdef _WIN32
 #include <io.h>
 #define access _access
@@ -56,7 +58,8 @@ constexpr ImU32 kBack = IM_COL32(27, 38, 62, 255), kPanel = IM_COL32(250, 248, 2
                 kAccent = IM_COL32(38, 84, 156, 255), kAccentHi = IM_COL32(52, 103, 182, 255),
                 kAccentLo = IM_COL32(28, 66, 126, 255), kHover = IM_COL32(232, 239, 250, 255),
                 kPress = IM_COL32(214, 226, 245, 255), kErr = IM_COL32(150, 32, 28, 255),
-                kErrBack = IM_COL32(252, 232, 228, 255);
+                kErrBack = IM_COL32(252, 232, 228, 255), kGood = IM_COL32(36, 122, 66, 255),
+                kGoodHi = IM_COL32(46, 142, 80, 255), kGoodLo = IM_COL32(26, 98, 52, 255);
 
 ImVec4 v4(ImU32 c) { return ImGui::ColorConvertU32ToFloat4(c); }
 float density() {
@@ -284,24 +287,28 @@ void progress(const char* name, float f, const char* state, bool failed) {
     ImGui::Dummy(ImVec2(w, h + 8 * s));
 }
 bool button(const char* label, ButtonKind kind) {
-    const bool pr = kind == Primary;
-    ImGui::PushStyleColor(ImGuiCol_Button, pr ? kAccent : kWhite);
-    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, pr ? kAccentHi : kHover);
-    ImGui::PushStyleColor(ImGuiCol_ButtonActive, pr ? kAccentLo : kPress);
+    const bool ok = kind == Found, pr = kind != Secondary;
+    ImGui::PushStyleColor(ImGuiCol_Button, ok ? kGood : pr ? kAccent : kWhite);
+    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ok ? kGoodHi : pr ? kAccentHi : kHover);
+    ImGui::PushStyleColor(ImGuiCol_ButtonActive, ok ? kGoodLo : pr ? kAccentLo : kPress);
     ImGui::PushStyleColor(ImGuiCol_Text, pr ? kWhite : kInk);
-    ImGui::PushStyleColor(ImGuiCol_Border, pr ? kAccent : IM_COL32(150, 152, 160, 255));
-    const bool hit = ImGui::Button(label);
-    if (pr) ImGui::SetItemDefaultFocus();
+    ImGui::PushStyleColor(ImGuiCol_Border, ok ? kGood : pr ? kAccent : IM_COL32(150, 152, 160, 255));
+    const ImGuiStyle& st = ImGui::GetStyle();
+    const float tick = ImGui::GetFontSize() * 0.8f;   /* drawn: not every system font has one */
+    ImVec2 size(0, 0);
+    if (ok) {
+        size.x = ImGui::CalcTextSize(label, nullptr, true).x + 2 * st.FramePadding.x + tick + st.ItemInnerSpacing.x;
+        ImGui::PushStyleVar(ImGuiStyleVar_ButtonTextAlign, ImVec2(1.f, 0.5f));
+    }
+    const bool hit = ImGui::Button(label, size);
+    if (ok) {
+        ImGui::PopStyleVar();
+        const ImVec2 a = ImGui::GetItemRectMin(), b = ImGui::GetItemRectMax();
+        ImGui::RenderCheckMark(ImGui::GetWindowDrawList(), ImVec2(a.x + st.FramePadding.x, (a.y + b.y - tick) * 0.5f),
+                               ImGui::GetColorU32(kWhite), tick);
+    }
+    if (kind == Primary) ImGui::SetItemDefaultFocus();
     ImGui::PopStyleColor(5);
-    return hit;
-}
-bool checkbox(const char* label, bool* on) {
-    const float s = scale();
-    ImGui::PushFont(gFonts[Heading]);
-    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(4 * s, 3 * s));
-    const bool hit = ImGui::Checkbox(label, on);
-    ImGui::PopStyleVar();
-    ImGui::PopFont();
     return hit;
 }
 bool footerButton(const char* label, ButtonKind kind) {
@@ -379,6 +386,7 @@ void useDisc(const std::string& path) {
 std::string gDisc, gDiscError;   /* the chosen disc, or why the last one cannot be used */
 std::string gResult;             /* the files/ folder to run from ("" = gDisc is still to be prepared) */
 bool gRunning;                   /* Start was pressed */
+bool gSkip;                      /* Skip was pressed: the game starts once the build has stopped */
 
 /* true = go on with the game */
 bool choosePage() {
@@ -395,14 +403,19 @@ bool choosePage() {
     fe10ui::hint("Fire Emblem: Radiant Dawn for Wii (US version, revision 1).");
     fe10ui::hint("ISO, WBFS, RVZ, WIA, CISO, GCZ or an extracted disc folder.");
     ImGui::BeginDisabled(busy);
-    bool image = fe10ui::button("Choose Disc Image...", gDisc.empty() ? fe10ui::Primary : fe10ui::Secondary);
+    /* the button of the chosen disc turns green; pressed again it chooses another one. ### keeps the
+       button the same one for the keyboard focus */
+    const bool isImage = !gDisc.empty() && fe10_game_is_image(gDisc), isFolder = !gDisc.empty() && !isImage;
+    bool image = isImage ? fe10ui::button("Disc found###image", fe10ui::Found)
+                         : fe10ui::button("Choose Disc Image...###image", gDisc.empty() ? fe10ui::Primary : fe10ui::Secondary);
     ImGui::SameLine();
-    bool folder = fe10ui::button("Choose Extracted Folder...", fe10ui::Secondary);
+    bool folder = isFolder ? fe10ui::button("Folder found###folder", fe10ui::Found)
+                           : fe10ui::button("Choose Extracted Folder...###folder", fe10ui::Secondary);
     ImGui::EndDisabled();
     if (work == 2) fe10ui::text("Checking...");
     else if (!gDisc.empty()) fe10ui::path(gDisc.c_str());
     if (!gDiscError.empty()) fe10ui::error(gDiscError.c_str());
-    if (!gDisc.empty() && work != 2 && fe10_game_is_image(gDisc))
+    if (isImage && work != 2)
         fe10ui::hint("The game plays straight from the disc image. Leave the file where it is.");
     fe10ui::gap(6);
     fe10_modbuild_options();
@@ -435,6 +448,18 @@ bool choosePage() {
     return !fe10_modbuild_start();
 }
 
+/* after Skip: the movies are written into their mod one by one, unlike the other mods. Finished ones stay */
+void dropUnfinishedMovies() {
+    namespace fs = std::filesystem;
+    std::error_code ec;
+    const fs::path mod = fs::path(fe10_mods_dir()) / "hd-movies", videos = mod / "videos";
+    std::vector<fs::path> parts;
+    for (auto it = fs::directory_iterator(videos, ec); !ec && it != fs::directory_iterator(); it.increment(ec))
+        if (it->path().extension() == ".part") parts.push_back(it->path());
+    for (auto& p : parts) fs::remove(p, ec);
+    if (fs::is_directory(videos, ec) && fs::is_empty(videos, ec) && !ec) fs::remove_all(mod, ec);
+}
+
 bool runningPage() {
     const int work = gWork.load();
     if (work == 5) {
@@ -450,24 +475,45 @@ bool runningPage() {
     }
     const int st = work == 4 ? FE10_BUILD_IDLE : fe10_modbuild_state();
     static int ready;
-    fe10ui::beginPanel(st == FE10_BUILD_OK ? "Ready" : st == FE10_BUILD_FAILED ? "Not everything worked" : "Setting up...", true);
-    fe10ui::text(st == FE10_BUILD_OK       ? "Starting the game..."
+    const bool running = st == FE10_BUILD_RUNNING || st == FE10_BUILD_MOVIES;
+    if (work != 4 && gSkip && !running) {   /* stopped: only finished mods are in place */
+        gSkip = false;
+        dropUnfinishedMovies();
+        fe10_modbuild_done();
+        return true;
+    }
+    fe10ui::beginPanel(gSkip || st == FE10_BUILD_OK ? "Ready" : st == FE10_BUILD_FAILED ? "Not everything worked" : "Setting up...", true);
+    fe10ui::text(gSkip || st == FE10_BUILD_OK ? "Starting the game..."
                  : st == FE10_BUILD_FAILED ? "You can start the game anyway and try again later from the mod menu."
                  : st == FE10_BUILD_MOVIES ? "The game is ready. You can play now: the movies are converted in the background "
                                              "and used as soon as each one is done."
-                                           : "This is done only once. The game starts by itself when everything is ready.");
+                                           : "This can take up to 5 minutes on slower computers, but only once. Then the game starts.");
+    if ((st == FE10_BUILD_RUNNING || (work == 4 && fe10_modbuild_wanted())) && !gSkip)
+        fe10ui::hint("Skip starts the game without the unfinished mods. You can make them later in the mod menu.");
     fe10ui::gap(8);
     fe10_modbuild_rows();
     fe10ui::beginFooter();
     bool leave = false;
     if (work == 4) {
         ready = 0;   /* the disc is checked: a moment */
-    } else if (st == FE10_BUILD_RUNNING || st == FE10_BUILD_MOVIES) {
+        ImGui::BeginDisabled();
+        fe10ui::footerButton("Skip###skip", fe10ui::Secondary);
+        ImGui::EndDisabled();
+    } else if (gSkip) {
+        /* again now and then: a press before the builder process was there would be lost */
+        static int frames;
+        if (frames++ % 30 == 0) fe10_modbuild_cancel();
+        ImGui::BeginDisabled();
+        fe10ui::footerButton("Skip###skip", fe10ui::Secondary);
+        ImGui::EndDisabled();
+    } else if (running) {
         ready = 0;
         if (st == FE10_BUILD_MOVIES && (fe10ui::footerButton("Play Now", fe10ui::Primary) || fe10ui::autoPress("play"))) {
             fe10_modbuild_background();
             leave = true;
-        } else if (fe10ui::footerButton("Cancel", fe10ui::Secondary) || fe10ui::autoPress("cancel")) {
+        } else if (fe10ui::footerButton(st == FE10_BUILD_MOVIES ? "Skip Movies###skip" : "Skip###skip", fe10ui::Secondary) ||
+                   fe10ui::autoPress("skip")) {
+            gSkip = true;
             fe10_modbuild_cancel();
         }
     } else if (st == FE10_BUILD_OK) {

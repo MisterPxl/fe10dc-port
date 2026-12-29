@@ -266,6 +266,11 @@ if ($Release) {
         "__declspec(dllexport) unsigned long long fe10_xxh64(const void* p, unsigned long n) { return XXH64(p, n, 0); }`n")
     & $clang -O2 -shared -s -I $xxh -o (Join-Path $tm "xxh64.dll") "$tmp\xxh64.c"
     if ($LASTEXITCODE) { throw "xxh64.dll failed" }
+    # the C functions of lz10.py and mathfast.py, prebuilt
+    & $clang -O2 -shared -s -ffp-contract=off -o (Join-Path $tf "fast.dll") (Join-Path $Root "tools\formats\lz10_fast.c")
+    if ($LASTEXITCODE) { throw "fast.dll failed" }
+    & $pyb -B -I -c "import sys; sys.path.insert(0, sys.argv[1]); import lz10, mathfast; assert lz10.fast_lib() and mathfast.F" $tf
+    if ($LASTEXITCODE) { throw "fast.dll does not work" }
     Remove-Item -LiteralPath $tmp -Recurse -Force
 
     # the small ffmpeg for the Blu-ray movies (hd_movies.py)

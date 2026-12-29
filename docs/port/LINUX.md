@@ -113,5 +113,5 @@ Checked on a 3840x2160 screen at 250 % (KDE, Wayland): Aurora opens the window w
 16:9 picture 3771x2160), the default window 1280x828 logical = 3200x2070 pixels. `mods.cpp` logs one
 line per window size (`fe10: window ...`: logical size, pixels, density, display, mode, video driver).
 Fullscreen is the default at start (`graphics.fullscreen`, as on the other systems); F11 (or Alt+Return) writes the
-new state to settings.ini, so the next start keeps it. `tools/linux/make_mods.sh --scale 8` draws the
-sharp font at 8x for 4K screens (181 MB instead of 90 MB; resident memory of the game unchanged).
+new state to settings.ini, so the next start keeps it. The sharp font is
+drawn at 8x for these screens (MODS.md).

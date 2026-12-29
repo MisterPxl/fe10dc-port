@@ -428,10 +428,11 @@ static bool emulateHw(siginfo_t* si, void* ucv) {
                 ts.__x[Rt] = v;
             }
         } else {
-            uint64_t v = 0;
-            if (V) memcpy(&v, &uc->uc_mcontext->__ns.__v[Rt], bytes > 8 ? 8 : bytes);
-            else if (Rt != 31) v = ts.__x[Rt];
-            memcpy(m, &v, bytes > 8 ? 8 : bytes);
+            if (V) memcpy(m, &uc->uc_mcontext->__ns.__v[Rt], bytes);   /* up to 16: `str q0` of a struct copy */
+            else {
+                uint64_t v = Rt != 31 ? ts.__x[Rt] : 0;
+                memcpy(m, &v, bytes);
+            }
         }
     } else if (load) {
         if (V) memset(&uc->uc_mcontext->__ns.__v[Rt], 0, sizeof(uc->uc_mcontext->__ns.__v[Rt]));

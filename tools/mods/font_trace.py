@@ -19,6 +19,7 @@ Usage: font_trace.py FILES/Fonts OUTDIR [OUTDIR ...] [--scale 8]
 Needs Pillow and numpy. About 15 s on 8 cores.
 """
 import argparse
+import ctypes
 import os
 import sys
 from concurrent.futures import ThreadPoolExecutor
@@ -31,7 +32,8 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, os.path.join(ROOT, "tools", "formats"))
 sys.path.insert(0, HERE)
 from font import Font  # noqa: E402
-from lz10 import load  # noqa: E402
+from font_build import save_sheet  # noqa: E402
+from lz10 import fast_lib, load  # noqa: E402
 from texkeys import xxh64  # noqa: E402
 
 S = 16         # sub-pixels per pixel of fe_font (both axes) and per row of fe_font_w
@@ -42,10 +44,14 @@ CRISP = 3.0    # edge contrast of the finished shape
 WARN = 0.10    # rms coverage error of a glyph that is worth a warning
 
 
-def blur(a, sigma):
+def kernel(sigma):
     r = max(1, int(np.ceil(2.6 * sigma)))
     k = np.exp(-np.arange(-r, r + 1) ** 2 / (2.0 * sigma * sigma))
-    k = (k / k.sum()).astype("f4")
+    return r, (k / k.sum()).astype("f4")
+
+
+def blur(a, sigma):
+    r, k = kernel(sigma)
     for ax in (0, 1):
         n = a.shape[ax]
         p = np.pad(a, [(r, r) if i == ax else (0, 0) for i in (0, 1)], mode="edge")
@@ -81,6 +87,9 @@ def cut(sheet, g):
 
 def solve(on, ow=None, off=None, steps=80):
     """the shape (0..1 on the sub-pixel grid) for the glyph `on` and, at `off`, `ow`"""
+    lib = fast_lib()
+    if lib and sys.byteorder == "little":
+        return solve_c(lib, on, ow, off, steps)
     f = blur(enlarge(on, S), 0.5 * S) * 2 - 0.6     # level set: the outline is at 0
     for i in range(steps + 1):
         # the edge (width in pixels) gets crisp slowly; step and smoothing follow it, else the
@@ -103,6 +112,37 @@ def solve(on, ow=None, off=None, steps=80):
             c[y:y + h, x:x + w] += 0.8 * enlarge(dead(ow - reduce_to(u[y:y + h, x:x + w], SW)), SW)
         f = np.clip(f + 0.1 * edge * blur(c, 0.4 * S), -1, 1)
         f = blur(f, 0.07 * edge ** 0.5 * S)
+
+
+def solve_c(lib, on, ow, off, steps):
+    """solve() with lz10_fast.c, where pictures lie column by column"""
+    on = np.ascontiguousarray(on, "f4")
+    f = np.asfortranarray(blur(enlarge(on, S), 0.5 * S) * 2 - 0.6)
+    h, w = f.shape
+    oh, owd, y, x = 0, 0, 0, 0
+    if ow is not None:
+        ow = np.ascontiguousarray(ow, "f4")
+        (oh, owd), (y, x) = ow.shape, off
+    edges = [3.0 - 2.0 * i / steps for i in range(steps)]
+    r1, k1 = kernel(0.4 * S)
+    ks = [kernel(0.07 * e ** 0.5 * S) for e in edges]
+    r2 = np.array([r for r, _ in ks], "i8")
+    at = np.array([0] + [len(k) for _, k in ks[:-1]], "i8").cumsum()
+    k2 = np.concatenate([k for _, k in ks])
+    tmp = np.empty(h * w + on.size + oh * owd + h * (2 * on.shape[1] + owd + 8 + 2 * int(r2.max()) + 1)
+                   + 256, "f4")
+    lib.fe10_solve(f.ctypes.data, on.ctypes.data, on.shape[0], on.shape[1],
+                   ow.ctypes.data if ow is not None else None, oh, owd, y, x, steps,
+                   np.array(edges, "f4").ctypes.data_as(ctypes.c_void_p),
+                   np.array([0.1 * e for e in edges], "f4").ctypes.data_as(ctypes.c_void_p),
+                   DEAD, k1.ctypes.data, r1, k2.ctypes.data, at.ctypes.data, r2.ctypes.data, tmp.ctypes.data)
+    u = np.clip(0.5 + np.ascontiguousarray(f) * S / 1.0, 0, 1)
+    b, lo, hi, want = np.ascontiguousarray(blur(u, 0.25 * S)), 0.0, 1.0, u.mean()
+    for _ in range(10):
+        mid = (lo + hi) / 2
+        r = np.float32(lib.fe10_level(b.ctypes.data, b.size, mid, CRISP)) / np.float32(b.size)
+        lo, hi = (mid, hi) if r > want else (lo, mid)
+    return np.clip(0.5 + (b - mid) * CRISP, 0, 1)
 
 
 def align(u, ow):
@@ -171,7 +211,7 @@ def main():
         for out in a.outdir:
             d = os.path.join(out, "textures", "fonts")
             os.makedirs(d, exist_ok=True)
-            Image.merge("RGBA", (im,) * 4).save(os.path.join(d, key))
+            save_sheet(im, os.path.join(d, key))
     print("Ancient Language script: %d glyphs traced at %dx, largest rms error %.3f (%r)" % (
         len(codes), a.scale, worst[0], chr(worst[1])))
 

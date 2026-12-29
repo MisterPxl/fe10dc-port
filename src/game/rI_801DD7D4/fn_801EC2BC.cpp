@@ -335,10 +335,15 @@ BOOL name(u8* o, void* x) { \
 
 MENU_CB(fn_801ED0E8, 0xf0, 0xf4)
 
+#if TARGET_PC   /* p: a 32-bit slot */
+#define MENU_OBJ(p) fe10_p32(*(u32*)(void*)(p))
+#else
+#define MENU_OBJ(p) *(p)
+#endif
 #define MENU_DRAW(name) \
 void name(Win* o, int x, int y, int d, void** p, void* k) { \
     int w; \
-    fn_80107C80(*p, k, x, y); \
+    fn_80107C80(MENU_OBJ(p), k, x, y); \
     fn_8007E154(); \
     fn_8007E720(1.8f); \
     fn_8007E164(); \

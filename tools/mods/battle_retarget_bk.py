@@ -59,61 +59,10 @@ JOINTS = [
 RIGHT_WEAPON_ALIGN = os.environ.get("BM_RIGHT_WEAPON", "1") != "0"
 
 
-def rot(m):
-    """rotation part of a 3x4 matrix, orthonormalised (removes scale)"""
-    cols = []
-    for j in range(3):
-        c = [m[i][j] for i in range(3)]
-        n = math.sqrt(sum(v * v for v in c)) or 1.0
-        cols.append([v / n for v in c])
-    return [[cols[j][i] for j in range(3)] for i in range(3)]
+# the same rotation helpers as today's tool, written out there and in C where the library is there
+from battle_retarget import rot, mul, tr, norm, align, euler_xyz, pos, map_world, unwrap, key_tables  # noqa: E402
 
 
-def mul(a, b):
-    return [[sum(a[i][k] * b[k][j] for k in range(3)) for j in range(3)] for i in range(3)]
-
-
-def tr(a):
-    return [[a[j][i] for j in range(3)] for i in range(3)]
-
-
-def norm(v):
-    n = math.sqrt(sum(c * c for c in v)) or 1.0
-    return [c / n for c in v]
-
-
-def align(a, b):
-    """rotation taking unit direction a onto b (shortest arc)"""
-    a, b = norm(a), norm(b)
-    v = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
-    c = sum(x * y for x, y in zip(a, b))
-    if c < -0.9999:
-        return [[-1, 0, 0], [0, -1, 0], [0, 0, 1]]
-    k = 1.0 / (1.0 + c)
-    vx = [[0, -v[2], v[1]], [v[2], 0, -v[0]], [-v[1], v[0], 0]]
-    vx2 = mul(vx, vx)
-    return [[(1 if i == j else 0) + vx[i][j] + k * vx2[i][j] for j in range(3)] for i in range(3)]
-
-
-def euler_xyz(m):
-    """degrees (rx, ry, rz) with m = Rz * Ry * Rx (rotation order 1)"""
-    sy = -m[2][0]
-    sy = max(-1.0, min(1.0, sy))
-    ry = math.asin(sy)
-    if abs(sy) < 0.99999:
-        rx = math.atan2(m[2][1], m[2][2])
-        rz = math.atan2(m[1][0], m[0][0])
-    else:
-        rx = math.atan2(-m[1][2], m[1][1])
-        rz = 0.0
-    return [math.degrees(rx), math.degrees(ry), math.degrees(rz)]
-
-
-def pos(m):
-    return [m[0][3], m[1][3], m[2][3]]
-
-
-# ---------------------------------------------------------------- shields
 def align2(a1, a2, b1, b2):
     """rotation taking direction a1 onto b1 and, around it, a2 onto b2 (a2/b2 made
     perpendicular to a1/b1)"""
@@ -290,24 +239,6 @@ def battle_shield(bscene, model, base=None):
 
 
 # ---------------------------------------------------------------- joint positions
-def map_world(scene, pose=None):
-    """world matrices of a map skeleton with the translation column = the joint position.
-    Rigid-part skeletons (generals, soldiers: node flags 0x180, rotate/scale pivots) keep every
-    translation 0 and place each joint at its rotate pivot (channels 12..14, Maya style), so
-    the joint sits at W * pivot, not at W's origin (all at the origin = no bone directions:
-    the retargeted arms stayed in the battle T-pose). Rotations are unchanged."""
-    W = scene.world_matrices(pose)
-    out = []
-    for n, m in zip(scene.nodes, W):
-        if n.flags & 0x80:
-            rp = n.values[12:15]
-            m = [list(r) for r in m]
-            for k in range(3):
-                m[k][3] = sum(m[k][j] * rp[j] for j in range(3)) + W[n.index][k][3]
-        out.append(m)
-    return out
-
-
 def structural_names(scene, W, have):
     """joints the names don't give (soldiers: arml4 > arml2 > arml3 for both arms, legl1..4;
     marshals: hidari_ude3/5 > hidari_ude4 > hidarite2), found from the hand and sole markers:
@@ -669,9 +600,11 @@ class Retarget:
         jp = getattr(self, "ja_pair", None)
         if jp is not None and getattr(self, "javelin_clip", False):
             pairs = [jp if b_ == jp[1] else (m_, b_, c_) for m_, b_, c_ in pairs]
+        if not hasattr(self, "_rest"):   # (turns that stay the same from frame to frame)
+            self._rest = [tr(rot(m)) for m in self.mrest], [rot(m) for m in self.brest], [rot(n.local_matrix()) for n in self.b.nodes]
+        mrest, brest, restl = self._rest
         for mi, bi, c in pairs:
-            d = mul(rot(mw[mi]), tr(rot(self.mrest[mi])))
-            want[bi] = mul(mul(d, c), rot(self.brest[bi]))
+            want[bi] = mul(mul(mul(rot(mw[mi]), mrest[mi]), c), brest[bi])
         # review round 12 (Black Knight, Enzo: keep everything, only the right arm looked
         # twisted): swing the right upper arm toward hanging by BM_RARM_DOWN (0..1); the forearm
         # keeps its world rotation, so the sword keeps its direction
@@ -696,7 +629,7 @@ class Retarget:
                 local[i] = lr
                 bw[i] = want[i]
             else:
-                bw[i] = mul(pr, rot(n.local_matrix()))
+                bw[i] = mul(pr, restl[i])
         trans = {}
         for mi, bi, base_t in self.roots:
             dp = [a - b for a, b in zip(pos(mw[mi]), pos(self.mrest[mi]))]
@@ -1012,45 +945,11 @@ def beast_kind(mscene, bscene):
     return None
 
 
-def unwrap(seq):
-    out, prev = [], None
-    for v in seq:
-        if prev is not None:
-            while v - prev > 180:
-                v -= 360
-            while v - prev < -180:
-                v += 360
-        out.append(v)
-        prev = v
-    return out
-
-
 # ---------------------------------------------------------------- .ga writer (s16 keys)
 def write_ga(src, tracks, start, end):
     """src: original GAnim (header values, event blocks); tracks: [(node, flags, {ch: [v per frame]})]"""
     frames = list(range(start, end + 1))
-    tbuf, cbuf, kbuf = bytearray(), bytearray(), bytearray()
-    ncurve = nkey = 0
-    for node, flags, chans in tracks:
-        tbuf += struct.pack(">IIII", node, flags, ncurve, len(chans))
-        for ch in sorted(chans):
-            vals = chans[ch]
-            mx = max(abs(v) for v in vals) or 1.0
-            shift = 0
-            while shift < 15 and mx * (1 << (shift + 1)) < 32000:
-                shift += 1
-            keys = []
-            for f, v in zip(frames, vals):
-                raw = int(round(v * (1 << shift)))
-                if keys and len(keys) >= 2 and keys[-1][1] == raw and keys[-2][1] == raw:
-                    keys[-1] = (f, raw)   # flat run: move the last key
-                else:
-                    keys.append((f, raw))
-            cbuf += struct.pack(">HBBHHI", ch, shift, 0, keys[-1][0], len(keys), nkey)
-            for f, raw in keys:
-                kbuf += struct.pack(">hh", f, raw)
-            nkey += len(keys)
-            ncurve += 1
+    tbuf, cbuf, kbuf = key_tables(tracks, frames)
     curves_off = 0x30 + len(tbuf)
     keys_off = curves_off + len(cbuf)
     body = bytearray(0x30) + tbuf + cbuf + kbuf
@@ -1390,7 +1289,7 @@ def sheet(path, items):
     img.write_png(img.Img(W, H, bytes(px)), path)
 
 
-def main():
+def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("out")
     ap.add_argument("--files", default=os.path.join(os.path.dirname(os.path.abspath(__file__)),
@@ -1402,7 +1301,7 @@ def main():
                     help="skip models with fewer mapped joints (beasts, dragons, mounts)")
     ap.add_argument("--sheet", help="PNG with stick figures (map motion vs retargeted) for a check")
     ap.add_argument("--sheet-motion", default="wait_1.ga")
-    a = ap.parse_args()
+    a = ap.parse_args(argv)
     figs = []
     if a.units:
         todo = {}

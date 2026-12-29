@@ -27,7 +27,7 @@ sees Wii/GC button masks; everything below happens in the port.
 ## Plan
 
 1. **One logical action set** = the sideways-remote/Classic buttons the game knows (A, B, 1, 2,
-   +, −, Home, D-pad, plus Nunchuk stick/Z/C where a menu uses them). Every source maps onto
+   +, −, D-pad, plus Nunchuk stick/Z/C where a menu uses them). Every source maps onto
    these actions; the game layer converts them to the KPAD mask once per frame. This is the
    "shared mapping": rebinding happens per source in Aurora's profiles, the game side never
    changes.
@@ -126,7 +126,7 @@ the sideways remote (Aurora's defaults map the arrow keys onto the remote's own 
 game reads rotated) and the bindings belong in settings.ini next to the other switches.
 
 - Actions (`FE10_ACT_*`, fe10/input.h): up/down/left/right (screen), confirm (Wii 2), cancel
-  (Wii 1), Wii A, Wii B, +, -, Home, turbo, menu, texture flip, fullscreen. The screens call
+  (Wii 1), Wii A, Wii B, +, -, turbo, menu, texture flip, fullscreen. The screens call
   the first two "Confirm" and "Cancel", with the Wii button as a hint; the others keep their Wii
   names until their roles are checked in play.
 - `settings.ini [input]`: `key.<action>` (SDL scancode names, `Mouse Left/Right/Middle`,
@@ -225,11 +225,13 @@ The same layout as the Path of Radiance port. `kActs` in input.cpp is the table.
 | 3 | mod menu in the file menu | - |
 | Q | camera mode | B + A |
 | J L I K | turn / tilt the camera | B + d-pad |
-| H | Home | Home |
 | R / Tab / F1 / F2 / F11 | rewind / turbo / mod menu / HD textures on/off / fullscreen | |
 | F5 / F9 | save a checkpoint / load the newest ([CHECKPOINTS.md](CHECKPOINTS.md)); no controller button by default | |
 
 The mouse wheel is up/down as before, the controller defaults did not change.
+
+The Wii Remote's Home button has no action (removed 2026-12-27): its menu belongs to the Wii and does
+nothing here. A `key.home` or `pad.home` line in an older settings.ini is ignored.
 
 - **Escape** is only Back. It also closes the Advanced View. Fullscreen: F11, on the Mac also Cmd+F and
   Cmd+Return, on Windows and Linux also Alt+Return. Return pressed with Cmd or Alt never confirms in the

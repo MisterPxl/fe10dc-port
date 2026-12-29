@@ -108,10 +108,11 @@ int fn_800C3558();
 void fn_800C3560(int);
 #endif
 
-static inline long NARG(int a) { return a ? (long)fe10_p32((u32)a) : 0; }  /* low 32 bits = the int */
+typedef long long NW;   /* register-wide on every host: `long` has 32 bits on Win64 */
+static inline NW NARG(int a) { return a ? (NW)fe10_p32((u32)a) : 0; }  /* low 32 bits = the int */
 extern "C" int fe10_watch_on;
 extern "C" void fe10_watch_check(const void* script, const void* fn);
-#define CALLN(T, args) { int r = (int)((long (*) T)fe10_p32(F(fn, u32, 4))) args; if (fe10_watch_on) fe10_watch_check(0, fe10_p32(F(fn, u32, 4))); int* s = vm->sp; *s = r; vm->sp = s + 1; break; }
+#define CALLN(T, args) { int r = (int)((NW (*) T)fe10_p32(F(fn, u32, 4))) args; if (fe10_watch_on) fe10_watch_check(0, fe10_p32(F(fn, u32, 4))); int* s = vm->sp; *s = r; vm->sp = s + 1; break; }
 
 void fn_801D20D4(VM* vm, u8* fn);
 

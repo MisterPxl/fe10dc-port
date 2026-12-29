@@ -2,8 +2,14 @@
 #include "game/rA_800068A0/types.h"
 extern "C" {
 extern f32 fn_8001EF30(f32 a, f32 b, f32 c, f32 d);
+#if TARGET_PC   /* the caller fn_8001BD34 uses the point count that fn_8001F1D4 leaves in r3 */
+extern int fn_8001F1D4(void* a, void* b, int n, int seg, int f);
+#define BB84_RET int
+#else
 extern void fn_8001F1D4(void* a, void* b, int n, int seg, int f);
-void fn_8001BB84(void* pa, f32* psrc, u8* pal, void* pb, f32* pds, u8* pda, int pn, int pseg) {
+#define BB84_RET void
+#endif
+BB84_RET fn_8001BB84(void* pa, f32* psrc, u8* pal, void* pb, f32* pds, u8* pda, int pn, int pseg) {
 /*P*/
     f32* w;
     void* a;
@@ -48,6 +54,10 @@ void fn_8001BB84(void* pa, f32* psrc, u8* pal, void* pb, f32* pds, u8* pda, int 
         k++;
         w++;
     }
+#if TARGET_PC
+    return fn_8001F1D4(a, b, n, seg, 0);
+#else
     fn_8001F1D4(a, b, n, seg, 0);
+#endif
 }
 }

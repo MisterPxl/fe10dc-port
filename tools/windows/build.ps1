@@ -93,9 +93,21 @@ try {
 
     # --- 3. Aurora checkout + patches ---
     $AuroraDir = Join-Path $Root "deps\aurora"
-    # Written only after every patch applied, so an interrupted step 3 is redone on the next run.
-    $AuroraMarker = Join-Path $AuroraDir ".fe10-patched"
-    if (-not (Test-Path $AuroraMarker)) {
+    function Test-AuroraPatched {
+        if ($env:FE10_AURORA_UNCHECKED) { return $true }   # your own Aurora
+        if (-not (Test-Path (Join-Path $AuroraDir ".git"))) { return $false }
+        $head = Invoke-Native { git -C $AuroraDir rev-parse HEAD 2>$null }
+        if ("$head".Trim() -ne $AuroraCommit) { return $false }
+        $ok = $true
+        foreach ($p in (Get-ChildItem (Join-Path $Root "port\aurora-patches\*.patch") | Sort-Object Name)) {
+            Invoke-Native { git -C $AuroraDir apply -R --check $p.FullName 2>$null } | Out-Null
+            if ($LASTEXITCODE -ne 0) { Write-Host "   $($p.Name) is not applied"; $ok = $false }
+        }
+        return $ok
+    }
+    # Checked on every build (like tools/port/check_aurora.sh): an existing checkout lacks patches that
+    # are newer than it. If anything is missing, Aurora is reset and gets all patches again.
+    if (-not (Test-AuroraPatched)) {
         Write-Host "== 3. preparing Aurora ($AuroraCommit)"
         New-Item -ItemType Directory -Force -Path (Join-Path $Root "deps") | Out-Null
         # git writes progress to stderr; with $ErrorActionPreference = "Stop", Windows PowerShell 5.1
@@ -117,12 +129,12 @@ try {
                 git -C $AuroraDir apply $p.FullName
                 if ($LASTEXITCODE -ne 0) { throw "Failed to apply $($p.Name)" }
             }
-            Set-Content -Path $AuroraMarker -Value $AuroraCommit -Encoding ascii
         } finally {
             $ErrorActionPreference = $PrevEap
         }
+        if (-not (Test-AuroraPatched)) { throw "deps\aurora does not have all of port\aurora-patches" }
     } else {
-        Write-Host "== 3. deps\aurora already present"
+        Write-Host "== 3. deps\aurora has all patches"
     }
 
     # --- 4. Game source list + Win64 F/I ABI shims ---

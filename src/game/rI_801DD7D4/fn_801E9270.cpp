@@ -477,7 +477,11 @@ void fn_801EBA3C(MBase* o) {
 }
 
 void fn_801EBA94(MBase* o, int x, int y, int d, void** p, void* k) {
+#if TARGET_PC
+    void* v = fe10_p32(*(u32*)(void*)p);
+#else
     void* v = *p;
+#endif
     int w;
     fn_80107DC4(v, k, x, y, o->v68());
     fn_8007E154();
@@ -497,7 +501,11 @@ void fn_801EBB6C(MBase* o) {
 }
 
 void fn_801EBBC4(MBase* o, int x, int y, int d, void** p, void* k) {
+#if TARGET_PC
+    void* v = fe10_p32(*(u32*)(void*)p);
+#else
     void* v = *p;
+#endif
     int w;
     fn_80107DC4(v, k, x, y, o->v68());
     fn_8007E154();

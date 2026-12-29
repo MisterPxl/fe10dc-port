@@ -59,8 +59,12 @@ struct Rec {
     u8 lv;
     s16 id;
     u32 pts;
+#if TARGET_PC
+    u32 time; u32 pad14; /* low word of the native u64 */
+#else
     u32 pad10;
     u32 time;
+#endif
 };
 #if TARGET_PC
 struct RecScr {

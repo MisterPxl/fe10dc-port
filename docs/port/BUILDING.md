@@ -165,14 +165,14 @@ pages):
 
 | mod | what it does | time |
 |---|---|---|
-| `sharp-font` | the game's fonts redrawn at 4x from a vector font (Linux: `--scale 8` for 4K screens) | ~4 min |
+| `sharp-font` | the game's fonts redrawn at 8x from a vector font | ~4 min |
 | `button-icons` | Xbox / PlayStation / Switch button glyphs instead of the Wii Remote's | ~10 s |
 | `refined-props` | round barrels, wheels and columns on the maps | ~10 min |
-| `battle-models` | map animations for "Battle models on map" | ~1 h |
+| `battle-models` | map animations for "Battle models on map" | ~1 min |
 
 The battle models can also be made from inside the game: mod menu → **Mods** → **Generate Battle
 Models** (or **Regenerate**) runs `tools/mods/build_battle_models.py` from this checkout with
-Python 3 in the background (all CPU cores, 1–10 minutes; the game keeps running, restart it
+Python 3 in the background (all CPU cores, up to 5 minutes on slower computers; the game keeps running, restart it
 afterwards). If the game was moved away from its source folder, set `[mods] source_dir = <checkout>`
 in `settings.ini`.
 
@@ -181,9 +181,8 @@ The script installs Pillow, numpy and cairosvg (Windows: Pillow, numpy, xxhash, 
 
 **Font.** The sharp font is drawn from **Palatino as installed with macOS**
 (`/System/Library/Fonts/Palatino.ttc`); no font file is shipped. To use another font, pass
-`--font /path/Regular.otf[,/path/Bold.otf]` (Windows: `-Font`) or put `.ttf`/`.otf` files in
-`~/Library/Application Support/Radiant Dawn/mods/fonts/` (a file with "bold" in its name is
-used for the bold variant). If Palatino is missing, the script downloads
+`--font /path/Regular.otf` (Windows: `-Font`) or put a `.ttf`/`.otf` file in
+`~/Library/Application Support/Radiant Dawn/mods/fonts/`. If Palatino is missing, the script downloads
 [TeX Gyre Pagella](https://www.gust.org.pl/projects/e-foundry/tex-gyre/pagella), a free
 Palatino-like font (GUST Font License, ~0.4 MB), from CTAN. Japanese glyphs use Hiragino Sans.
 On Windows the script uses Palatino Linotype (`C:\Windows\Fonts\pala.ttf`) and Yu Gothic

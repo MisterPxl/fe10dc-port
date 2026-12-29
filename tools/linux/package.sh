@@ -185,6 +185,10 @@ if (( RELEASE )); then
   [[ -n "$XXH" ]] || { echo "error: xxhash.h not found (the Aurora build's _deps)" >&2; exit 1; }
   printf '#define XXH_INLINE_ALL\n#include "xxhash.h"\nunsigned long long fe10_xxh64(const void* p, unsigned long n) { return XXH64(p, n, 0); }\n' > "$RTMP/xxh64.c"
   cc -O2 -shared -fPIC -s -I "$(dirname "$XXH")" -o "$MB/tools/mods/libxxh64.so" "$RTMP/xxh64.c"
+  # the C functions of lz10.py and mathfast.py, prebuilt
+  cc -O2 -shared -fPIC -s -ffp-contract=off -o "$MB/tools/formats/libfast.so" "$ROOT/tools/formats/lz10_fast.c" -lm
+  "$PYB" -B -I -c 'import sys; sys.path.insert(0, sys.argv[1]); import lz10, mathfast; assert lz10.fast_lib() and mathfast.F' "$MB/tools/formats" ||
+    { echo "error: libfast.so does not work" >&2; exit 1; }
   # vector fonts for the sharp font (Linux has no Palatino)
   if [[ -n "${FE10_RELEASE_FONTS:-}" ]]; then
     cp "$FE10_RELEASE_FONTS"/{latin.otf,latin-LICENSE.txt,jp.otf,jp-LICENSE.txt} "$MB/fonts/"

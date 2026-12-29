@@ -199,7 +199,14 @@ static inline int Lookup2(const char* s) {
 static inline int Kind(Unit* u) {
     return u->d ? u->d->kind : 0x13;
 }
+#if TARGET_PC
+void fe10_bm_weapon(int kind, int ranged);   /* battlemodels.cpp */
+#endif
 int fn_800F002C(Unit* u, int a) {
+#if TARGET_PC   /* mod: battle stances on the map, by the weapon in hand (0x13: none) */
+    if (u && u->d) fe10_bm_weapon(fn_801116B8(u)->f0 & 0x4000000 ? 0xB : Kind(u), fn_801108D8(u->d) > 1 && !(fn_801116B8(u)->f4 & 0x200));
+    else fe10_bm_weapon(0x13, 0);
+#endif
     if (u == 0) goto def;
     if (u->d == 0) goto def;
     if (a == 0 && fn_801108D8(u->d) > 1 && !(fn_801116B8(u)->f4 & 0x200)) {

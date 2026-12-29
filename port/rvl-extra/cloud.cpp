@@ -24,6 +24,7 @@
    it between devices. */
 #include "fe10/mods.h"
 #include "fe10/cloud.h"
+#include "fe10/replacefile.h"
 
 #include <cerrno>
 #include <cstdio>
@@ -87,10 +88,10 @@ std::vector<std::string> files(const std::string& dir) {
 }
 /* copy src -> dst through dst.tmp + rename, then give dst the modification time mt */
 bool copyFile(const std::string& src, const std::string& dst, time_t mt) {
-    FILE* in = fopen(src.c_str(), "rb");
+    FILE* in = fe10::openFile(src, "rb");
     if (!in) return false;
     std::string tmp = dst + ".fe10tmp";
-    FILE* out = fopen(tmp.c_str(), "wb");
+    FILE* out = fe10::openFile(tmp, "wb");
     if (!out) {
         fclose(in);
         return false;
@@ -102,20 +103,16 @@ bool copyFile(const std::string& src, const std::string& dst, time_t mt) {
     ok &= !ferror(in);
     fclose(in);
     ok &= fclose(out) == 0;
-#ifdef _WIN32
-    if (!ok || !MoveFileExA(tmp.c_str(), dst.c_str(), MOVEFILE_REPLACE_EXISTING)) {
-        remove(tmp.c_str());
+    if (!ok || fe10::replaceFile(tmp, dst)) {
+        fe10::removeFile(tmp);
         return false;
     }
+#ifdef _WIN32
     struct _utimbuf ut;
     ut.actime = mt;
     ut.modtime = mt;
     _utime(dst.c_str(), &ut);
 #else
-    if (!ok || rename(tmp.c_str(), dst.c_str()) != 0) {
-        remove(tmp.c_str());
-        return false;
-    }
     struct timeval tv[2] = {{mt, 0}, {mt, 0}};
     utimes(dst.c_str(), tv);
 #endif

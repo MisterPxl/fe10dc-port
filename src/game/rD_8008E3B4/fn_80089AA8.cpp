@@ -61,7 +61,7 @@ static inline u16 rnd(void)
     lbl_804CB5D0.b = lbl_804CB5D0.a;
     lbl_804CB5D0.a = t;
 #if TARGET_PC   /* FE10_BOT `rnglow 1`: every chance roll succeeds (tests: forced hits/crits) */
-    if (fe10_rng_force) return 0;
+    if (fe10_rng_force) return fe10_rng_force == 2 ? 0xFFFF : 0;
 #endif
     return t;
 }

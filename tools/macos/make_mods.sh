@@ -1,7 +1,7 @@
 #!/bin/zsh
 # Builds the optional enhancement mods from YOUR game files (README.md "Enhancement mods").
 #
-#   tools/macos/make_mods.sh [--files DIR] [--out MODS_DIR] [--only LIST] [--font FILE[,BOLD]] [--venv-only]
+#   tools/macos/make_mods.sh [--files DIR] [--out MODS_DIR] [--only LIST] [--font FILE] [--venv-only]
 #
 #   --files  the disc's files/ folder (default: the folder the app uses, from settings.ini
 #            [game] root, else orig/RFEE01/files)
@@ -9,11 +9,10 @@
 #            or $FE10_USER_DIR/mods)
 #   --only   comma list of: font, icons, props, models (default: all)
 #   --font   your own latin font (TTF/OTF/TTC, "file.ttc#N" picks a face) instead of Palatino;
-#            a second file after a comma is used for the bold variant.
-#            Fonts placed in <mods>/fonts/ (regular: *regular*, bold: *bold*) are used too.
+#            Fonts placed in <mods>/fonts/ are used too.
 #
 # Mods (all switchable in the game's mod menu, Select+Start or F1):
-#   sharp-font     the game fonts redrawn at 4x from a vector font. Font order: --font,
+#   sharp-font     the game fonts redrawn at 8x from a vector font. Font order: --font,
 #                  <mods>/fonts/, macOS Palatino (/System/Library/Fonts/Palatino.ttc), else
 #                  TeX Gyre Pagella (a free Palatino-like font, GUST Font License) downloaded
 #                  from CTAN (~0.4 MB). Japanese glyphs: Hiragino Sans (macOS).
@@ -77,48 +76,41 @@ mkdir -p "$WORK"
 
 # --- sharp font ----------------------------------------------------------------------------------
 if want font; then
-  REG="" BOLD=""
+  REG=""
   if [[ -n "$FONT" ]]; then
-    REG="${FONT%%,*}"; [[ "$FONT" == *,* ]] && BOLD="${FONT#*,}"
+    REG="$FONT"
   elif userfonts=("$OUT/fonts/"*.(ttf|otf|ttc|TTF|OTF|TTC)(N)); (( ${#userfonts} )); then
-    REG="$(print -l -- $userfonts | grep -i -v bold | head -1 || true)"
-    BOLD="$(print -l -- $userfonts | grep -i bold | head -1 || true)"
-    [[ -n "$REG" ]] || REG="$BOLD"
+    REG="$userfonts[1]"
   elif PAL="${FE10_PALATINO:-/System/Library/Fonts/Palatino.ttc}"; [[ -f "$PAL" ]]; then
-    REG="$PAL"; BOLD="$PAL#2"
+    REG="$PAL"
   else
     G="$WORK/fonts"
     mkdir -p "$G"
-    for f in texgyrepagella-regular.otf texgyrepagella-bold.otf; do
-      [[ -s "$G/$f" ]] || { echo "downloading $f (TeX Gyre Pagella, GUST Font License) from CTAN"; \
-        curl -fsSL -o "$G/$f" "https://mirrors.ctan.org/fonts/tex-gyre/opentype/$f"; }
-    done
-    REG="$G/texgyrepagella-regular.otf"; BOLD="$G/texgyrepagella-bold.otf"
+    f=texgyrepagella-regular.otf
+    [[ -s "$G/$f" ]] || { echo "downloading $f (TeX Gyre Pagella, GUST Font License) from CTAN"; \
+      curl -fsSL -o "$G/$f" "https://mirrors.ctan.org/fonts/tex-gyre/opentype/$f"; }
+    REG="$G/$f"
   fi
   [[ -n "$REG" && -f "${REG%%#*}" ]] || { echo "error: font $REG not found" >&2; exit 1; }
-  [[ -n "$BOLD" && -f "${BOLD%%#*}" ]] || BOLD="$REG"
   JP="/System/Library/Fonts/ヒラギノ角ゴシック W3.ttc"
   [[ -f "$JP" ]] || JP="${REG}"
   name="$(basename "${REG%%#*}")"; name="${name%.*}"; name="${name%[-_ ][Rr]egular}"
   [[ "$name" == texgyrepagella ]] && name="TeX Gyre Pagella"
-  echo "== sharp-font: $REG (bold: $BOLD)"
+  echo "== sharp-font: $REG"
   T="$WORK/sharp-font"
   rm -rf "$T"; mkdir -p "$T"
-  for v in "Regular|$REG" "Bold|$BOLD"; do
-    var=${v%%|*}; font=${v#*|}
-    for f in alpha alpha_w bigkana bigkana_w ruby system system_w talk talk_w; do
-      "$PY" tools/mods/font_build.py "$FILES/Fonts/$f.cms" "$T/$var" "$JP" --latin "$font" >/dev/null
-    done
+  for f in alpha alpha_w bigkana bigkana_w ruby system system_w talk talk_w; do
+    "$PY" tools/mods/font_build.py "$FILES/Fonts/$f.cms" "$T/Regular" "$JP" --latin "$REG" >/dev/null
   done
   # the Ancient Language script (fe_font): traced from the game's own glyphs
-  "$PY" tools/mods/font_trace.py "$FILES/Fonts" "$T/Regular" "$T/Bold" >/dev/null
+  "$PY" tools/mods/font_trace.py "$FILES/Fonts" "$T/Regular" >/dev/null
   cat > "$T/mod.ini" <<INI
 [mod]
 name = Sharp Font
-description = Game fonts redrawn at 4x ($name; Japanese in Hiragino Sans)
+description = Game fonts redrawn at 8x ($name; Japanese in Hiragino Sans)
 default = on
-variants = Regular, Bold
-labels = $name, $name Bold
+variants = Regular
+labels = $name
 INI
   "$PY" -B tools/mods/mod_versions.py stamp "$T"
   rm -rf "$OUT/sharp-font"; mv "$T" "$OUT/sharp-font"
@@ -154,6 +146,8 @@ if want models; then
   rm -rf "$T"; mkdir -p "$T"
   only=(); [[ -n "${FE10_MODELS_ONLY:-}" ]] && only=(--only "$FE10_MODELS_ONLY")   # (tests: a few models)
   "$PY" tools/mods/battle_retarget.py "$T/motions" --files "$FILES" "${only[@]}" >/dev/null
+  "$PY" tools/mods/battle_stances.py "$T/motions" --files "$FILES" >/dev/null
+  "$PY" tools/mods/battle_attacks.py "$T/motions" --files "$FILES" >/dev/null
   cat > "$T/mod.ini" <<INI
 [mod]
 name = Battle Models: Map Animations

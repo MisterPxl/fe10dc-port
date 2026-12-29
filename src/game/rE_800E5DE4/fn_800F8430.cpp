@@ -60,8 +60,8 @@ extern u8 lbl_804CB73F;
 extern void* lbl_804CB738;
 #if TARGET_PC
 /* Host: C++ does not allow a type defined in a return type. MWCC allocates bitfields from the
-   MSB (b = bit 3), clang from the LSB: bitfield order is still to be fixed (P2 bitfield audit). */
-struct Opt44B { u32 pad:28; u32 b:1; };
+   MSB, clang from the LSB: mirrored, b = 0x8 (option Transparency). */
+struct Opt44B { u32 p0:3; u32 b:1; u32 pad:28; };
 extern Opt44B* fn_80060728(void*);
 #else
 extern struct { u32 pad:28; u32 b:1; }* fn_80060728(void*);

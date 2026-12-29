@@ -496,7 +496,14 @@ void fn_800F3F28(MapUnit* m, s16 v) {
     m->unkDA = v;
 }
 
+#if TARGET_PC
+void fe10_bm_weapon_hold(const void* m, int on);   /* battlemodels.cpp */
+void fe10_bm_weapon_held(const void* m);
+#endif
 void fn_800F3F30(MapUnit* m, s8 v) {
+#if TARGET_PC
+    fe10_bm_weapon_hold(m, 0);
+#endif
     m->unkD8 = v;
 }
 
@@ -683,6 +690,9 @@ int fn_800F43B0(MapUnit* m) {
     int r;
     if (m->unkD8 >= 0) {
         r = m->unkD8;
+#if TARGET_PC   /* mod: in a fight the set is fixed, no lookup */
+        fe10_bm_weapon_held(m);
+#endif
     } else {
         r = fn_800F002C(fn_8012759C(m), 0);
     }

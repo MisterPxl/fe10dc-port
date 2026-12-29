@@ -1,6 +1,7 @@
 /* P4: game functions that are paired-single assembly on the Wii (no compilable C source),
    written in plain C++ for the host. Each follows its draft in src/game (named per function);
    data layouts are the host's: .ga files converted to native order on load (fmt_gs.cpp). */
+#include <math.h>
 #include <cstdint>
 
 extern "C" uintptr_t fe10_win;
@@ -65,6 +66,12 @@ float evalC(const CurveC* e, const GaHdr* o, float t) {
     }
     return (v1 - v) * ((t - f0) / (f1 - f0)) + v;
 }
+/* GQR scale: a signed 6-bit number (shift 255 of a few cape curves = times 2) */
+float scaleOf(int shift) {
+    int s = shift & 0x3F;
+    if (s & 0x20) s -= 0x40;
+    return ldexpf(1.0f, -s);
+}
 int dec20(uint32_t v) { return (int)(v & 0x7FFFF) - (int)(v & 0x80000); }
 } // namespace
 
@@ -79,7 +86,7 @@ void fn_8000D228(float t, void* anim, void* track, uint32_t k, float* out) {
         const CurveA* a = W<CurveA>(o->curves) + tr->first;
         for (uint32_t i = 0; i < tr->count; i++, a++) {
             const KeyA* keys = W<KeyA>(o->keys) + a->ofs;
-            float scale = 1.0f / (float)(1 << a->shift);
+            float scale = scaleOf(a->shift);
             int n = a->n;
             float v;
             if ((int)k >= keys[n - 1].f) {
@@ -110,7 +117,7 @@ void fn_8000D228(float t, void* anim, void* track, uint32_t k, float* out) {
                 float v0 = (float)dec20(a0), v1 = (float)dec20(a1), f0 = (float)(a0 >> 20), f1 = (float)(a1 >> 20);
                 v = v0 + (v1 - v0) * (t - f0) / (f1 - f0);
             }
-            out[b->id] = v / (float)(1 << b->shift);
+            out[b->id] = v * scaleOf(b->shift);
         }
     } else {
         const CurveC* e = W<CurveC>(o->curves) + tr->first;

@@ -69,12 +69,18 @@ static inline UX* unitAt(u8 id) {
     return 0;
 }
 
+#if TARGET_PC
+extern "C" int fe10_rewind_holds_cursor(void);   /* port/rvl-extra/rewind.cpp */
+#endif
 extern "C" void fn_80052B64(void* p) {
     UX* c;
     u32 m;
     if (lbl_804CB700 & 0x80) {
         return;
     }
+#if TARGET_PC
+    if (fe10_rewind_holds_cursor()) return;   /* a caught Game Over goes back in a moment: no presses until then */
+#endif
     m = lbl_804CB5B8->v48();
 #if TARGET_PC
     /* port shortcuts (input.cpp): Next unit (RT) = the game's own B+2 jump to the next unit

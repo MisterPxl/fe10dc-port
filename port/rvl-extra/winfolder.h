@@ -1,10 +1,11 @@
-/* The folder chooser on Windows: the Explorer window with an address bar and a "Folder:" field, where
+/* The folder and file choosers on Windows. Folders: the Explorer window with an address bar and a "Folder:" field, where
    a path can be typed or pasted, so that hidden folders such as AppData are in reach (the old
    SHBrowseForFolder tree shows only what Explorer shows). Returns "" when cancelled. */
 #ifndef FE10_WINFOLDER_H
 #define FE10_WINFOLDER_H
 #ifdef _WIN32
 #include <windows.h>
+#include <commdlg.h>
 #include <shobjidl.h>
 #include <cstdio>
 #include <string>
@@ -56,5 +57,40 @@ inline std::string fe10_win_pick(const char* title, const wchar_t* files) {
     return out;
 }
 inline std::string fe10_win_pick_folder(const char* title) { return fe10_win_pick(title, nullptr); }
+
+/* The chooser for one file, to open or to save. filter as in OPENFILENAME ("Name\0*.ext\0...\0"), defName:
+   the name offered for saving. Returns "" when cancelled, or after a message when the dialog failed. */
+inline std::string fe10_win_pick_file(bool save, const char* title, const char* filter, const char* defName = "") {
+    HMODULE cd = LoadLibraryA("comdlg32.dll");
+    using DlgFn = BOOL(WINAPI*)(LPOPENFILENAMEA);
+    using ErrFn = DWORD(WINAPI*)(void);
+    auto dlg = cd ? (DlgFn)GetProcAddress(cd, save ? "GetSaveFileNameA" : "GetOpenFileNameA") : nullptr;
+    auto err = cd ? (ErrFn)GetProcAddress(cd, "CommDlgExtendedError") : nullptr;
+    if (!dlg) {
+        fprintf(stderr, "fe10: no file dialog (comdlg32.dll)\n");
+        return "";
+    }
+    /* the longest path Windows has, in UTF-8: with MAX_PATH bytes about 87 Japanese characters were the end */
+    std::string file(32768 * 3, '\0');
+    snprintf(&file[0], file.size(), "%s", defName);
+    OPENFILENAMEA ofn{};
+    ofn.lStructSize = sizeof(ofn);
+    ofn.lpstrFilter = filter;
+    ofn.lpstrFile = &file[0];
+    ofn.nMaxFile = (DWORD)file.size();
+    ofn.lpstrTitle = title;
+    ofn.Flags = (save ? OFN_OVERWRITEPROMPT : (OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST)) | OFN_NOCHANGEDIR;
+    if (dlg(&ofn)) return std::string(file.c_str());
+    if (const DWORD e = err ? err() : 0) {   /* 0: cancelled */
+        fprintf(stderr, "fe10: file dialog failed (0x%04lx)\n", (unsigned long)e);
+        char msg[256];
+        if (e == 0x3003)   /* FNERR_BUFFERTOOSMALL */
+            snprintf(msg, sizeof msg, "The path of this file is too long.\n\nMove the file to a folder with a shorter path and try again.");
+        else
+            snprintf(msg, sizeof msg, "The window for choosing a file could not be used (error 0x%04lx).\n\nPlease try again.", (unsigned long)e);
+        MessageBoxA(nullptr, msg, "Radiant Dawn", MB_OK | MB_ICONWARNING | MB_SETFOREGROUND);
+    }
+    return "";
+}
 #endif
 #endif

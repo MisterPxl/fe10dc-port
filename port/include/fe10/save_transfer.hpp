@@ -10,6 +10,7 @@ namespace fe10::saves {
 
 struct Source {
     std::string err;
+    bool unreadable = false;   // The file is there, but another program holds it or access is denied.
     std::string what;
     std::filesystem::path path;
     std::vector<uint8_t> dat;
@@ -25,8 +26,10 @@ struct Source {
 };
 
 std::string displayPath(const std::filesystem::path& path);
-Source readSource(std::filesystem::path path);
-Source localSaves();
+// wait: on Windows, tries for up to a second while another program holds the file.
+Source readSource(std::filesystem::path path, bool wait = true);
+// Neither full() nor err: there are no saves yet. A damaged save file has err, not unreadable.
+Source localSaves(bool wait = true);
 std::filesystem::path dolphinDat();
 
 struct RestorePreview {

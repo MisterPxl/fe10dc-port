@@ -198,20 +198,26 @@ bool putBack() {
     std::string err;
     const fs::path w = workDir();
     fs::create_directories(w / "new", ec);
-    const std::vector<std::string> names = entries(w / "old");
-    bool ok = !names.empty();
-    for (const std::string& n : names) {
-        if (fs::exists(fs::symlink_status(app().dir / n, ec))) {
+    bool ok = true;
+    for (const std::string& n : entries(w / "old")) {
+        const bool had = fs::exists(fs::symlink_status(app().dir / n, ec));
+        if (had) {
             fs::remove_all(w / "new" / n, ec);
             if (!moveEntry(app().dir / n, w / "new" / n, err)) {
                 ok = false;
                 continue;
             }
         }
-        ok &= moveEntry(w / "old" / n, app().dir / n, err);
+        if (!moveEntry(w / "old" / n, app().dir / n, err)) {
+            ok = false;
+            if (had) moveEntry(w / "new" / n, app().dir / n, err);   /* never without the program itself */
+        }
     }
     return ok;
 }
+/* a file of the installed version is still in old/ (held for too long): the state file stays, the next
+   start puts it back, and nothing here deletes the folder */
+std::atomic<bool> gKept{false};
 bool swapIn(std::string& err) {
     std::error_code ec;
     const fs::path w = workDir();
@@ -229,7 +235,7 @@ bool swapIn(std::string& err) {
     for (const std::string& n : names) {
         const bool had = fs::exists(fs::symlink_status(app().dir / n, ec));
         if ((had && !moveEntry(app().dir / n, w / "old" / n, err)) || !moveEntry(w / "new" / n, app().dir / n, err)) {
-            putBack();
+            gKept = !putBack();
             return false;
         }
     }
@@ -359,7 +365,7 @@ bool start(const char* what, const std::string& want = {}) {
     return true;
 }
 void check() {
-    if (gBusy) return;
+    if (gBusy || gKept) return;
     {
         std::lock_guard<std::mutex> g(gLock);
         gStatus = {};
@@ -370,7 +376,7 @@ void check() {
     start("check");
 }
 void install() {
-    if (gBusy || gPending) return;
+    if (gBusy || gPending || gKept) return;
     std::string want;
     {
         std::lock_guard<std::mutex> g(gLock);
@@ -392,12 +398,15 @@ void swapAndRestart() {
         fprintf(stderr, "fe10-update: version %s in place, restart\n", s.version.c_str());
         fe10_restart_updated();   /* if that fails the game ends, and the new version starts next time */
     }
-    clearState();
-    std::error_code ec;
-    fs::remove_all(workDir(), ec);
+    if (!gKept) {
+        clearState();
+        std::error_code ec;
+        fs::remove_all(workDir(), ec);
+    }
     std::lock_guard<std::mutex> g(gLock);
     gStatus.phase = Failed;
-    gStatus.error = "The game could not replace its files (" + err + "). Your version stays as it is.";
+    gStatus.error = "The game could not replace its files (" + err + "). " +
+                    (gKept ? "Close the game and start it again: it then puts its old files back." : "Your version stays as it is.");
 }
 
 void openPage() {
@@ -549,17 +558,25 @@ void fe10_update_boot(void) {
         return;
     }
     if (me == s["to"]) {   /* its last start did not get through */
-        const bool ok = putBack();
+        if (entries(workDir() / "old").empty()) {   /* the old files are gone: go on with this version */
+            clearState();
+            return;
+        }
+        if (!putBack()) {
+            gKept = true;   /* tried again at the next start */
+            return;
+        }
         s["state"] = "failed";
         writeState(s);
-        fprintf(stderr, "fe10-update: version %s did not start properly, back to %s: %s\n", me.c_str(), s["from"].c_str(),
-                ok ? "ok" : "failed");
-        if (ok) fe10_restart_updated();
-        clearState();   /* the old files could not be put back: go on with this version */
+        fprintf(stderr, "fe10-update: version %s did not start properly, back to %s\n", me.c_str(), s["from"].c_str());
+        fe10_restart_updated();
         return;
     }
     /* broken off while the files were swapped, or another version was put here by hand */
-    if (me == s["from"]) putBack();
+    if (me == s["from"] && !putBack()) {
+        gKept = true;   /* tried again at the next start */
+        return;
+    }
     clearState();
     fs::remove_all(workDir(), ec);
 }
@@ -581,7 +598,7 @@ void fe10_update_frame(void) {
             fprintf(stderr, "fe10-update: version %s started properly\n", fe10_version());
         }
         /* the old version, or what a broken-off download left */
-        if (!app().dir.empty() && !gBusy)
+        if (!app().dir.empty() && !gBusy && !gKept)
             std::thread([d = workDir()] {
                 std::error_code ec;
                 if (fs::is_directory(d, ec) && !gBusy) fs::remove_all(d, ec);

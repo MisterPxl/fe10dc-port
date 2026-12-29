@@ -5,19 +5,19 @@
    /title/00010000/52464545/data becomes <root>/title/00010000/52464545/data/.
    NANDFileInfo (0x8C bytes, Wii layout, inside game memory) keeps its fd at +0; the fd
    indexes this file's table of host FILE*. Results follow the SDK (NAND_RESULT_*: 0 OK,
-   -12 NOEXISTS, -6 EXISTS, -8 INVALID, -128 FATAL); reads/writes return the byte count.
+   -3 BUSY, -12 NOEXISTS, -6 EXISTS, -8 INVALID, -128 FATAL); reads/writes return the byte count.
    Asynchronous calls complete before they return (the callback runs synchronously; the game's
    save thread waits for its flag afterwards). */
+#include "fe10/replacefile.h"
+
 #include <cerrno>
-#include <chrono>
 #include <ctime>
 #include <filesystem>
-#include <fstream>
-#include <iterator>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <algorithm>
+#include <chrono>
 #include <cstring>
 #include <string>
 #include <sys/stat.h>
@@ -27,9 +27,24 @@
 #ifdef _WIN32
 #include <direct.h>
 #include <io.h>
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
 #else
 #include <unistd.h>
 #endif
+#ifdef __linux__
+#include <SDL3/SDL_messagebox.h>
+#endif
+#if defined(__APPLE__) && !defined(FE10_IOS)
+#include <CoreFoundation/CoreFoundation.h>
+#endif
+
+extern "C" __attribute__((noreturn)) void fe10_exit_now(void);   /* exit_now.cpp */
 
 #include "fe10/cloud.h"
 #include "fe10/nand_observer.h"
@@ -41,6 +56,7 @@ extern "C" const char* fe10_user_dir(void);   /* settings.cpp */
 namespace {
 enum {
     NAND_OK = 0,
+    NAND_BUSY = -3,   /* the game's save jobs start again on it */
     NAND_EXISTS = -6,
     NAND_INVALID = -8,
     NAND_NOEXISTS = -12,
@@ -98,10 +114,20 @@ void applyTemplate(const std::string& r) {
 namespace fs = std::filesystem;
 bool sameFile(const fs::path& a, const fs::path& b) {
     std::error_code ec;
-    auto size = fs::file_size(a, ec);
+    const auto size = fs::file_size(a, ec);
     if (ec || fs::file_size(b, ec) != size || ec) return false;
-    std::ifstream x(a, std::ios::binary), y(b, std::ios::binary);
-    return x && y && std::equal(std::istreambuf_iterator<char>(x), {}, std::istreambuf_iterator<char>(y), {});
+    FILE* x = fe10::openFile(a.string(), "rb");
+    FILE* y = x ? fe10::openFile(b.string(), "rb") : nullptr;
+    bool same = x && y;
+    char bx[1 << 14], by[1 << 14];
+    while (same) {
+        size_t n = fread(bx, 1, sizeof bx, x), m = fread(by, 1, sizeof by, y);
+        same = n == m && memcmp(bx, by, n) == 0 && !ferror(x) && !ferror(y);
+        if (n < sizeof bx) break;
+    }
+    if (x) fclose(x);
+    if (y) fclose(y);
+    return same;
 }
 fs::path backupDir(const std::string& nandRoot) {
     auto path = fs::path(nandRoot).lexically_normal();
@@ -172,18 +198,22 @@ std::string backupSaves(const std::string& nandRoot, const char* why, bool force
         if (ok) *ok = false;
         return {};
     }
-    bool complete = true;
+    bool whole = true;
     for (auto& f : files) {
-        std::error_code ce;
-        fs::copy_file(f, dst / f.filename(), fs::copy_options::skip_existing, ce);
+        std::error_code ce = fe10::fileStep([&](std::error_code& e) {
+            fs::copy_file(f, dst / f.filename(), fs::copy_options::skip_existing, e);
+        });
+        fe10::makeWritable(dst / f.filename());   /* or an old backup could not be removed */
         if (ce || !sameFile(f, dst / f.filename())) {
-            complete = false;
+            whole = false;
             fprintf(stderr, "fe10: save backup of %s FAILED (%s)\n", f.string().c_str(), ce.message().c_str());
+            fs::remove(dst / f.filename(), ec);   /* no half copy */
         }
     }
-    if (!complete) {
-        if (ok) *ok = false;
-        fs::remove_all(dst, ec);
+    if (!whole) {   /* an incomplete copy never pushes out an older, whole one */
+        if (ok) *ok = false;   /* the caller stops */
+        else if (fs::exists(dst / "FE10_US.dat", ec)) return dst.string();   /* the saves themselves are in it */
+        fs::remove_all(dst, ec);   /* worth nothing, and it would count among the 60 */
         return {};
     }
     fprintf(stderr, "fe10: save backup %s (%zu files)\n", dst.string().c_str(), files.size());
@@ -265,20 +295,93 @@ bool trace() {
     return t;
 }
 /* from -> to, replacing it. Windows refuses while another program has the file open (virus scanner,
-   cloud client): try again for about half a second. */
+   cloud client): like every step here it is tried again for up to a second (replacefile.h). */
 bool replaceFile(const std::string& from, const std::string& to) {
-    std::error_code ec;
-    for (int i = 0; i < 10; i++) {
-        fs::rename(from, to, ec);
-        if (!ec) return true;
-#ifdef _WIN32
-        std::this_thread::sleep_for(std::chrono::milliseconds(50));
-#else
-        break;
-#endif
-    }
+    std::error_code ec = fe10::replaceFile(from, to);
+    if (!ec) return true;
     fprintf(stderr, "fe10: cannot replace %s (%s)\n", to.c_str(), ec.message().c_str());
     return false;
+}
+/* Retry or Quit; true = Retry */
+bool askRetry(const std::string& msg) {
+    const char* title = "Radiant Dawn: save file";
+    bool retry = true;
+#ifdef _WIN32
+    /* MB_RETRYCANCEL with our own button names */
+    HHOOK hook = SetWindowsHookExA(WH_CBT, [](int code, WPARAM w, LPARAM l) -> LRESULT {
+        if (code == HCBT_ACTIVATE && GetDlgItem((HWND)w, IDRETRY)) {
+            SetDlgItemTextA((HWND)w, IDRETRY, "Retry");
+            SetDlgItemTextA((HWND)w, IDCANCEL, "Quit");
+        }
+        return CallNextHookEx(nullptr, code, w, l);
+    }, nullptr, GetCurrentThreadId());
+    retry = MessageBoxA(nullptr, msg.c_str(), title, MB_RETRYCANCEL | MB_ICONWARNING | MB_SETFOREGROUND | MB_TOPMOST) != IDCANCEL;
+    if (hook) UnhookWindowsHookEx(hook);
+#elif defined(__linux__)
+    const SDL_MessageBoxButtonData bt[] = {{SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT, 0, "Retry"},
+                                           {SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT, 1, "Quit"}};
+    SDL_MessageBoxData d = {};
+    d.flags = SDL_MESSAGEBOX_WARNING;
+    d.title = title;
+    d.message = msg.c_str();
+    d.numbuttons = 2;
+    d.buttons = bt;
+    int r = 0;
+    if (SDL_ShowMessageBox(&d, &r)) retry = r != 1;
+#elif defined(__APPLE__) && !defined(FE10_IOS)
+    CFStringRef t = CFStringCreateWithCString(nullptr, title, kCFStringEncodingUTF8);
+    CFStringRef m = CFStringCreateWithCString(nullptr, msg.c_str(), kCFStringEncodingUTF8);
+    CFOptionFlags r = kCFUserNotificationDefaultResponse;
+    if (CFUserNotificationDisplayAlert(0, kCFUserNotificationCautionAlertLevel, nullptr, nullptr, nullptr, t, m, CFSTR("Retry"),
+                                       CFSTR("Quit"), nullptr, &r) == 0)
+        retry = (r & 3) != kCFUserNotificationAlternateResponse;
+    if (t) CFRelease(t);
+    if (m) CFRelease(m);
+#else
+    (void)msg;
+    (void)title;
+#endif
+    return retry;
+}
+/* A save file is there but cannot be read (another program holds it, no permission). Never reported
+   as "no such file": the game would offer to create a new one and delete the real one. The game's save
+   jobs start again on NAND_BUSY; after 5 s of that the player is asked. */
+std::chrono::steady_clock::time_point gBusySince;
+bool gBusy = false;
+int32_t busy(std::string path, const std::string& why) {
+    for (size_t k; (k = path.find("/./")) != std::string::npos;) path.erase(k, 2);   /* NAND paths keep "./" */
+    auto now = std::chrono::steady_clock::now();
+    if (!gBusy) {
+        gBusy = true;
+        gBusySince = now;
+        fprintf(stderr, "fe10: cannot read %s (%s), trying again\n", path.c_str(), why.c_str());
+    } else if (now - gBusySince >= std::chrono::seconds(5)) {
+        fprintf(stderr, "fe10: %s still cannot be read (%s), asking the player\n", path.c_str(), why.c_str());
+        bool retry = true;
+        /* a thread of its own: the game's threads have small stacks */
+        std::thread([&] {
+            retry = askRetry("The save file cannot be read:\n" + path + "\n(" + why + ")\n\nIt may be in use by another program, for "
+                             "example a virus scanner, a backup or a sync program. Your saves have not been changed.\n\n"
+                             "Close the other program and choose Retry, or quit the game.");
+        }).join();
+        if (!retry) {
+            fprintf(stderr, "fe10: quit, the save file could not be read\n");
+            fflush(nullptr);
+            fe10_exit_now();
+        }
+        gBusySince = std::chrono::steady_clock::now();
+    }
+    fe10::fileWait();
+    return NAND_BUSY;
+}
+bool readOnly(const std::string& file) {
+#ifdef _WIN32
+    std::error_code ec;
+    const fs::perms p = fs::status(file, ec).permissions();
+    return !ec && (p & fs::perms::owner_write) == fs::perms::none;
+#else
+    return access(file.c_str(), W_OK) != 0;
+#endif
 }
 int32_t openFile(const char* p, void* info, uint8_t mode, bool safe);
 FILE* fileOf(const void* info) {
@@ -298,19 +401,40 @@ int32_t openFile(const char* p, void* info, uint8_t mode, bool safe) {
     if (safe) {
         std::error_code ec;
         if (!fs::exists(h, ec)) safe = false;   /* the open below reports it */
-        else {
+        else if (readOnly(h)) {   /* set by the player: the replacing step of the safe close would ignore it, except on Windows */
+            fprintf(stderr, "fe10: cannot write %s (read-only)\n", h.c_str());
+            return NAND_FATAL;
+        } else {
             c.tmp = h + ".safe.fe10tmp";
-            fs::copy_file(h, c.tmp, fs::copy_options::overwrite_existing, ec);
+            fe10::makeWritable(c.tmp);   /* one left by an earlier version from a read-only file */
+            ec = fe10::fileStep([&](std::error_code& e) {
+                fs::copy_file(h, c.tmp, fs::copy_options::overwrite_existing, e);
+            });
+            fe10::makeWritable(c.tmp);
             if (ec) {
                 fprintf(stderr, "fe10: cannot copy %s before writing it (%s)\n", h.c_str(), ec.message().c_str());
-                remove(c.tmp.c_str());
+                fe10::removeFile(c.tmp);
                 return NAND_FATAL;
             }
         }
     }
-    FILE* f = fopen((safe ? c.tmp : h).c_str(), mode == 1 ? "rb" : "r+b");
-    if (trace()) fprintf(stderr, "fe10: NAND%sOpen %s mode %d -> %s\n", safe ? "Safe" : "", nandPath(p).c_str(), mode, f ? "ok" : "noexists");
-    if (!f) return NAND_NOEXISTS;
+    FILE* f = fe10::openFile(safe ? c.tmp : h, mode == 1 ? "rb" : "r+b");
+    const int err = errno;
+    if (trace()) fprintf(stderr, "fe10: NAND%sOpen %s mode %d -> %s\n", safe ? "Safe" : "", nandPath(p).c_str(), mode, f ? "ok" : err == ENOENT ? "noexists" : "failed");
+    if (!f) {
+        if (err == ENOENT) return NAND_NOEXISTS;
+        if (mode == 1) return busy(h, strerror(err));
+        fprintf(stderr, "fe10: cannot open %s for writing (%s)\n", h.c_str(), strerror(err));
+        if (safe) fe10::removeFile(c.tmp);
+        return NAND_FATAL;   /* the game says that it could not save */
+    }
+    std::error_code se;
+    if (mode == 1 && fs::file_size(h, se) == 0 && !se) {
+        /* left behind when creating it was interrupted: nothing in it, and the game would wait forever */
+        fclose(f);
+        fprintf(stderr, "fe10: %s is empty, taken as missing\n", h.c_str());
+        return NAND_NOEXISTS;
+    }
     gFiles.push_back(f);
     gPaths.push_back(h);
     gSafe.push_back(c);
@@ -339,7 +463,7 @@ int32_t NANDCreate(const char* p, uint8_t, uint8_t) {
     if (stat(h.c_str(), &st) == 0) return NAND_EXISTS;
     size_t slash = h.find_last_of("/\\");
     if (slash != std::string::npos) mkdirs(h.substr(0, slash));
-    FILE* f = fopen(h.c_str(), "wb");
+    FILE* f = fe10::openFile(h, "wb");
     if (trace()) fprintf(stderr, "fe10: NANDCreate %s -> %s\n", nandPath(p).c_str(), f ? "ok" : "fail");
     if (!f) return NAND_FATAL;
     fclose(f);
@@ -347,7 +471,17 @@ int32_t NANDCreate(const char* p, uint8_t, uint8_t) {
 }
 int32_t NANDDelete(const char* p) {
     if (trace()) fprintf(stderr, "fe10: NANDDelete %s\n", nandPath(p).c_str());
-    return remove(hostPath(p).c_str()) == 0 ? NAND_OK : NAND_NOEXISTS;
+    const std::string h = hostPath(p);
+    std::error_code ec;
+    if (!fs::exists(h, ec) && !ec) return NAND_NOEXISTS;
+    /* the game deletes a save file only to create a new one: never without a copy */
+    bool ok = true;
+    backupSaves(root(), "delete", true, &ok);
+    if (!ok) return busy(h, "no backup copy could be made");
+    ec = fe10::removeFile(h);
+    if (ec) return busy(h, ec.message());
+    gBusy = false;
+    return NAND_OK;
 }
 int32_t NANDOpen(const char* p, void* info, uint8_t mode) { return openFile(p, info, mode, false); }
 /* As on the Wii, a safe open for writing works on a copy and the safe close puts it in place of the
@@ -371,7 +505,7 @@ int32_t NANDClose(void* info) {
         ok &= fclose(f) == 0;
         if (!ok || !replaceFile(c.tmp, gPaths[fd])) {
             fprintf(stderr, "fe10: %s not saved, the file keeps its old contents\n", gPaths[fd].c_str());
-            remove(c.tmp.c_str());
+            fe10::removeFile(c.tmp);
             res = NAND_FATAL;
         }
         c.tmp.clear();
@@ -388,9 +522,16 @@ int32_t NANDRead(void* info, void* buf, uint32_t len) {
     FILE* f = fileOf(info);
     if (!f) return NAND_INVALID;
     const long at = ftell(f);
+    errno = 0;
     size_t n = fread(buf, 1, len, f);
     if (trace()) fprintf(stderr, "fe10: NANDRead %u at 0x%lx -> %zu\n", len, at, n);
     if (const Fe10NandObserver* o = gObserver.load()) o->read(*(int32_t*)info, gPaths[*(int32_t*)info].c_str(), at, buf, n);
+    if (n < len && ferror(f)) {   /* opened, but the contents are locked */
+        const int err = errno;
+        clearerr(f);
+        return busy(gPaths[*(int32_t*)info], strerror(err));
+    }
+    gBusy = false;
     return (int32_t)n;
 }
 int32_t NANDReadAsync(void* info, void* buf, uint32_t len, NANDCallback cb, void* block) {

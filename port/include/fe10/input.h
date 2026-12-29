@@ -25,7 +25,7 @@ enum {
     FE10_BTN_B = 0x0400,
     FE10_BTN_A = 0x0800,
     FE10_BTN_MINUS = 0x1000,
-    FE10_BTN_HOME = 0x8000,
+    /* 0x8000 = Home: no action has it, the port has no Home menu (HBM* are stubs) */
 };
 
 /* ---- logical actions (input.cpp): bound to keys, mouse, controllers in settings.ini [input] ---- */
@@ -33,7 +33,7 @@ enum {
     FE10_ACT_UP, FE10_ACT_DOWN, FE10_ACT_LEFT, FE10_ACT_RIGHT,   /* screen directions */
     FE10_ACT_CONFIRM,   /* Wii 2 */
     FE10_ACT_CANCEL,    /* Wii 1 */
-    FE10_ACT_WII_A, FE10_ACT_WII_B, FE10_ACT_PLUS, FE10_ACT_MINUS, FE10_ACT_HOME,
+    FE10_ACT_WII_A, FE10_ACT_WII_B, FE10_ACT_PLUS, FE10_ACT_MINUS,
     FE10_ACT_TURBO,     /* port actions from here on */
     FE10_ACT_MENU, FE10_ACT_TEXFLIP, FE10_ACT_FULLSCREEN,
     FE10_ACT_REWIND,    /* rewind overlay (rewind_ui.cpp) */

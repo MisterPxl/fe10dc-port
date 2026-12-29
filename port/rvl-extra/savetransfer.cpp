@@ -24,7 +24,8 @@
      FE10_SAVES_PICK=path         answer of the next file dialog
      FE10_SAVES_ANSWER=from,to    import choice: from = source slot 1..6 or 0 = all, to = slot 1..6
      FE10_SAVES_AT=F:cmd[;F:cmd]  at frame F run "export_all:PATH", "export:SLOT:PATH",
-                                  "import:PATH:FROM:TO" (FROM 0 = all) directly
+                                  "import:PATH:FROM:TO" (FROM 0 = all) directly, "slots" prints
+                                  the slot list as the menu shows it
      FE10_SAVES_NO_RESTART=1      after an import print "fe10-saves: restart" and exit(0)
                                   also "por_import:PATH", "ask_por_import", "por_remove": the Path of
                                   Radiance save (card_host.cpp, docs/port/POR_TRANSFER.md) */
@@ -38,10 +39,15 @@
 #include "fe10/update.h"
 
 #include <imgui.h>
+#if defined(_WIN32) || defined(__linux__)
+#include <SDL3/SDL_error.h>
+#include <SDL3/SDL_messagebox.h>
+#endif
 
 #include <algorithm>
 #include <atomic>
 #include <cerrno>
+#include <chrono>
 #include <csignal>
 #include <cstdint>
 #include <cstdio>
@@ -66,7 +72,7 @@
 #define NOMINMAX
 #endif
 #include <windows.h>
-#include <commdlg.h>
+#include "winfolder.h"
 #include <shellapi.h>
 #else
 #include <fcntl.h>
@@ -81,7 +87,6 @@
 #include <mach-o/dyld.h>
 #endif
 #if defined(__linux__)
-#include <SDL3/SDL_messagebox.h>
 #include "fe10/filedialog.h"
 #endif
 
@@ -118,7 +123,19 @@ bool isFile(const std::string& p) {
     return stat(p.c_str(), &st) == 0 && S_ISREG(st.st_mode);
 }
 
-/* the menu asks every frame: read the file again only when it changed */
+std::vector<std::string> slotTexts(const Source& local) {
+    std::vector<std::string> t;
+    for (int i = 0; i < 6; i++)
+        t.push_back(local.unreadable     ? "cannot be read"
+                    : !local.err.empty() ? "damaged"
+                    : local.full()       ? local.slotText(i)
+                                         : "empty");
+    return t;
+}
+bool nothingIn(const std::string& slot) { return slot == "empty" || slot == "damaged" || slot == "cannot be read"; }
+
+/* the menu asks every frame: read the file again only when it changed, or once a second as long as it
+   cannot be read. Never waits for the other program: this is the game's thread. */
 std::vector<std::string> localSlotTexts() {
     static std::mutex mu;
 #if defined(__APPLE__)
@@ -128,6 +145,8 @@ std::vector<std::string> localSlotTexts() {
 #endif
     static off_t lastSize = -1;
     static std::vector<std::string> cache;
+    static bool again = false;
+    static std::chrono::steady_clock::time_point tried;
     std::lock_guard lk{mu};
     struct stat st;
     bool have = stat((localDir() + "/FE10_US.dat").c_str(), &st) == 0;
@@ -139,11 +158,12 @@ std::vector<std::string> localSlotTexts() {
     if (!have) st.st_size = -2, st.st_mtime = 0;
     bool changed = cache.empty() || st.st_size != lastSize || st.st_mtime != lastM;
 #endif
-    if (changed) {
-        const Source saves = localSaves();
-        cache.clear();
-        for (int i = 0; i < 6; i++)
-            cache.push_back(saves.full() && saves.err.empty() ? saves.slotText(i) : "empty");
+    const auto now = std::chrono::steady_clock::now();
+    if (changed || (again && now - tried >= std::chrono::seconds(1))) {
+        const Source saves = localSaves(false);
+        cache = slotTexts(saves);
+        again = saves.unreadable;
+        tried = now;
         lastSize = st.st_size;
 #if defined(__APPLE__)
         lastM = st.st_mtimespec;
@@ -290,21 +310,8 @@ std::string asQuote(const std::string& s) {
 std::string pickFile(bool save, const std::string& prompt, const std::string& defName = {}) {
     if (const char* e = getenv("FE10_SAVES_PICK"); e && *e) return e;
 #if defined(_WIN32)
-    HMODULE cd = LoadLibraryA("comdlg32.dll");
-    if (!cd) return "";
-    using DlgFn = BOOL(WINAPI*)(LPOPENFILENAMEA);
-    auto pDlg = (DlgFn)GetProcAddress(cd, save ? "GetSaveFileNameA" : "GetOpenFileNameA");
-    if (!pDlg) return "";
-    char file[MAX_PATH] = "";
-    if (!defName.empty()) snprintf(file, sizeof file, "%s", defName.c_str());
-    OPENFILENAMEA ofn{};
-    ofn.lStructSize = sizeof(ofn);
-    ofn.lpstrFilter = "Radiant Dawn Saves (*.dat;*.rdsave;*.bin)\0*.dat;*.rdsave;*.bin\0All Files (*.*)\0*.*\0";
-    ofn.lpstrFile = file;
-    ofn.nMaxFile = sizeof(file);
-    ofn.lpstrTitle = prompt.c_str();
-    ofn.Flags = (save ? OFN_OVERWRITEPROMPT : (OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST)) | OFN_NOCHANGEDIR;
-    return pDlg(&ofn) ? std::string(file) : std::string();
+    return fe10_win_pick_file(save, prompt.c_str(),
+                              "Radiant Dawn Saves (*.dat;*.rdsave;*.bin)\0*.dat;*.rdsave;*.bin\0All Files (*.*)\0*.*\0", defName.c_str());
 #elif defined(__linux__)
     /* the desktop's file chooser (fe10/filedialog.h) */
     static const SDL_DialogFileFilter kFilters[] = {
@@ -327,6 +334,42 @@ std::string pickFile(bool save, const std::string& prompt, const std::string& de
     return out;
 #endif
 }
+
+#if defined(_WIN32) || defined(__linux__)
+/* message box with a list to choose from (the popup of the macOS alert): every entry is a line of the
+   text and has its own button, named by the part before ":" or " (". Returns 0 and *pick = the entry,
+   1 = Cancel, -1 = closed or no box */
+int listAlert(const std::string& title, const std::string& msg, const char* cancel, const std::vector<std::string>& items, int* pick,
+              int def, bool caution) {
+    constexpr int kCancel = 1000;
+    std::string text = msg;
+    std::vector<std::string> names;
+    for (auto& it : items) {
+        text += "\n" + it;
+        names.push_back(it.substr(0, std::min(it.find(':'), it.find(" ("))));
+    }
+    def = std::clamp(def, 0, (int)items.size() - 1);
+    std::vector<SDL_MessageBoxButtonData> bt;
+    for (int i = 0; i < (int)names.size(); i++)
+        bt.push_back({i == def ? SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT : 0u, i, names[i].c_str()});
+    bt.push_back({SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT, kCancel, cancel});
+    SDL_MessageBoxData d = {};
+    d.flags = (caution ? SDL_MESSAGEBOX_WARNING : SDL_MESSAGEBOX_INFORMATION) | SDL_MESSAGEBOX_BUTTONS_LEFT_TO_RIGHT;
+    d.title = title.c_str();
+    d.message = text.c_str();
+    d.numbuttons = (int)bt.size();
+    d.buttons = bt.data();
+    int r = -1;
+    if (!SDL_ShowMessageBox(&d, &r)) {
+        fprintf(stderr, "fe10-saves: no message box: %s\n", SDL_GetError());
+        return -1;
+    }
+    if (r == kCancel) return 1;
+    if (r < 0 || r >= (int)items.size()) return -1;
+    if (pick) *pick = r;
+    return 0;
+}
+#endif
 
 #if defined(__APPLE__) && !defined(FE10_IOS)
 CFStringRef cf(const std::string& s) { return CFStringCreateWithCString(nullptr, s.c_str(), kCFStringEncodingUTF8); }
@@ -389,32 +432,22 @@ int alert(const std::string& title, const std::string& msg, const char* b0, cons
 int alert(const std::string& title, const std::string& msg, const char* b0, const char* b1, const char* b2 = nullptr,
           const std::vector<std::string>* popup = nullptr, int* pick = nullptr, int def = 0, bool caution = false) {
     (void)b0;
-    std::string text = msg;
-    if (popup && !popup->empty()) {
-        int sel = std::clamp(def, 0, (int)popup->size() - 1);
-        if (pick) *pick = sel;
-        text += "\n\nSelected: " + (*popup)[sel];
-    }
+    if (popup && !popup->empty()) return listAlert(title, msg, b1, *popup, pick, def, caution);
     UINT flags = (caution ? MB_ICONWARNING : MB_ICONINFORMATION);
     if (!b1) flags |= MB_OK;
     else if (b2) flags |= MB_YESNOCANCEL;
     else flags |= MB_OKCANCEL;
-    int r = MessageBoxA(nullptr, text.c_str(), title.c_str(), flags);
+    int r = MessageBoxA(nullptr, msg.c_str(), title.c_str(), flags);
     if (r == IDOK || r == IDYES) return 0;
     if (r == IDNO) return 2;
     if (r == IDCANCEL) return 1;
     return -1;
 }
 #elif defined(__linux__)
-/* SDL message box: buttons as given; a popup list is shown as text with its default chosen (as on Windows) */
+/* SDL message box: buttons as given; a popup list goes to listAlert */
 int alert(const std::string& title, const std::string& msg, const char* b0, const char* b1, const char* b2 = nullptr,
           const std::vector<std::string>* popup = nullptr, int* pick = nullptr, int def = 0, bool caution = false) {
-    std::string text = msg;
-    if (popup && !popup->empty()) {
-        int sel = std::clamp(def, 0, (int)popup->size() - 1);
-        if (pick) *pick = sel;
-        text += "\n\nSelected: " + (*popup)[sel];
-    }
+    if (popup && !popup->empty()) return listAlert(title, msg, b1, *popup, pick, def, caution);
     SDL_MessageBoxButtonData bt[3];
     int n = 0;
     bt[n++] = {SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT, 0, b0};
@@ -423,7 +456,7 @@ int alert(const std::string& title, const std::string& msg, const char* b0, cons
     SDL_MessageBoxData d = {};
     d.flags = caution ? SDL_MESSAGEBOX_WARNING : SDL_MESSAGEBOX_INFORMATION;
     d.title = title.c_str();
-    d.message = text.c_str();
+    d.message = msg.c_str();
     d.numbuttons = n;
     d.buttons = bt;
     int r = -1;
@@ -488,6 +521,16 @@ void askExportSlot(int i) {
     });
 }
 
+/* the line above the entries where the list is part of the message (listAlert) */
+std::string listHead(const char* t) {
+#ifdef __APPLE__
+    (void)t;
+    return "";
+#else
+    return std::string("\n\n") + t;
+#endif
+}
+
 std::string slotLine(int i, const std::string& t) { return "Slot " + std::to_string(i + 1) + ": " + t; }
 
 void askImport(const std::string& given = {}) {
@@ -512,7 +555,13 @@ void askImport(const std::string& given = {}) {
             post({Job::Import, -1, from, to, p});
             return;
         }
-        std::vector<std::string> mine = localSlotTexts();
+        const Source now = localSaves();   /* fresh, and it may wait: this is not the game's thread */
+        const std::vector<std::string> mine = slotTexts(now);
+        auto refuse = [](const std::string& why) {
+            setStatus("!" + why);
+            alert("Import saves", why, "OK", nullptr);
+        };
+        if (now.unreadable) return refuse(now.err);
         const std::string safe = "\n\nYour current saves are copied to the save_backups folder first. The game restarts "
                                  "after the import (progress since your last save is lost).";
         if (s.full()) {
@@ -527,7 +576,7 @@ void askImport(const std::string& given = {}) {
             int pick = 0;
             std::string here;
             for (int i = 0; i < 6; i++) here += "\n" + slotLine(i, mine[i]);
-            int b = alert("Import saves", "What do you want to import from this " + s.what + "?\n\nYour saves now:" + here,
+            int b = alert("Import saves", "What do you want to import from this " + s.what + "?\n\nYour saves now:" + here + listHead("In the file:"),
                           "Continue", "Cancel", nullptr, &items, &pick);
             if (b != 0) return;
             from = map[std::clamp(pick, 0, (int)map.size() - 1)];
@@ -540,13 +589,15 @@ void askImport(const std::string& given = {}) {
             }
         }
         /* step 2: the target slot */
+        if (!now.err.empty())
+            return refuse("Your save file here is damaged (FE10_US.dat). One slot cannot be imported into it, only \"all saves\".");
         std::vector<std::string> items;
         int def = s.full() ? from : std::clamp(s.rdSlot, 0, 5);
         for (int i = 0; i < 6; i++) items.push_back(slotLine(i, mine[i]));
         int pick = def;
         int b = alert("Import into which slot?",
                       "Import: " + s.slotText(from) +
-                          "\n\nThe slot you choose is replaced (with its battle save)." + safe,
+                          "\n\nThe slot you choose is replaced (with its battle save)." + safe + listHead("Your saves now:"),
                       "Import", "Cancel", nullptr, &items, &pick, def, true);
         if (b != 0) return;
         to = std::clamp(pick, 0, 5);
@@ -604,6 +655,10 @@ void testCommands(int frame) {
         else if (field(0) == "ask_export") askExportSlot(atoi(field(1).c_str()) - 1);
         else if (field(0) == "ask_import") askImport();
         else if (field(0) == "ask_import_dolphin") askImport(dolphinDat().string());
+        else if (field(0) == "slots") {   /* the list as the menu shows it */
+            for (const std::string& t : localSlotTexts()) fprintf(stderr, "fe10-saves: slot: %s\n", t.c_str());
+            continue;
+        }
         else if (field(0) == "por_import") { importPor(cmd.substr(11), "test"); continue; }
         else if (field(0) == "ask_por_import") askPorImport();
         else if (field(0) == "por_remove") { porRemove(); continue; }
@@ -774,7 +829,7 @@ void fe10_rows_saves(GRows& r) {
             line.resize(p + 9);
         }
         GRow s = grow_action(line, [i] { askExportSlot(i); }, help);
-        s.enabled = !gBusy && t[i] != "empty" && t[i] != "damaged";
+        s.enabled = !gBusy && !nothingIn(t[i]);
         r.push_back(s);
     }
     GRow im = grow_action("Import Saves", [] { askImport(); },
@@ -848,7 +903,7 @@ void fe10_saves_menu(void) {
     std::vector<std::string> t = localSlotTexts();
     for (int i = 0; i < 6; i++) {
         ImGui::PushID(i);
-        ImGui::BeginDisabled(t[i] == "empty" || t[i] == "damaged");
+        ImGui::BeginDisabled(nothingIn(t[i]));
         if (ImGui::SmallButton("Export")) askExportSlot(i);
         ImGui::EndDisabled();
         ImGui::SameLine();

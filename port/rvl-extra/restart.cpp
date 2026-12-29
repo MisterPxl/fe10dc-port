@@ -18,6 +18,7 @@
 #include "fe10/checkpoints.h"
 #include "fe10/rewind.h"
 #include "fe10/mods.h"
+#include "fe10/replacefile.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -88,7 +89,9 @@ uint64_t playthrough() {
     return v;
 }
 int chapter() { return lbl_803CAB38[0x10]; }
-bool trial() { return (lbl_80429400[0x40] & 3) == 1; }   /* trial maps have no save */
+/* kind of game in the options word (+0x44, fn_80060728): 0 = story, 1 = trial map (fn_800CD5F4), 2 = versus;
+   only the story has saves. Not +0x40: that is the Path of Radiance transfer word. */
+bool trial() { return (lbl_80429400[0x44] & 3) != 0; }
 bool current() { return gRec.playthrough == playthrough() && gRec.chapter == chapter(); }
 
 uint32_t be32(const uint8_t* p) { return (uint32_t)p[0] << 24 | (uint32_t)p[1] << 16 | (uint32_t)p[2] << 8 | p[3]; }
@@ -117,7 +120,7 @@ std::vector<uint8_t> readFile(const std::filesystem::path& p, long long at = 0, 
     std::error_code ec;
     long long size = (long long)std::filesystem::file_size(p, ec);
     if (ec || size <= at) return v;
-    FILE* f = fopen(p.string().c_str(), "rb");
+    FILE* f = fe10::openFile(p.string(), "rb");
     if (!f) return v;
     v.resize(std::min<size_t>((size_t)(size - at), max));
     if (fseek(f, (long)at, SEEK_SET) || fread(v.data(), 1, v.size(), f) != v.size()) v.clear();
@@ -141,10 +144,10 @@ void writeRecord(const Record& r, int slot, bool battle) {
     put32(v.data() + kFileHeader - 4, crc32(v.data() + kFileHeader, v.size() - kFileHeader));
     std::error_code ec;
     std::filesystem::create_directories(p.parent_path(), ec);
-    FILE* f = fopen(tmp.string().c_str(), "wb");
+    FILE* f = fe10::openFile(tmp.string(), "wb");
     bool ok = f && fwrite(v.data(), 1, v.size(), f) == v.size();
     if (f) ok = fclose(f) == 0 && ok;
-    if (ok) std::filesystem::rename(tmp, p, ec);
+    if (ok) ec = fe10::replaceFile(tmp, p);
     if (!ok || ec) fprintf(stderr, "fe10-restart: could not write %s\n", p.string().c_str());
 }
 bool readRecord(Record& r, int slot, bool battle) {
@@ -198,15 +201,18 @@ void recordOfCheckpoint() {
 }
 /* The game's save slot a checkpoint goes on with: the next Battle Save is written there without a
    question, so it must not be a slot with another playthrough. The checkpoint's own slot if it
-   still holds this playthrough, else another one that does, else an empty one. */
+   still holds this playthrough, else another one that does, else an empty one, else one without a
+   Battle Save of its own. */
 int saveSlotFor(uint64_t pt, int own) {
     std::vector<uint8_t> d = readFile(std::filesystem::path(fe10_nand_data_dir()) / "FE10_US.dat");
     if (d.size() < 0x4000 + 12 * kSlot) return own;
     int state[6];   /* 0 = empty, 1 = this playthrough, 2 = another one */
+    bool battle[6] = {};
     for (int i = 0; i < 6; i++) {
         state[i] = 0;
         for (int k = 0; k < 2; k++) {
             const uint8_t* p = d.data() + 0x4000 + (size_t)(i + 6 * k) * kSlot;
+            if (k && !memcmp(p, "FE10ADAT", 8)) battle[i] = true;
             if (!memcmp(p, "FE10ADAT", 8)) state[i] = std::max(state[i], be64(p + 0x10) == pt ? 1 : 2);
         }
     }
@@ -214,6 +220,9 @@ int saveSlotFor(uint64_t pt, int own) {
     for (int want = 1; want >= 0; want--)
         for (int i = 0; i < 6; i++)
             if (state[i] == want) return i;
+    if (own >= 0 && own < 6 && !battle[own]) return own;
+    for (int i = 0; i < 6; i++)
+        if (!battle[i]) return i;
     return own;
 }
 
@@ -342,15 +351,13 @@ void fe10_restart_saved(int slot, int battle) {
     if (current()) {
         writeRecord(gRec, slot, battle != 0);
     } else {   /* a save of another chapter: the old file no longer belongs to it */
-        std::error_code ec;
-        std::filesystem::remove(recordPath(slot, battle != 0), ec);
+        fe10::removeFile(recordPath(slot, battle != 0));
     }
 }
 void fe10_restart_copied(int from, int to) {
     if (from < 0 || from >= 6 || to < 0 || to >= 6 || from == to) return;
-    std::error_code ec;
-    std::filesystem::remove(recordPath(to, false), ec);
-    std::filesystem::copy_file(recordPath(from, false), recordPath(to, false), ec);
+    fe10::removeFile(recordPath(to, false));
+    fe10::fileStep([&](std::error_code& ec) { std::filesystem::copy_file(recordPath(from, false), recordPath(to, false), ec); });
 }
 
 void fe10_restart_frame(void) {

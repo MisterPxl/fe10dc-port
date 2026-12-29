@@ -378,6 +378,10 @@ int fe10_bmgen_available(char* why, size_t n) {
 int fe10_bmgen_start(void) {
     std::lock_guard lk{gGenMu};
     if (gGenRunning) return 1;
+    if (fe10_modbuild_models()) {
+        gGenMsg = "The battle models are already being built.";
+        return 0;
+    }
     std::string src = sourceDir();
     std::vector<std::string> py = python(src);
     if (src.empty() || py.empty()) {
@@ -387,7 +391,7 @@ int fe10_bmgen_start(void) {
     std::string mods = absPath(fe10_mods_dir()), files = absPath(fe10_dvd_root());
     const bool image = fe10_disc_active();
     std::vector<std::string> args = py;
-    args.insert(args.end(), {src + "/" + kScript, "--files", image ? genDiscDir() : files, "--mods", mods, "--status", statusPath()});
+    args.insert(args.end(), {src + "/" + kScript, "--files", image ? genDiscDir() : files, "--mods", mods + "/.new", "--status", statusPath()});
     if (image) args.push_back("--remove-files");
     if (const char* o = getenv("FE10_BMGEN_ONLY"); o && *o) args.insert(args.end(), {"--only", o});   /* tests */
     if (!image) {

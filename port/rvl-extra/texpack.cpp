@@ -17,6 +17,7 @@
    Tests: `fe10_host --fe10-install-texpack <folder or zip>` (installs, prints the result, exits).
 
    Only libSystem (no Objective-C, no Aurora): the host link stubs unknown external names. */
+#include <cctype>
 #include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -30,7 +31,6 @@
 #define NOMINMAX
 #endif
 #include <windows.h>
-#include <commdlg.h>
 #include "winfolder.h"
 #include <shellapi.h>
 #else
@@ -371,22 +371,7 @@ void fe10_texpack_pick_async(void) {
         if (choice == IDYES) {
             out = fe10_win_pick_folder("Choose the texture pack folder");
         } else if (choice == IDNO) {
-            HMODULE cd = LoadLibraryA("comdlg32.dll");
-            if (cd) {
-                using OpenFn = BOOL(WINAPI*)(LPOPENFILENAMEA);
-                auto pOpen = (OpenFn)GetProcAddress(cd, "GetOpenFileNameA");
-                if (pOpen) {
-                    char file[MAX_PATH] = "";
-                    OPENFILENAMEA ofn{};
-                    ofn.lStructSize = sizeof(ofn);
-                    ofn.lpstrFilter = "ZIP Archives (*.zip)\0*.zip\0All Files (*.*)\0*.*\0";
-                    ofn.lpstrFile = file;
-                    ofn.nMaxFile = sizeof(file);
-                    ofn.lpstrTitle = "Choose the texture pack ZIP file";
-                    ofn.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;
-                    if (pOpen(&ofn)) out = file;
-                }
-            }
+            out = fe10_win_pick_file(false, "Choose the texture pack ZIP file", "ZIP Archives (*.zip)\0*.zip\0All Files (*.*)\0*.*\0");
         } else {
             rc = 1;
         }

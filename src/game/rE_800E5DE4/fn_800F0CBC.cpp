@@ -26,6 +26,7 @@ int fn_80290DDC(char*, const char*, ...);
 u32 fn_8023F9F4(char*);
 #if TARGET_PC
 void fe10_bm_path(char* path, const void* charData);
+void fe10_bm_motion(char* path, const void* charData);
 #endif
 #pragma use_lmw_stmw on
 #pragma pool_strings on
@@ -296,6 +297,7 @@ const char* fn_800F0CBC(MObj* o, int i, int j) {
     Last(o, m2, j, v);
 #if TARGET_PC
     fe10_bm_path(lbl_803E8F98, o);   /* mod: battle models on the map (battlemodels.cpp) */
+    fe10_bm_motion(lbl_803E8F98, o);   /* mod: standing and running like in battle */
 #endif
     if (fn_8023F9F4(lbl_803E8F98) == 0x40000) return 0;
     return lbl_803E8F98;

@@ -45,7 +45,7 @@ struct Msg {
 };
 #endif
 #if TARGET_PC
-struct CE { FE10_P32(const char) key; int col; };
+struct CE { FE10_P32(const char) key; FE10_BE32 col; };
 #else
 struct CE { const char* key; int col; };
 #endif

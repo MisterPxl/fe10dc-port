@@ -1,0 +1,16 @@
+diff --git a/lib/gx/shader_info.cpp b/lib/gx/shader_info.cpp
+index bccde64..df15857 100644
+--- a/lib/gx/shader_info.cpp
++++ b/lib/gx/shader_info.cpp
+@@ -36,6 +36,11 @@ Vec4<float> texture_size_bias(const gfx::TextureBind& tex) {
+                  g_gxState.renderViewport.height / std::max(g_gxState.logicalViewport.height, 1.f));
+     const float replacementScale = static_cast<float>(tex.ref->size.width) / std::max(width, 1.f);
+     vpBias = std::log2(viewportScale / std::max(replacementScale, 0.001f));
++  } else if (tex.ref && tex.ref->isReplacement && !tex.texObj.has_mips() && tex.ref->mipCount > 1 &&
++             (std::max(tex.ref->size.width, tex.ref->size.height) >> (tex.ref->mipCount - 1)) > 1) {
++    // The original has no mipmaps, so the sampler takes the nearest level. A replacement with a few levels
++    // only (sheets for several screen sizes): change to the next one at half size, not at 1/sqrt(2).
++    vpBias = -0.5f;
+   }
+   return {width, height, tex.texObj.lod_bias() + vpBias, 0.0f};
+ }

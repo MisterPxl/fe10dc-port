@@ -18,6 +18,7 @@ PARENT="$(dirname "$ROOT")"   # mounted at the same path: mod links and --icon m
 UBU="${FE10_UBUNTU:-24.04}"
 IMG=fe10-linux-build:$UBU
 [[ -d "$ROOT/build/RFEE01/asm" && -d "$ROOT/deps/aurora/.git" ]] || { echo "error: run tools/linux/build.sh first (steps 1-3)" >&2; exit 1; }
+"$ROOT/tools/port/check_aurora.sh" "$ROOT/deps/aurora" || { echo "error: deps/aurora does not have all patches: run tools/linux/build.sh, it patches it again" >&2; exit 1; }
 [[ -f "$ROOT/build/tools/nod/libnod.so" ]] || python3 -I "$ROOT/tools/port/fetch_nod.py"   # checkouts from before the disc image reader
 if ! "$D" image inspect "$IMG" >/dev/null 2>&1 || ! "$D" run --rm "$IMG" sh -c '! dpkg -s libsqlite3-dev >/dev/null 2>&1 && command -v desktop-file-validate >/dev/null && command -v patchelf >/dev/null && command -v nasm >/dev/null && python3 -c "import numpy, cairosvg"'; then
   "$D" build --build-arg UBU="$UBU" -t "$IMG" - <<'EOF'
@@ -41,7 +42,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 RUN apt-get remove -y libsqlite3-dev
 EOF
 fi
-"$D" run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PARENT:$PARENT" -w "$ROOT" "$IMG" bash -c '
+"$D" run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -e FE10_AURORA_UNCHECKED -v "$PARENT:$PARENT" -w "$ROOT" "$IMG" bash -c '
   set -e
   export CC=clang CXX=clang++ FE10_BUILD_DIR=build/port-u22
   FE10_CMAKE_ARGS="-DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_BUILD_TYPE=Release -DAURORA_SDL3_PROVIDER=vendor -DAURORA_SDL3_LINKAGE=shared -DCMAKE_SKIP_BUILD_RPATH=ON" \

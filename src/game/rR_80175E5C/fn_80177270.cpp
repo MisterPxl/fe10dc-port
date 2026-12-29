@@ -183,7 +183,19 @@ static inline void Push(Trail* t, const Vec& a, Vec b) {
     }
 }
 
+#if TARGET_PC   /* battle models on the map have no trail nodes: ends of the weapon in hand (rE fn_800F7890.cpp) */
+extern "C" int fe10_bm_trail(void* arch, const char* name, float* a, float* b);
+static int BmTrail(Trail* t) {
+    Vec a, b;
+    int k = fe10_bm_trail(t->arch, t->name0, &a.x, &b.x);
+    if (k > 0) Push(t, a, b);
+    return k >= 0;
+}
+#endif
 void fn_801780B8(Trail* t) {
+#if TARGET_PC
+    if (BmTrail(t)) return;
+#endif
     int a = fn_80007630(t->arch, t->name0);
     int b = fn_80007630(t->arch, t->name1);
     if (a < 0 || b < 0) return;
@@ -202,9 +214,14 @@ void fn_80178DB4(Trail* t) {
     Vec va;
     if (t->flags & 0x20) {
         fn_80178254(t);
+#if TARGET_PC
+        const int own = BmTrail(t);
+#else
+        const int own = 0;
+#endif
         int a = fn_80007630(t->arch, t->name0);
         int b = fn_80007630(t->arch, t->name1);
-        if (a >= 0 && b >= 0) {
+        if (!own && a >= 0 && b >= 0) {
 #if TARGET_PC
             /* host: fn_800076E8 returns the Vec by value (arm64 HFA in s0-s2), not through a
                hidden pointer as on the Wii; the cast call left the trail end points ta/vb as

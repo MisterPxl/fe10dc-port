@@ -66,8 +66,9 @@ struct T4 { u8 p[0x12]; s16 x12, x14, x16, x18; u8 p1[4]; s16 x1e; u8 p2[0x2e]; 
 struct T4 { u8 p[0x12]; s16 x12, x14, x16, x18; u8 p1[4]; s16 x1e; u8 p2[0x2e]; void* x50; u8 p3[0xc]; u8 x60_[2]; s16 x62; };
 #endif
 #if TARGET_PC   /* row callback of the skill list: the list hands its entry over as a 32-bit Wii address (as fn_801E7C10) */
-void fn_80223B80(T4* o, int a, int b, int c, int t_, void* e) {
+void fn_80223B80(T4* o, int a, int b, int c, int t_, int e_) {
     It* t = (It*)fe10_p32((u32)t_);
+    void* e = (void*)(uintptr_t)(u32)e_;   /* the slot hands over an int: 6th argument, upper half undefined on Win64 */
 #else
 void fn_80223B80(T4* o, int a, int b, int c, It* t, void* e) {
 #endif

@@ -247,7 +247,7 @@ if(FE10_HOST)
     include(libvpx/libvpx.cmake)
   endif()
 
-  add_library(fe10_host_rt OBJECT rvl-extra/os_min.cpp rvl-extra/os_rvl.cpp rvl-extra/game_cxx.cpp rvl-extra/dvd_rvl.cpp rvl-extra/dvd_folder.cpp
+  add_library(fe10_host_rt OBJECT rvl-extra/os_min.cpp rvl-extra/os_rvl.cpp rvl-extra/exit_now.cpp rvl-extra/game_cxx.cpp rvl-extra/dvd_rvl.cpp rvl-extra/dvd_folder.cpp
               rvl-extra/host_main.cpp rvl-extra/nand_host.cpp rvl-extra/card_host.cpp rvl-extra/heapcheck.cpp rvl-extra/fmt_gs.cpp rvl-extra/game_ps.cpp
               rvl-extra/snd_nw4r.cpp rvl-extra/snd_engine.cpp rvl-extra/snd_archive.cpp rvl-extra/snd_output.cpp rvl-extra/snd_fx.cpp
               rvl-extra/settings.cpp rvl-extra/gameplay.cpp rvl-extra/rewind.cpp rvl-extra/restart.cpp rvl-extra/checkpoints.cpp rvl-extra/leave.cpp rvl-extra/battlemodels.cpp rvl-extra/bmlineup.cpp rvl-extra/heapover.cpp rvl-extra/save_io.cpp rvl-extra/cloud.cpp rvl-extra/crashreport.cpp rvl-extra/crashissue.cpp
@@ -413,7 +413,7 @@ if(FE10_HOST)
       target_compile_definitions(fe10_gfx PRIVATE FE10_PRELAUNCH=1)
       target_sources(fe10_gfx PRIVATE ui/game_settings.cpp)
       target_include_directories(fe10_gfx PRIVATE ui ${CMAKE_CURRENT_BINARY_DIR})
-      set(launcher_saves rvl-extra/save_transfer.cpp rvl-extra/nand_host.cpp rvl-extra/cloud.cpp)
+      set(launcher_saves rvl-extra/save_transfer.cpp rvl-extra/nand_host.cpp rvl-extra/exit_now.cpp rvl-extra/cloud.cpp)
       set(launcher_runtime ${launcher_saves} rvl-extra/settings.cpp rvl-extra/gamesetup.cpp ui/disc_image_stub.cpp rvl-extra/bindings.cpp
                            $<TARGET_OBJECTS:fe10_ui>)
       add_executable(fe10_launcher EXCLUDE_FROM_ALL ui/preview.cpp ${launcher_runtime})
@@ -432,7 +432,7 @@ if(FE10_HOST)
         endif()
       endforeach()
       add_executable(fe10_desktop_tests EXCLUDE_FROM_ALL ui/desktop_tests.cpp ui/desktop.cpp
-                     rvl-extra/settings.cpp rvl-extra/gamesetup.cpp ui/disc_image_stub.cpp rvl-extra/nand_host.cpp rvl-extra/cloud.cpp)
+                     rvl-extra/settings.cpp rvl-extra/gamesetup.cpp ui/disc_image_stub.cpp rvl-extra/nand_host.cpp rvl-extra/exit_now.cpp rvl-extra/cloud.cpp)
       target_include_directories(fe10_desktop_tests PRIVATE include)
       target_compile_features(fe10_desktop_tests PRIVATE cxx_std_20)
       if(APPLE)
@@ -485,6 +485,11 @@ if(FE10_HOST)
                      rvl-extra/settings.cpp ${launcher_saves})
       target_include_directories(fe10_save_manager_tests PRIVATE include)
       target_compile_features(fe10_save_manager_tests PRIVATE cxx_std_20)
+      if(APPLE)
+        target_link_libraries(fe10_save_manager_tests PRIVATE "-framework CoreFoundation")
+      elseif(WIN32)
+        target_link_libraries(fe10_save_manager_tests PRIVATE user32)
+      endif()
       add_executable(fe10_unit_sprites_tests EXCLUDE_FROM_ALL rvl-extra/unitsprites_tests.cpp rvl-extra/unitsprites.cpp
                      rvl-extra/settings.cpp)
       target_include_directories(fe10_unit_sprites_tests PRIVATE include)

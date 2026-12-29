@@ -434,3 +434,71 @@ align2). Check: build/bm/tools/shcheck.py MAP BATTLE PAK compares both shield no
   mage3_t Tormod magfSt). His map model is preferred, so `KEEP_MAP` drops summoner again.
 * Install: `battle_retarget.py OUT --only <folders>`, copy the folders into the installed motions
   and append their units.txt lines, then `tools/macos/update_mods.sh battle-models`.
+
+## Standing and running like in battle, chosen per form (2026-12-26)
+
+All 145 playable forms were reviewed one by one: standing with a weapon, standing without one and running each use
+either the map motion on the battle model or the battle motion. `tools/mods/battle_stances.py` holds the result
+(`STANCES`: ymu key, one letter group for armed/unarmed/running, rate, `t` = turned to the original's facing).
+
+- `build_battle_models.py` calls it after the map motions. It writes `bat_stand_<w>.ga` and `bat_move_<w>.ga` next to
+  the map motions of the key; `<w>` = no, sw, sp, ax, bw, ja, ha, ms, kn, kt, mg, rd, bg, cr, br, or `any`.
+- Runtime: `fn_800F002C` tells battlemodels.cpp the equipped weapon type, `fn_800F0CBC` asks `fe10_bm_motion` for the
+  file. No file for the weapon: `any`, then the map motion. Setting `map.battle_models_stances` (default on).
+- Rider scale tracks come from `wait_1.ga`, otherwise riders are drawn too small.
+- Footsteps (type 5 events, 0x32) are placed where the feet touch the ground in the battle run.
+- Fixes from the review: capes that follow the map cape (`cape_follow`), Lucia's hair follows the map hair in every
+  frame (`HAIR`), Reyson's boots are black in the vertex colours where the robe hides them in battle: `loadBattle` makes
+  them white, so the texture colour shows everywhere.
+- Checks (`tools/port/bmreview/stance/`): `cmpo.py` standing pictures, `cmpr.py` running clips against the reviewed
+  ones, `weap.py` other weapon types (115 form/weapon pairs), `play.sh` real map (1-6: walk, attack, enemy phase, unequip).
+- Before a release: run `mod_versions.py write` with the Python of the release package (models version 3).
+
+## Attacks on the map (2026-12-26)
+
+Every form was filmed walking to an enemy and attacking it in the running game, original and mod (see
+`tools/port/bmreview/stance/README.md`). Faults found and fixed:
+
+- **Swing trail**: the map motions' events 0x50 / 0x51 start and stop the blue trail (`fn_800FD368` -> `fn_80179040` ->
+  the proc in `fn_80177270.cpp`), drawn between two nodes of the map model (`_sw1_`/`_sw2_`, `_bw1_`/`_bw2_`,
+  `_ex1_`..). Battle models have none, so there was no trail at all. `fe10_bm_trail` (fn_800F7890.cpp) gives both ends:
+  the weapon's own `_tr1_`/`_tr2_` or `_sw1_`/`_sw2_` (lances: only the tip), the arrow's tip, the hand, paw or claw.
+- **Arrow**: the map pose draws about twice as far as the battle pose, the arrow ended before the bow. `BMW_ArrowMtx`
+  makes it longer so that it reaches past the grip.
+- **Track order**: a `.ga` must list its tracks by node number. While two motions are blended the game merges their
+  lists (`fn_8000BEA8`) and takes a joint that is out of order for missing: shields, capes, hair and fingers jumped to
+  the bind pose at every change of motion. `write_ga` and `sort_tracks` sort them.
+- **Capes in the lunge**: Meg's and Brom's Marshall cape stayed under the armour. REVIEW `cape_attack` lets it follow the
+  map cape in the clips of a fight (`ATTACK_CLIPS`), standing and running are not touched.
+- **Rafiel's heron** kept its wings folded while singing: `heron_sing` maps the wings for `mag_*` / `rod_*` only.
+- **`battle_motions`** (Ilyana, Danved) now means only the standing clips: the battle scene's own spell motion moves the
+  root two tiles back.
+- **Size while transforming**: the beast model is loaded before the unit counts as a beast, so it was drawn at the human
+  model's size for about a second. The size factor is now kept with the loaded model (`fe10_battle_model_loaded`).
+
+### Attack motions of the battle scene (choice per form)
+
+Reviewed form by form (117): 78 attack like in battle (`ATTACKS` in battle_attacks.py), 39 keep the map motion.
+
+`tools/mods/battle_attacks.py MOTIONS OUT --files DISC` writes `bat_att1_<w>.ga` / `bat_att2_<w>.ga` from the battle paks
+(`att1`, `att2`); `fe10_bm_motion` plays them for `atk*`, `mag*` and `tack*` when the file for the weapon in hand exists
+(laguz: `any`), else the retargeted map motion. The feet stay
+where they stand: the body is only moved while no foot is on the ground, and it ends where it began; riders in the air
+fly to the enemy and home again. The second attack starts from the frame of the first one that fits it (event 5).
+Events 3 / 4 bound the part the game repeats while a spell burns: the battle motion's own loop or a calm one; sounds and hit timing are the map motion's events moved to the battle motion's hit, trail and steps its own.
+Herons and healing have no battle motion.
+
+A map fight fixes the motion set of both units (`fn_800D619C`), after that nothing looks the weapon
+up: `fe10_bm_weapon_hold` keeps it per unit, else the fight falls back to the map motions without a
+word. Check the log (`FE10_TRACE_DVD=1`) for `bat_att*` before believing a film;
+`tools/port/bmreview/stance/combx.py` refuses pairs with equal motion files. The guard between the
+blows is `bat_ready_<w>.ga`, the battle idle.
+
+- **Arrows fly**: the map motions show an arrow only in the hand and hit three frames after the shot. In the battle
+  motions the scale of `_cam_` runs from 2 to 3 while the arrow is on its way (`FLIGHT`), `BMW_ArrowFly` draws it between
+  the hand and the enemy (`fe10_bm_aim`, set by `fn_800ED24C`) with the blue trail behind it. Map space: a tile is 1.0,
+  up is -z. The arrow is drawn twice as thick as in battle, it was a hair line from the map's camera.
+- **Dragons** are drawn at the original's size (REVIEW `size` 0.87).
+- **Cloth**: `CLOTH_OFF` and `CLOTH_REST` (Micaiah, Light Sage: the collar covers her right shoulder and the side lock; the
+  second table fades out while the arm lifts the collar; `cloth_view.py` draws such spots without the game) and `CLOTH_TILT` (Sothe, Rogue: the scarf
+  hangs away from the back in the map's fight motions) in battle_stances.py.

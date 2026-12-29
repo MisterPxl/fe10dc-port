@@ -30,7 +30,7 @@ public:
 extern Pad* lbl_804CB5B8;
 #if TARGET_PC
 typedef struct BLink {
-    f32 x, y;         /* 0x00 */
+    FE10_BEF32 x, y;         /* 0x00 */
     u8 next[4];       /* 0x08 */
     s8 x0C;           /* 0x0C */
     u8 type;          /* 0x0D */

@@ -19,6 +19,8 @@
    FE10_POR_SAVE=path   use this file/card/folder as the card's source instead of the imported save
                         ("off": no card)
    FE10_TRACE_CARD=1    print every CARD call */
+#include "fe10/replacefile.h"
+
 #include <algorithm>
 #include <cstdint>
 #include <cstdio>
@@ -75,7 +77,7 @@ bool trace() {
 }
 
 bool readAll(const std::string& p, std::vector<uint8_t>& out, size_t max = 64u << 20) {
-    FILE* f = fopen(p.c_str(), "rb");
+    FILE* f = fe10::openFile(p, "rb");
     if (!f) return false;
     out.clear();
     uint8_t buf[65536];
@@ -374,11 +376,12 @@ int fe10_por_import(const char* src, char* msg, int size) {
     std::error_code ec;
     fs::create_directories(storeDir(), ec);
     std::string tmp = storePath() + ".tmp";
-    FILE* f = fopen(tmp.c_str(), "wb");
+    FILE* f = fe10::openFile(tmp, "wb");
     bool ok = f && fwrite(gci.data(), 1, gci.size(), f) == gci.size();
     if (f && fclose(f) != 0) ok = false;
-    if (!ok || rename(tmp.c_str(), storePath().c_str()) != 0) {
-        remove(tmp.c_str());
+    /* over an earlier import too (rename() would fail there on Windows) */
+    if (!ok || fe10::replaceFile(tmp, storePath())) {
+        fe10::removeFile(tmp);
         snprintf(msg, size, "cannot write %s", storePath().c_str());
         return 0;
     }
@@ -419,8 +422,9 @@ int fe10_por_probe(const char* path) {
 }
 
 int fe10_por_remove(void) {
-    std::error_code ec;
-    return fs::remove(storePath(), ec) ? 1 : 0;
+    bool gone = false;
+    fe10::fileStep([&](std::error_code& ec) { gone = fs::remove(storePath(), ec); });
+    return gone ? 1 : 0;
 }
 
 const char* fe10_por_store_dir(void) {

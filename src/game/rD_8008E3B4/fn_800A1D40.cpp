@@ -80,6 +80,7 @@ void fn_800A28D8(s8* p);
 
 #if TARGET_PC
 int fe10_rewind_gameover(void);
+int fe10_rewind_pending(void);
 void fe10_rewind_trace_call(int flagSet, int idx);   /* port/rvl-extra/rewind.cpp: Game Over caught by Rewind */
 #endif
 int fn_800A1D40(void)
@@ -106,8 +107,11 @@ int fn_800A1D40(void)
     {   /* Rewind: a lord fell with rewinds left; clear the flag, the port goes back to the newest step */
         const char* go = lbl_80364B30 + 0x23;   /* "gf_gameover" */
         fe10_rewind_trace_call(flagGet(&lbl_803CAB38, go), flagFind(&lbl_803CAB38, go));
-        if (flagGet(&lbl_803CAB38, go) && fe10_rewind_gameover()) {
-            flagClrBit(&lbl_803CAB38, flagFind(&lbl_803CAB38, go));
+        if (flagGet(&lbl_803CAB38, go) ? fe10_rewind_gameover() : fe10_rewind_pending()) {
+            /* a win in the meantime does not count: the original's Game Over goes first as well */
+            const char* won = lbl_80364B30 + 0x3d;   /* "gf_complete" */
+            if (flagGet(&lbl_803CAB38, go)) flagClrBit(&lbl_803CAB38, flagFind(&lbl_803CAB38, go));
+            if (flagGet(&lbl_803CAB38, won)) flagClrBit(&lbl_803CAB38, flagFind(&lbl_803CAB38, won));
             u8* side = (u8*)&lbl_803CAB38 + 0x11;
             if (*side != 0) {
                 /* Enemy or other phase (this runs in the after-battle process): stop the phase at
@@ -118,7 +122,7 @@ int fn_800A1D40(void)
                 fn_80084F0C(lbl_80364B30 + 0x54);
                 *side = 0;
                 fn_800444F4(4);
-            }
+            }   /* player phase: fn_800534D8 does not end it while the rewind is pending */
             return 0;
         }
     }

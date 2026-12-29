@@ -7,7 +7,7 @@
    mapping (keyboard arrows = remote UP/DOWN, which is rotated for a sideways remote, and the
    GameCube pad) is switched off while this layer is on (settings.ini [input] layer = on).
 
-   Actions: four screen directions, Confirm (Wii 2), Cancel (Wii 1), Wii A, Wii B, +, -, Home,
+   Actions: four screen directions, Confirm (Wii 2), Cancel (Wii 1), Wii A, Wii B, +, -,
    plus port actions: Turbo (item 5), Menu (mod menu), Texture flip (old F2), Fullscreen.
    Every action has a keyboard/mouse list and a controller list of bindings in settings.ini:
 
@@ -58,6 +58,7 @@
 #include <aurora/gfx.h>
 
 #include <atomic>
+#include <cctype>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -1001,7 +1002,6 @@ uint32_t fe10_input_port_buttons(void) {
     static const struct { int a; uint32_t b; } btns[] = {
         {FE10_ACT_CONFIRM, FE10_BTN_2}, {FE10_ACT_CANCEL, FE10_BTN_1}, {FE10_ACT_WII_A, FE10_BTN_A},
         {FE10_ACT_WII_B, FE10_BTN_B}, {FE10_ACT_PLUS, FE10_BTN_PLUS}, {FE10_ACT_MINUS, FE10_BTN_MINUS},
-        {FE10_ACT_HOME, FE10_BTN_HOME},
     };
     for (auto& b : btns)
         if (act & (1u << b.a)) m |= b.b;

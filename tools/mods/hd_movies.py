@@ -39,6 +39,9 @@ from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 from PIL import Image
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'formats'))
+from fullspeed import full_speed  # noqa: E402
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 W, H = 64, 36
 FPS = 30000 / 1001
@@ -409,6 +412,7 @@ class Ffmpeg:
                                   stdin=subprocess.PIPE if video.view else subprocess.DEVNULL,
                                   stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                   creationflags=getattr(subprocess, 'BELOW_NORMAL_PRIORITY_CLASS', 0))
+        full_speed(self.p)
         self.err = []
         if video.view:
             threading.Thread(target=self.feed, args=(video.view, pos, fed), daemon=True).start()

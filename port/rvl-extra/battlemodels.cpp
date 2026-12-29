@@ -23,7 +23,9 @@
 #include <stdlib.h>
 #include <string.h>
 #include <map>
+#include <algorithm>
 #include <mutex>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -186,6 +188,12 @@ bool loadBattle(Battle& b) {
         if (f.name == "body.gs") b.body = std::move(f.data);
         else if (f.name == "skeleton.g") b.skeleton = std::move(f.data);
     }
+    if (b.id == "rieus") {   /* Reyson: the boots are painted black (vertex colours) where the robe hides them in battle;
+                                he flies over the map feet first: white = the boots' own green everywhere */
+        static const uint8_t pal[8] = {0xFF, 0xFF, 0xFF, 0xFF, 0, 0, 0, 0xFF};
+        auto it = std::search(b.body.begin(), b.body.end(), pal, pal + 8);
+        if (it != b.body.end()) std::fill(it + 4, it + 8, 0xFF);
+    }
     /* main texture: <model>.tpl, else the first one units.txt names (figL -> figL1) */
     bool tplOk = fe10_dvd_read_disc(dir + b.id + ".tpl", b.tpl);
     for (auto it = b.texMap.begin(); !tplOk && it != b.texMap.end(); ++it) tplOk = fe10_dvd_read_disc(dir + it->second + ".tpl", b.tpl);
@@ -334,7 +342,8 @@ std::map<std::string, float> gWScaled;  /* replaced map model -> weapon scale (u
    generals in Tauroneo's folder): units wearing a texture of `tex` get this battle model through
    the virtual folder ymu/<model>~/ (path builders rE fn_800F0B08.. call fe10_bm_path); the
    folder's other units take the plan "<model>" (their own class's battle model) if there is one */
-struct Plan { std::string zu, weapon; std::map<std::string, std::string> tex; float scale = 0, wscale = 1; bool only = false; bool built = false; };
+struct Plan { std::string zu, weapon; std::map<std::string, std::string> tex; float scale = 0, wscale = 1; bool only = false; bool built = false;
+    std::set<std::string> stances;   /* bat_stand_<w> / bat_move_<w> files of its motion folder (fe10_bm_motion) */ };
 std::map<std::string, Plan> gPlans;
 std::mutex gPlanMutex;
 
@@ -426,8 +435,12 @@ void buildPlan(const std::string& key, Plan& pl) {
         else fe10_dvd_replace(path, std::move(out));
         n++;
     }
-    fprintf(stderr, "fe10: battle models: ymu/%s%s <- zu/%s (%s), %d files (%d retargeted map motions)\n",
-            key.c_str(), pl.only ? " (named units only)" : "", b.id.c_str(), b.weapon.c_str(), n, nm);
+    for (const std::string& s : pl.stances) {   /* standing / running like in battle: files the disc does not have */
+        Bytes data;
+        if (readHost(gMotionDir + "/" + key + "/" + s + ".ga", data)) fe10_dvd_add_virtual("/ymu/" + key + "/" + s + ".ga", std::move(data));
+    }
+    fprintf(stderr, "fe10: battle models: ymu/%s%s <- zu/%s (%s), %d files (%d retargeted map motions, %zu battle stances)\n",
+            key.c_str(), pl.only ? " (named units only)" : "", b.id.c_str(), b.weapon.c_str(), n, nm, pl.stances.size());
 }
 }  // namespace
 
@@ -471,6 +484,15 @@ void fe10_battle_models_apply() {
     /* per model size from units.txt (1/hip ratio); map.battle_models_scale scales it (1.8 = as is) */
     for (auto& kv : gPlans) gScaled[kv.first] = kv.second.scale > 0 ? kv.second.scale * scale / 1.8f : scale;
     for (auto& kv : gPlans) gWScaled[kv.first] = kv.second.wscale > 0 ? kv.second.wscale : 1.0f;
+    /* battle stances (tools/mods/battle_stances.py), one choice per unit; missing files = map motions */
+    if (!gMotionDir.empty() && fe10_setting_bool("map.battle_models_stances", 1))
+        for (auto& kv : gPlans)
+            for (const char* what : {"bat_stand_", "bat_move_", "bat_att1_", "bat_att2_", "bat_ready_"})
+                for (const char* w : {"any", "no", "sw", "sp", "ax", "bw", "ja", "ha", "ms", "kn", "kt", "mg", "rd", "bg", "cr", "br"})
+                    if (FILE* f = fe10_fopen_utf8(gMotionDir + "/" + kv.first + "/" + what + w + ".ga")) {
+                        fclose(f);
+                        kv.second.stances.insert(std::string(what) + w);
+                    }
     fprintf(stderr, "fe10: battle models: %zu map models planned, scale %.2f, motions %s\n", gPlans.size(), scale,
             gMotionDir.empty() ? "(battle)" : gMotionDir.c_str());
 }
@@ -522,12 +544,92 @@ extern "C" void fe10_bm_path(char* path, const void* charData) {
     memmove(path + 4 + n + add, path + 4 + n, strlen(path + 4 + n) + 1);
     memcpy(path + 4 + n, name + n, add);
 }
+/* rE fn_800F002C looks up the motion set of the weapon in hand right before every fn_800F0CBC (the
+   set alone cannot tell a tome from bare hands). kind = weapon type of the item, 0x13 = none */
+static int gHandKind = -1;
+static bool gHandRanged, gInFight;
+extern "C" void fe10_bm_weapon(int kind, int ranged) { gHandKind = kind, gHandRanged = ranged != 0, gInFight = false; }
+/* a fight on the map fixes the motion set of both units (rK fn_800D619C -> rE fn_800F3F30), after that
+   nothing looks up the weapon any more: keep what the last lookup said, per unit, until the set is freed */
+static std::map<const void*, std::pair<int, bool>> gHeld;
+extern "C" void fe10_bm_weapon_hold(const void* m, int on) {
+    if (on && gHandKind >= 0) gHeld[m] = {gHandKind, gHandRanged};
+    else gHeld.erase(m);
+}
+extern "C" void fe10_bm_weapon_held(const void* m) {
+    auto it = gHeld.find(m);
+    if (it != gHeld.end()) gHandKind = it->second.first, gHandRanged = it->second.second, gInFight = true;
+    else gHandKind = -1;
+}
+
+/* rE fn_800F0CBC, path of a motion file of a unit: standing and running of a unit with battle
+   stances -> ymu/<key>/bat_stand_<w>.ga / bat_move_<w>.ga of the weapon in hand */
+extern "C" void fe10_bm_motion(char* path, const void* charData) {
+    int kind = gHandKind;
+    gHandKind = -1;   /* a forced motion set (event scenes) looks up no weapon: the map motion stays */
+    if (kind < 0 || gPlans.empty() || !path || strncmp(path, "ymu/", 4)) return;
+    const char* file = strrchr(path, '/') + 1;
+    const char* what = !strncmp(file, "wait_", 5) ? "bat_stand_" : !strncmp(file, "move_", 5) ? "bat_move_"
+        : !strncmp(file, "atk2", 4) || !strncmp(file, "mag2", 4) ? "bat_att2_"
+        : !strncmp(file, "atk", 3) || !strncmp(file, "mag", 3) || !strncmp(file, "tack", 4) ? "bat_att1_"
+        : gInFight && !strncmp(file, "poise", 5) ? "bat_ready_" : nullptr;
+    if (!what) return;
+    std::lock_guard<std::mutex> g(gPlanMutex);
+    const char* name = mapModelName(charData);
+    if (!name || !gScaled.count(name)) return;
+    const std::set<std::string>& have = gPlans[name].stances;
+    if (have.empty()) return;
+    const char *w = "any", *alt = "any";
+    switch (kind) {
+    case 0: w = gHandRanged ? "ms" : "sw", alt = "sw"; break;
+    case 1: w = gHandRanged ? "ja" : "sp", alt = "sp"; break;
+    case 2: w = gHandRanged ? "ha" : "ax", alt = "ax"; break;
+    case 3: w = alt = "bw"; break;
+    case 4: w = gHandRanged ? "kt" : "kn", alt = "kn"; break;
+    case 0xB: w = alt = "rd"; break;
+    case 0xD: w = alt = "bg"; break;
+    case 0x13: w = alt = "no"; break;
+    default: if (kind >= 5 && kind <= 0xA) w = alt = "mg";
+    }
+    if (!strncmp(what, "bat_att", 7) || !strncmp(what, "bat_ready", 9)) alt = w;   /* (a thrown weapon needs its own attack) */
+    for (const char* c : {w, alt, kind == 0x13 && what[4] == 's' ? "no" : "any"})   /* (standing unarmed is a choice of its own) */
+        if (have.count(std::string(what) + c)) {
+            size_t dir = (size_t)(file - path);   /* (the folder stays as the game wrote it: Shift-JIS, "~" of a named unit) */
+            if (dir + strlen(what) + strlen(c) + 4 <= 0x40) sprintf(path + dir, "%s%s.ga", what, c);   /* lbl_803E8F98 is 0x40 bytes */
+            return;
+        }
+}
 extern "C" float fe10_battle_model_scale(const void* charData) {
     std::lock_guard<std::mutex> g(gPlanMutex);
     const char* name = mapModelName(charData);
     if (!name) return 1.0f;
     auto it = gScaled.find(name);
     return it == gScaled.end() ? 1.0f : it->second;
+}
+
+/* size factor of the model a map unit has loaded. A laguz that transforms gets the beast model
+   (rE fn_80102030: flag 4 only while loading) well before it counts as a beast: going by its current
+   character data the beast was drawn at the size of the human model until the transformation ended */
+static std::map<const void*, float> gUnitScale;
+extern "C" void fe10_battle_model_loaded(const void* unit, const void* charData) {
+    float s = fe10_battle_model_scale(charData);
+    std::lock_guard<std::mutex> g(gPlanMutex);
+    gUnitScale[unit] = s;
+}
+extern "C" float fe10_battle_model_unit_scale(const void* unit, const void* charData) {
+    {
+        std::lock_guard<std::mutex> g(gPlanMutex);
+        auto it = gUnitScale.find(unit);
+        if (it != gUnitScale.end()) return it->second;
+    }
+    return fe10_battle_model_scale(charData);
+}
+
+/* plan key (units.txt) of the unit's battle model, "" = map model (bmlineup.cpp log) */
+extern "C" const char* fe10_battle_model_key(const void* charData) {
+    std::lock_guard<std::mutex> g(gPlanMutex);
+    const char* name = mapModelName(charData);
+    return name ? name : "";
 }
 
 /* weapon scale of one unit's battle model (units.txt ^f, review fixes such as Boyd's axe); 1 = as the battle data says */

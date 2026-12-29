@@ -84,15 +84,7 @@ A="deps/aurora"
 # Every patch is checked on every build (git apply -R --check): if the checkout is not at the
 # pinned commit or any patch is missing, Aurora is reset to the pinned commit and all patches
 # are applied again.
-aurora_ok() {
-  [[ -d "$A/.git" ]] || return 1
-  [[ "$(git -C "$A" rev-parse HEAD 2>/dev/null)" == "$AURORA_COMMIT" ]] || return 1
-  local p
-  for p in port/aurora-patches/*.patch; do
-    git -C "$A" apply -R --check "$ROOT/$p" >/dev/null 2>&1 || { echo "   ${p:t} is not applied"; return 1; }
-  done
-  return 0
-}
+aurora_ok() { tools/port/check_aurora.sh "$A"; }
 if ! aurora_ok; then
   echo "== 3. Aurora $AURORA_COMMIT + patches"
   if [[ ! -d "$A/.git" ]]; then

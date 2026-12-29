@@ -8,8 +8,8 @@ Builds the optional enhancement mods from YOUR game files (Windows counterpart o
 
 .DESCRIPTION
 Mods (all switchable in the game's mod menu, Select+Start or F1):
-  sharp-font     game fonts redrawn at 4x from a vector font. Latin font order: -Font,
-                 <mods>\fonts\, Palatino Linotype (C:\Windows\Fonts\pala.ttf / palab.ttf), else
+  sharp-font     game fonts redrawn at 8x from a vector font. Latin font order: -Font,
+                 <mods>\fonts\, Palatino Linotype (C:\Windows\Fonts\pala.ttf), else
                  TeX Gyre Pagella (free Palatino-like font, GUST Font License) downloaded from CTAN
                  (~0.4 MB). Japanese glyphs: Yu Gothic, else Meiryo, else MS Gothic (Windows fonts).
   button-icons   Xbox / PlayStation / Switch glyphs (Kenney "Input Prompts", CC0, in tools/mods/button_icons/kenney).
@@ -22,8 +22,7 @@ The output is game data: it stays in the mods folder and must never be shared or
 .PARAMETER Files   the disc's files\ folder (default: settings.ini [game] root of the app, else orig\RFEE01\files)
 .PARAMETER Out     mods folder (default %APPDATA%\Radiant Dawn\mods, or $env:FE10_USER_DIR\mods)
 .PARAMETER Only    list of: font, icons, props, models (default: all)
-.PARAMETER Font    your own latin font (TTF/OTF/TTC, "file.ttc#N" picks a face) instead of Palatino;
-                   a second file after a comma is used for the bold variant.
+.PARAMETER Font    your own latin font (TTF/OTF/TTC, "file.ttc#N" picks a face) instead of Palatino
 .PARAMETER Python  Python interpreter (default $env:FE10_MODS_PYTHON, else build\venv, created from python/py on PATH)
 .PARAMETER VenvOnly  only prepare the Python environment, then exit
 #>
@@ -125,26 +124,23 @@ function Publish($tmp, $id) {
 # --- sharp font -------------------------------------------------------------------------------------
 if (Want "font") {
     $fonts = Join-Path $env:SystemRoot "Fonts"
-    $Reg = ""; $Bold = ""
+    $Reg = ""
     $userFonts = @()
     if (Test-Path (Join-Path $Out "fonts")) {
         $userFonts = @(Get-ChildItem (Join-Path $Out "fonts") -File | Where-Object { $_.Extension -match '^\.(ttf|otf|ttc)$' })
     }
-    $pal = Join-Path $fonts "pala.ttf"; $palb = Join-Path $fonts "palab.ttf"
+    $pal = Join-Path $fonts "pala.ttf"
     if ($env:FE10_PALATINO) { $pal = $env:FE10_PALATINO }
     if ($Font) {
-        $parts = $Font -split ",", 2
-        $Reg = $parts[0]; if ($parts.Count -gt 1) { $Bold = $parts[1] }
+        $Reg = $Font
     } elseif ($userFonts.Count -gt 0) {
-        $Reg = ($userFonts | Where-Object { $_.Name -notmatch 'bold' } | Select-Object -First 1).FullName
-        $Bold = ($userFonts | Where-Object { $_.Name -match 'bold' } | Select-Object -First 1).FullName
-        if (-not $Reg) { $Reg = $Bold }
+        $Reg = $userFonts[0].FullName
     } elseif (Test-Path $pal) {
-        $Reg = $pal; if (Test-Path $palb) { $Bold = $palb }
+        $Reg = $pal
     } else {
         $g = Join-Path $Work "fonts"
         New-Item -ItemType Directory -Force -Path $g | Out-Null
-        foreach ($f in "texgyrepagella-regular.otf", "texgyrepagella-bold.otf") {
+        foreach ($f in @("texgyrepagella-regular.otf")) {
             $dst = Join-Path $g $f
             if (-not (Test-Path $dst) -or (Get-Item $dst).Length -eq 0) {
                 Write-Host "downloading $f (TeX Gyre Pagella, GUST Font License) from CTAN"
@@ -153,14 +149,13 @@ if (Want "font") {
                     Invoke-WebRequest -UseBasicParsing -Uri "https://mirrors.ctan.org/fonts/tex-gyre/opentype/$f" -OutFile $dst
                 } catch {
                     if (Test-Path $dst) { Remove-Item $dst -Force }
-                    Fail "no Palatino Linotype ($pal) and TeX Gyre Pagella could not be downloaded ($($_.Exception.Message)). Install one of them or pass -Font FILE[,BOLDFILE]."
+                    Fail "no Palatino Linotype ($pal) and TeX Gyre Pagella could not be downloaded ($($_.Exception.Message)). Install one of them or pass -Font FILE."
                 }
             }
         }
-        $Reg = Join-Path $g "texgyrepagella-regular.otf"; $Bold = Join-Path $g "texgyrepagella-bold.otf"
+        $Reg = Join-Path $g "texgyrepagella-regular.otf"
     }
     if (-not $Reg -or -not (Test-Path ($Reg -replace '#.*$', ''))) { Fail "font '$Reg' not found" }
-    if (-not $Bold -or -not (Test-Path ($Bold -replace '#.*$', ''))) { $Bold = $Reg }
 
     $JP = ""; $JPName = ""
     foreach ($c in @(@("YuGothR.ttc", "Yu Gothic"), @("meiryo.ttc", "Meiryo"), @("msgothic.ttc", "MS Gothic"))) {
@@ -172,24 +167,22 @@ if (Want "font") {
     $name = $name -replace '[-_ ][Rr]egular$', ''
     if ($name -eq "texgyrepagella") { $name = "TeX Gyre Pagella" }
     elseif ($name -eq "pala") { $name = "Palatino Linotype" }
-    Write-Host "== sharp-font: $Reg (bold: $Bold), Japanese: $JP"
+    Write-Host "== sharp-font: $Reg, Japanese: $JP"
     $T = Join-Path $Work "sharp-font"
     if (Test-Path $T) { Remove-Item -Recurse -Force $T }
     New-Item -ItemType Directory -Force -Path $T | Out-Null
-    foreach ($v in @(@("Regular", $Reg), @("Bold", $Bold))) {
-        foreach ($f in "alpha", "alpha_w", "bigkana", "bigkana_w", "ruby", "system", "system_w", "talk", "talk_w") {
-            Run-Py (Join-Path $Root "tools\mods\font_build.py") (Join-Path $Files "Fonts\$f.cms") (Join-Path $T $v[0]) $JP --latin $v[1]
-        }
+    foreach ($f in "alpha", "alpha_w", "bigkana", "bigkana_w", "ruby", "system", "system_w", "talk", "talk_w") {
+        Run-Py (Join-Path $Root "tools\mods\font_build.py") (Join-Path $Files "Fonts\$f.cms") (Join-Path $T "Regular") $JP --latin $Reg
     }
     # the Ancient Language script (fe_font): traced from the game's own glyphs
-    Run-Py (Join-Path $Root "tools\mods\font_trace.py") (Join-Path $Files "Fonts") (Join-Path $T "Regular") (Join-Path $T "Bold")
+    Run-Py (Join-Path $Root "tools\mods\font_trace.py") (Join-Path $Files "Fonts") (Join-Path $T "Regular")
     Write-Lf (Join-Path $T "mod.ini") @"
 [mod]
 name = Sharp Font
-description = Game fonts redrawn at 4x ($name; Japanese in $JPName)
+description = Game fonts redrawn at 8x ($name; Japanese in $JPName)
 default = on
-variants = Regular, Bold
-labels = $name, $name Bold
+variants = Regular
+labels = $name
 "@
     Run-Py (Join-Path $Root "tools\mods\mod_versions.py") stamp $T
     Publish $T "sharp-font"
@@ -227,6 +220,8 @@ if (Want "models") {
     $extra = @()
     if ($env:FE10_MODELS_ONLY) { $extra = @("--only", $env:FE10_MODELS_ONLY) }
     Run-Py (Join-Path $Root "tools\mods\battle_retarget.py") (Join-Path $T "motions") --files $Files @extra
+    Run-Py (Join-Path $Root "tools\mods\battle_stances.py") (Join-Path $T "motions") --files $Files
+    Run-Py (Join-Path $Root "tools\mods\battle_attacks.py") (Join-Path $T "motions") --files $Files
     Write-Lf (Join-Path $T "mod.ini") @"
 [mod]
 name = Battle Models: Map Animations

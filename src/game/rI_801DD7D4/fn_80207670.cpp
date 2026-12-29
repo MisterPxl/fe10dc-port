@@ -81,6 +81,11 @@ static inline void give(int u, Item* it, s16& n) {
         n--;
     }
 }
+#if TARGET_PC   /* the list node holds a 32-bit item pointer */
+#define SEL_ITEM(p) ((Item*)(void*)*(p))
+#else
+#define SEL_ITEM(p) *(Item**)p
+#endif
 struct SWa { u8 p[0x5e]; s16 cur[3]; };
 struct SWb { u8 p[0x64]; s16 cur[6]; };
 #define BODY_fn_80207670(FN, AT) \
@@ -197,7 +202,7 @@ void FN(Sc* o) { \
         b = fn_801E5640(o, 3, 0); \
         w = FE10_SLOT(VL, o->x4c); \
         sel = (W*)o->x58; \
-        it = *(Item**)AT(w, w->v34()); \
+        it = SEL_ITEM(AT(w, w->v34())); \
         { \
             n = sel->x48; \
             pr = PRICE(o, (int)it); \
@@ -275,7 +280,7 @@ void FN(Sc* o) { \
         fn_801E5640(o, 3, 0); \
         w = FE10_SLOT(VL, o->x4c); \
         sel = (W*)o->x58; \
-        it = *(Item**)AT(w, w->v34()); \
+        it = SEL_ITEM(AT(w, w->v34())); \
         { \
             n = sel->x48; \
             pr = PRICE(o, (int)it); \

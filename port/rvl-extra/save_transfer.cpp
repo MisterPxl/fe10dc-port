@@ -1,12 +1,14 @@
 /* Save formats and file operations shared by the launcher and in-game menu. */
 #include "fe10/save_transfer.hpp"
 #include "fe10/mods.h"
+#include "fe10/replacefile.h"
 
 #include <array>
 #include <algorithm>
 #include <atomic>
 #include <ctime>
 #include <cctype>
+#include <cerrno>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -123,17 +125,23 @@ std::string describeSlot(const uint8_t* save, const uint8_t* susp) {
     return s;
 }
 
-FILE* openFile(const fs::path& path, const char* mode) {
+/* wait: on Windows, tries for up to a second while another program holds the file (replacefile.h) */
+FILE* openFile(const fs::path& path, const char* mode, bool wait = true) {
+    for (int k = 0;; k++) {
 #ifdef _WIN32
-    return _wfopen(path.c_str(), mode[0] == 'r' ? L"rb" : L"wbx");
+        FILE* f = _wfopen(path.c_str(), mode[0] == 'r' ? L"rb" : L"wbx");
 #else
-    return fopen(path.c_str(), mode);
+        FILE* f = fopen(path.c_str(), mode);
 #endif
+        if (f || !wait || errno != EACCES || k == fe10::kFileTries) return f;
+        fe10::fileWait();
+    }
 }
 
-bool readFile(const fs::path& path, std::vector<uint8_t>& out, size_t max = 64u << 20) {
+bool readFile(const fs::path& path, std::vector<uint8_t>& out, bool wait = true) {
+    constexpr size_t max = 64u << 20;
     out.clear();
-    FILE* f = openFile(path, "rb");
+    FILE* f = openFile(path, "rb", wait);
     if (!f) return false;
     uint8_t buf[1 << 16];
     size_t n;
@@ -161,8 +169,8 @@ bool writeFile(const fs::path& path, const uint8_t* data, size_t size, bool repl
 #ifdef _WIN32
     ok &= fflush(f) == 0 && _commit(_fileno(f)) == 0;
     ok &= fclose(f) == 0;
-    if (ok) ok = MoveFileExW(tmp.c_str(), path.c_str(), replace ? MOVEFILE_REPLACE_EXISTING : 0) != 0;
-    if (!ok) DeleteFileW(tmp.c_str());
+    if (ok) ok = replace ? !fe10::replaceFile(tmp, path) : MoveFileExW(tmp.c_str(), path.c_str(), 0) != 0;
+    if (!ok) fe10::removeFile(tmp);
 #else
     ok &= fflush(f) == 0 && fsync(fileno(f)) == 0;
     ok &= fclose(f) == 0;
@@ -197,8 +205,11 @@ std::string checkDat(const std::vector<uint8_t>& d) {
     return {};
 }
 
-bool readLocal(std::vector<uint8_t>& dat) {
-    return readFile(localDir() / kDatName, dat) && checkDat(dat).empty();
+/* why the saves here cannot be used */
+std::string localProblem(const Source& local) {
+    return local.unreadable ? "Your save file here could not be read. It may be in use by another program, for example a virus scanner, "
+                              "a backup or a sync program. Your saves have not been changed. Try again."
+                            : "Your save file here is damaged (FE10_US.dat).";
 }
 
 #if defined(__APPLE__) || defined(_WIN32) || defined(__linux__)
@@ -372,7 +383,7 @@ bool Source::has(int slot) const {
 std::string Source::slotText(int slot) const { return describeSlot(save(slot), susp(slot)); }
 
 /* everything the player may pick: a folder or file of FE10_US.dat, banner.bin, a .rdsave, data.bin */
-Source readSource(fs::path path) {
+Source readSource(fs::path path, bool wait) {
     Source s;
     if (isDir(path)) {
         if (isFile(path / kDatName)) path /= kDatName;
@@ -389,7 +400,8 @@ Source readSource(fs::path path) {
     }
     s.path = path;
     std::vector<uint8_t> d;
-    if (!readFile(path, d)) {
+    if (!readFile(path, d, wait)) {
+        s.unreadable = true;
         s.err = "The file could not be read: " + displayPath(path);
         return s;
     }
@@ -427,16 +439,22 @@ Source readSource(fs::path path) {
     return s;
 }
 
-Source localSaves() {
+Source localSaves(bool wait) {
     const auto path = localDir() / kDatName;
     std::error_code ec;
     if (!fs::exists(path, ec) && !ec) return {};
-    return readSource(path);
+    if (fs::file_size(path, ec) == 0 && !ec) return {};   /* left behind when creating it was interrupted (nand_host.cpp) */
+    Source s = readSource(path, wait);
+    if (s.unreadable) s.err = localProblem(s);
+    return s;
 }
 
 std::string exportAll(const fs::path& dst) {
-    std::vector<uint8_t> d, b;
-    if (!readLocal(d)) return "!There are no readable saves to export.";
+    std::vector<uint8_t> b;
+    const Source local = localSaves();
+    if (!local.err.empty()) return "!" + localProblem(local);
+    if (!local.full()) return "!There are no saves to export yet.";
+    const auto& d = local.dat;
     readFile(localDir() / kBannerName, b);
     std::error_code ec;
     fs::create_directories(dst, ec);
@@ -471,8 +489,10 @@ std::string exportAllToNewFolder(const fs::path& parent) {
 
 std::string exportSlot(int i, fs::path dst, bool replace) {
     if (i < 0 || i >= 6) return "!No source slot was selected.";
-    std::vector<uint8_t> d;
-    if (!readLocal(d)) return "!There are no saves to export yet.";
+    const Source local = localSaves();
+    if (!local.err.empty()) return "!" + localProblem(local);
+    if (!local.full()) return "!There are no saves to export yet.";
+    const auto& d = local.dat;
     const uint8_t* sv = d.data() + kSys + i * kSlot;
     const uint8_t* sp = d.data() + kSys + (6 + i) * kSlot;
     if (!slotOk(sv) && !slotOk(sp)) return "!Slot " + std::to_string(i + 1) + " is empty.";
@@ -504,8 +524,10 @@ std::string importSaves(const Source& s, int from, int to, std::string* backup) 
     if (from >= 0 && (to < 0 || to > 5)) return "!No target slot.";
     if (fe10_nand_busy()) return "!The game is saving right now. Try again.";
     const auto dir = localDir();
-    std::vector<uint8_t> local, localBanner;
-    bool haveLocal = readLocal(local);
+    std::vector<uint8_t> localBanner;
+    const Source here = localSaves();
+    if (here.unreadable) return "!" + here.err;
+    const bool haveLocal = here.full() && here.err.empty();
     readFile(dir / kBannerName, localBanner);
     const bool validLocalBanner = localBanner.size() == kBanner && memcmp(localBanner.data(), "WIBN", 4) == 0;
 
@@ -531,12 +553,13 @@ std::string importSaves(const Source& s, int from, int to, std::string* backup) 
         } else
             return "!The import has no banner.bin and there is none here yet: start a new game once, then import again.";
     } else {
+        if (!here.err.empty()) return "!" + localProblem(here) + " One slot cannot be imported into it, only \"all saves\".";
         if (!haveLocal) {
             if (!s.full()) return "!There is no save file here yet: start a new game once (or import all saves), then import the slot.";
             return "!There is no save file here yet: choose \"all saves\" for the first import.";
         }
-        if (!validLocalBanner) return "!banner.bin is missing or damaged in the save folder.";
-        dat = local;
+        if (!validLocalBanner) return "!banner.bin is missing, damaged or could not be read in the save folder.";
+        dat = here.dat;
         uint8_t* sv = dat.data() + kSys + to * kSlot;
         uint8_t* sp = dat.data() + kSys + (6 + to) * kSlot;
         const uint8_t* fs = s.save(from);

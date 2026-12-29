@@ -25,6 +25,11 @@ while [ $# -gt 0 ]; do
     shift
 done
 python3 -I tools/port/rfee01.py --dtk build/tools/dtk
+if [ -n "$AURORA" ] && ! tools/port/check_aurora.sh "$AURORA"; then
+    echo "error: $AURORA does not have all of port/aurora-patches: run tools/macos/build.sh or tools/linux/build.sh," >&2
+    echo "       they patch it again (FE10_AURORA_UNCHECKED=1 builds with your own Aurora)" >&2
+    exit 1
+fi
 mkdir -p "$BUILD"
 python3 -I tools/port/host_sources.py --out "$BUILD/sources.cmake" -j "$JOBS"
 cmake -S port -B "$BUILD" -G Ninja -DFE10_HOST=ON -DFE10_HOST_SOURCES_FILE="$PWD/$BUILD/sources.cmake" "-DFE10_AURORA_DIR=$AURORA" $FLAGS ${FE10_CMAKE_ARGS:-} >/dev/null

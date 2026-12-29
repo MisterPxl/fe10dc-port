@@ -98,12 +98,40 @@ void fn_801774DC(void* p, int a);
 #endif
 void fn_80194524(void* p);
 void fn_800846BC(void*);
-// Original address: 0x80384300.
 #if TARGET_PC
-static FE10_SW descriptor000[] =
+/* host: fn_800846BC ends the processes whose script has this address: use the scripts of the
+   game data (fn_800E5DE4.c and fn_800E7E70.c start them there), not copies of them */
+extern unsigned char lbl_80384300[];
+#define descriptor000 lbl_80384300
+extern unsigned char lbl_80384330[];
+#define descriptor030 lbl_80384330
+extern unsigned char lbl_803843F8[];
+#define descriptor0F8 lbl_803843F8
+extern unsigned char lbl_80384428[];
+#define descriptor128 lbl_80384428
+extern unsigned char lbl_80384488[];
+#define descriptor188 lbl_80384488
+extern unsigned char lbl_80384530[];
+#define descriptor230 lbl_80384530
+extern unsigned char lbl_803845B0[];
+#define descriptor2B0 lbl_803845B0
+extern unsigned char lbl_803846C0[];
+#define descriptor3C0 lbl_803846C0
+extern unsigned char lbl_80384778[];
+#define descriptor478 lbl_80384778
+extern unsigned char lbl_803847D0[];
+#define descriptor4D0 lbl_803847D0
+extern unsigned char lbl_80384898[];
+#define descriptor598 lbl_80384898
+extern unsigned char lbl_80384980[];
+#define descriptor680 lbl_80384980
+extern unsigned char lbl_80384A04[];
+#define descriptor704 lbl_80384A04
+extern unsigned char lbl_80384AB8[];
+#define descriptor7B8 lbl_80384AB8
 #else
+// Original address: 0x80384300.
 static void* descriptor000[] =
-#endif
 {
     (void*)0x2003,
     (void*)lbl_80366F90,
@@ -119,11 +147,7 @@ static void* descriptor000[] =
     (void*)0x0
 };
 // Original address: 0x80384330.
-#if TARGET_PC
-static FE10_SW descriptor030[] =
-#else
 static void* descriptor030[] =
-#endif
 {
     (void*)0x2003,
     (void*)lbl_80366FA0,
@@ -177,11 +201,7 @@ static void* descriptor030[] =
     (void*)0x0
 };
 // Original address: 0x803843F8.
-#if TARGET_PC
-static FE10_SW descriptor0F8[] =
-#else
 static void* descriptor0F8[] =
-#endif
 {
     (void*)0x2003,
     (void*)lbl_80366FBC,
@@ -197,11 +217,7 @@ static void* descriptor0F8[] =
     (void*)0x0
 };
 // Original address: 0x80384428.
-#if TARGET_PC
-static FE10_SW descriptor128[] =
-#else
 static void* descriptor128[] =
-#endif
 {
     (void*)0x2003,
     (void*)lbl_80366FCC,
@@ -229,11 +245,7 @@ static void* descriptor128[] =
     (void*)0x0
 };
 // Original address: 0x80384488.
-#if TARGET_PC
-static FE10_SW descriptor188[] =
-#else
 static void* descriptor188[] =
-#endif
 {
     (void*)0x2003,
     (void*)lbl_80366FD8,
@@ -279,11 +291,7 @@ static void* descriptor188[] =
     (void*)0x0
 };
 // Original address: 0x80384530.
-#if TARGET_PC
-static FE10_SW descriptor230[] =
-#else
 static void* descriptor230[] =
-#endif
 {
     (void*)0x2003,
     (void*)lbl_80366FE8,
@@ -319,11 +327,7 @@ static void* descriptor230[] =
     (void*)0x0
 };
 // Original address: 0x803845B0.
-#if TARGET_PC
-static FE10_SW descriptor2B0[] =
-#else
 static void* descriptor2B0[] =
-#endif
 {
     (void*)0x2003,
     (void*)lbl_80366FF8,
@@ -395,11 +399,7 @@ static void* descriptor2B0[] =
     (void*)0x0
 };
 // Original address: 0x803846C0.
-#if TARGET_PC
-static FE10_SW descriptor3C0[] =
-#else
 static void* descriptor3C0[] =
-#endif
 {
     (void*)0x2003,
     (void*)lbl_80367014,
@@ -449,11 +449,7 @@ static void* descriptor3C0[] =
     (void*)0x0
 };
 // Original address: 0x80384778.
-#if TARGET_PC
-static FE10_SW descriptor478[] =
-#else
 static void* descriptor478[] =
-#endif
 {
     (void*)0x2003,
     (void*)lbl_80367030,
@@ -479,11 +475,7 @@ static void* descriptor478[] =
     (void*)0x0
 };
 // Original address: 0x803847D0.
-#if TARGET_PC
-static FE10_SW descriptor4D0[] =
-#else
 static void* descriptor4D0[] =
-#endif
 {
     (void*)0x2003,
     (void*)lbl_8036703C,
@@ -537,11 +529,7 @@ static void* descriptor4D0[] =
     (void*)0x0
 };
 // Original address: 0x80384898.
-#if TARGET_PC
-static FE10_SW descriptor598[] =
-#else
 static void* descriptor598[] =
-#endif
 {
     (void*)0x2003,
     (void*)lbl_80367058,
@@ -603,11 +591,7 @@ static void* descriptor598[] =
     (void*)0x0
 };
 // Original address: 0x80384980.
-#if TARGET_PC
-static FE10_SW descriptor680[] =
-#else
 static void* descriptor680[] =
-#endif
 {
     (void*)0x2003,
     (void*)lbl_80367064,
@@ -644,11 +628,7 @@ static void* descriptor680[] =
     (void*)0x0
 };
 // Original address: 0x80384A04.
-#if TARGET_PC
-static FE10_SW descriptor704[] =
-#else
 static void* descriptor704[] =
-#endif
 {
     (void*)0x2003,
     (void*)lbl_80367070,
@@ -697,11 +677,7 @@ static void* descriptor704[] =
     (void*)0x0
 };
 // Original address: 0x80384AB8.
-#if TARGET_PC
-static FE10_SW descriptor7B8[] =
-#else
 static void* descriptor7B8[] =
-#endif
 {
     (void*)0x2003,
     (void*)lbl_804CD990,
@@ -736,6 +712,7 @@ static void* descriptor7B8[] =
     (void*)0x0,
     (void*)0x0
 };
+#endif
 void fn_800EB410() {
     fn_800846BC(descriptor000);
     fn_800846BC(descriptor030);

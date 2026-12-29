@@ -32,6 +32,7 @@
    FE10_TRACE_CHECKPOINTS=1 logs. */
 #include "fe10/checkpoints.h"
 #include "fe10/mods.h"
+#include "fe10/replacefile.h"
 #include "fe10/restart.h"
 #include "fe10/rewind.h"
 
@@ -44,10 +45,13 @@
 #include <filesystem>
 #include <system_error>
 
+extern "C" { extern int lbl_804CA7B4, lbl_804CA7B8, lbl_804CA6FC, lbl_804CA700, lbl_804CA340, lbl_804CA344; }
+/* state of the game's sort, see rewind.cpp; in the header at 0x36 as value + 5 (0 = an older file) */
+static int* const kSortState[6] = {&lbl_804CA7B4, &lbl_804CA7B8, &lbl_804CA6FC, &lbl_804CA700, &lbl_804CA340, &lbl_804CA344};
 extern "C" {
 extern uintptr_t fe10_win;
 extern uint8_t lbl_803CAB38[];   /* GameData: +0x10 chapter, +0x12 turn */
-extern uint8_t lbl_80429400[];   /* save header in memory, +0x40 options */
+extern uint8_t lbl_80429400[];   /* save header in memory, +0x44 options (bits 0-1: 0 = story) */
 extern uint16_t lbl_804CB5D0[3]; /* game RNG state */
 extern char lbl_8037930C[];      /* flag "hide Battle Save" (tutorial maps) */
 int fn_8004A70C(const char* name);   /* a named flag exists */
@@ -66,6 +70,7 @@ bool gScanned;
 void (*gOnSaved)(const std::string&);
 enum { IDLE, REQUESTED, ENTERED } gState;   /* ENTERED: the dispatch has read it, wait for the free cursor */
 uint16_t gRng[3];
+uint8_t gSort[6];
 std::string gAction;   /* of the loaded checkpoint */
 
 bool trace() {
@@ -194,7 +199,7 @@ int store(const std::vector<uint8_t>& d, const Checkpoint& head) {
 }
 /* the part before the picture */
 bool readBody(const std::string& path, std::vector<uint8_t>& out) {
-    FILE* f = fopen(path.c_str(), "rb");
+    FILE* f = fe10::openFile(path, "rb");
     if (!f) return false;
     out.resize(kHead + kSlot + 4);
     out.resize(fread(out.data(), 1, out.size(), f));
@@ -208,7 +213,7 @@ bool fe10_file_read(const std::string& path, std::vector<uint8_t>& out, size_t l
     std::error_code ec;
     const uintmax_t n = fs::file_size(fs::path(path), ec);
     if (ec || n > limit) return false;
-    FILE* f = fopen(path.c_str(), "rb");
+    FILE* f = fe10::openFile(path, "rb");
     if (!f) return false;
     out.resize((size_t)n);
     const bool ok = fread(out.data(), 1, out.size(), f) == out.size();
@@ -216,16 +221,14 @@ bool fe10_file_read(const std::string& path, std::vector<uint8_t>& out, size_t l
     return ok;
 }
 bool fe10_file_write(const std::string& path, const std::vector<uint8_t>& d) {
-    std::error_code ec;
     const fs::path p(path), t(path + ".tmp");
-    FILE* f = fopen(t.string().c_str(), "wb");
+    FILE* f = fe10::openFile(t.string(), "wb");
     if (!f) return false;
     bool ok = fwrite(d.data(), 1, d.size(), f) == d.size();
     ok = fflush(f) == 0 && ok;
     ok = fclose(f) == 0 && ok;
-    if (ok) fs::rename(t, p, ec);
-    if (!ok || ec) {
-        fs::remove(t, ec);
+    if (!ok || fe10::replaceFile(t, p)) {
+        fe10::removeFile(t);
         return false;
     }
     return true;
@@ -281,6 +284,7 @@ int fe10_checkpoint_save(int replace) {
     wr32(&d[0x24], (uint32_t)c.time);
     for (int i = 0; i < 3; i++) d[0x28 + 2 * i] = (uint8_t)(lbl_804CB5D0[i] >> 8), d[0x29 + 2 * i] = (uint8_t)lbl_804CB5D0[i];
     memcpy(&d[0x30], "RFEE01", 6);
+    for (int i = 0; i < 6; i++) d[0x36 + i] = (uint8_t)(*kSortState[i] + 5);
     memcpy(&d[0x40], c.title.data(), c.title.size());
     memcpy(&d[0x80], c.action.data(), c.action.size());
     d.insert(d.end(), image.begin(), image.end());
@@ -310,6 +314,7 @@ bool fe10_checkpoint_load(int i) {
         return false;
     }
     for (int k = 0; k < 3; k++) gRng[k] = (uint16_t)(d[0x28 + 2 * k] << 8 | d[0x29 + 2 * k]);
+    for (int k = 0; k < 6; k++) gSort[k] = d[0x36 + k];
     gAction = c.action;
     fprintf(stderr, "fe10-checkpoint: loading %s\n", gList[i].path.c_str());
     gState = REQUESTED;
@@ -320,8 +325,7 @@ bool fe10_checkpoint_load(int i) {
 }
 bool fe10_checkpoint_delete(int i) {
     if (i < 0 || i >= (int)fe10_checkpoints().size()) return false;
-    std::error_code ec;
-    if (!fs::remove(fs::path(gList[i].path), ec) && ec) return false;
+    if (fe10::removeFile(gList[i].path)) return false;
     fprintf(stderr, "fe10-checkpoint: deleted %s\n", gList[i].path.c_str());
     gList.erase(gList.begin() + i);
     return true;
@@ -368,7 +372,7 @@ std::string fe10_checkpoint_import(const std::string& path, bool* known) {
 extern "C" {
 int fe10_checkpoints_enabled(void) { return fe10_setting_bool("checkpoints.enabled", 0); }
 int fe10_checkpoint_ready(void) {
-    return gState == IDLE && fe10_restart_ready() && (lbl_80429400[0x40] & 3) != 1 && !fn_8004A70C(lbl_8037930C);
+    return gState == IDLE && fe10_restart_ready() && (lbl_80429400[0x44] & 3) == 0 && !fn_8004A70C(lbl_8037930C);
 }
 int fe10_checkpoint_can_load(void) { return gState == IDLE && (fe10_restart_ready() || fe10_leave_possible()); }
 int fe10_checkpoint_loading(void) { return gState != IDLE; }
@@ -383,6 +387,7 @@ void fe10_checkpoint_frame(void) {
     fe10_last_action_set(gAction.c_str());
     /* the option belongs to Rewind: while that is off, a hidden setting must not reroll */
     if (!fe10_rewind_enabled() || fe10_rewind_same_rng()) memcpy(lbl_804CB5D0, gRng, sizeof gRng);
+    for (int i = 0; i < 6; i++) *kSortState[i] = gSort[i] >= 1 && gSort[i] <= 9 ? gSort[i] - 5 : -4;
     fprintf(stderr, "fe10-checkpoint: on the map again, rng %04x %04x %04x\n", lbl_804CB5D0[0], lbl_804CB5D0[1], lbl_804CB5D0[2]);
 }
 }  // extern "C"

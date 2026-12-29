@@ -585,7 +585,6 @@ extern "C" const char* fe10_game_setup(const char* userDir, const char*) {
 #define NOMINMAX
 #endif
 #include <windows.h>
-#include <commdlg.h>
 #include "winfolder.h"
 #include <bcrypt.h>
 #include <stdio.h>
@@ -763,20 +762,8 @@ std::string findTree(const std::string& dir) {
 
 std::string choose(bool folder) {
     if (folder) return fe10_win_pick_folder("Choose the extracted Radiant Dawn disc (the folder with files and sys)");
-    HMODULE cd = LoadLibraryA("comdlg32.dll");
-    if (!cd) return "";
-    using OpenFn = BOOL(WINAPI*)(LPOPENFILENAMEA);
-    auto pOpen = (OpenFn)GetProcAddress(cd, "GetOpenFileNameA");
-    if (!pOpen) return "";
-    char file[MAX_PATH] = "";
-    OPENFILENAMEA ofn{};
-    ofn.lStructSize = sizeof(ofn);
-    ofn.lpstrFilter = "Wii Disc Images (*.wbfs;*.iso;*.rvz;*.wia;*.ciso;*.gcz)\0*.wbfs;*.iso;*.rvz;*.wia;*.ciso;*.gcz\0All Files (*.*)\0*.*\0";
-    ofn.lpstrFile = file;
-    ofn.nMaxFile = sizeof(file);
-    ofn.lpstrTitle = "Choose your Fire Emblem: Radiant Dawn disc image (US, RFEE01)";
-    ofn.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR;
-    return pOpen(&ofn) ? std::string(file) : std::string();
+    return fe10_win_pick_file(false, "Choose your Fire Emblem: Radiant Dawn disc image (US, RFEE01)",
+                              "Wii Disc Images (*.wbfs;*.iso;*.rvz;*.wia;*.ciso;*.gcz)\0*.wbfs;*.iso;*.rvz;*.wia;*.ciso;*.gcz\0All Files (*.*)\0*.*\0");
 }
 
 std::string findDtk(const std::string& exeDir) {

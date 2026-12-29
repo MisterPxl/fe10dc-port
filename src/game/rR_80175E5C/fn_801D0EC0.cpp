@@ -423,14 +423,15 @@ FE10_PROTO void fn_800C3560(p32arg);
 void fn_800C3560(int);
 #endif
 
-static inline long NARG(int a) { return a ? (long)fe10_p32((u32)a) : 0; }  /* low 32 bits = the int */
+typedef long long NW;   /* register-wide on every host: `long` has 32 bits on Win64 */
+static inline NW NARG(int a) { return a ? (NW)fe10_p32((u32)a) : 0; }  /* low 32 bits = the int */
 void fe10_trace_vm(void* f, int argc, const int* a);
 extern "C" int fe10_watch_on;
 extern "C" void fe10_watch_check(const void* script, const void* fn);
 extern "C" int fe10_scripts_cmb_call(unsigned word, int argc, const void* vm, const int* args); /* port/mods (lot E2) */
 /* The commands that a campaign adds, whose function word is 0xFE11xxxx (port/editor/campaign_shop.cpp). */
 extern "C" { int (*fe10_campaign_command)(unsigned word, const int* args) = 0; }
-#define CALLN(T, args) { int r = (int)((long (*) T)fe10_p32(F(fn, u32, 4))) args; if (fe10_watch_on) fe10_watch_check(0, fe10_p32(F(fn, u32, 4))); int* s = vm->sp; *s = r; vm->sp = s + 1; break; }
+#define CALLN(T, args) { int r = (int)((NW (*) T)fe10_p32(F(fn, u32, 4))) args; if (fe10_watch_on) fe10_watch_check(0, fe10_p32(F(fn, u32, 4))); int* s = vm->sp; *s = r; vm->sp = s + 1; break; }
 void fn_801D20D4(VM* vm, u8* fn) {
     int saved = fn_800C3558();
     fn_800C3560(PI(vm));
@@ -450,15 +451,15 @@ void fn_801D20D4(VM* vm, u8* fn) {
     fe10_trace_vm(fe10_p32(F(fn, u32, 4)), (s8)F(fn, u8, 0xD), a);   /* FE10_TRACE_VM=1 */
     switch ((s8)F(fn, u8, 0xD)) {
     case 0: CALLN((), ())
-    case 1: CALLN((long), (NARG(a[0])))
-    case 2: CALLN((long, long), (NARG(a[0]), NARG(a[1])))
-    case 3: CALLN((long, long, long), (NARG(a[0]), NARG(a[1]), NARG(a[2])))
-    case 4: CALLN((long, long, long, long), (NARG(a[0]), NARG(a[1]), NARG(a[2]), NARG(a[3])))
-    case 5: CALLN((long, long, long, long, long), (NARG(a[0]), NARG(a[1]), NARG(a[2]), NARG(a[3]), NARG(a[4])))
-    case 6: CALLN((long, long, long, long, long, long), (NARG(a[0]), NARG(a[1]), NARG(a[2]), NARG(a[3]), NARG(a[4]), NARG(a[5])))
-    case 7: CALLN((long, long, long, long, long, long, long), (NARG(a[0]), NARG(a[1]), NARG(a[2]), NARG(a[3]), NARG(a[4]), NARG(a[5]), NARG(a[6])))
-    case 8: CALLN((long, long, long, long, long, long, long, long), (NARG(a[0]), NARG(a[1]), NARG(a[2]), NARG(a[3]), NARG(a[4]), NARG(a[5]), NARG(a[6]), NARG(a[7])))
-    case 9: CALLN((long, long, long, long, long, long, long, long, long), (NARG(a[0]), NARG(a[1]), NARG(a[2]), NARG(a[3]), NARG(a[4]), NARG(a[5]), NARG(a[6]), NARG(a[7]), NARG(a[8])))
+    case 1: CALLN((NW), (NARG(a[0])))
+    case 2: CALLN((NW, NW), (NARG(a[0]), NARG(a[1])))
+    case 3: CALLN((NW, NW, NW), (NARG(a[0]), NARG(a[1]), NARG(a[2])))
+    case 4: CALLN((NW, NW, NW, NW), (NARG(a[0]), NARG(a[1]), NARG(a[2]), NARG(a[3])))
+    case 5: CALLN((NW, NW, NW, NW, NW), (NARG(a[0]), NARG(a[1]), NARG(a[2]), NARG(a[3]), NARG(a[4])))
+    case 6: CALLN((NW, NW, NW, NW, NW, NW), (NARG(a[0]), NARG(a[1]), NARG(a[2]), NARG(a[3]), NARG(a[4]), NARG(a[5])))
+    case 7: CALLN((NW, NW, NW, NW, NW, NW, NW), (NARG(a[0]), NARG(a[1]), NARG(a[2]), NARG(a[3]), NARG(a[4]), NARG(a[5]), NARG(a[6])))
+    case 8: CALLN((NW, NW, NW, NW, NW, NW, NW, NW), (NARG(a[0]), NARG(a[1]), NARG(a[2]), NARG(a[3]), NARG(a[4]), NARG(a[5]), NARG(a[6]), NARG(a[7])))
+    case 9: CALLN((NW, NW, NW, NW, NW, NW, NW, NW, NW), (NARG(a[0]), NARG(a[1]), NARG(a[2]), NARG(a[3]), NARG(a[4]), NARG(a[5]), NARG(a[6]), NARG(a[7]), NARG(a[8])))
     }
     }
     if (vm->s1F == 0) fn_800C3560(saved);

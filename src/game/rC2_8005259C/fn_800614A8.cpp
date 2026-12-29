@@ -23,8 +23,17 @@ extern "C" void fn_800614A8(RankData* g) {
 }
 
 extern "C" void fn_80061524(GameData* g) {
+#if TARGET_PC
+    /* The computer can sleep while the game is open: such a frame takes hours. A frame adds at most
+       one second to the play time (60750000 ticks). */
+    u64 d = fn_8017FA24();
+    if (d > 60750000) d = 60750000;
+    g->t_a0 += d;
+    g->t_a8 += d;
+#else
     g->t_a0 += fn_8017FA24();
     g->t_a8 += fn_8017FA24();
+#endif
 }
 
 extern "C" void fn_80061584(GameData* g, u8 id) {

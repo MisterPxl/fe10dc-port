@@ -92,7 +92,13 @@ static inline CData* Data(MapUnit* m, char*& s, CData*& r) {
     }
     return r;
 }
+#if TARGET_PC
+void fe10_bm_weapon_held(const void* m);   /* battlemodels.cpp */
+#endif
 static inline int Weapon(MapUnit* m) {
+#if TARGET_PC   /* mod: in a fight the set is fixed, no lookup */
+    if (m->unkD8 >= 0) fe10_bm_weapon_held(m);
+#endif
     return m->unkD8 >= 0 ? m->unkD8 : fn_800F002C(fn_8012759C(m), 0);
 }
 static inline int Pick(MapUnit* m, int& v, int& ok, char*& s, CData*& r) {
@@ -124,6 +130,10 @@ static inline int Pick(MapUnit* m, int& v, int& ok, char*& s, CData*& r) {
 #define PKN(k, n) if (k < 0) k = Pick(m, v##n, ok##n, sa##n, ra##n)
 #pragma pool_strings off
 #pragma pool_strings on
+#if TARGET_PC
+extern void fn_800F7A98(MapUnit* m);
+extern void fe10_battle_model_loaded(const void* unit, const void* charData);
+#endif
 void fn_800F6AEC(MapUnit* m, u32 fl) {
     /*P*/
     CData* d;
@@ -221,6 +231,10 @@ void fn_800F6AEC(MapUnit* m, u32 fl) {
         fn_80008F20(m->model, 0);
         fn_80008F54(mdl, 0x8E);
         fn_80008F5C(m->model, 1);
+#if TARGET_PC
+        fe10_battle_model_loaded(m, d);   /* mod battle models: the size belongs to this model */
+        fn_800F7A98(m);
+#endif
     }
 }
 }

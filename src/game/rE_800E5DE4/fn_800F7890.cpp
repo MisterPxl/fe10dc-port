@@ -143,6 +143,7 @@ static inline u8 Kind(MapUnit* m) {
 #if TARGET_PC   /* mod: battle models on the map (port/rvl-extra/battlemodels.cpp) */
 extern void* fn_800F43F0(MapUnit*);
 extern f32 fe10_battle_model_scale(const void* charData);
+extern f32 fe10_battle_model_unit_scale(const void* unit, const void* charData);
 extern const char* (*fe10_unit_look)(void* unit, int use);   /* fn_800F3360.c */
 extern void* fn_800F43F0(MapUnit*);
 extern char* fn_800F416C(MapUnit*);
@@ -180,7 +181,7 @@ void fn_800F7A98(MapUnit* m) {
     f32 ang = 0.015625f * (f32)m->angle;
     f32 sc = 0.0001f * (0.06f * (f32)(m->unkC6 * lbl_804CA4AC));
 #if TARGET_PC
-    sc *= fe10_battle_model_scale(fn_800F43F0(m));
+    sc *= fe10_battle_model_unit_scale(m, fn_800F43F0(m));
 #endif
     fn_80313460(&a, &b, &a);
     fn_80312654(&ry, 0x59, 0.017453292f * ang);
@@ -230,6 +231,7 @@ typedef struct BMWeapon {
     int bow;                     /* bow joints BW002..BW007 on both models: copied (BMW_Bow) */
     void* apack; void* aobj;     /* xwp/arrow, drawn in the right hand while drawing the bow */
     int nArFlag, nRHand, nGrip;  /* unit nodes: _cam_ (arrow flag, battle_retarget.py), _r_hand_, BW001 */
+    f32 shot[3][4]; int shotOk;  /* the arrow's matrix in the last frame in the hand: it flies from there */
 } BMWeapon;
 extern void* (*fe10_item_look)(void* item);   /* fn_800A7528.cpp: a campaign's weapon has the model of the one it copies */
 extern void* fn_8012759C(MapUnit*);       /* the unit's equipped item slot: +0 item data (32-bit) */
@@ -314,31 +316,79 @@ static void BMW_Bow(BMWeapon* w, void* mdl) {
 static f32 BMW_Len(const Mtx34* m, int c) {
     return sqrtf(m->m[0][c] * m->m[0][c] + m->m[1][c] * m->m[1][c] + m->m[2][c] * m->m[2][c]);
 }
-/* the arrow: from the right hand towards the bow grip, while the unit's _cam_ node has scale 1 */
-static void BMW_Arrow(BMWeapon* w, void* mdl, GXColor c, u8 pass) {
-    Mtx34 f, h, g, *a;
+/* where the arrow is: from the right hand towards the bow grip */
+static const MapUnit* sAimBy; static const MapUnit* sAimAt;   /* who strikes whom in the map fight */
+extern "C" void fe10_bm_aim(void* attacker, void* target) { sAimBy = (MapUnit*)attacker; sAimAt = (MapUnit*)target; }
+/* the scale of _cam_: 0 no arrow, 1 in the hand, 2..3 on its way to the enemy (battle_attacks.py; the
+   map motions have no flight, the arrow is only seen in the hand) */
+static f32 BMW_ArrowFlag(BMWeapon* w, void* mdl) {
+    Mtx34 f;
     fn_80007860(mdl, w->nArFlag, &f);
+    f32 s = BMW_Len((const Mtx34*)((u8*)mdl + 0x10), 0);   /* (not the hand's: riders are scaled inside the model) */
+    return s > 0.0f ? BMW_Len(&f, 0) / s : 0.0f;
+}
+static int BMW_ArrowFly(BMWeapon* w, void* mdl, f32 k, Mtx34* a) {
+    if (!w->shotOk) return 0;
+    memcpy(a, w->shot, sizeof w->shot);
+    if (sAimBy != w->unit || !sAimAt || !sAimAt->model) return 0;
+    const f32* t = (const f32*)((u8*)sAimAt->model + 0x10);
+    const f32* u = (const f32*)((u8*)mdl + 0x10);
+    /* map space: a tile is 1.0, up is -z */
+    f32 d[3] = {t[3] - a->m[0][3], t[7] - a->m[1][3], t[11] + 0.9f * (a->m[2][3] - u[11]) - a->m[2][3]};
+    f32 n = sqrtf(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+    if (n < 1e-3f) return 0;
+    f32 s = BMW_Len(a, 0), l = BMW_Len(a, 2);
+    f32 z[3] = {d[0] / n, d[1] / n, d[2] / n};
+    f32 x[3] = {z[1], -z[0], 0.0f};
+    f32 q = sqrtf(x[0] * x[0] + x[1] * x[1]);
+    if (q < 1e-3f) return 0;
+    x[0] /= q, x[1] /= q;
+    f32 y[3] = {z[1] * x[2] - z[2] * x[1], z[2] * x[0] - z[0] * x[2], z[0] * x[1] - z[1] * x[0]};
+    f32 go = k * (n - 3.0f * l);   /* the tip reaches the enemy, not the feathers */
+    if (go < 0.0f) go = 0.0f;
+    for (int r = 0; r < 3; r++) {
+        a->m[r][0] = x[r] * s, a->m[r][1] = y[r] * s, a->m[r][2] = z[r] * l;
+        a->m[r][3] += z[r] * go;
+    }
+    return 1;
+}
+static int BMW_ArrowMtx(BMWeapon* w, void* mdl, Mtx34* a) {
+    Mtx34 h, g;
+    f32 fl = w->nArFlag >= 0 ? BMW_ArrowFlag(w, mdl) : 0.0f;
+    if (fl > 1.9f) return BMW_ArrowFly(w, mdl, fl > 3.0f ? 1.0f : fl > 2.0f ? fl - 2.0f : 0.0f, a);
     fn_80007860(mdl, w->nRHand, &h);
     fn_80007860(mdl, w->nGrip, &g);
     f32 s = BMW_Len(&h, 0);
-    if (s <= 0.0f || BMW_Len(&f, 0) < 0.5f * s) return;
+    if (s <= 0.0f) return 0;
     f32 z[3] = {g.m[0][3] - h.m[0][3], g.m[1][3] - h.m[1][3], g.m[2][3] - h.m[2][3]};
     f32 n = sqrtf(z[0] * z[0] + z[1] * z[1] + z[2] * z[2]);
-    if (n < 1e-4f) return;
+    if (n < 1e-4f) return 0;
     for (int k = 0; k < 3; k++) z[k] /= n;
+    /* the map pose draws about twice as far as the battle pose (hand to grip 5.7..7 against 2.8), the
+       arrow's tip is at 4.3: make it longer so that it still reaches past the grip */
+    f32 len = (n / s + 1.2f) / 4.3f;
+    if (len < 1.0f) len = 1.0f;
+    if (len > 2.0f) len = 2.0f;
     f32 up[3] = {0.0f, 1.0f, 0.0f};
     if (fabsf(z[1]) > 0.95f) up[1] = 0.0f, up[0] = 1.0f;
     f32 x[3] = {up[1] * z[2] - up[2] * z[1], up[2] * z[0] - up[0] * z[2], up[0] * z[1] - up[1] * z[0]};
     n = sqrtf(x[0] * x[0] + x[1] * x[1] + x[2] * x[2]);
     for (int k = 0; k < 3; k++) x[k] /= n;
     f32 y[3] = {z[1] * x[2] - z[2] * x[1], z[2] * x[0] - z[0] * x[2], z[0] * x[1] - z[1] * x[0]};
-    a = (Mtx34*)((u8*)w->aobj + 0x10);
     for (int r = 0; r < 3; r++) {
         a->m[r][0] = x[r] * s;
         a->m[r][1] = y[r] * s;
-        a->m[r][2] = z[r] * s;
+        a->m[r][2] = z[r] * s * len;
         a->m[r][3] = h.m[r][3];
     }
+    memcpy(w->shot, a, sizeof w->shot), w->shotOk = 1;
+    return 1;
+}
+/* the arrow is drawn while the unit's _cam_ node has scale 1 */
+static void BMW_Arrow(BMWeapon* w, void* mdl, GXColor c, u8 pass) {
+    Mtx34* a = (Mtx34*)((u8*)w->aobj + 0x10);
+    if (BMW_ArrowFlag(w, mdl) < 0.5f || !BMW_ArrowMtx(w, mdl, a)) return;
+    for (int r = 0; r < 3; r++) a->m[r][0] *= 2.0f, a->m[r][1] *= 2.0f;   /* a hair line from the map's camera otherwise */
     fn_80007C58(w->aobj);
     fn_8001B254(w->aobj);
     fn_80008F10(w->aobj, c.r, c.g, c.b);
@@ -423,15 +473,9 @@ static int BMW_Plausible(u32 a) {
     return (a >= 0x80000000u && a < 0x81800000u) || (a >= 0x90000000u && a < 0x98000000u) ||
            (a >= 0x40000000u && a < 0x50000000u);
 }
-static void BMW_DrawOn(BMWeapon* w, void* mdl, GXColor c, u8 pass) {
+/* the weapon's matrices for the pose model mdl has now */
+static void BMW_Pose(BMWeapon* w, void* mdl) {
     Mtx34 nw, bl, sc;
-    /* guard: a weapon whose model data is gone is skipped (and dropped) instead of crashing */
-    u32 model = *(u32*)((u8*)w->obj + 0x40);
-    if (!BMW_Plausible(model) || (w->aobj && !BMW_Plausible(*(u32*)((u8*)w->aobj + 0x40)))) {
-        if (BMW_Trace()) fprintf(stderr, "fe10: bmw unit %p: weapon model %#x invalid, dropped\n", (void*)w->unit, model);
-        memset(w, 0, sizeof *w);
-        return;
-    }
     u8* b = (u8*)fn_800078E4(mdl, w->node);
     fn_80007860(mdl, w->node, &nw);
     fn_8000F328(b, &bl);
@@ -441,6 +485,16 @@ static void BMW_DrawOn(BMWeapon* w, void* mdl, GXColor c, u8 pass) {
         fn_80312378((Mtx34*)((u8*)w->obj + 0x10), &sc, (u8*)w->obj + 0x10);
     }
     fn_80007C58(w->obj);   /* no motion: fn_800081D4-style updates skip it, so build the pose here */
+}
+static void BMW_DrawOn(BMWeapon* w, void* mdl, GXColor c, u8 pass) {
+    /* guard: a weapon whose model data is gone is skipped (and dropped) instead of crashing */
+    u32 model = *(u32*)((u8*)w->obj + 0x40);
+    if (!BMW_Plausible(model) || (w->aobj && !BMW_Plausible(*(u32*)((u8*)w->aobj + 0x40)))) {
+        if (BMW_Trace()) fprintf(stderr, "fe10: bmw unit %p: weapon model %#x invalid, dropped\n", (void*)w->unit, model);
+        memset(w, 0, sizeof *w);
+        return;
+    }
+    BMW_Pose(w, mdl);
     if (w->bow) BMW_Bow(w, mdl);
     fn_8001B254(w->obj);
     fn_80008F10(w->obj, c.r, c.g, c.b);   /* tint like the unit (greyed after moving, flashes) */
@@ -450,6 +504,73 @@ static void BMW_DrawOn(BMWeapon* w, void* mdl, GXColor c, u8 pass) {
     fn_800180F0(w->obj);
     ((Model*)w->obj)->unk82 = save;
     if (w->aobj) BMW_Arrow(w, mdl, c, pass);
+}
+/* The swing trail (map battle motion events 0x50 / 0x51, fn_800FD368 -> rR fn_80179040) is drawn
+   between two nodes of the map model (name = "sw1" for "_sw1_"): "_sw1_" / "_sw2_" at the ends of the blade, "_bw1_" / "_bw2_"
+   on the arrow, "_ex1_".."_ex4_" on hands, paws and claws. A battle model has none of them: take the
+   ends of the weapon in its hand (xwp nodes _tr1_ / _tr2_ or _sw1_ / _sw2_), of the arrow, or the
+   limb itself. arch = the actor the trail belongs to. Returns -1: not a battle-model unit, 0: no
+   trail, 1: a and b set (world). */
+typedef struct BMVec { f32 x, y, z; } BMVec;
+static BMVec BMW_At(const Mtx34* m, f32 z) {
+    BMVec v = {m->m[0][2] * z + m->m[0][3], m->m[1][2] * z + m->m[1][3], m->m[2][2] * z + m->m[2][3]};
+    return v;
+}
+static BMVec BMW_Node(void* actor, int node) {   /* world position of an actor's node */
+    Mtx34 m;
+    fn_80007860(actor, node, &m);
+    return BMW_At(&m, 0.0f);
+}
+extern "C" int fe10_bm_trail(void* arch, const char* name, float* a, float* b) {
+    BMWeapon* w = NULL;
+    BMVec p, q;
+    for (int i = 0; i < 64 && !w; i++)
+        if (sBMW[i].unit && (void*)sBMW[i].unit->model == arch) w = &sBMW[i];
+    if (!w) return -1;
+    if (!strncmp(name, "ex", 2)) {
+        /* hand or paw: from the joint on, as far as it is long; claws of a bird: from the knee to the foot */
+        const int left = name[2] >= '3';
+        const char *from, *to;
+        f32 k = 0.0f;
+        if (fn_80009BC8(arch, "RightFingerBase") >= 0) from = left ? "LeftHand" : "RightHand", to = left ? "LeftFingerBase" : "RightFingerBase", k = 1.0f;
+        else if (fn_80009BC8(arch, "_r_hand_") >= 0) from = left ? "LeftHand" : "RightHand", to = left ? "_l_hand_" : "_r_hand_", k = 1.0f;
+        else if (fn_80009BC8(arch, "RightArm") < 0) from = left ? "LeftLeg" : "RightLeg", to = left ? "LeftFoot" : "RightFoot";
+        else return 0;   /* dragons: the map models have no trail either */
+        int f = fn_80009BC8(arch, from), t = fn_80009BC8(arch, to);
+        if (f < 0 || t < 0) return 0;
+        p = BMW_Node(arch, f), q = BMW_Node(arch, t);
+        q.x += k * (q.x - p.x), q.y += k * (q.y - p.y), q.z += k * (q.z - p.z);
+    } else {
+        if (!w->obj || !BMW_Plausible(*(u32*)((u8*)w->obj + 0x40))) return 0;
+        if (!strncmp(name, "bw", 2) && w->bow && w->nRHand >= 0 && w->nGrip >= 0) {
+            Mtx34 m;
+            if (BMW_ArrowFlag(w, arch) < 0.5f || !BMW_ArrowMtx(w, arch, &m)) return 0;
+            if (BMW_ArrowFlag(w, arch) > 1.9f) {   /* flying: a band across its way, from the feathers */
+                p = q = BMW_At(&m, 0.0f);
+                f32 wd = 0.35f;
+                p.x += wd * m.m[0][0], p.y += wd * m.m[1][0], p.z += wd * m.m[2][0];
+                q.x -= wd * m.m[0][0], q.y -= wd * m.m[1][0], q.z -= wd * m.m[2][0];
+            } else {
+                p = BMW_At(&m, 3.9f), q = BMW_At(&m, 2.6f);
+            }
+        } else {
+            BMW_Pose(w, arch);
+            int f = fn_80009BC8(w->obj, "_tr1_"), t = fn_80009BC8(w->obj, "_tr2_");
+            if (f < 0 || t < 0) f = fn_80009BC8(w->obj, "_sw1_"), t = fn_80009BC8(w->obj, "_sw2_");
+            if (f >= 0 && t >= 0) {
+                p = BMW_Node(w->obj, f), q = BMW_Node(w->obj, t);
+                if (!strncmp(name, "sp", 2) || !strncmp(name, "ja", 2)) {   /* lances: only the blade, the nodes span the whole shaft */
+                    q.x = p.x + 0.2f * (q.x - p.x), q.y = p.y + 0.2f * (q.y - p.y), q.z = p.z + 0.2f * (q.z - p.z);
+                }
+            } else {
+                const Mtx34* m = (const Mtx34*)((u8*)w->obj + 0x10);
+                p = BMW_At(m, 5.6f), q = BMW_At(m, !strncmp(name, "sw", 2) ? 0.9f : 3.5f);
+            }
+        }
+    }
+    a[0] = p.x, a[1] = p.y, a[2] = p.z;
+    b[0] = q.x, b[1] = q.y, b[2] = q.z;
+    return 1;
 }
 /* rE fn_800F91B8 / fn_800F93E4, right after the unit model is drawn (its node matrices are current) */
 void fe10_bm_weapon_draw(MapUnit* m) {

@@ -204,9 +204,16 @@ void fn_800893C4(P*);
 void fn_800C91C8(P* p) {
     if (p->m2b == 0x7B) return;
     if (p->script == lbl_803829D8) return;
+#if TARGET_PC   /* compare 32-bit forms: a script in the host image is reached through its window alias; the
+                   grab processes start from lbl_803829A0, not from sGrab */
+    if (p->script.v == fe10_c32((const void*)sFade)) return;
+    if (p->script.v == fe10_c32((const void*)sForce)) return;
+    if (p->script == lbl_803829A0) return;
+#else
     if (p->script == sFade) return;
     if (p->script == sForce) return;
     if (p->script == sGrab) return;
+#endif
     if (p->m18 == 1) return;
     if (p->m18 == 7) return;
     fn_800893C4(p);

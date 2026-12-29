@@ -30,6 +30,7 @@
 #include "fe10/rewind.h"
 #include "fe10/checkpoints.h"
 #include "fe10/mods.h"
+#include "fe10/replacefile.h"
 
 #include <cmath>
 #include <cstdint>
@@ -40,9 +41,17 @@
 #include <map>
 #include <mutex>
 #include <string>
+#include <algorithm>
 #include <utility>
 #include <vector>
 
+/* map objects (syncScenery) */
+extern "C" { void fn_80065FB0(void*, int); void fn_801CA2C4(uint8_t*); void fn_801CA3E4(void*, int); void fn_801CA3DC(uint8_t*, uint8_t); void fn_801CA49C(void*, int);
+void fn_8013E530(int, int, int, void*); int fn_8013599C(void*, int, int, uint32_t, uint32_t, void**); void fn_80138FF8(void*); }
+extern "C" { extern int lbl_804CA7B4, lbl_804CA7B8, lbl_804CA6FC, lbl_804CA700, lbl_804CA340, lbl_804CA344; }
+/* state of the game's sort (which of equal AI units acts first): without it the same action does not give the
+   same enemy phase. The original saves none of it */
+static int* const kSortState[6] = {&lbl_804CA7B4, &lbl_804CA7B8, &lbl_804CA6FC, &lbl_804CA700, &lbl_804CA340, &lbl_804CA344};
 extern "C" {
 extern uintptr_t fe10_win;
 extern uint8_t lbl_803D9A58[];   /* rJ process pool: 0x100 x 0xB0 (script +0, cur +4, Wii addresses) */
@@ -98,7 +107,7 @@ extern uint8_t lbl_803CB770[];   /* map object list ("traps"): +0 entries (32-bi
 namespace {
 void (*gNotify)(const char*, int warn);   /* rewind_ui.cpp: shows a message window */
 bool gGameOver;     /* a Game Over was caught: rewind to the newest snapshot at the next free cursor */
-int gGameOverWait;
+int gGameOverWait;   /* frames on the free cursor since then */
 void notify(const char* t, int warn = 0) {
     fprintf(stderr, "fe10-rewind: %s\n", t);
     if (gNotify) gNotify(t, warn);
@@ -148,6 +157,7 @@ struct Snap {
     std::vector<uint8_t> data;
     uint8_t flagNames[kFlagNamesSize];
     uint16_t rng[3];
+    int sort[6];
     uint64_t sig;
     uint64_t core;   /* signature(true) */
     int turn;
@@ -155,6 +165,7 @@ struct Snap {
     std::string what;    /* "Edward attacked Bandit": the step that led to this state */
     std::string label;   /* "Turn 2 · Edward attacked Bandit" */
     std::vector<UInfo> units;
+    std::vector<uint64_t> objs;   /* captureObjects(), for the step's name */
     std::string bgm[4];   /* labels of the pool A players that were playing ("" = none) */
     float duck = 1.0f;    /* channel fader B 6 target (lowered while a death theme plays) */
     std::vector<std::vector<uint8_t>> extra;   /* fe10_rewind_add_state: one blob per registration */
@@ -181,7 +192,7 @@ std::string usesPath() { return std::string(fe10_user_dir()) + "/rewind_uses.txt
 void loadUses() {
     if (gUsesLoaded) return;
     gUsesLoaded = true;
-    FILE* f = fopen(usesPath().c_str(), "r");
+    FILE* f = fe10::openFile(usesPath(), "r");
     if (!f) return;
     unsigned long long pt;
     int ch, n;
@@ -190,13 +201,12 @@ void loadUses() {
 }
 void saveUses() {
     std::string p = usesPath(), tmp = p + ".tmp";
-    FILE* f = fopen(tmp.c_str(), "w");
+    FILE* f = fe10::openFile(tmp, "w");
     if (!f) return;
     for (auto& [k, n] : gUses)
         if (n > 0) fprintf(f, "%016llx %d %d\n", (unsigned long long)k.first, k.second, n);
     fclose(f);
-    std::error_code ec;
-    std::filesystem::rename(tmp, p, ec);   /* rename() does not replace a file on Windows */
+    fe10::replaceFile(tmp, p);
 }
 std::pair<uint64_t, int> chapterKey() {
     uint64_t pt;
@@ -338,7 +348,7 @@ uint64_t signature(bool core) {
         }
     return h;
 }
-/* the open doors, roofs and chests of the map object list, as x | y << 8 | type << 16 */
+/* the entries of the map object list (doors, chests, ruins, burnt supplies, light barriers ...), as x | y << 8 | type << 16 */
 std::vector<uint32_t> openScenery() {
     std::vector<uint32_t> v;
     uint32_t list = *(const uint32_t*)lbl_803CB770;
@@ -354,32 +364,58 @@ std::vector<uint32_t> openScenery() {
     if (!list || n <= 0 || n > 0x80) return v;
     const uint8_t* t = (const uint8_t*)(fe10_win + list);
     for (int i = 0; i < n; i++, t += 8)
-        if (t[2] == 0x21 || t[2] == 0x22 || t[2] == 0x23) v.push_back(t[0] | t[1] << 8 | (uint32_t)t[2] << 16);
+        v.push_back(t[0] | t[1] << 8 | (uint32_t)t[2] << 16);
     return v;
 }
-/* after the stream put the object list back: bring the 3D objects (door leaves, roofs, chest
-   lids) and the terrain they block to the restored state. The Instant* commands do it for doors
-   and roofs (and fix the passability); a chest only needs its lid animation put back. */
+/* what the map objects of the list look like: undo every entry that is gone, then let the game apply the
+   list as after a load (rL fn_80138FF8, which also makes the models of light barriers and marks) */
+void dropTrapModels() {
+    uint32_t list = *(const uint32_t*)lbl_803CB770;
+    int n = *(const int32_t*)(lbl_803CB770 + 4);
+    for (int i = 0; list && i < n && i < 0x80; i++) fn_80065FB0((uint8_t*)(fe10_win + list) + i * 8, 0);
+}
+void undoEntry(void* m, uint32_t k) {
+    int x = (int8_t)(k & 0xFF), y = (int8_t)(k >> 8 & 0xFF), type = (int)(k >> 16);
+    auto at = [&](int with, int without) { return (uint8_t*)fn_80135800(m, x, y, with, without); };
+    uint8_t* e = nullptr;
+    switch (type) {
+    case 0x21: fn_800DD940(x, y); break;
+    case 0x22: fn_800DDF54(x, y); break;
+    case 0x23: if ((e = at(0x200, 0x410))) fn_801CAA24(e, nullptr, 3); break;
+    case 0x24: if ((e = at(0x40000, 0x10))) fn_801CA2C4(e); break;
+    case 0x25:
+        if ((e = at(0x800, 0x20000))) fn_801CA3E4(e, 1), fn_801CA3DC(e, 0xFF);
+        if ((e = at(0x20000, 0))) fn_801CA2C4(e), fn_801CA3E4(e, 0);
+        break;
+    case 0x26: if ((e = at(0x800, 0x10))) fn_801CA49C(e, 0); break;
+    case 0x27: if ((e = at(0x10000, 0))) fn_801CA2C4(e), fn_801CA49C(e, 0); break;
+    case 0x28: if ((e = at(0x200, 0x10))) fn_801CA2C4(e); break;
+    case 0x29: if ((e = at(0x80000, 0x10))) fn_801CA3E4(e, 1); break;
+    case 6: fn_8013E530(x, y, 0, nullptr); break;
+    case 0x13: if ((e = at(0x40000000, 0x10))) fn_801CA3E4(e, 0); break;
+    case 0x12: {
+        void* l[16];
+        int n = fn_8013599C(m, x, y, 0x1004200, 0x10, l);
+        for (int i = 0; i < n && i < 16; i++) fn_801CA2C4((uint8_t*)l[i]), fn_801CA3E4(l[i], 1);
+        break;
+    }
+    default: return;
+    }
+    if (getenv("FE10_TRACE_REWIND")) fprintf(stderr, "fe10-rewind: scenery %#x undone at %d,%d (%p)\n", type, x, y, (void*)e);
+}
 void syncScenery(const std::vector<uint32_t>& before) {
+    void* m = fn_8013B9A8();
+    if (!m) return;
     std::vector<uint32_t> after = openScenery();
-    auto has = [](const std::vector<uint32_t>& v, uint32_t k) {
-        for (uint32_t e : v) if (e == k) return true;
-        return false;
-    };
-    auto apply = [](uint32_t k, bool open) {
-        int x = (int8_t)(k & 0xFF), y = (int8_t)(k >> 8 & 0xFF), type = (int)(k >> 16);
-        if (type == 0x21) open ? fn_800DD7C4(x, y) : fn_800DD940(x, y);
-        else if (type == 0x22) open ? fn_800DDE60(x, y) : fn_800DDF54(x, y);
-        else if (void* m = fn_8013B9A8())
-            if (void* e = fn_80135800(m, x, y, 0x200, 0x410)) fn_801CAA24(e, nullptr, open ? 4 : 3);
-        if (getenv("FE10_TRACE_REWIND"))
-            fprintf(stderr, "fe10-rewind: scenery %s %s at %d,%d\n", type == 0x21 ? "door" : type == 0x22 ? "roof" : "chest",
-                    open ? "opened" : "closed", x, y);
-    };
+    uint8_t* list = (uint8_t*)(fe10_win + *(const uint32_t*)lbl_803CB770);
+    int32_t& n = *(int32_t*)(lbl_803CB770 + 4);
+    const int n0 = n;
+    std::vector<uint8_t> keep(list, list + (size_t)n0 * 8);
     for (uint32_t k : before)
-        if (!has(after, k)) apply(k, false);
-    for (uint32_t k : after)
-        if (!has(before, k)) apply(k, true);
+        if (std::find(after.begin(), after.end(), k) == after.end()) undoEntry(m, k);
+    memcpy(list, keep.data(), keep.size());   /* the commands above change entries (a wall's hp) */
+    n = n0;
+    fn_80138FF8(m);
 }
 int turnNow() { return *(const int16_t*)(lbl_803CAB38 + 0x12); }
 
@@ -443,7 +479,43 @@ bool itemsDiffer(const UInfo& a, const UInfo& b) {
         if (a.item[k] != b.item[k] || a.use[k] != b.use[k]) return true;
     return false;
 }
-std::string describe(const std::vector<UInfo>& pv, const std::vector<UInfo>& nv) {
+/* the map object list, one entry (8 bytes, little-endian: x, y, type, +3..+7 data) per number */
+std::vector<uint64_t> captureObjects() {
+    std::vector<uint64_t> v;
+    const uint32_t list = *(const uint32_t*)lbl_803CB770;
+    const int n = *(const int32_t*)(lbl_803CB770 + 4);
+    if (!list || n <= 0 || n > 0x80) return v;
+    v.resize((size_t)n);
+    memcpy(v.data(), (const uint8_t*)(fe10_win + list), v.size() * 8);
+    return v;
+}
+/* what a unit did to a map object; "" = nothing known */
+std::string objectAction(const std::vector<uint64_t>& before, const std::vector<uint64_t>& after) {
+    auto find = [](const std::vector<uint64_t>& v, uint64_t e) -> const uint64_t* {   /* same tile and type */
+        for (const uint64_t& o : v)
+            if ((o & 0xFFFFFF) == (e & 0xFFFFFF)) return &o;
+        return nullptr;
+    };
+    auto type = [](uint64_t e) { return (int)(e >> 16 & 0xFF); };
+    auto hp = [](uint64_t e) { return (int)(e >> 32 & 0xFF); };
+    for (uint64_t e : before) {
+        const uint64_t* now = find(after, e);
+        /* 4 = the hp of a breakable tile: gone when a blow destroys it (rT fn_8002BCC4), 0 when it is opened */
+        if (type(e) == 4 && !now) return " broke a door or wall";
+        if (type(e) == 4 && hp(*now) && hp(*now) < hp(e)) return " attacked a door or wall";
+        if (type(e) == 7 && now && (*now >> 40 & 0xFF) < (e >> 40 & 0xFF)) return " attacked";   /* ballista: +5 = shots left */
+        if (type(e) == 6 && !now) return " put out a fire";
+    }
+    for (uint64_t e : after)
+        if (!find(before, e)) switch (type(e)) {
+            case 6: return " set a fire";
+            case 0x21: return " opened a door";
+            case 0x23: return " opened a chest";
+            case 0x26: case 0x27: return " used a map object";
+            }
+    return "";
+}
+std::string describe(const std::vector<UInfo>& pv, const std::vector<UInfo>& nv, const std::vector<uint64_t>& po, const std::vector<uint64_t>& no) {
     int actor = -1;
     auto live = [&](int i) { return pv[i].person && nv[i].person; };
     for (int i = 0; i < 0xFE && actor < 0; i++)
@@ -473,6 +545,7 @@ std::string describe(const std::vector<UInfo>& pv, const std::vector<UInfo>& nv)
         if (hits == 1) return who + (killed ? " defeated " : " attacked ") + unitName(pv[hit]);
         return who + " attacked";
     }
+    if (std::string o = objectAction(po, no); !o.empty()) return who + o;
     if (n.hp < p.hp) return who + " attacked";   /* the target dodged and hit back */
     if (healed >= 0 && itemsChanged) return who + " healed " + unitName(nv[healed]);
     if (tradeWith >= 0 && itemsChanged) return who + " traded with " + unitName(nv[tradeWith]);
@@ -499,6 +572,7 @@ void putExtra(void* ctx, const void* data, unsigned long size) {
 
 /* ---- the newest action (checkpoints.cpp names its files after it), kept with rewind off too ---- */
 std::vector<UInfo> gActUnits;
+std::vector<uint64_t> gActObjs;
 uint64_t gActCore;
 int gActTurn;
 std::string gAct;   /* "Edward attacked Bandit"; "start" = nothing done in this turn yet; "" = not known */
@@ -507,14 +581,16 @@ void noteAction() {
     if (!gActUnits.empty() && core == gActCore) return;
     std::vector<UInfo> now;
     captureUnits(now);
+    std::vector<uint64_t> objs = captureObjects();
     if (gActUnits.empty()) {   /* the map has just begun, or a battle save of any moment was resumed: "" */
         gAct = "start";
         for (const UInfo& u : now)
             if (u.person && u.side == 0 && u.acted) gAct.clear();
     } else {
-        gAct = gActTurn != turnNow() ? "start" : describe(gActUnits, now);
+        gAct = gActTurn != turnNow() ? "start" : describe(gActUnits, now, gActObjs, objs);
     }
     gActUnits.swap(now);
+    gActObjs.swap(objs);
     gActCore = core;
     gActTurn = turnNow();
 }
@@ -539,11 +615,13 @@ void takeSnapshot(uint64_t sig, uint64_t core) {
     }
     s.data.resize(used + 0x40);
     memcpy(s.rng, lbl_804CB5D0, sizeof s.rng);
+    for (int k = 0; k < 6; k++) s.sort[k] = *kSortState[k];
     memcpy(s.flagNames, lbl_803CAB38 + kFlagNames, kFlagNamesSize);
     s.sig = sig;
     s.core = core;
     s.turn = turnNow();
     captureUnits(s.units);
+    s.objs = captureObjects();
     captureMusic(s);
     s.extra.resize((size_t)gExtraCount);
     for (int k = 0; k < gExtraCount; k++) gExtra[k].save(putExtra, &s.extra[k]);
@@ -552,9 +630,11 @@ void takeSnapshot(uint64_t sig, uint64_t core) {
         Snap& top = gRing.back();
         top.data.swap(s.data);
         memcpy(top.rng, s.rng, sizeof s.rng);
+        memcpy(top.sort, s.sort, sizeof s.sort);
         memcpy(top.flagNames, s.flagNames, kFlagNamesSize);
         top.sig = sig;
         top.units = std::move(s.units);
+        top.objs = std::move(s.objs);
         for (int k = 0; k < 4; k++) top.bgm[k] = s.bgm[k];
         top.duck = s.duck;
         top.extra.swap(s.extra);
@@ -567,7 +647,7 @@ void takeSnapshot(uint64_t sig, uint64_t core) {
         s.what = gAct.empty() ? kResumed : gAct;
     } else if (gRing.empty()) s.what = s.turn <= 1 ? "Chapter start" : "Start of the turn";
     else if (gRing.back().turn != s.turn) s.what = "Turn ended, enemy phase";
-    else s.what = describe(gRing.back().units, s.units);
+    else s.what = describe(gRing.back().units, s.units, gRing.back().objs, s.objs);
     char b[160];
     snprintf(b, sizeof b, "Turn %d · %s", s.turn, s.what.c_str());
     s.label = b;
@@ -610,6 +690,7 @@ void fe10_rewind_map_start(int resume) {
 namespace {
 void mapStart(bool resume) {
     gRing.clear();
+    gGameOver = false;   /* a caught Game Over belongs to the map before (a save or checkpoint was loaded) */
     gStable = 0;
     gRestored = false;
     gActUnits.clear();
@@ -634,6 +715,7 @@ void fe10_rewind_frame(void) {
     bool map = procFind(kBMapMain) != nullptr;
     if (!map) {
         if (gMap) gRing.clear();
+        if (gGameOver) fprintf(stderr, "fe10-rewind: the map ended before the rewind of a Game Over\n");
         gGameOver = false;
         gMap = false;
         gReady = false;
@@ -646,7 +728,7 @@ void fe10_rewind_frame(void) {
     gMap = true;
     gReady = freeCursor();
     if (gGameOver) {   /* the lord fell: wait until the free cursor is back, then go to the newest step */
-        gGameOverWait++;
+        if (gReady) gGameOverWait++;
         if (!gReady || gRing.empty()) {
             gStable = 0;
             return;
@@ -707,6 +789,7 @@ const char* fe10_last_action(void) {
 /* the units have just been replaced: what happened before them is WHAT */
 void fe10_last_action_set(const char* what) {
     captureUnits(gActUnits);
+    gActObjs = captureObjects();
     gActCore = signature(true);
     gActTurn = turnNow();
     gAct = what;
@@ -746,6 +829,7 @@ int restoreTo(int i, bool force) {
        being offered. The names of the snapshot go back instead; the bits come from the stream. */
     fn_8012D78C();
     std::vector<uint32_t> scenery = openScenery();
+    dropTrapModels();
     MemStream r{};
     fn_8008A48C(&r, s.data.data());
     fn_8024C434(&r);
@@ -759,6 +843,7 @@ int restoreTo(int i, bool force) {
     fn_8012D908();
     if (fe10_rewind_same_rng()) memcpy(lbl_804CB5D0, s.rng, sizeof s.rng);
     for (int k = 0; k < gExtraCount && k < (int)s.extra.size(); k++) gExtra[k].restore(s.extra[k].data(), s.extra[k].size());
+    for (int k = 0; k < 6; k++) *kSortState[k] = s.sort[k];
     fn_800620A8(lbl_803CAB38, floorf(cx), floorf(cy));   /* takes the tile, adds 0.5 itself */
     fn_8012FF30();
     restoreMusic(s);
@@ -791,6 +876,8 @@ int fe10_rewind_gameover(void) {
     }
     return 1;
 }
+int fe10_rewind_pending(void) { return gGameOver; }
+int fe10_rewind_holds_cursor(void) { return gGameOver && gGameOverWait < 600; }   /* the limit: never lock the player out */
 void fe10_rewind_trace_call(int flagSet, int idx) {   /* FE10_TRACE_REWIND: is the Game Over check reached? */
     static const bool tr = getenv("FE10_TRACE_REWIND") != nullptr;
     static int calls;

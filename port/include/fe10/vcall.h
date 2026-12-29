@@ -20,17 +20,22 @@ static inline void* fe10_vslot(uint32_t vt, unsigned slot) {
 }
 #ifdef __cplusplus
 /* Type an argument is passed as. The declared slot type can be narrower than the parameter of the
-   function behind the slot (u8 here, int there). PowerPC and arm64 macOS callers extend a narrow
-   argument; Win64 leaves the rest of the register or stack slot undefined, so it is passed as int there. */
-template <class A, bool Narrow> struct Fe10VArg { typedef A T; };
-#ifdef _WIN32
-template <class A> struct Fe10VArg<A, true> { typedef int T; };
+   function behind the slot (u8 here, int there; int here, a pointer there). PowerPC and arm64 macOS
+   callers extend a narrow argument; Win64 leaves the rest of the register or stack slot undefined, and
+   so does the x86-64 stack on Linux. There an integer fills its whole 8-byte slot, upper half zero. */
+template <class A, bool Int> struct Fe10VArg { typedef A T; static A c(A a) { return a; } };
+#if defined(_WIN32) || (defined(__x86_64__) && defined(__linux__))
+template <class A> struct Fe10VArg<A, true> {
+    typedef unsigned long long T;
+    static T c(A a) { return (uint32_t)(int32_t)a; }
+};
 #endif
-#define FE10_VARG(A) typename Fe10VArg<A, (__is_integral(A) && sizeof(A) < sizeof(int))>::T
+#define FE10_VARG_(A) Fe10VArg<A, ((__is_integral(A) || __is_enum(A)) && sizeof(A) <= sizeof(int))>
+#define FE10_VARG(A) typename FE10_VARG_(A)::T
 template <class R, class T, class... A>
 static inline R fe10_vcall(T* obj, unsigned vptrOff, unsigned slot, A... a) {
     uint32_t vt = *(const uint32_t*)((const char*)obj + vptrOff);
-    return ((R(*)(T*, FE10_VARG(A)...))fe10_vslot(vt, slot))(obj, a...);
+    return ((R(*)(T*, FE10_VARG(A)...))fe10_vslot(vt, slot))(obj, FE10_VARG_(A)::c(a)...);
 }
 /* same, with the vptr word passed directly (classes converted by tools/port/vconv.py
    declare it as the member `fe10_vt` at the MWCC position) */
@@ -39,11 +44,11 @@ static inline R fe10_vcall_vt(T* obj, uint32_t vt, unsigned slot, A... a) {
     if constexpr (__is_pointer(R)) {
         /* the implementation may be declared with a 32-bit result (u32 / int holding a Wii-layout
            pointer, e.g. fn_80024E80): a value without the upper half is a window offset */
-        uintptr_t r = ((uintptr_t(*)(T*, FE10_VARG(A)...))fe10_vslot(vt, slot))(obj, a...);
+        uintptr_t r = ((uintptr_t(*)(T*, FE10_VARG(A)...))fe10_vslot(vt, slot))(obj, FE10_VARG_(A)::c(a)...);
         if (r >> 32 == 0 && r >= 0x10000) return (R)fe10_p32((uint32_t)r);
         return (R)r;
     } else {
-        return ((R(*)(T*, FE10_VARG(A)...))fe10_vslot(vt, slot))(obj, a...);
+        return ((R(*)(T*, FE10_VARG(A)...))fe10_vslot(vt, slot))(obj, FE10_VARG_(A)::c(a)...);
     }
 }
 #endif

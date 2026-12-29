@@ -341,6 +341,7 @@ Everything defaults to the original behaviour; all switches are live.
 | `map.danger_zone` | off, on | fn_80117A84 (part of the per-move grid rebuild fn_80114D00) marks the threat area of every enemy unit as if the player had marked each one (unit flag 0x800, the game's own orange-bordered tiles drawn by fn_8013F3D8). Only armies hostile to the player are marked: the game's own filter (fn_8010E41C mode 1) is "hostile to the side whose phase it is", which without this check marked the player's own units during the enemy phase. Like single marks, the zone is hidden during the enemy phase. Switching it calls fn_80114D00 at the next free map cursor of the player phase |
 | `map.danger_color` | original (default), yellow, green, pink, white | colour register 4 of the marked-area pass (rL fn_8013F238, restored after the hidden-items veil in fn_8013F3D8) while the global danger zone is on (`fe10_danger_rgb`). The game draws marked areas in 0xFF6000, nearly the orange of a selected enemy's attack tiles; `original` keeps it. Single marked enemies with the zone off stay orange. Applies at once, no rebuild of the area |
 | `map.battle_models_on_map` | off, on | Prototype, restart needed: chosen map units are drawn with their battle-scene model (zu/) instead of the map model (ymu/); see [BATTLE_MODELS.md](BATTLE_MODELS.md). `map.battle_models_scale` (default 1.8) and `map.battle_models_units` (`<ymu>=<zu>:<weapon pak>,...`) tune it; `map.battle_models_motions` = map (default: map-model motions retargeted by tools/mods/battle_retarget.py, mod folder `battle-models/motions`) or battle; env `FE10_BATTLE_MODELS=0/1`, `FE10_BATTLE_MODELS_SCALE`, `FE10_BATTLE_MODELS_UNITS`, `FE10_BATTLE_MODELS_MOTIONS`; `map.battle_models_weapons` = `<ymu>=<xwp>@<node>[*scale],...` overrides the weapon of the equipped item |
+| `map.battle_models_stances` | on, off | Units with a battle model stand and run like in battle where the review of 2026-12-26 chose it, by the weapon in hand (sword, lance, bow, none, ...); off = map motions everywhere. See [BATTLE_MODELS.md](BATTLE_MODELS.md) |
 
 The clock factors are 1 while a conversation is on screen, and the turbo key wins over them.
 Tests: `FE10_TRACE_TALK=1` prints conversation hashes (new/read), auto-advance delays and scene
@@ -451,8 +452,8 @@ Palatino (2026-11-15); tested in game with system.cms (file menu text).
 
 ### Sharp-font mod (installed 2026-11-15)
 
-Palatino as standard, Palatino Bold as option. `tools/mods/build_font_mod.sh`
-builds `build/mods/sharp-font` with `mod.ini` `variants = Palatino, Palatino Bold` (folders
+Palatino; a bold variant existed until 2026-12-27 (see "8x sheets" below). `tools/mods/build_font_mod.sh`
+builds `build/mods/sharp-font` with a `variants` line in `mod.ini` (folders
 `<mod>/<variant>/files|textures`, setting `[mods] sharp-font.variant`; the menu shows the
 variants as radio buttons (`labels = ...` in mod.ini can rename them); the font files switch
 at the next start). Replaced: alpha, ruby,
@@ -471,8 +472,23 @@ traces the game's own glyphs: the two files are two samplings of the same outlin
 `_w` is 21/16 as wide), and for each of the 71 glyphs one smooth shape is fitted that gives both
 pictures when reduced to their pixels (rms coverage error at most 0.09, a warning above 0.10).
 It writes one 8x sheet per font as a texture replacement; the font files, and with them all
-metrics, stay the original ones. Every sharp-font builder runs it for both variants (about 15 s).
+metrics, stay the original ones. Every sharp-font builder runs it.
 Quick look in game: save `prologue_pp1`, Micaiah attacks the bandit ("O light, gather").
+
+### 8x sheets, one weight, same spacing everywhere (2026-12-27)
+
+- The sheets are drawn at **8x** (2048x2048): at 3840x2160 the game enlarges the font 4.7 times, so 4x
+  sheets were soft there. Sizes, widths and spacing are still measured at 4x (`M` in `font_build.py`), so
+  the text sits exactly where it did.
+- Next to each sheet are its 4x and 2x versions (`_mip1`, `_mip2`). Without them the 8x sheet is jagged at
+  1440p and below. The game's fonts have no mipmaps, so Aurora picks the nearest level; patch
+  `0012-short-mip-chains.patch` moves the switch to "reduced to half or less", else 4K would get
+  the 4x level. The patch only acts on replacements whose levels stop before 1x1.
+- The **bold variant is gone** on all systems. `sharp-font` always uses the first entry of `variants`, so
+  settings with another variant (`Bold`, `Palatino fett`) and mods built before load the regular font.
+- Pillow lays text out with its **basic** engine everywhere (`Layout.BASIC`). It took Raqm by itself where
+  FriBiDi is installed (Linux), which measured other widths.
+- Latin letters come first on the sheets: English text needs one sheet instead of five.
 
 ## Versions of the built mods (2026-12-23)
 

@@ -64,13 +64,21 @@ BUnit* p, int x, int y, const char* icon /* as helpwin.h declares it */
     fn_80080C24((int)icon);
 #endif
     fn_80080308();
+#if TARGET_PC
+    p->x10c |= 2u;   /* low word of the big-endian 64-bit flags at +0x108: unit rescues somebody */
+#else
     *(unsigned long long*)&p->x108 |= 2ULL;
+#endif
     base = ((struct PersonView*)p->xf0)->x107;
     fn_801C6E64(x + 0x1e, y + 0x1a, lbl_80361390 + 0x135, fn_8012255C(p), fn_80122990(p), fn_80123AC4(p),
                 base, fn_8011B77C(p->x12c, lbl_804CA4EC));
     base = ((struct PersonView*)p->xf0)->x108;
     fn_801C6E64(x + 0x1e, y + 0x36, lbl_80361390 + 0x13d, fn_801225AC(p), fn_80122AA0(p), (s8)fn_80123BF0(p),
                 base, fn_8011B77C(p->x12c, lbl_804CA4EC));
+#if TARGET_PC
+    p->x10c &= ~2u;
+#else
     *(unsigned long long*)&p->x108 &= ~2ULL;
+#endif
     fn_8006E030((1.0f));
 }

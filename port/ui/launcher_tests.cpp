@@ -382,7 +382,6 @@ static bool binding_model(const fs::path& dir) {
     CHECK(listName(shared.list(FE10_ACT_UP, Column::Keyboard)) == listName(parseList(kActs[FE10_ACT_UP].defKeys)));
     CHECK(shared.text(FE10_ACT_CANCEL, Column::Keyboard) == "Escape");
     CHECK(shared.text(FE10_ACT_CONFIRM, Column::Controller) == "A / Cross");
-    CHECK(shared.text(FE10_ACT_HOME, Column::Controller).empty());
     CHECK(!shared.customized() && shared.useShared().empty() && shared.customize().empty());
     CHECK(Bindings::accepts(Column::Keyboard, keyF) && !Bindings::accepts(Column::Controller, keyF));
     CHECK(Bindings::accepts(Column::Controller, west) && !Bindings::accepts(Column::Keyboard, west));

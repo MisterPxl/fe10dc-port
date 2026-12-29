@@ -25,6 +25,7 @@ No game data is stored in the repo; everything game-derived is written to --out 
 """
 import argparse
 import csv
+import functools
 import io
 import os
 import shutil
@@ -75,12 +76,19 @@ def read_styles():
     return out
 
 
+@functools.lru_cache(None)
+def open_png(path):
+    return Image.open(path).convert("RGBA")
+
+
+@functools.lru_cache(None)
 def render_svg(path, size):
+    """(the same picture for every caller: not to be changed)"""
     png_path = path[:-4] + ".png"
     if not cairosvg and not resvg_py and os.path.exists(png_path):
         # a release package: glyphs pre-rendered at 512 px (tools/mods/button_icons/prerender.py),
         # no SVG renderer needed on the player's computer
-        return Image.open(png_path).convert("RGBA").resize((size, size), Image.LANCZOS)
+        return open_png(png_path).resize((size, size), Image.LANCZOS)
     if cairosvg:
         png = cairosvg.svg2png(url=path, output_width=size, output_height=size)
     else:
@@ -125,8 +133,9 @@ def with_backing(im, ring):
     return Image.alpha_composite(back, im)
 
 
+@functools.lru_cache(None)   # icon.cms and icon_wide.cms take the same glyphs
 def fit_glyph(kenney, glyph, box_w, box_h, ring):
-    """Render glyph to fit box_w x box_h (pixels, final size) keeping its aspect."""
+    """Render glyph to fit box_w x box_h (pixels, final size) keeping its aspect. (Not to be changed)"""
     big = render_glyph(kenney, glyph, 1024)
     bbox = big.getchannel("A").getbbox()
     gw, gh = bbox[2] - bbox[0], bbox[3] - bbox[1]
@@ -165,6 +174,7 @@ def main():
     ap.add_argument("--src", required=True)
     ap.add_argument("--hd")
     ap.add_argument("--out", required=True)
+    ap.add_argument("--style", choices=STYLES, help="only this one (build_all.py runs one process each)")
     ap.add_argument("--preview", help="also write a sheet of the glyph rows (original + each style)")
     args = ap.parse_args()
 
@@ -189,7 +199,7 @@ def main():
         orig = Image.open(os.path.join(sd, r["png"])).convert("RGBA")
         return r, w, h, im, kind, orig
 
-    for style in STYLES:
+    for style in [args.style] if args.style else STYLES:
         glyph = lambda role: (style, styles[role][style])  # noqa: E731
         tex = os.path.join(args.out, style, "textures", "other")
         if os.path.isdir(tex):
@@ -243,6 +253,8 @@ def main():
             im.save(os.path.join(tex, r["key"] + ".png"), optimize=True)
             print(f"{style}: window/ctrlinfo.tpl[{idx}] -> {r['key']}.png (base {kind})")
 
+    if args.style and args.style != STYLES[0]:   # the mod's own files: once
+        return
     with open(os.path.join(args.out, "mod.ini"), "w", encoding="utf-8") as f:
         f.write("[mod]\nname = Button Icons\n"
                 "description = Wii button icons shown as Xbox, PlayStation or Switch icons "

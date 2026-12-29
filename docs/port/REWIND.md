@@ -171,8 +171,9 @@ loaded the demo state into the chapter. Now no snapshot is taken and no rewind i
 
 ## Open points
 
-- Other map objects in the list (villages, breakable walls, ballistae, traps) are restored as
-  data; their look was not checked.
+- All other map objects of the list (ruins, burnt supplies, pits, light barriers, broken walls) are undone and
+  then set by the game's own load function (`fn_80138FF8`). Seen in the game: types 6, 0x0C, 0x21, 0x25, 0x26;
+  not seen: 0x12, 0x13, 0x24, 0x27, 0x28, 0x29.
 - A camera re-centred by the rewind can sit a fraction of a tile off from where it was.
 - An army 3 (other) acting on its own was not tested.
 - Rewinding during the enemy phase or with a unit selected is not possible by design (the
@@ -204,6 +205,10 @@ loaded the demo state into the chapter. Now no snapshot is taken and no rewind i
   gf_gameover`, `act 5`: "Game Over caught", enemy + allied phase, "Game Over averted: rewound to
   Turn 1 - Edward defeated Bandit", uses 1/3. The flag alone is not polled every frame (the check
   runs after actions/phases), so a test needs an action after `setflag`.
+  2026-12-27: if the lord falls in the last action of the player phase, the phase does not end by
+  itself any more (`fn_800534D8` asks `fe10_rewind_pending()`); before, the whole enemy phase came
+  first and a win by turns could end the chapter without the lord. Until the rewind the free cursor
+  takes no presses, and a win flag set meanwhile is dropped. Bot command `pokegd 0x12 N` sets the turn.
 - Not testable offscreen: the window itself (FE10_SHOT reads the EFB before ImGui). Logic, input
   (`FE10_INPUT_SIM="F:Space:4"`) and rewind result were run offscreen.
 
