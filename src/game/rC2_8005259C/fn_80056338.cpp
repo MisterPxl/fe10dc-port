@@ -1,4 +1,5 @@
-/* fn_80056338 / fn_80056B70 / fn_800573A8 (round 16): quicksort of the 0x24-byte entries of the
+#include "game/names.h"
+/* targetListSortByKey / targetListSortByKeyRecurse / targetListSortMedianOfThree (round 16): quicksort of the 0x24-byte entries of the
  * lbl_803E7320 list by the key at +4 (two instantiations of one sort template, each with its own
  * pivot-jitter counter, plus the median-of-three helper). Selection sort below 21 entries. */
 typedef signed char s8;
@@ -11,8 +12,8 @@ struct Sort1 {
 extern "C" {
 extern int lbl_804CA340;
 extern int lbl_804CA344;
-void fn_80056B70(UP* first, UP* last, Sort1& comp);
-void fn_800573A8(UP* a, UP* b, UP* c, Sort1& comp);
+void targetListSortByKeyRecurse(UP* first, UP* last, Sort1& comp);
+void targetListSortMedianOfThree(UP* a, UP* b, UP* c, Sort1& comp);
 }
 #pragma use_lmw_stmw on
 #pragma inline_max_size(4000)
@@ -69,7 +70,7 @@ static inline UP* minElem(UP* first, UP* last, Sort1& comp) {
         m1 = pick(first, n / 4, S); \
         m2 = pick(first, n * 3 / 4, S); \
         piv = last - 1; \
-        fn_800573A8(m1, m2, piv, *cp); \
+        targetListSortMedianOfThree(m1, m2, piv, *cp); \
         i = first; \
         j = piv; \
         while ((*cp)(*i, *piv)) { \
@@ -123,25 +124,25 @@ static inline UP* minElem(UP* first, UP* last, Sort1& comp) {
             continue; \
         } \
         if (i - first < last - i) { \
-            fn_80056B70(first, i, *cp); \
+            targetListSortByKeyRecurse(first, i, *cp); \
             first = i; \
         } else { \
-            fn_80056B70(i, last, *cp); \
+            targetListSortByKeyRecurse(i, last, *cp); \
             last = i; \
         } \
     } \
 end:;
 
-extern "C" void fn_80056338(UP* first, UP* last, Sort1 comp) {
+extern "C" void targetListSortByKey(UP* first, UP* last, Sort1 comp) {
     SORT_BODY(lbl_804CA340)
 }
 #pragma push
 #pragma auto_inline off
-extern "C" void fn_80056B70(UP* first, UP* last, Sort1& comp) {
+extern "C" void targetListSortByKeyRecurse(UP* first, UP* last, Sort1& comp) {
     SORT_BODY(lbl_804CA344)
 }
 #pragma pop
-extern "C" void fn_800573A8(UP* a, UP* b, UP* c, Sort1& comp) {
+extern "C" void targetListSortMedianOfThree(UP* a, UP* b, UP* c, Sort1& comp) {
     bool x = !comp(*c, *a);
     bool y = !comp(*b, *c);
     if (x && y) {

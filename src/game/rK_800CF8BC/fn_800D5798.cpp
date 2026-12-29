@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Menu item list build, split from fn_800D4528.cpp. The inline wrapper exists only to rank the parameters below the locals. */
 #include "game/rK_800CF8BC/menu.h"
 
@@ -26,10 +27,10 @@ static const Color k1a = {0xC8, 0, 0, 0xFF};
 static const Color k1b = {0xC8, 0, 0, 0xFF};
 
 extern "C" {
-ItemProc* fn_80085EF8(u8);
-u8 fn_80085ECC(ItemProc*);
-void* fn_80081050(u8*, void*);
-void fn_800D5798(MenuProc*, MenuDef*);
+ItemProc* nodeTableAt(u8);
+u8 nodeTableIndexOf(ItemProc*);
+void* procCreate(u8*, void*);
+void menuNodeRowsBuild(MenuProc*, MenuDef*);
 
 static inline BOOL ItemEq(ItemProc* a, ItemProc* b) {
     return a == b;
@@ -43,13 +44,13 @@ static inline BOOL Paused(MenuProc* p) {
 
 #pragma use_lmw_stmw on
 
-static inline ItemProc* Cur(MenuProc* p) { return fn_80085EF8(p->items[p->cur]); }
+static inline ItemProc* Cur(MenuProc* p) { return nodeTableAt(p->items[p->cur]); }
 
 static inline int MenuH(MenuDef* m, s8 n) {
     return m->v5C() * n + m->v4C();
 }
 
-void fn_800D5798(MenuProc* p, MenuDef* m);
+void menuNodeRowsBuild(MenuProc* p, MenuDef* m);
 
 #if TARGET_PC
 struct Sel {
@@ -88,7 +89,7 @@ static inline void fn_800D5798_i(MenuProc* p, MenuDef* m) {
                 }
                 st = 0;
             }
-            q = (ItemProc*)fn_80081050(lbl_80383F10, p);
+            q = (ItemProc*)procCreate(lbl_80383F10, p);
             q->item = it;
             q->idx = i;
             q->vis = p->n;
@@ -97,7 +98,7 @@ static inline void fn_800D5798_i(MenuProc* p, MenuDef* m) {
             q->y = y + m->v4C();
             q->o3C = 0;
             y += m->v5C();
-            p->items[p->n++] = fn_80085ECC(q);
+            p->items[p->n++] = nodeTableIndexOf(q);
         }
         i++;
     }
@@ -105,7 +106,7 @@ static inline void fn_800D5798_i(MenuProc* p, MenuDef* m) {
         p->cur = 0;
     }
 }
-void fn_800D5798(MenuProc* p, MenuDef* m) { fn_800D5798_i(p, m); }
+void menuNodeRowsBuild(MenuProc* p, MenuDef* m) { fn_800D5798_i(p, m); }
 
 
 

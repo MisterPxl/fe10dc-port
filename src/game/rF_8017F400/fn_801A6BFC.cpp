@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rF_8017F400/types.h"
 #pragma auto_inline off
 extern "C" {
@@ -37,14 +38,14 @@ extern void* lbl_804CB960;
 extern Unit* lbl_804CB810;
 extern char lbl_8036D22C[];
 extern void memset(void*, int, u32);
-extern void fn_8010E41C(u8*, int);
-extern const void* fn_80127B28(Unit*);
-extern int fn_800FADB8(Unit*);
-extern void* fn_800E3C04(const char*, void*);
+extern void armyRelationTableBuild(u8*, int);
+extern const void* unitAffiliationName(Unit*);
+extern int unitIsOutsideMap(Unit*);
+extern void* effectNodeCreateByNameOnScreen(const char*, void*);
 
 static inline Unit* UnitAt(int id) { return (u8)id ? &lbl_804CB810[(u8)id - 1] : 0; }
 
-void fn_801A6BFC(void) {
+void jyokyoGroupRowsBuild(void) {
 /*P*/
     Cur* c;
     int i;
@@ -67,14 +68,14 @@ void fn_801A6BFC(void) {
 /*E*/
     u8 mask[0x10];
     memset(lbl_804CB964->pages, 0, sizeof(lbl_804CB964->pages));
-    fn_8010E41C(mask, 3);
+    armyRelationTableBuild(mask, 3);
     for (id = 1; id <= 0xFE; id++) {
         u = UnitAt(id);
         if (u->xEC != 0 && mask[u->xF4[8]] != 0) {
-            name = fn_80127B28(u);
+            name = unitAffiliationName(u);
             key = u->xFD;
             army = u->xF4[8];
-            if (!(u->x10C & 0x10000D8) && fn_800FADB8(u) == 0) {
+            if (!(u->x10C & 0x10000D8) && unitIsOutsideMap(u) == 0) {
                 for (i = 0; i < 4; i++) {
                     p = &lbl_804CB964->pages[i];
                     p->id = i;
@@ -96,7 +97,7 @@ void fn_801A6BFC(void) {
                                 c->n++;
                                 if ((u->x10C & 0x100) && c->unit == 0) {
                                     c->unit = (u8*)u;
-                                    c->eff = fn_800E3C04(lbl_8036D22C + 0x7E, lbl_804CB960);
+                                    c->eff = effectNodeCreateByNameOnScreen(lbl_8036D22C + 0x7E, lbl_804CB960);
                                 }
                                 break;
                             }

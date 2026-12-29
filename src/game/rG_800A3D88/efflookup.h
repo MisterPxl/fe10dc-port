@@ -1,8 +1,9 @@
+#include "game/names.h"
 #ifndef RG_EFFLOOKUP_H
 #define RG_EFFLOOKUP_H
 #include "game/rG_800A3D88/chr.h"
 
-/* Hand-unfolded copy of the fn_800B5784 effect lookup, see NOTES.md. Loop counters,
+/* Hand-unfolded copy of the modelChildSlotGet effect lookup, see NOTES.md. Loop counters,
    pointers and results are caller locals passed by reference, because their
    declaration order is what fixes the registers. Not the original source. */
 struct Col {
@@ -65,16 +66,16 @@ struct ChrE {
 };
 #endif
 extern "C" {
-int fn_800C09E0(Eff*, int);
-Eff* fn_800B5784(ChrE* c, int i);
+int fxWeaponKindForMode(Eff*, int);
+Eff* modelChildSlotGet(ChrE* c, int i);
 }
-#define LIVE(x) ((x) != NULL && (x)->m38 != NULL && fn_800C09E0((x), -1) != 0xF)
-#define STATE_F(x) ((x) != NULL && (x)->m38 != NULL && fn_800C09E0((x), -1) == 0xF)
+#define LIVE(x) ((x) != NULL && (x)->m38 != NULL && fxWeaponKindForMode((x), -1) != 0xF)
+#define STATE_F(x) ((x) != NULL && (x)->m38 != NULL && fxWeaponKindForMode((x), -1) == 0xF)
 #define ADV(q) (q = (ChrE*)((u8*)q + 4))
 static inline Eff* E1(ChrE* c, int i, ChrE* q, int& j0, Eff*& x) {
     if (i < 0) {
         for (j0 = 0; j0 < 2; j0++) {
-            x = fn_800B5784(c, j0);
+            x = modelChildSlotGet(c, j0);
             if (LIVE(x)) return x;
         }
         return NULL;

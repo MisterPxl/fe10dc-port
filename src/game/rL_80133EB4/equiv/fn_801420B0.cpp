@@ -1,10 +1,11 @@
-/* symcheck: r21 review, flag was an artefact. fn_801420B0: (a) `...data.0` is lbl_80369910 (0x78 bytes equal);
-   other blocks: stale f1-f5 before fn_8001E6D0 (reads r3, r4); stack bytes equal. See docs/SCHED_REVIEW.md. */
-/* fn_801420B0 (0xB94): functionally equal at `sched` level (tools/check_regs.py, round 20). New this round.
+#include "game/names.h"
+/* symcheck: r21 review, flag was an artefact. mapProjectedLayersMaterialSetup: (a) `...data.0` is lbl_80369910 (0x78 bytes equal);
+   other blocks: stale f1-f5 before matrixCopyWithoutTranslation (reads r3, r4); stack bytes equal. See docs/SCHED_REVIEW.md. */
+/* mapProjectedLayersMaterialSetup (0xB94): functionally equal at `sched` level (tools/check_regs.py, round 20). New this round.
  * Draws a map-model layer by texture projection in up to three passes (names guessed): pass 1 and 2 project the
- * two scrolling layers (offsets animated through fn_8000AE38, scaled by the work object's x34), pass 3 (only when
+ * two scrolling layers (offsets animated through gAnimSampleTexTransU, scaled by the work object's x34), pass 3 (only when
  * mm->x55 != 0 and the table has more than one entry) projects the map-origin layer with one of four TEV set-ups.
- * Sibling of fn_80141650 (same projection block, same helpers).
+ * Sibling of mapCursorOverlayDraw (same projection block, same helpers).
  *
  * Moved instructions (tools/equiv/dd.py): only inside the three long straight-line blocks that build the eye /
  * target / up vectors (float multiplies, `fneg`, template word loads and the stack stores/copies of e, t, u), at
@@ -16,7 +17,7 @@
  *     reuses their words across calls. In the original they are compiler-made templates of local initialisers in
  *     .rodata (`Vec e = {0,1,0};` and so on); with local initialisers this file is 1 word from the original apart
  *     from the pool offsets (the pool then starts with this function's templates instead of the three vectors of
- *     fn_80141334/fn_80141650 that come first in the real translation unit). sE0, sU0, sU1, sU2 belong to those
+ *     mapWarpTextureSetup/fn_80141650 that come first in the real translation unit). sE0, sU0, sU1, sU2 belong to those
  *     other functions and are here only to keep the real offsets.
  *   - PROJ is a macro with explicit copies of t and e because that reproduces the stack layout (t, e, u, t copy,
  *     e copy per pass); the source most likely passes the vectors by value to an inline (see `View` in
@@ -72,85 +73,85 @@ struct MM {
 };
 #endif
 extern "C" {
-extern MM* fn_8013B9A8(void);
-extern void* fn_80007F10(Obj*);
-extern u8* fn_80010C18(int);
-extern u8* fn_80010BB0(int);
-extern void fn_80021B2C(int);
-extern void fn_80021A08(int, int, int, int, int, int, int);
+extern MM* sceneryRootGet(void);
+extern void* gActorOwnerClip(Obj*);
+extern u8* gLightGetArray(int);
+extern u8* gLightAt(int);
+extern void gfxSetNumChansCached(int);
+extern void gfxSetChannelControlCached(int, int, int, int, int, int, int);
 #if TARGET_PC
-extern FE10_PROTO void fn_80021958(int, fe10_rgba);  /* FE10_PROTO: argument convention of the definition (tools/port/byvalfix.py) */
-#define fn_80021958(a0, a1) fn_80021958(a0, *(const fe10_rgba*)(a1))  /* FE10_PROTO */
+extern FE10_PROTO void gfxSetChannelMaterialColorCached(int, fe10_rgba);  /* FE10_PROTO: argument convention of the definition (tools/port/byvalfix.py) */
+#define fn_80021958(a0, a1) gfxSetChannelMaterialColorCached(a0, *(const fe10_rgba*)(a1))  /* FE10_PROTO */
 #else
-extern void fn_80021958(int, Color*);
+extern void gfxSetChannelMaterialColorCached(int, Color*);
 #endif
 #if TARGET_PC
-extern FE10_PROTO void fn_800218A8(int, fe10_rgba);  /* FE10_PROTO: argument convention of the definition (tools/port/byvalfix.py) */
-#define fn_800218A8(a0, a1) fn_800218A8(a0, *(const fe10_rgba*)(a1))  /* FE10_PROTO */
+extern FE10_PROTO void gfxSetChannelAmbientColorCached(int, fe10_rgba);  /* FE10_PROTO: argument convention of the definition (tools/port/byvalfix.py) */
+#define fn_800218A8(a0, a1) gfxSetChannelAmbientColorCached(a0, *(const fe10_rgba*)(a1))  /* FE10_PROTO */
 #else
-extern void fn_800218A8(int, Color*);
+extern void gfxSetChannelAmbientColorCached(int, Color*);
 #endif
-extern void fn_80011280(u8*);
-extern void fn_8000AE38(f32, void*, int, f32*);
-extern void fn_8001E6D0(void*, void*);
+extern void gLightsUpload(u8*);
+extern void gAnimSampleTexTransU(f32, void*, int, f32*);
+extern void matrixCopyWithoutTranslation(void*, void*);
 extern void fn_80312DB4(void*, Vec*, Vec*);
 extern void fn_80312378(void*, void*, void*);
 extern void fn_80312AC0(void*, Vec*, Vec*, Vec*);
 extern void fn_80312D2C(void*, f32, f32, f32, f32, f32, f32, f32, f32);
-extern void fn_80019D9C(void*);
+extern void gModelBoneMatrixBuild(void*);
 #if TARGET_PC
-extern FE10_PROTO ptr32<void> fn_80011E28(void);
-extern FE10_PROTO ptr32<void> fn_80011F38(void);
-extern FE10_PROTO ptr32<void> fn_80011EB4(void);
-extern FE10_PROTO ptr32<void> fn_80011FC4(void);
-extern FE10_PROTO ptr32<void> fn_80012170(void);
-extern FE10_PROTO ptr32<void> fn_80012218(ptr32<const void>);
+extern FE10_PROTO ptr32<void> gMaterialTevStageAlloc(void);
+extern FE10_PROTO ptr32<void> gMaterialTexCoordAlloc(void);
+extern FE10_PROTO ptr32<void> gMaterialTexMapAlloc(void);
+extern FE10_PROTO ptr32<void> gMaterialTexMatrixAlloc(void);
+extern FE10_PROTO ptr32<void> gMaterialKonstRegisterAlloc(void);
+extern FE10_PROTO ptr32<void> gMaterialKonstAlphaSelect(ptr32<const void>);
 extern FE10_PROTO void fn_80307F10(void*, ptr32<const void>, int);
-extern FE10_PROTO void fn_80021F7C(ptr32<const void>, int, int, ptr32<const void>);
-extern FE10_PROTO void fn_80022254(void*, ptr32<const void>);
+extern FE10_PROTO void gfxSetTextureCoordGenCached(ptr32<const void>, int, int, ptr32<const void>);
+extern FE10_PROTO void gfxLoadTextureObjectCached(void*, ptr32<const void>);
 #else
-extern void* fn_80011E28(void);
-extern void* fn_80011F38(void);
-extern void* fn_80011EB4(void);
-extern void* fn_80011FC4(void);
-extern void* fn_80012170(void);
-extern void* fn_80012218(void*);
+extern void* gMaterialTevStageAlloc(void);
+extern void* gMaterialTexCoordAlloc(void);
+extern void* gMaterialTexMapAlloc(void);
+extern void* gMaterialTexMatrixAlloc(void);
+extern void* gMaterialKonstRegisterAlloc(void);
+extern void* gMaterialKonstAlphaSelect(void*);
 extern void fn_80307F10(void*, void*, int);
-extern void fn_80021F7C(void*, int, int, void*);
-extern void fn_80022254(void*, void*);
+extern void gfxSetTextureCoordGenCached(void*, int, int, void*);
+extern void gfxLoadTextureObjectCached(void*, void*);
 #endif
-extern void fn_80006A64(void*, void*, int);
+extern void tplGetTextureObject(void*, void*, int);
 #if TARGET_PC
-extern FE10_PROTO void fn_80021CB4(ptr32<const void>, ptr32<const void>, ptr32<const void>, int);
-extern FE10_PROTO void fn_80021D18(ptr32<const void>, int, int, int, int, ptr32<const void>);
-extern FE10_PROTO void fn_80021E20(ptr32<const void>, int, int, int, int);
-extern FE10_PROTO void fn_80021D9C(ptr32<const void>, int, int, int, int, ptr32<const void>);
-extern FE10_PROTO void fn_80021E8C(ptr32<const void>, int, int, int, int);
-extern FE10_PROTO void fn_80022050(ptr32<const void>, ptr32<const void>);
+extern FE10_PROTO void gfxSetCombinerOrderCached(ptr32<const void>, ptr32<const void>, ptr32<const void>, int);
+extern FE10_PROTO void gfxSetCombinerColorOpCached(ptr32<const void>, int, int, int, int, ptr32<const void>);
+extern FE10_PROTO void gfxSetCombinerColorInputCached(ptr32<const void>, int, int, int, int);
+extern FE10_PROTO void gfxSetCombinerAlphaOpCached(ptr32<const void>, int, int, int, int, ptr32<const void>);
+extern FE10_PROTO void gfxSetCombinerAlphaInputCached(ptr32<const void>, int, int, int, int);
+extern FE10_PROTO void gfxSetCombinerKAlphaSelCached(ptr32<const void>, ptr32<const void>);
 #else
-extern void fn_80021CB4(void*, void*, void*, int);
-extern void fn_80021D18(void*, int, int, int, int, void*);
-extern void fn_80021E20(void*, int, int, int, int);
-extern void fn_80021D9C(void*, int, int, int, int, void*);
-extern void fn_80021E8C(void*, int, int, int, int);
-extern void fn_80022050(void*, void*);
+extern void gfxSetCombinerOrderCached(void*, void*, void*, int);
+extern void gfxSetCombinerColorOpCached(void*, int, int, int, int, void*);
+extern void gfxSetCombinerColorInputCached(void*, int, int, int, int);
+extern void gfxSetCombinerAlphaOpCached(void*, int, int, int, int, void*);
+extern void gfxSetCombinerAlphaInputCached(void*, int, int, int, int);
+extern void gfxSetCombinerKAlphaSelCached(void*, void*);
 #endif
-extern f32 fn_80140BA4(void);
-extern f32 fn_8001EF30(f32, f32, f32, f32);
+extern f32 cameraViewTiltFactor(void);
+extern f32 lerpFloat(f32, f32, f32, f32);
 #if TARGET_PC
 extern FE10_PROTO void fn_80306EA0(ptr32<const void>, fe10_rgba);   /* Aurora GXSetTevKColor: colour by value */
 #else
 extern void fn_80306EA0(void*, Color*);
 #endif
-extern void fn_80141334(void*);
-extern void fn_800140A0(void*, void*);
+extern void mapWarpTextureSetup(void*);
+extern void gMaterialCullModeSet(void*, void*);
 
 /* This translation unit's .rodata from lbl_80369910 on (real values, checked against the DOL; the function
  * addresses them from one base register, so the offsets must be right). See the caveat in the header. */
-static Vec sE0 = {0.0f, 1.0f, 0.0f};   /* +0x00, fn_80141334 */
-static Vec sE = {0.0f, 1.0f, 0.0f};    /* +0x0C, eye template, also fn_80141650 */
-static Vec sU0 = {0.0f, 0.0f, -1.0f};  /* +0x18, fn_80141334 */
-static Vec sU1 = {0.0f, 0.0f, -1.0f};  /* +0x24, fn_80141650 */
+static Vec sE0 = {0.0f, 1.0f, 0.0f};   /* +0x00, mapWarpTextureSetup */
+static Vec sE = {0.0f, 1.0f, 0.0f};    /* +0x0C, eye template, also mapCursorOverlayDraw */
+static Vec sU0 = {0.0f, 0.0f, -1.0f};  /* +0x18, mapWarpTextureSetup */
+static Vec sU1 = {0.0f, 0.0f, -1.0f};  /* +0x24, mapCursorOverlayDraw */
 static Vec sU2 = {0.0f, 0.0f, -1.0f};  /* +0x30 */
 static Vec sS1 = {1.0f, 0.5f, 0.0f};   /* +0x3C */
 static Vec sS2 = {0.5f, 1.0f, 0.0f};   /* +0x48 */
@@ -159,7 +160,7 @@ static Vec sU4 = {0.0f, 0.0f, -1.0f};  /* +0x60 */
 static Vec sU5 = {0.0f, 0.0f, -1.0f};  /* +0x6C */
 
 static inline void View(MM* mm, Mtx* mv, Mtx* mo, Vec u, Vec t, Vec e) {
-    fn_8001E6D0(mm->xe4, mv);
+    matrixCopyWithoutTranslation(mm->xe4, mv);
     fn_80312DB4(mm->xe4, &e, &e);
     fn_80312DB4(mm->xe4, &t, &t);
     fn_80312DB4(mv, &u, &u);
@@ -175,14 +176,14 @@ static inline const Vec& T(Vec& t, f32 x, f32 z) { *(int*)&t.x = 0; *(int*)&t.y 
     Vec u = U; \
     Vec tc = t; \
     Vec ec = e; \
-    fn_8001E6D0(mm->xe4, MV); \
+    matrixCopyWithoutTranslation(mm->xe4, MV); \
     fn_80312DB4(mm->xe4, &ec, &ec); \
     fn_80312DB4(mm->xe4, &tc, &tc); \
     fn_80312DB4(MV, &u, &u); \
     fn_80312AC0(MO, &ec, &u, &tc); \
 }
-static inline void SetK(Color c) { fn_80021958(4, &c); }
-static inline void SetA(Color c) { fn_800218A8(4, &c); }
+static inline void SetK(Color c) { gfxSetChannelMaterialColorCached(4, &c); }
+static inline void SetA(Color c) { gfxSetChannelAmbientColorCached(4, &c); }
 static inline void Set0(void* v, Color c) {
 #if TARGET_PC
     fn_80306EA0(v, *(fe10_rgba*)&c);
@@ -191,7 +192,7 @@ static inline void Set0(void* v, Color c) {
 #endif
 }
 
-void fn_801420B0(Obj* a, void* b, Tbl* c, void* d) {
+void mapProjectedLayersMaterialSetup(Obj* a, void* b, Tbl* c, void* d) {
     F3 f;
     Tex tex;
     Color col;
@@ -203,35 +204,35 @@ void fn_801420B0(Obj* a, void* b, Tbl* c, void* d) {
     f32 k5;
     f32 s;
     f32 y;
-    mm = fn_8013B9A8();
+    mm = sceneryRootGet();
     if (mm == 0) return;
     w = mm->x14;
     if (w == 0) return;
-    an = fn_80007F10(a);
+    an = gActorOwnerClip(a);
     {
-        if (a->x81 < 0) m = fn_80010C18(a->x81);
-        else m = fn_80010BB0(a->x81);
+        if (a->x81 < 0) m = gLightGetArray(a->x81);
+        else m = gLightAt(a->x81);
     }
     Vec sc = sS1;
     Vec sc2 = sS2;
     f32 r = 3.2f;
     n = c->x14->x4;
-    fn_80021B2C(1);
-    fn_80021A08(0, 1, 0, 0, 1, 2, 2);
-    fn_80021A08(2, 0, 0, 0, 0, 2, 2);
+    gfxSetNumChansCached(1);
+    gfxSetChannelControlCached(0, 1, 0, 0, 1, 2, 2);
+    gfxSetChannelControlCached(2, 0, 0, 0, 0, 2, 2);
     col.r = a->r * 255 / 128;
     col.g = a->g * 255 / 128;
     col.b = a->b * 255 / 128;
     col.a = a->a * 255 / 255;
     SetK(col);
     SetA(*(Color*)(m + 2));
-    fn_80011280(m);
-    fn_80019D9C(&f.ml);
+    gLightsUpload(m);
+    gModelBoneMatrixBuild(&f.ml);
     if (an) {
-        fn_8000AE38(0.0f, an, 0, &sc.x);
-        fn_8000AE38(1.0f, an, 0, &sc.y);
-        fn_8000AE38(2.0f, an, 0, &sc2.x);
-        fn_8000AE38(3.0f, an, 0, &sc2.y);
+        gAnimSampleTexTransU(0.0f, an, 0, &sc.x);
+        gAnimSampleTexTransU(1.0f, an, 0, &sc.y);
+        gAnimSampleTexTransU(2.0f, an, 0, &sc2.x);
+        gAnimSampleTexTransU(3.0f, an, 0, &sc2.y);
     }
     {
         f32 k = w->x34;
@@ -253,31 +254,31 @@ void fn_801420B0(Obj* a, void* b, Tbl* c, void* d) {
     fn_80312378(&f.mo1, &f.ml, &f.mo1);
     fn_80312378(&f.mq1, &f.mo1, &f.mp);
     {
-        void* q = fn_80011FC4();
+        void* q = gMaterialTexMatrixAlloc();
         fn_80307F10(&f.mp, q, 0);
-        void* g = fn_80011F38();
-        void* t = fn_80011E28();
-        void* h = fn_80011EB4();
-        fn_80006A64(d, &tex, n);
-        fn_80022254(&tex, h);
-        fn_80021F7C(g, 0, 0, q);
-        fn_80021CB4(t, g, h, 4);
+        void* g = gMaterialTexCoordAlloc();
+        void* t = gMaterialTevStageAlloc();
+        void* h = gMaterialTexMapAlloc();
+        tplGetTextureObject(d, &tex, n);
+        gfxLoadTextureObjectCached(&tex, h);
+        gfxSetTextureCoordGenCached(g, 0, 0, q);
+        gfxSetCombinerOrderCached(t, g, h, 4);
         {
             u32 al = mm->x54;
             col.a = al;
             if (al < 0xFF) {
-                col.a = fn_8001EF30(al, 0.8f * al, 1.0f, fn_80140BA4());
+                col.a = lerpFloat(al, 0.8f * al, 1.0f, cameraViewTiltFactor());
             }
         }
-        void* v = fn_80012170();
-        void* u = fn_80012218(v);
+        void* v = gMaterialKonstRegisterAlloc();
+        void* u = gMaterialKonstAlphaSelect(v);
         Set0(v, col);
-        fn_80022050(t, u);
-        fn_80021E20(t, 0xF, 8, 0xA, 0xF);
-        fn_80021D18(t, 0, 0, 0, 1, 0);
-        fn_80021E8C(t, 7, 7, 7, 6);
-        fn_80021D9C(t, 0, 0, 0, 1, 0);
-        if (mm->x60 & 1) fn_80141334(t);
+        gfxSetCombinerKAlphaSelCached(t, u);
+        gfxSetCombinerColorInputCached(t, 0xF, 8, 0xA, 0xF);
+        gfxSetCombinerColorOpCached(t, 0, 0, 0, 1, 0);
+        gfxSetCombinerAlphaInputCached(t, 7, 7, 7, 6);
+        gfxSetCombinerAlphaOpCached(t, 0, 0, 0, 1, 0);
+        if (mm->x60 & 1) mapWarpTextureSetup(t);
     }
     {
         f32 x = -sc2.x * k5;
@@ -292,19 +293,19 @@ void fn_801420B0(Obj* a, void* b, Tbl* c, void* d) {
     fn_80312378(&f.mo2, &f.ml, &f.mo2);
     fn_80312378(&f.mq2, &f.mo2, &f.mp);
     {
-        void* q = fn_80011FC4();
+        void* q = gMaterialTexMatrixAlloc();
         fn_80307F10(&f.mp, q, 0);
-        void* g = fn_80011F38();
-        void* t = fn_80011E28();
-        void* h = fn_80011EB4();
-        fn_80022254(&tex, h);
-        fn_80021F7C(g, 0, 0, q);
-        fn_80021CB4(t, g, h, 4);
-        fn_80021E20(t, 0xF, 8, 0xA, 0);
-        fn_80021D18(t, 0, 0, 3, 1, 0);
-        fn_80021E8C(t, 7, 7, 7, 0);
-        fn_80021D9C(t, 0, 0, 0, 1, 0);
-        if (mm->x60 & 1) fn_80141334(t);
+        void* g = gMaterialTexCoordAlloc();
+        void* t = gMaterialTevStageAlloc();
+        void* h = gMaterialTexMapAlloc();
+        gfxLoadTextureObjectCached(&tex, h);
+        gfxSetTextureCoordGenCached(g, 0, 0, q);
+        gfxSetCombinerOrderCached(t, g, h, 4);
+        gfxSetCombinerColorInputCached(t, 0xF, 8, 0xA, 0);
+        gfxSetCombinerColorOpCached(t, 0, 0, 3, 1, 0);
+        gfxSetCombinerAlphaInputCached(t, 7, 7, 7, 0);
+        gfxSetCombinerAlphaOpCached(t, 0, 0, 0, 1, 0);
+        if (mm->x60 & 1) mapWarpTextureSetup(t);
     }
     if (mm->x55 != 0 && c->x6 > 1) {
         {
@@ -320,42 +321,42 @@ void fn_801420B0(Obj* a, void* b, Tbl* c, void* d) {
         fn_80312D2C(&f.mq3, -s, s, -y, y, 0.5f, 0.5f, 0.5f, 0.5f);
         fn_80312378(&f.mo3, &f.ml, &f.mo3);
         fn_80312378(&f.mq3, &f.mo3, &f.mp);
-        void* q = fn_80011FC4();
+        void* q = gMaterialTexMatrixAlloc();
         fn_80307F10(&f.mp, q, 0);
-        void* g = fn_80011F38();
-        void* t = fn_80011E28();
-        void* h = fn_80011EB4();
-        fn_80006A64(d, &tex, n + 1);
-        fn_80022254(&tex, h);
-        fn_80021F7C(g, 0, 0, q);
-        fn_80021CB4(t, g, h, 4);
+        void* g = gMaterialTexCoordAlloc();
+        void* t = gMaterialTevStageAlloc();
+        void* h = gMaterialTexMapAlloc();
+        tplGetTextureObject(d, &tex, n + 1);
+        gfxLoadTextureObjectCached(&tex, h);
+        gfxSetTextureCoordGenCached(g, 0, 0, q);
+        gfxSetCombinerOrderCached(t, g, h, 4);
         switch (mm->x55) {
         case 1:
-            fn_80021E20(t, 0xF, 9, 0xD, 0);
-            fn_80021D18(t, 0, 0, 0, 1, 0);
-            fn_80021E8C(t, 7, 4, 6, 0);
-            fn_80021D9C(t, 1, 0, 0, 1, 0);
+            gfxSetCombinerColorInputCached(t, 0xF, 9, 0xD, 0);
+            gfxSetCombinerColorOpCached(t, 0, 0, 0, 1, 0);
+            gfxSetCombinerAlphaInputCached(t, 7, 4, 6, 0);
+            gfxSetCombinerAlphaOpCached(t, 1, 0, 0, 1, 0);
             break;
         case 2:
-            fn_80021E20(t, 0xF, 9, 0xD, 0);
-            fn_80021D18(t, 0, 0, 0, 1, 0);
-            fn_80021E8C(t, 7, 7, 7, 0);
-            fn_80021D9C(t, 0, 0, 0, 1, 0);
+            gfxSetCombinerColorInputCached(t, 0xF, 9, 0xD, 0);
+            gfxSetCombinerColorOpCached(t, 0, 0, 0, 1, 0);
+            gfxSetCombinerAlphaInputCached(t, 7, 7, 7, 0);
+            gfxSetCombinerAlphaOpCached(t, 0, 0, 0, 1, 0);
             break;
         case 3:
-            fn_80021E20(t, 0xF, 9, 0xD, 0);
-            fn_80021D18(t, 1, 0, 0, 1, 0);
-            fn_80021E8C(t, 7, 7, 7, 0);
-            fn_80021D9C(t, 0, 0, 0, 1, 0);
+            gfxSetCombinerColorInputCached(t, 0xF, 9, 0xD, 0);
+            gfxSetCombinerColorOpCached(t, 1, 0, 0, 1, 0);
+            gfxSetCombinerAlphaInputCached(t, 7, 7, 7, 0);
+            gfxSetCombinerAlphaOpCached(t, 0, 0, 0, 1, 0);
             break;
         case 4:
-            fn_80021E20(t, 0, 0xF, 9, 0xF);
-            fn_80021D18(t, 0, 0, 0, 1, 0);
-            fn_80021E8C(t, 0, 7, 4, 7);
-            fn_80021D9C(t, 0, 0, 0, 1, 0);
+            gfxSetCombinerColorInputCached(t, 0, 0xF, 9, 0xF);
+            gfxSetCombinerColorOpCached(t, 0, 0, 0, 1, 0);
+            gfxSetCombinerAlphaInputCached(t, 0, 7, 4, 7);
+            gfxSetCombinerAlphaOpCached(t, 0, 0, 0, 1, 0);
             break;
         }
     }
-    fn_800140A0(a, b);
+    gMaterialCullModeSet(a, b);
 }
 }

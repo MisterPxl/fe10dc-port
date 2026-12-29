@@ -1,10 +1,11 @@
+#include "game/names.h"
 /* exact (round m1: `t = p->t; t++;`). Round 18: the sign flip is `side == 0 ? r : -r` (gives the bne; b; fneg shape). */
 /* Two-group slide animation proc */
 #include "game/rN_8025EEF0/calls.h"
 
 extern "C" {
 
-f32 fn_8017F68C(int mode, f32 from, f32 to, f32 t, f32 d);
+f32 easeValue(int mode, f32 from, f32 to, f32 t, f32 d);
 
 struct Anim { f32 pad0[6]; s16 r18; s16 r1A; f32 s1C; };
 struct Anim2 { u8 pad[0x104]; f32 s; };
@@ -36,7 +37,7 @@ static inline f32 sg(int s, f32 r) { if (s != 0) { return -r; } else { return r;
 static inline f32 sg2(Slide* p, f32 r) { switch (p->side) { case 0: return r; default: return -r; } }
 static inline f32 sg3(int s, f32 r) { switch (s) { case 0: break; default: r = -r; } return r; }
 static inline f32 sg4(Slide* p, f32 r) { return p->side == 0 ? r : -r; }
-void fn_80271434(Slide* p) {
+void epiloguePortraitSlideUpdate(Slide* p) {
     Anim* a;
     Anim2* c;
     Anim* b;
@@ -54,16 +55,16 @@ void fn_80271434(Slide* p) {
     b = p->b[k];
     d = p->d[k];
     p->t = t;
-    s = fn_8017F68C(5, 0.0f, 1.0f, t, n);
-    r = fn_8017F68C(5, 64.0f, 0.0f, (int)p->t, n);
+    s = easeValue(5, 0.0f, 1.0f, t, n);
+    r = easeValue(5, 64.0f, 0.0f, (int)p->t, n);
     a->s1C = s;
     r = sg4(p, r);
     a->r18 = (int)r;
     a->r1A = 0;
     c->s = s;
     n = 45;
-    s = fn_8017F68C(5, 1.0f, 0.0f, (int)p->t, n);
-    r = fn_8017F68C(5, 0.0f, 64.0f, (int)p->t, n);
+    s = easeValue(5, 1.0f, 0.0f, (int)p->t, n);
+    r = easeValue(5, 0.0f, 64.0f, (int)p->t, n);
     b->s1C = s;
     r = sg4(p, r);
     b->r18 = (int)r;
@@ -79,7 +80,7 @@ void fn_80271434(Slide* p) {
         b->r1A = 0;
         d->s = 0.0f;
         p->t = 0;
-        fn_80083B78(p);
+        nodeUnblock(p);
     }
 }
 

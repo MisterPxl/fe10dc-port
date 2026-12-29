@@ -1,4 +1,5 @@
-/* Save slot entry fill: fn_80196E14 inits an entry and fn_801972FC refreshes one. The statics s_c1..s_b2 stand in for lbl_8041C9F8, lbl_8041CA08, lbl_8041DA78 and lbl_8041DA88 (pooled file statics, so the base register matches; the checker compares offsets only). */
+#include "game/names.h"
+/* Save slot entry fill: fileMenuSlotRecordFill inits an entry and fileMenuSlotRecordRefresh refreshes one. The statics s_c1..s_b2 stand in for lbl_8041C9F8, lbl_8041CA08, lbl_8041DA78 and lbl_8041DA88 (pooled file statics, so the base register matches; the checker compares offsets only). */
 #include "game/rF_8017F400/types.h"
 extern "C" {
 typedef struct SInfo { u8 pad[0x28]; s64 time; u8 x30[4]; u8 x34, x35, x36, x37; u8 pad38[8]; u32 x40; } SInfo;
@@ -23,24 +24,24 @@ extern char lbl_804CB778[8];
 #endif
 extern void* memset(void*, int, u32);
 extern char* strcpy(char*, const char*);
-extern void fn_80245C88(void*);
-extern void fn_8019FAC8(void*, int);
+extern void saveSlotHeaderInit(void*);
+extern void saveBufferFreeIfPositive(void*, int);
 extern void __register_global_object(void*, void*, void*);
 #if TARGET_PC
-extern FE10_PROTO void fn_8024B978(int, ptr32<const void>, p32arg);
-extern FE10_PROTO void fn_8024BB8C(int, ptr32<const void>, p32arg);
+extern FE10_PROTO void saveStartReadSlotHeaderA(int, ptr32<const void>, p32arg);
+extern FE10_PROTO void saveStartReadSuspendHeader(int, ptr32<const void>, p32arg);
 #else
-extern void fn_8024B978(int, void*, int);
-extern void fn_8024BB8C(int, void*, int);
+extern void saveStartReadSlotHeaderA(int, void*, int);
+extern void saveStartReadSuspendHeader(int, void*, int);
 #endif
-extern void fn_80246494(void);
-extern int fn_80067FE8(int);
-extern void* fn_80106A6C(void*, int);
-extern int fn_80105B88(void*);
-extern int fn_80105BBC(void*);
-extern void fn_80105DC0(void*, int*, int*, int*);
-extern void* fn_80105DB8(void*);
-extern int fn_80105F94(void*);
+extern void saveWaitUntilReady(void);
+extern int chapterPreviousPlayableFind(int);
+extern void* saveBlockFindById(void*, int);
+extern int saveFileHeaderCheck(void*);
+extern int saveHeaderIsLoadable(void*);
+extern void playTimeSplit(void*, int*, int*, int*);
+extern void* saveHeaderDataPtr(void*);
+extern int saveBlocksCountUsed(void*);
 extern char lbl_803889DC[], lbl_803889CC[], lbl_803889BC[], lbl_803889AC[], lbl_803889A0[], lbl_80388994[], lbl_80388988[], lbl_8038897C[], lbl_80388970[], lbl_80388964[], lbl_80388958[], lbl_8038894C[], lbl_80388940[], lbl_80388934[], lbl_80388928[];
 #if TARGET_PC
 #define OS_BUS_CLOCK (*(u32*)FE10_ABS(0x800000F8))
@@ -49,36 +50,36 @@ extern char lbl_803889DC[], lbl_803889CC[], lbl_803889BC[], lbl_803889AC[], lbl_
 #endif
 static inline SInfo* Sv1(int slot) {
     if (!lbl_804CB938) {
-        fn_80245C88(s_b1);
-        __register_global_object(s_b1, fn_8019FAC8, s_c1);
+        saveSlotHeaderInit(s_b1);
+        __register_global_object(s_b1, saveBufferFreeIfPositive, s_c1);
         lbl_804CB938 = 1;
     }
-    fn_8024B978(slot, s_b1, 0);
-    fn_80246494();
+    saveStartReadSlotHeaderA(slot, s_b1, 0);
+    saveWaitUntilReady();
     if (lbl_804CBFCC == 0) return (SInfo*)(s_b1);
     return 0;
 }
 static inline SInfo* Sv2(int slot) {
     if (!lbl_804CB939) {
-        fn_80245C88(s_b2);
-        __register_global_object(s_b2, fn_8019FAC8, s_c2);
+        saveSlotHeaderInit(s_b2);
+        __register_global_object(s_b2, saveBufferFreeIfPositive, s_c2);
         lbl_804CB939 = 1;
     }
-    fn_8024BB8C(slot, s_b2, 0);
-    fn_80246494();
+    saveStartReadSuspendHeader(slot, s_b2, 0);
+    saveWaitUntilReady();
     if (lbl_804CBFCC == 0) return (SInfo*)(s_b2);
     return 0;
 }
-static inline void P2(SEnt* e) { void* p = fn_80106A6C(lbl_804CB778, e->x4);
+static inline void P2(SEnt* e) { void* p = saveBlockFindById(lbl_804CB778, e->x4);
         if (p == 0) return;
-        if (fn_80105B88(p) == 0) return;
+        if (saveFileHeaderCheck(p) == 0) return;
         e->flags |= 4;
-        if (fn_80105BBC(p)) e->flags |= 8;
+        if (saveHeaderIsLoadable(p)) e->flags |= 8;
         e->x26 = *((u8*)p + 0x64);
-        fn_80105DC0(p, &e->x28, &e->x2c, &e->x30);
+        playTimeSplit(p, &e->x28, &e->x2c, &e->x30);
         if (e->x28 >= 0x63) { e->x28 = 0x63; e->x2c = 0x3b; e->x30 = 0x3b; }
         e->x34 = *((u8*)p + 0x66);
-        e->x36 = (u8)fn_80105F94(fn_80105DB8(p)) - 1;
+        e->x36 = (u8)saveBlocksCountUsed(saveHeaderDataPtr(p)) - 1;
         if (e->x36 < 0) e->x36 = 0;
         if (e->x26 == 0x20) e->flags |= 0x10; }
 static inline void Fill(SEnt* e) {
@@ -109,7 +110,7 @@ static inline void Fill(SEnt* e) {
         case 6: strcpy(e->x38, lbl_80388964); break;
         case 7: strcpy(e->x38, lbl_80388958); break;
         case 9:
-            if (e->x26 != 0x37) { e->x26 = (u8)fn_80067FE8(e->x26); strcpy(e->x38, lbl_8038894C); }
+            if (e->x26 != 0x37) { e->x26 = (u8)chapterPreviousPlayableFind(e->x26); strcpy(e->x38, lbl_8038894C); }
             else e->x38[0] = 0;
             break;
         case 8:
@@ -134,7 +135,7 @@ static inline void Fill(SEnt* e) {
         P2(e);
     }
 }
-void fn_80196E14(SEnt* e, int idx, int mode) {
+void fileMenuSlotRecordFill(SEnt* e, int idx, int mode) {
     memset(e, 0, 0x7c);
     e->flags = 1;
     e->x4 = idx;
@@ -145,7 +146,7 @@ void fn_80196E14(SEnt* e, int idx, int mode) {
     e->flags = 1;
     Fill(e);
 }
-void fn_801972FC(SEnt* e) {
+void fileMenuSlotRecordRefresh(SEnt* e) {
     e->flags &= ~4;
     e->flags &= ~8;
     e->flags &= ~0x10;

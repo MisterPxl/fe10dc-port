@@ -1,11 +1,12 @@
-/* fn_80223580 (round 19, `renamed`): the old cursor is read once into an s16 and copied into two ints,
+#include "game/names.h"
+/* eduUnitListMoveCursor (round 19, `renamed`): the old cursor is read once into an s16 and copied into two ints,
    which keeps the original's `extsh` of the lha value before the final compare. */
-/* fn_80223580: up/down selection in a short list whose length comes from fn_8011AB30 (wraps on a fresh press). */
+/* eduUnitListMoveCursor: up/down selection in a short list whose length comes from skillTableCountRestricted (wraps on a fresh press). */
 #include "game/rI_801DD7D4/types.h"
 #pragma auto_inline off
 extern "C" {
-void fn_80253EE4(const char*, f32);
-int fn_8011AB30(void*);
+void soundSfxStart(const char*, f32);
+int skillTableCountRestricted(void*);
 extern char lbl_80371DCC[];
 }
 #if TARGET_PC
@@ -24,9 +25,9 @@ static inline int gcur(Lst* o) { return o->cur; }
 #if TARGET_PC
 extern "C" int fe10_mouse_grid_take(const void* o);
 #endif
-extern "C" void fn_80223580(Lst* o) {
-#if TARGET_PC   /* mouse pointing: the row the draw fn_8022333C found under the mouse */
-    { int t = fe10_mouse_grid_take(o); if (t >= 0 && o->cur >= 0 && t != o->cur) { o->cur = t; fn_80253EE4(lbl_80371DCC, 0.0f); } }
+extern "C" void eduUnitListMoveCursor(Lst* o) {
+#if TARGET_PC   /* mouse pointing: the row the draw eduUnitListDrawCursor found under the mouse */
+    { int t = fe10_mouse_grid_take(o); if (t >= 0 && o->cur >= 0 && t != o->cur) { o->cur = t; soundSfxStart(lbl_80371DCC, 0.0f); } }
 #endif
     if (!inputBlocked()) {
         int held = lbl_804CB5B8->v3C();
@@ -34,7 +35,7 @@ extern "C" void fn_80223580(Lst* o) {
         s16 nw0 = o->cur;
         int nw = nw0;
         int cur = nw0;
-        u8 n = fn_8011AB30(o->x5c + 0x12c);
+        u8 n = skillTableCountRestricted(o->x5c + 0x12c);
         s16 m = n;
         if (cur < 0 || m == 0) return;
         if (held & 0x800008) {
@@ -50,7 +51,7 @@ extern "C" void fn_80223580(Lst* o) {
         }
         if ((s16)cur != (s16)nw) {
             o->cur = nw;
-            fn_80253EE4(lbl_80371DCC, 0.0f);
+            soundSfxStart(lbl_80371DCC, 0.0f);
         }
     }
 }

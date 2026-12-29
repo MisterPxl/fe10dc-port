@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rS_8023FD30/audio.h"
 
 struct SndFader {
@@ -32,7 +33,7 @@ public:
 extern "C" {
 
 #if TARGET_PC
-/* views of the sound manager block (audio.h SND_AT): fn_80257CC8 reads them at +0x9D8.. */
+/* views of the sound manager block (audio.h SND_AT): soundParamsRampUpdate reads them at +0x9D8.. */
 #define lbl_8042F170 SND_AT(SndFader, 0x9D8)
 #define lbl_8042F184 SND_AT(SndFader, 0x9EC)
 #define lbl_8042F198 SND_AT(SndFader, 0xA00)
@@ -61,7 +62,7 @@ FADE_SET(80257A14, lbl_8042F170)
 FADE_SET(80257AC0, lbl_8042F184)
 FADE_SET(80257B6C, lbl_8042F198)
 
-void* fn_80257C18(void* cb) {
+void* soundStartCallbackSwap(void* cb) {
     SndMutex& m = lbl_8042E798;
     SndLock l(m);
     void* old;
@@ -104,7 +105,7 @@ PLAYER_METHODS2(80259EBC, 80259F2C, 8025A028)
 PLAYER_METHODS2(8025B014, 8025B084, 8025B180)
 PLAYER_METHODS2(8025C0C0, 8025C130, 8025C22C)
 
-void fn_80259E28(u8* self, s32 a) {
+void soundObjKindASetPosition(u8* self, s32 a) {
     SndLock l(lbl_8042E798);
     fn_802ABCC4(self + 0x60, a);
 }

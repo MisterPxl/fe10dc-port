@@ -1,7 +1,8 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 extern u8 lbl_803CAB38[0x988];
 
-s32 fn_8009EB54(s8 *arg0) {
+s32 turnWindowActive(s8 *arg0) {
     s16 temp_r0;
     s16 temp_r5;
 

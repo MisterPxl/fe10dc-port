@@ -323,7 +323,7 @@ typedef struct Unit {
 #define FLAGS(u) (*(u64*)&(u)->f108)
 #endif
 
-/* An item instance held on the stack (ctor fn_80111B34, dtor fn_80111C24), 0x28 bytes. */
+/* An item instance held on the stack (ctor itemSlotClearReturnSelf, dtor itemSlotDtor), 0x28 bytes. */
 #if TARGET_PC && defined(__cplusplus)   /* C includers keep the original */
 typedef struct Item {
     FE10_P32(void) data;

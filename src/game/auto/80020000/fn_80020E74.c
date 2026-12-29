@@ -1,6 +1,7 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 #if TARGET_PC
-extern u32 lbl_804CB0A8;   /* 32-bit slot (fn_80020E7C stores the window offset) */
+extern u32 lbl_804CB0A8;   /* 32-bit slot (gSceneCaptureBufferReserve stores the window offset) */
 #else
 extern s32 lbl_804CB0A8;
 #endif
@@ -9,7 +10,7 @@ s32
 #if TARGET_PC
 *
 #endif
-fn_80020E74(void) {
+gSceneCaptureBufferGet(void) {
 #if TARGET_PC
     return (u8*)fe10_p32(lbl_804CB0A8);
 #else

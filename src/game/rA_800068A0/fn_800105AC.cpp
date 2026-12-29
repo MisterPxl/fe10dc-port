@@ -1,4 +1,5 @@
-/* fn_800105AC (GCamera_SortDisps): exact (round m2, m2-b): head = &c->lists[i] recomputed in each iteration instead of a walking pointer. Rest of the file: fn_8000F48C.cpp context with exported bodies removed. */
+#include "game/names.h"
+/* gCameraRenderCommandsSort (GCamera_SortDisps): exact (round m2, m2-b): head = &c->lists[i] recomputed in each iteration instead of a walking pointer. Rest of the file: fn_8000F48C.cpp context with exported bodies removed. */
 #include "game/rA_800068A0/types.h"
 
 extern "C" {
@@ -103,7 +104,7 @@ typedef struct GCamera {
 
 extern GCamera* lbl_804CB080;
 extern char lbl_80360BEC[]; /* "" then "GCamera.c" */
-extern void* fn_80078CCC(u32 size, const char* name, u32 flags);
+extern void* heapAllocActive(u32 size, const char* name, u32 flags);
 extern void fn_80312344(Mtx src, Mtx dst);                              /* PSMTXCopy */
 extern void fn_80312E5C(Mtx44 m, f32 fovy, f32 aspect, f32 n, f32 f);   /* C_MTXPerspective */
 extern void fn_80312FE0(Mtx44 src, Mtx44 dst);                          /* PSMTX44Copy */
@@ -191,7 +192,7 @@ static inline void GCamera_UpdateView(GCamera* c) {
 }
 
 /* GCamera_Init */
-void fn_8000F48C(GCamera* c);
+void gCameraReset(GCamera* c);
 
 static inline void GCamera_ClearDisps(GCamera* c) {
     if (c == NULL) {
@@ -210,36 +211,36 @@ static inline void GCamera_ClearDisps(GCamera* c) {
 
 /* GCamera_Create: allocates a camera with room for maxDisps display entries and makes
  * it current. */
-GCamera* fn_8000F748(s32 maxDisps);
+GCamera* gCameraCreate(s32 maxDisps);
 
 
 /* GCamera_Copy */
-void fn_8000F7F4(GCamera* src, GCamera* dst);
+void gCameraCopyState(GCamera* src, GCamera* dst);
 
 /* GCamera_UpdateProjection */
-void fn_8000F954(GCamera* c, Mtx44 proj, BOOL custom);
+void gCameraSetPerspectiveFlag(GCamera* c, Mtx44 proj, BOOL custom);
 
 /* GCamera_SetScissor */
-void fn_8000F9C8(GCamera* c, u16 x, u16 y, u16 w, u16 h);
+void gCameraSetScissorBox(GCamera* c, u16 x, u16 y, u16 w, u16 h);
 
 /* GCamera_SetViewport */
-void fn_8000F9E8(GCamera* c, f32 x, f32 y, f32 w, f32 h);
+void gCameraSetViewport(GCamera* c, f32 x, f32 y, f32 w, f32 h);
 
 /* GCamera_SetNearFar */
-void fn_8000FA18(GCamera* c, f32 n, f32 f);
+void gCameraSetDepthRange(GCamera* c, f32 n, f32 f);
 
 /* GCamera_UpdateViewProj */
-void fn_8000FA30(GCamera* c);
+void gCameraViewProjRebuild(GCamera* c);
 
 
 /* GCamera_UpdateView */
-void fn_8000FA98(GCamera* c);
+void gCameraViewMatrixRebuild(GCamera* c);
 
 /* GCamera_GetViewMtx */
-Mtx* fn_8000FB88(void);
+Mtx* sharedCameraViewMtx(void);
 
 /* GCamera_GetViewProjMtx */
-Mtx44* fn_8000FB94(void);
+Mtx44* sharedCameraViewProjMtx(void);
 
 extern double fn_80295A18(double x);                                    /* tan */
 extern void fn_80313484(const Vec* a, const Vec* b, Vec* ab);          /* PSVECSubtract */
@@ -251,24 +252,24 @@ extern void fn_80312444(Mtx src, Mtx dst);                             /* PSMTXI
 extern void fn_80312378(Mtx a, Mtx b, Mtx ab);                         /* PSMTXConcat */
 
 /* GCamera_GetNearPlaneMtx: matrix mapping a unit quad onto the near plane. */
-Mtx* fn_8000FBA0(GCamera* c, Mtx out);
+Mtx* gCameraNearPlaneMatrix(GCamera* c, Mtx out);
 
 extern void fn_80312C34(Mtx m, f32 fovy, f32 aspect, f32 scaleS, f32 scaleT, f32 transS, f32 transT); /* C_MTXLightPerspective */
 extern void fn_80312D2C(Mtx m, f32 t, f32 b, f32 l, f32 r, f32 scaleS, f32 scaleT, f32 transS, f32 transT); /* C_MTXLightOrtho */
 
 /* GCamera_GetTexProjMtx: projection matrix for projected textures. */
-Mtx* fn_8000FEA0(GCamera* c, Mtx out);
+Mtx* gCameraLightProjectionMatrix(GCamera* c, Mtx out);
 
 extern s8 lbl_804CB084; /* 0 none, 1 = 3D, 2 = 2D */
 extern u8 lbl_804CB085;
 extern void fn_80312318(Mtx m);                                         /* PSMTXIdentity */
 extern void fn_80312F48(Mtx44 m, f32 t, f32 b, f32 l, f32 r, f32 n, f32 f); /* C_MTXOrtho */
 extern void fn_80307E48(Mtx m, u32 id);                                 /* GXLoadPosMtxImm */
-extern void fn_80021784(u32 id);
+extern void gfxSetCurrentMatrixCached(u32 id);
 extern void fn_803080DC(u32 x, u32 y, u32 w, u32 h);                    /* GXSetScissor */
 extern void fn_80308090(f32 x, f32 y, f32 w, f32 h, f32 n, f32 f);      /* GXSetViewport */
 extern void fn_80307D98(Mtx44 m, u32 type);                             /* GXSetProjection */
-extern void fn_800109B8(void);
+extern void gFogApply(void);
 
 static inline void GCamera_SetGX(GCamera* c) {
     if (c == NULL) {
@@ -283,20 +284,20 @@ static inline void GCamera_SetGX(GCamera* c) {
 
 #pragma auto_inline off
 /* GCamera_Begin2D */
-void fn_8000FF74(GCamera* c);
+void gCameraSetScreenSpace(GCamera* c);
 
 /* GCamera_Begin3D */
-void fn_800100C8(GCamera* c);
+void gCameraSetPerspective(GCamera* c);
 #pragma auto_inline reset
 
 /* GCamera_BeginOrtho: centred orthographic projection of size w x h. */
-void fn_800102AC(GCamera* c, f32 w, f32 h);
+void gCameraSetOrtho(GCamera* c, f32 w, f32 h);
 
 /* GCamera_End: back to the full-screen viewport, then redo the last Begin. */
-void fn_800104DC(GCamera* c);
+void gCameraResetScreenRect(GCamera* c);
 
-extern void fn_800105AC(GCamera* c); /* GCamera_SortDisps, see wip/ */
-extern void fn_8001E008(const char* file, int line, const char* msg);
+extern void gCameraRenderCommandsSort(GCamera* c); /* GCamera_SortDisps, see wip/ */
+extern void gAssertStub(const char* file, int line, const char* msg);
 
 static inline GDisp* GCamera_DispAlloc(int layer) {
     GCamera* c = lbl_804CB080;
@@ -304,7 +305,7 @@ static inline GDisp* GCamera_DispAlloc(int layer) {
     GCamera* cl = (GCamera*)((u8*)c + layer * 4);
     d = &c->disps[c->nDisps++];
     if (c->nDisps > c->maxDisps) {
-        fn_8001E008(lbl_80360BEC + 1, 0x212, lbl_80360BEC + 0xB);
+        gAssertStub(lbl_80360BEC + 1, 0x212, lbl_80360BEC + 0xB);
     }
     d->next = NULL;
     if (cl->lists[0] == NULL) {
@@ -319,31 +320,31 @@ static inline GDisp* GCamera_DispAlloc(int layer) {
 }
 
 /* GCameraDispAlloc(layer, func, arg) with the default prio 0x80 */
-void fn_800106AC(int layer, void* func, void* arg);
+void gCameraRenderCommandAppend(int layer, void* func, void* arg);
 
 #pragma use_lmw_stmw on
 /* GCameraDispAlloc(layer, prio, func, arg) */
-void fn_80010788(int layer, u8 prio, void* func, void* arg);
+void sceneCallbackRegister(int layer, u8 prio, void* func, void* arg);
 #pragma use_lmw_stmw reset
 
-extern void fn_80012268(void);
-extern void fn_800122F0(void);
-extern void fn_800119BC(GCamera* c);
+extern void gMaterialResourcesReset(void);
+extern void gMaterialTextureCacheReset(void);
+extern void sceneCallbacksRun(GCamera* c);
 
 /* GCamera_Draw */
-void fn_8001084C(GCamera* c);
+void gCameraActivate(GCamera* c);
 
 /* GCamera_IncFrame */
-void fn_8001093C(GCamera* c);
+void gCameraFrameCountIncrement(GCamera* c);
 
 extern void* lbl_804CA04C;
 extern u8 lbl_803B6700[0x10];
 
-void* fn_80010960(void);
+void* gFogGetRecord(void);
 
-void fn_80010968(void* p);
+void gFogSetRecord(void* p);
 
-void fn_80010980(void);
+void gFogApplyOff(void);
 
 /* GFog (lbl_804CA04C points at the current one) */
 typedef struct GXColor {
@@ -368,12 +369,12 @@ extern void fn_80307624(u32 enable, u16 center, GXFogAdjTable* table);   /* GXSe
 extern void fn_803074C4(GXFogAdjTable* table, u16 width, Mtx44 proj);    /* GXInitFogAdjTable */
 
 /* GFog_Apply */
-void fn_800109B8(void);
+void gFogApply(void);
 
 /* GFog_Reset */
-void fn_80010AB8(void);
+void gFogClearMode(void);
 
-extern void fn_80021754(GXColor c);
+extern void gfxClearColourSet(GXColor c);
 
 static inline GXColor GFog_Color(GFog* f) {
     GXColor c = {0, 0, 0, 0};
@@ -384,13 +385,13 @@ static inline GXColor GFog_Color(GFog* f) {
 }
 
 /* GFog_SetClearColor */
-void fn_80010AE4(void);
+void gFogApplyBackgroundColour(void);
 
 /* GFog_GetColor (returned as a packed u32) */
-u32 fn_80010B54(GFog* f);
+u32 gFogRecordColour(GFog* f);
 
 /* GFog_SetColor */
-void fn_80010B8C(GFog* f, GXColor c);
+void gFogRecordSetColour(GFog* f, GXColor c);
 
 typedef struct GLight {
     u8 id;              /* 0x00 */
@@ -419,14 +420,14 @@ extern GLightSet* lbl_804CA050;
 extern GLightSet lbl_803B6710[8];
 
 /* GLightSet_Get: i < 0 means the current set */
-GLightSet* fn_80010BB0(int i);
+GLightSet* gLightAt(int i);
 
-GLightSet* fn_80010C18(void);
+GLightSet* gLightGetArray(void);
 
-void fn_80010C20(GLightSet* s);
+void gLightSetArray(GLightSet* s);
 
 /* GLightSet_Copy */
-void fn_80010C38(GLightSet* src, GLightSet* dst);
+void gLightArrayCopy(GLightSet* src, GLightSet* dst);
 
 extern Vec lbl_80360BC8; /* {0, 0, 0}, in .rodata; read as non-const so the loop reloads it */
 
@@ -444,24 +445,24 @@ static inline void GLight_Clear(GLight* l) {
 }
 
 /* GLightSet_Init */
-void fn_80010CA4(GLightSet* s);
+void gLightReset(GLightSet* s);
 
 /* GLightSet_FindType */
-GLight* fn_80010DA4(GLightSet* s, int type);
+GLight* gLightFindByKind(GLightSet* s, int type);
 
 /* GLightSet_Free: also frees the lights allocated for this one */
-void fn_80010F94(GLightSet* s, GLight* l);
+void gLightRelease(GLightSet* s, GLight* l);
 
 extern void fn_80312654(Mtx m, char axis, f32 rad);                         /* PSMTXRotRad */
 extern void fn_80312A50(Mtx m, const Vec* p, const Vec* n);                 /* C_MTXReflect */
 extern void fn_80312DB4(Mtx m, const Vec* src, Vec* dst);                   /* PSMTXMultVec */
 
 /* GLightSet_Transform: rebuilds every light position from its rotation */
-void fn_800110F4(GLightSet* s, Mtx m);
+void gLightDirectionsBuild(GLightSet* s, Mtx m);
 
 extern u32 lbl_804CB088;
 
-void fn_80011274(void);
+void gLightsUploadCacheInvalidate(void);
 
 typedef struct GXLightObj {
     u32 data[0x10];
@@ -478,46 +479,46 @@ extern void fn_8030555C(GXLightObj* lt, GXColor color);                     /* G
 extern void fn_80305568(GXLightObj* lt, u32 id);                            /* GXLoadLightObjImm */
 
 /* GLightSet_Load: loads every used light into GX (once per set) */
-void fn_80011280(GLightSet* s);
+void gLightsUpload(GLightSet* s);
 
 extern s8 lbl_804CA048;
-extern void fn_80021BA4(int type, int src, int dst, int op);   /* blend mode */
-extern void fn_800217CC(int enable);
-extern void fn_80021808(int a, int b, int c, int d, int e);
-extern void fn_80021860(int a, int b, int c);
-extern void fn_80021FEC(int a);
-extern void fn_80021FE8(int a);
-extern void fn_80021B68(int a);
-extern void fn_800221BC(void);
-extern void fn_800220B0(void);
+extern void gfxSetBlendModeCached(int type, int src, int dst, int op);   /* blend mode */
+extern void gfxSetZCompLocCached(int enable);
+extern void gfxSetAlphaCompareCached(int a, int b, int c, int d, int e);
+extern void gfxSetDepthModeCached(int a, int b, int c);
+extern void gfxSetColourUpdateThunk(int a);
+extern void gfxSetAlphaUpdateThunk(int a);
+extern void gfxSetCullModeCached(int a);
+extern void gfxResetCombinerSwapModesCached(void);
+extern void gfxResetCombinerConstantSelCached(void);
 
 /* GSetDrawMode: mode < 0 re-applies the current one */
-void fn_80011838(int mode);
+void gSceneDrawPassSet(int mode);
 
 typedef void (*GDispFunc)(void* arg);
-extern BOOL fn_8001AB10(void);
-extern void fn_8001AC30(void);
+extern BOOL gSceneCaptureScreen(void);
+extern void gSceneBlurCapture(void);
 
 /* GCamera_DrawDisps: loads the light sets, then runs each layer's list with
- * its draw mode. Layer 4 only runs when fn_8001AB10 allows it. */
-void fn_800119BC(GCamera* c);
+ * its draw mode. Layer 4 only runs when gSceneCaptureScreen allows it. */
+void sceneCallbacksRun(GCamera* c);
 
 /* GCamera_ResetDisps */
-void fn_80011B58(GCamera* c);
+void gCameraRenderCommandsClear(GCamera* c);
 
 extern void fn_80307BCC(f32 x, f32 y, f32 z, Mtx mtx, const f32* pm, const f32* vp, f32* sx, f32* sy, f32* sz); /* GXProject */
 
 /* GCamera_Project: world position to screen coordinates */
-void fn_80011B90(GCamera* c, Vec* p, f32* out);
+void gCameraProjectPoint(GCamera* c, Vec* p, f32* out);
 
 extern void fn_803133E8(Mtx44 m, const Vec* src, Vec* dst);   /* PSMTX44MultVec */
 extern u32 fn_80313128(Mtx44 src, Mtx44 inv);                  /* PSMTX44Inverse */
 
 /* GCamera_ViewProjMultVec */
-void fn_80011C4C(GCamera* c, const Vec* src, Vec* dst);
+void gCameraTransformPoint(GCamera* c, const Vec* src, Vec* dst);
 
 /* GCamera_Unproject */
-void fn_80011C60(GCamera* c, const Vec* src, Vec* dst);
+void gCameraInverseTransformPoint(GCamera* c, const Vec* src, Vec* dst);
 
 /* GDoneRender: ring buffer of callbacks run once drawing has finished */
 #if TARGET_PC
@@ -538,28 +539,28 @@ extern s16 lbl_804CB08E; /* head */
 extern s16 lbl_804CB090; /* entries that are due this frame */
 
 /* GDoneRenderEntry */
-void fn_80011CBC(GDispFunc func, void* arg);
+void gSceneDeferredCallAdd(GDispFunc func, void* arg);
 
 /* GDoneRender_Run */
-void fn_80011D50(void);
+void gSceneDeferredCallsRun(void);
 
 /* GDoneRender_Reset */
-void fn_80011E0C(void);
+void gSceneDeferredCallsClear(void);
 
 /* GDoneRender_GetCount */
-s32 fn_80011E20(void);
+s32 gSceneDeferredCallCount(void);
 
 }
 
 extern "C" {
-/* fn_800105AC (GCamera_SortDisps): 14 of 64 words differ, all from r4/r5
+/* gCameraRenderCommandsSort (GCamera_SortDisps): 14 of 64 words differ, all from r4/r5
  * being swapped between the list-head pointer and the l->prio temporary.
- * Goes in fn_8000F48C.cpp after fn_800104DC. Every declaration order of the
+ * Goes in fn_8000F48C.cpp after gCameraResetScreenRect. Every declaration order of the
  * locals was tried (tools/perm), and a static inline per-list helper is worse
  * (36+ words). The `ins = cond ? ins : first` spelling is what gives the
  * original "blt; b; mr; b" block layout. */
 /* GCamera_SortDisps: stable insertion sort of every list by prio. */
-void fn_800105AC(GCamera* c) {
+void gCameraRenderCommandsSort(GCamera* c) {
 #if TARGET_PC
     ptr32<GDisp>* head;
 #else

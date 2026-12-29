@@ -1,16 +1,17 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 #if TARGET_PC
-FE10_PROTO void fn_8001A218(int, char *);
+FE10_PROTO void gModelLayerDrawByMode(int, char *);
 #else
-M2C_UNK fn_8001A218();
+M2C_UNK gModelLayerDrawByMode();
 #endif
 
-void fn_8001A4DC(
+void gModelDrawAllLayers(
 #if TARGET_PC
 void *arg0
 #else
 s32 arg0
 #endif
 ) {
-    fn_8001A218(-1, arg0);
+    gModelLayerDrawByMode(-1, arg0);
 }

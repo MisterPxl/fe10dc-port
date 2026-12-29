@@ -1,16 +1,17 @@
+#include "game/names.h"
 /* AI: spawn the move-cursor marker at the chosen tile (names guessed). */
 #include "game/rQ_80163178/common.h"
 struct Mk { u8 pad[0x30]; f32 x, y; u8 pad38[0x60 - 0x38]; int w60, w64; };
 extern "C" {
 extern u8 lbl_80387438[];
-void fn_800454A8(AiAct*, int, int);
+void moveSessionSetTile(AiAct*, int, int);
 
 
-void fn_80169118(void* p) {
+void procCpPerformStepByAction(void* p) {
     AiAct* a = &lbl_803CA870;
     int x;
     s16 y;
-    fn_800454A8(a, a->x, (s8)*(u8*)&a->y);
+    moveSessionSetTile(a, a->x, (s8)*(u8*)&a->y);
     switch (a->action) {
     case 1:
     case 3:
@@ -96,7 +97,7 @@ void fn_80169118(void* p) {
     default:
         return;
     }
-    Mk* m = (Mk*)fn_80081194(lbl_80387438, p);
+    Mk* m = (Mk*)spriteCreateActive(lbl_80387438, p);
     m->x = x;
     m->y = (s8)y;
     m->w60 = 0;

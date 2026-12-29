@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rG_800A3D88/chr.h"
 
 // Lens flare: projects the sun to the screen, fades on the Z peek, draws one sprite per element along the screen centre line.
@@ -18,14 +19,14 @@ struct Fl { u8 p[0x30]; u8 m30; u8 p31[3]; Vec m34; FE10_P32(void) m40; int m44;
 #else
 struct Fl { u8 p[0x30]; u8 m30; u8 p31[3]; Vec m34; void* m40; int m44; FlEl* m48; u8 m4c; };
 #endif
-void* fn_80007F68(void*);
+void* gActorOwnerTexturePack(void*);
 #if TARGET_PC
-FE10_PROTO void fn_80011C4C(p32arg, Vec*, Vec*);
+FE10_PROTO void gCameraTransformPoint(p32arg, Vec*, Vec*);
 #else
-void fn_80011C4C(int, Vec*, Vec*);
+void gCameraTransformPoint(int, Vec*, Vec*);
 #endif
 f32 fn_80313508(Vec*);
-f32 fn_8001EF30(f32, f32, f32, f32);
+f32 lerpFloat(f32, f32, f32, f32);
 void fn_803134C4(Vec*, Vec*);
 f32 fn_8031354C(Vec*, Vec*);
 #if TARGET_PC   /* float width of the definition: PowerPC registers hold both, host registers do not */
@@ -37,25 +38,25 @@ void fn_80303E8C(u16, u16, u32*);
 #if TARGET_PC
 u32 fe10_peek_z(u16 x, u16 y);   /* port/rvl-extra/gx_aurora.cpp */
 #endif
-void fn_8007E154();
-void fn_8007E164();
-void fn_8007E4E4(f32, f32, f32, f32);
+void gfxStateBegin();
+void gfxStateEnd();
+void transformSetTranslateScale(f32, f32, f32, f32);
 #if TARGET_PC
-FE10_PROTO void fn_8007E374(void*, p32arg, int);
+FE10_PROTO void gfxStateLoadSheetTexture(void*, p32arg, int);
 #else
-void fn_8007E374(void*, u16, int);
+void gfxStateLoadSheetTexture(void*, u16, int);
 #endif
-void fn_8007E7DC(u8);
-void fn_8007E7F4();
-void fn_800800D4(int);
-void fn_80080348(f32, f32, f32, f32);
-void fn_80080368(f32, f32, f32, f32);
-void fn_80080578(int);
-void fn_80080730(f32, f32, f32);
-void fn_800804D4(u8, u8, u8, u8);
-void fn_80080308();
+void gfxSetAlphaScale(u8);
+void gfxResetState();
+void gfxDrawBegin(int);
+void gfxSetQuadCorner0(f32, f32, f32, f32);
+void gfxSetQuadCorner1(f32, f32, f32, f32);
+void drawStateQuadFinish(int);
+void gfxRotateQuadAbout(f32, f32, f32);
+void gfxSetColour(u8, u8, u8, u8);
+void gfxDrawEnd();
 static inline f32 Ac(f32 x) { return fn_80295A90(x); }
-void fn_800A8CC0(Fl* p) {
+void lensFlareDraw(Fl* p) {
 int a;
 int o;
 f32 hw;
@@ -83,15 +84,15 @@ u8 c3;
     Vec s;
     if (p->m30 != 0 && p->m40 != NULL && p->m44 != 0) {
     a = 0;
-    res = fn_80007F68(p->m40);
+    res = gActorOwnerTexturePack(p->m40);
     hw = 304.0f;
     hh = 224.0f;
-    fn_80011C4C(0, &p->m34, &s);
+    gCameraTransformPoint(0, &p->m34, &s);
     if (s.z < 0.0f) {
         s.z = 0.0f;
         f32 dd = fn_80313508(&s);
         if (dd < 1.0f) {
-            a = (int)fn_8001EF30(255.0f, 0.0f, 1.0f, dd);
+            a = (int)lerpFloat(255.0f, 0.0f, 1.0f, dd);
         }
     }
     if (a == 0) {
@@ -127,29 +128,29 @@ u8 c3;
         if (x != NULL) {
             id = x->m4;
             sz = e->m8;
-            u = fn_8001EF30(s.x, 0.0f, p->m44 / 2.0f, i);
-            v = fn_8001EF30(s.y, 0.0f, p->m44 / 2.0f, i);
+            u = lerpFloat(s.x, 0.0f, p->m44 / 2.0f, i);
+            v = lerpFloat(s.y, 0.0f, p->m44 / 2.0f, i);
             sx = 1.25f * (u * hw) + hw;
             sy = hh - 1.25f * (v * hh);
-            fn_8007E154();
-            fn_8007E4E4(sx, sy, 800.0f, sz);
-            fn_8007E374(res, id, 0x20);
-            fn_8007E7DC(n);
-            fn_8007E164();
+            gfxStateBegin();
+            transformSetTranslateScale(sx, sy, 800.0f, sz);
+            gfxStateLoadSheetTexture(res, id, 0x20);
+            gfxSetAlphaScale(n);
+            gfxStateEnd();
             f32 u0 = 0.0f; a0 = 1.0f; b0 = u0; b1 = a0;
             if (a0 != x->m10) a0 = x->m10;
             if (1.0f != x->m14) { b0 = 1.0f; b1 = 1.0f - x->m14; }
             c0 = d->c0; c1 = d->c1; c2 = d->c2; c3 = d->c3;
-            fn_800800D4(2);
-            fn_80080348(-64.0f, -64.0f, u0, b0);
-            fn_80080368(64.0f, 64.0f, a0, b1);
-            fn_80080578(0);
-            fn_80080730(0.0f, 0.0f, ang);
-            fn_800804D4(c0, c1, c2, c3);
-            fn_80080308();
+            gfxDrawBegin(2);
+            gfxSetQuadCorner0(-64.0f, -64.0f, u0, b0);
+            gfxSetQuadCorner1(64.0f, 64.0f, a0, b1);
+            drawStateQuadFinish(0);
+            gfxRotateQuadAbout(0.0f, 0.0f, ang);
+            gfxSetColour(c0, c1, c2, c3);
+            gfxDrawEnd();
         }
     }
-    fn_8007E7F4();
+    gfxResetState();
     }
     }
     }

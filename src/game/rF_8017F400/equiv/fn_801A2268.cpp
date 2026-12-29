@@ -1,5 +1,6 @@
+#include "game/names.h"
 /* r19: copied from wip/fn_801A2268.cpp; `sched` level (same instructions per basic block, order differs). */
-/* wip: fn_801A2268 (help text line splitter), 68/71 words. Only the placement of the
+/* wip: helpWindowSplitLines (help text line splitter), 68/71 words. Only the placement of the
  * `addi r29, r3, 4` line pointer init differs (scheduled before the two mr's in the original). */
 #include "game/rF_8017F400/types.h"
 
@@ -119,21 +120,21 @@ extern HelpWin lbl_8041EB20;
 extern u8 lbl_80388A70[0x20];
 extern u8 lbl_80388A90[0x10];
 extern const char lbl_8036CA00[0xC0];
-extern void fn_80006A2C(void* handle); /* release resource handle */
-extern void fn_800068A0(void* handle, const char* path);
+extern void tplRelease(void* handle); /* release resource handle */
+extern void tplLoadAndBind(void* handle, const char* path);
 extern void* memset(void* p, int c, u32 n);
-extern void* fn_80083B84(void* cls);
-extern void* fn_80081050(void* cls, void* parent);
-extern void* fn_80081194(void* cls, void* parent);
-extern void fn_80083B78(void* proc);
-extern void fn_80253EE4(f32 vol, const char* name); /* play SFX */
-extern int fn_800CA3DC(const char* s, int n, f32 scale);
-extern char* fn_800D0864(const char* id);
-extern void fn_801C6EAC(const char* a, const char* b, char* out);
-extern void fn_801A1DCC(HelpWin* h, char* msg, f32 x, f32 y);
+extern void* procFindByScript(void* cls);
+extern void* procCreate(void* cls, void* parent);
+extern void* spriteCreateActive(void* cls, void* parent);
+extern void nodeUnblock(void* proc);
+extern void soundSfxStart(f32 vol, const char* name); /* play SFX */
+extern int textWidthEscaped(const char* s, int n, f32 scale);
+extern char* messageTextResolve(const char* id);
+extern void pathBuildLanguage(const char* a, const char* b, char* out);
+extern void helpWindowShowText(HelpWin* h, char* msg, f32 x, f32 y);
 extern void fn_803080DC(int x0, int y0, int x1, int y1);
 
-void fn_801A2268(HelpWin* h, const char* s)
+void helpWindowSplitLines(HelpWin* h, const char* s)
 {
     int col;
     int n;
@@ -152,7 +153,7 @@ void fn_801A2268(HelpWin* h, const char* s)
         if (*s == 0 || *s == '\n') {
             int w;
             h->line[n][col] = 0;
-            w = fn_800CA3DC(h->line[n], -1, 1.0f);
+            w = textWidthEscaped(h->line[n], -1, 1.0f);
             n++;
             if (w > maxw) {
                 maxw = w;

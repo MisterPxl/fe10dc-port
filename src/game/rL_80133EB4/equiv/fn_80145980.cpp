@@ -1,15 +1,16 @@
-/* symcheck: r21 review, flag was an artefact. fn_80145980: (a) stale r6/r7 before fn_80021958 (reads r3, r4). See
+#include "game/names.h"
+/* symcheck: r21 review, flag was an artefact. rainEffectDraw: (a) stale r6/r7 before gfxSetChannelMaterialColorCached (reads r3, r4). See
    docs/SCHED_REVIEW.md. */
-/* fn_80145980 (0x858): functionally equal at `sched` level (tools/check_regs.py, round 20): same size and blocks,
+/* rainEffectDraw (0x858): functionally equal at `sched` level (tools/check_regs.py, round 20): same size and blocks,
  * registers differ and a few instructions are scheduled in another order inside their block. Section of
  * wip/near3.cpp, unchanged. Moved instructions (checked with tools/equiv/dd.py, all independent):
  *   - `lwz r19,0x40(r29)` one slot later (between `mullw` and `slwi` that don't use it);
  *   - the vertex countdown `subi r12,r12,1` runs at the start of the fourth-vertex block instead of its end (r12 is
  *     not read in between; the block only writes the GX FIFO);
- *   - colour block after fn_80021B2C: the three `lbz` loads of lbl_804CE0D4 bytes, `slwi r,r28,5`, the `subi` of the
+ *   - colour block after gfxSetNumChansCached: the three `lbz` loads of lbl_804CE0D4 bytes, `slwi r,r28,5`, the `subi` of the
  *     0x80808081 constant and one `stb` to the stack colour are interleaved differently.
  */
-/* ===== fn_80145980: about 62 words: volatile registers in the frame loop, and subi r12 belongs in the 4th vertex ===== */
+/* ===== rainEffectDraw: about 62 words: volatile registers in the frame loop, and subi r12 belongs in the 4th vertex ===== */
 #include "game/rL_80133EB4/types.h"
 #if TARGET_PC
 #include "fe10/calm.h"   /* decoration keeps its tempo in turbo */
@@ -43,46 +44,46 @@ extern u8 lbl_80386540[];
 #if TARGET_PC
 extern int fe10_rain_slot;   /* fn_80146554.cpp */
 #endif
-extern WP* fn_80083B84(void*);
-extern void fn_80006A64(void*, void*, int);
-extern u32 fn_8017FA1C(void);
-extern MM* fn_8013B9A8(void);
+extern WP* procFindByScript(void*);
+extern void tplGetTextureObject(void*, void*, int);
+extern u32 gameTimeCounterGet(void);
+extern MM* sceneryRootGet(void);
 extern void fn_80312344(void*, void*);
 extern void fn_80312318(void*);
 extern void fn_8031292C(void*, f32, f32, f32);
 extern void fn_803128AC(void*, f32, f32, f32);
 extern void fn_80312378(void*, void*, void*);
 extern void fn_80312654(void*, int, f32);
-extern void* fn_8000FB88(void);
+extern void* sharedCameraViewMtx(void);
 extern void fn_80307E48(void*, int);
-extern void fn_80021784(int);
+extern void gfxSetCurrentMatrixCached(int);
 extern void fn_803031CC(void);
 extern void fn_80302B80(int, int);
 extern void fn_80303200(int, int, int, int, int);
-extern void fn_80021C34(int);
-extern void fn_80021F7C(int, int, int, int);
-extern void fn_80022254(void*, int);
-extern void fn_80021B2C(int);
-extern void fn_80021A08(int, int, int, int, int, int, int);
-extern void fn_80021BF4(int);
-extern void fn_80021CB4(int, int, int, int);
-extern void fn_80021EF8(int, int);
-extern void fn_80021BA4(int, int, int, int);
-extern void fn_80021860(int, int, int);
-extern void fn_80021B68(int);
+extern void gfxSetTextureGeneratorCountCached(int);
+extern void gfxSetTextureCoordGenCached(int, int, int, int);
+extern void gfxLoadTextureObjectCached(void*, int);
+extern void gfxSetNumChansCached(int);
+extern void gfxSetChannelControlCached(int, int, int, int, int, int, int);
+extern void gfxSetCombinerStageCountCached(int);
+extern void gfxSetCombinerOrderCached(int, int, int, int);
+extern void gfxSetCombinerOpCached(int, int);
+extern void gfxSetBlendModeCached(int, int, int, int);
+extern void gfxSetDepthModeCached(int, int, int);
+extern void gfxSetCullModeCached(int);
 extern void fn_80304314(int, int, int);
 extern void fn_803035E4(int, void*, int);
 #if TARGET_PC
-extern FE10_PROTO void fn_80021958(int, fe10_rgba);  /* FE10_PROTO: argument convention of the definition (tools/port/byvalfix.py) */
-#define fn_80021958(a0, a1) fn_80021958(a0, *(const fe10_rgba*)(a1))  /* FE10_PROTO */
+extern FE10_PROTO void gfxSetChannelMaterialColorCached(int, fe10_rgba);  /* FE10_PROTO: argument convention of the definition (tools/port/byvalfix.py) */
+#define fn_80021958(a0, a1) gfxSetChannelMaterialColorCached(a0, *(const fe10_rgba*)(a1))  /* FE10_PROTO */
 #else
-extern void fn_80021958(int, Color*);
+extern void gfxSetChannelMaterialColorCached(int, Color*);
 #endif
 #if TARGET_PC
-extern FE10_PROTO void fn_800218A8(int, fe10_rgba);  /* FE10_PROTO: argument convention of the definition (tools/port/byvalfix.py) */
-#define fn_800218A8(a0, a1) fn_800218A8(a0, *(const fe10_rgba*)(a1))  /* FE10_PROTO */
+extern FE10_PROTO void gfxSetChannelAmbientColorCached(int, fe10_rgba);  /* FE10_PROTO: argument convention of the definition (tools/port/byvalfix.py) */
+#define fn_800218A8(a0, a1) gfxSetChannelAmbientColorCached(a0, *(const fe10_rgba*)(a1))  /* FE10_PROTO */
 #else
-extern void fn_800218A8(int, Color*);
+extern void gfxSetChannelAmbientColorCached(int, Color*);
 #endif
 extern void fn_80304538(int, int);
 extern Color lbl_804CE0D4;
@@ -95,11 +96,11 @@ static inline void V(Part* e, int dx, int dz, u8 ca, u8 s, u8 t) {
     FIFO.b = 0xFF; FIFO.b = 0xFF; FIFO.b = 0xFF; FIFO.b = ca;
     FIFO.b = s; FIFO.b = t;
 }
-static inline void SetK(Color c) { fn_80021958(4, &c); }
-static inline void SetC(Color c) { fn_800218A8(4, &c); }
+static inline void SetK(Color c) { gfxSetChannelMaterialColorCached(4, &c); }
+static inline void SetC(Color c) { gfxSetChannelAmbientColorCached(4, &c); }
 
 static inline void Quad(Part* e, int i, int sz, u8 ca) { for (; i >= 0; i--, e++) { V(e, -sz, -sz, ca, 0, 0); V(e, sz, -sz, ca, 1, 0); V(e, sz, sz, ca, 1, 1); V(e, -sz, sz, ca, 0, 1); } }
-void fn_80145980(RP* p) {
+void rainEffectDraw(RP* p) {
     Mtx mB;
     Mtx mR;
     Mtx mG;
@@ -125,7 +126,7 @@ void fn_80145980(RP* p) {
     int cnt;
     WP* w;
 /*E*/
-    w = fn_80083B84(lbl_80386540);
+    w = procFindByScript(lbl_80386540);
     if (w == 0) return;
     a = w->x54;
     b = w->x58;
@@ -133,20 +134,20 @@ void fn_80145980(RP* p) {
     dx = w->x60 - w->x54;
     dz = w->x68 - w->x5c;
     al = w->x34;
-    fn_80006A64(p->x3c, &tex, 7);
+    tplGetTextureObject(p->x3c, &tex, 7);
 #if TARGET_PC
     /* The original's frame counter is one further here than in the update. The calm counter is not
        always: the step of the next frame is already set. So count from the block written last. */
     fr = (fe10_rain_slot + 1) & 7;
 #else
-    fr = fn_8017FA1C() & 7;
+    fr = gameTimeCounterGet() & 7;
 #endif
     n = p->x34;
     n2 = p->x36;
     cnt = p->x32;
     switch (w->x32) {
     case 0:
-        fn_80312344(fn_8013B9A8()->xe4, &mG);
+        fn_80312344(sceneryRootGet()->xe4, &mG);
         break;
     default:
         fn_80312318(&mG);
@@ -154,13 +155,13 @@ void fn_80145980(RP* p) {
     }
     fn_8031292C(&mB, p->x31, p->x31, p->x31);
     fn_80312378(&mG, &mB, &mB);
-    fn_80312378(fn_8000FB88(), &mB, &mB);
+    fn_80312378(sharedCameraViewMtx(), &mB, &mB);
     fn_8031292C(&mC, 0.00390625f, -0.00390625f, 0.00390625f);
     fn_803128AC(&mD, a, b, c);
     fn_80312378(&mD, &mC, &mE);
     fn_80312378(&mB, &mE, &mE);
     fn_80307E48(&mE, 0);
-    fn_80021784(0);
+    gfxSetCurrentMatrixCached(0);
     fn_803031CC();
     fn_80302B80(9, 1);
     fn_80302B80(0xB, 1);
@@ -168,17 +169,17 @@ void fn_80145980(RP* p) {
     fn_80303200(0, 9, 1, 3, 0);
     fn_80303200(0, 0xB, 1, 5, 0);
     fn_80303200(0, 0xD, 1, 0, 0);
-    fn_80021C34(1);
-    fn_80021F7C(0, 1, 4, 0x3C);
-    fn_80022254(&tex, 0);
-    fn_80021B2C(1);
-    fn_80021A08(4, 0, 1, 1, 0, 0, 2);
-    fn_80021BF4(1);
-    fn_80021CB4(0, 0, 0, 4);
-    fn_80021EF8(0, 0);
-    fn_80021BA4(1, 4, 5, 0);
-    fn_80021860(1, 3, 0);
-    fn_80021B68(0);
+    gfxSetTextureGeneratorCountCached(1);
+    gfxSetTextureCoordGenCached(0, 1, 4, 0x3C);
+    gfxLoadTextureObjectCached(&tex, 0);
+    gfxSetNumChansCached(1);
+    gfxSetChannelControlCached(4, 0, 1, 1, 0, 0, 2);
+    gfxSetCombinerStageCountCached(1);
+    gfxSetCombinerOrderCached(0, 0, 0, 4);
+    gfxSetCombinerOpCached(0, 0);
+    gfxSetBlendModeCached(1, 4, 5, 0);
+    gfxSetDepthModeCached(1, 3, 0);
+    gfxSetCullModeCached(0);
     fn_80304314(0x80, 0, (u16)(n * 0x20));
     for (k = 7; k >= 0; k--) {
         u8 ca = al * (u8)(0xFF - k * 0x1F) / 0xFF; Part* e = p->x40 + n * fr; sz = (k + 1) * 4;
@@ -189,7 +190,7 @@ void fn_80145980(RP* p) {
     fn_80302B80(9, 3);
     fn_80303200(0, 9, 1, 3, 0);
     fn_803035E4(9, p->x44, 6);
-    fn_80021B2C(1);
+    gfxSetNumChansCached(1);
     {
         int aa = al * 0x20 / 0xFF;
         {
@@ -197,21 +198,21 @@ void fn_80145980(RP* p) {
         Color m1 = lbl_804CE0D4;
         m1.a = aa;
         *(u32*)&p1 = *(u32*)&m1;
-        fn_80021958(4, &p1);
+        gfxSetChannelMaterialColorCached(4, &p1);
         }
         {
         Color p2;
         Color m2 = lbl_804CE0D8;
         m2.a = aa;
         *(u32*)&p2 = *(u32*)&m2;
-        fn_800218A8(4, &p2);
+        gfxSetChannelAmbientColorCached(4, &p2);
         }
     }
-    fn_80021A08(4, 0, 0, 0, 0, 0, 2);
-    fn_80021C34(0);
-    fn_80021BF4(1);
-    fn_80021CB4(0, 0, 0xFF, 4);
-    fn_80021EF8(0, 4);
+    gfxSetChannelControlCached(4, 0, 0, 0, 0, 0, 2);
+    gfxSetTextureGeneratorCountCached(0);
+    gfxSetCombinerStageCountCached(1);
+    gfxSetCombinerOrderCached(0, 0, 0xFF, 4);
+    gfxSetCombinerOpCached(0, 4);
     en = p->x48;
     fn_8031292C(&mC, 0.00390625f, -0.00390625f, 0.00390625f);
     fn_803128AC(&mF, -(dx / 2.0f), 0.0f, -(dz / 2.0f));
@@ -227,7 +228,7 @@ void fn_80145980(RP* p) {
             fn_80312378(&mD, &mE, &mE);
             fn_80312378(&mB, &mE, &mE);
             fn_80307E48(&mE, 0);
-            fn_80021784(0);
+            gfxSetCurrentMatrixCached(0);
             fn_80304314(0xA8, 0, (u16)(n2 * 2));
             for (int q = n2 * 2 - 1; q >= 0; q--) FIFO.s = q;
 #if TARGET_PC

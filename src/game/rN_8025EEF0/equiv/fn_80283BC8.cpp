@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* functionally equal (check_regs: regs). Unit record list: collect the army's units of the listed affiliations into a vector of {unit, object} pairs,
    bubble-sort them, set up the first entry's object and the last five portraits. Round 18, written from the asm;
    the vector code is the push_back of fn_8027F368.cpp with a pointer-pair element. */
@@ -13,15 +14,15 @@ int fn_80290B48(void*, const char*, ...);
 void fn_80291BD0(void);
 void* fn_80079150(u32);
 void fn_80079210(void*);
-void* fn_8001D3B4(void* p);
-u8* fn_8024BCA0(void);
+void* sheetLoad(void* p);
+u8* saveGameBlockAddress(void);
 void* memset(void*, int, u32);
-u32* fn_80006E1C(void);
-void* fn_800F4544(u8* u, const char* s);
-void* fn_8000BD3C(void* res);
-void fn_80006F20(u32* p);
-void* fn_801246A4(u8* u);
-u8* fn_800C6210(void* p, int a);
+u32* gActorCreate(void);
+void* unitAnimFilePathLookupByName(u8* u, const char* s);
+void* gAnimClipOpenDefault(void* res);
+void gActorBuffersAllocate(u32* p);
+void* unitGetFaceId(u8* u);
+u8* portraitCardCreate(void* p, int a);
 }
 #if TARGET_PC
 inline void* operator new(__SIZE_TYPE__, void* p) { return p; }
@@ -183,13 +184,13 @@ static inline u8* unitAt(u8 id) { return id ? lbl_804CB810 + (id - 1) * 0x3F0 : 
 
 extern "C" {
 #pragma use_lmw_stmw on
-void fn_80283BC8(RecObj* o) {
+void unitRankingBuildList(RecObj* o) {
     const u8* p;
     int i;
     int j;
     s8 lang;
-    lang = fn_8024BC94()[0x1BC8];
-    o->x38 = fn_8001D3B4(lbl_80392C58[lang][fn_801D09F0()]);
+    lang = saveSystemBlockAddress()[0x1BC8];
+    o->x38 = sheetLoad(lbl_80392C58[lang][widescreenFlagGet()]);
     const u8 tbl[8] = {0x00, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0A, 0xFF};
     u8 seen[0xB];
     memset(seen, (u8)lbl_804CAB50, 0xB);
@@ -220,26 +221,26 @@ void fn_80283BC8(RecObj* o) {
     }
     {
         E* e = o->v.data;
-        e->p = fn_80006E1C();
+        e->p = gActorCreate();
         e->p[1] = (u32)(e->u + 0x28);
-        e->p[0x11] = (u32)fn_8000BD3C(fn_800F4544(e->u, "\x91\xD2\x8B\x40"));
+        e->p[0x11] = (u32)gAnimClipOpenDefault(unitAnimFilePathLookupByName(e->u, "\x91\xD2\x8B\x40"));
         e->p[0] |= 0xE021A000;
-        fn_80006F20(e->p);
+        gActorBuffersAllocate(e->p);
     }
     {
         u8 n;
         int io;
         for (i = o->x78 - 5, io = i * 8; i < (n = o->x78); i++, io += 8) {
 #if TARGET_PC
-            u8* q = fn_800C6210(fn_801246A4(((u8*)fe10_p32(*(u32*)((u8*)o->v.data + io)))), 1);
+            u8* q = portraitCardCreate(unitGetFaceId(((u8*)fe10_p32(*(u32*)((u8*)o->v.data + io)))), 1);
 #else
-            u8* q = fn_800C6210(fn_801246A4(*(u8**)((u8*)o->v.data + io)), 1);
+            u8* q = portraitCardCreate(unitGetFaceId(*(u8**)((u8*)o->v.data + io)), 1);
 #endif
             *(u32*)(q + 0x48) |= 0x400;
             o->x7C[(u16)(n - i - 1)] = q;
         }
     }
-    if (fn_8024BCA0()[0x34] >= 2) o->x34 = 1;
+    if (saveGameBlockAddress()[0x34] >= 2) o->x34 = 1;
 }
 #pragma use_lmw_stmw off
 }

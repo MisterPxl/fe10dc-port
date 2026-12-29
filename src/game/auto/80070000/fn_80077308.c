@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 #if TARGET_PC
 FE10_PROTO void fn_8031DE20(void *);
@@ -5,7 +6,7 @@ FE10_PROTO void fn_8031DE20(void *);
 M2C_UNK fn_8031DE20();
 #endif
 
-void fn_80077308(
+void mutexObjectUnlock(
 #if TARGET_PC
 s8 *arg0   /* this (host pointer) */
 #else

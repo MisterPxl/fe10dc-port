@@ -1,4 +1,5 @@
-/* Round 18, functionally equal (check_regs.py: renamed/regs): fn_80075AC0. Self-contained: fn_80075AC0.cpp with its exported fn_ bodies removed (originals the function inlines kept as static inline *_inl copies) plus the function. From wip/near.cpp. */
+#include "game/names.h"
+/* Round 18, functionally equal (check_regs.py: renamed/regs): residentDataUnlink. Self-contained: fn_80075AC0.cpp with its exported fn_ bodies removed (originals the function inlines kept as static inline *_inl copies) plus the function. From wip/near.cpp. */
 /* Named data files: tag check, symbol table, global name hash, 80075AC0..800772EC. */
 #include "game/rO_80065D64/types.h"
 #pragma auto_inline off
@@ -69,12 +70,12 @@ extern NameTab lbl_803CB870;
 extern u8 lbl_803CD828[];
 #define LOCK ((Lock*)lbl_803CD828)
 extern u32 fn_8030EC9C(int, int, int);
-extern void* fn_80079940(u32, int);
-extern void fn_8017F44C(void*, int, u32);
+extern void* heapAllocAligned(u32, int);
+extern void wordFill(void*, int, u32);
 extern void* fn_8030EA0C(void*, u32, int, int, int);
 extern Node* fn_8030EB98(void*);
 extern void fn_8030EC2C(void*, Node*);
-extern int fn_80077174(const char*);
+extern int residentSymbolRemove(const char*);
 
 static inline BOOL TagOk(Hdr* h, const s8* m) {
     int i;
@@ -114,46 +115,46 @@ static inline void SymFind(Hdr* h, u32* k, u32 key) {
 }
 
 #if TARGET_PC
-extern FE10_PROTO ptr32<Hdr> fn_8023F8EC(void*);
+extern FE10_PROTO ptr32<Hdr> fileTableDataOfName(void*);
 #else
-extern Hdr* fn_8023F8EC(void*);
+extern Hdr* fileTableDataOfName(void*);
 #endif
-extern Hdr* fn_8023F1A4(void*, int);
-extern void fn_8023F7EC(void*, int);
+extern Hdr* fileLoadByName(void*, int);
+extern void fileTableSetFlags(void*, int);
 #if TARGET_PC
-extern FE10_PROTO void fn_8023F1A8(ptr32<const void>);
+extern FE10_PROTO void fileTableReleaseByHandle(ptr32<const void>);
 #else
-extern void fn_8023F1A8(Hdr*);
+extern void fileTableReleaseByHandle(Hdr*);
 #endif
-extern void fn_80076D48(const char*, void*);
+extern void residentSymbolAdd(const char*, void*);
 
 #pragma push
 #pragma use_lmw_stmw on
-void fn_80075874(Hdr* h);
+void residentDataLink(Hdr* h);
 #pragma pop
 
 #pragma push
 #pragma use_lmw_stmw on
-void fn_80075AC0(Hdr* h);
+void residentDataUnlink(Hdr* h);
 #pragma pop
 
-Hdr* fn_80075B90(Hdr* h);
+Hdr* residentHeaderFind(Hdr* h);
 
-void* fn_80075D78(void* a);
+void* residentFileLoadLinked(void* a);
 
-void* fn_80075FB4(void* a, int f);
+void* residentFileLoadLinkedFlags(void* a, int f);
 
-void fn_800761F0(Hdr* h);
+void residentFileReleaseRef(Hdr* h);
 
-void fn_800763E0(void* a);
+void fileEntryReleaseInternal(void* a);
 
-u32 fn_800767DC(Hdr* h);
+u32 residentSymbolCount(Hdr* h);
 
-const char* fn_800769D0(Hdr* h, int idx);
+const char* residentSymbolName(Hdr* h, int idx);
 
-void fn_80076C28(void);
+void residentSymbolTableInit(void);
 
-u32 fn_80076D18(const char* s);
+u32 stringHash(const char* s);
 
 #pragma push
 #pragma use_lmw_stmw on
@@ -181,23 +182,23 @@ static inline Node* NewNode(const char* name, void* data) {
 
 struct HK { u32 h; u32 g; };
 
-void fn_80076D48(const char* name, void* data);
+void residentSymbolAdd(const char* name, void* data);
 #pragma pop
 
-void* fn_80076F54(const char* s);
+void* residentSymbolFind(const char* s);
 
-void* fn_80077064(const char* s);
+void* residentDataFindByName(const char* s);
 
 #pragma push
 #pragma use_lmw_stmw on
-int fn_80077174(const char* s);
+int residentSymbolRemove(const char* s);
 #pragma pop
 }
 
 #pragma use_lmw_stmw on
 extern "C" {
 /* from fn_80075AC0.cpp: 5 of 52 words differ */
-void fn_80075AC0(Hdr* h) {
+void residentDataUnlink(Hdr* h) {
     u32* keys = Keys(h);
     char* strs;
     Sym* s = (Sym*)(keys + h->nKey);
@@ -215,7 +216,7 @@ void fn_80075AC0(Hdr* h) {
                 }
                 k++;
             }
-            fn_80077174(name);
+            residentSymbolRemove(name);
             s++;
         }
         h->reg = 0;

@@ -1,5 +1,6 @@
-/* fn_80024EFC: near miss, 39 of 109 words differ. Depends on types and helpers from ../fn_800235B8.cpp; goes there in address order. */
-void fn_80024EFC(Str* s, u32 n) {
+#include "game/names.h"
+/* stringReserveGrow: near miss, 39 of 109 words differ. Depends on types and helpers from ../fn_800235B8.cpp; goes there in address order. */
+void stringReserveGrow(Str* s, u32 n) {
     u32 lng, size, cap, newcap, keep;
     char* dst;
     char* old;

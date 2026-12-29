@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rC2_8005259C/base.h"
 struct CK { u8 pad[8]; u8 b8; };
 #if TARGET_PC
@@ -23,7 +24,7 @@ static inline UX* unitAt(u8 id) {
     return 0;
 }
 
-extern "C" void fn_8006132C(void) {
+extern "C" void unitsChapterResultsReset(void) {
     u8 mask[0x10];
     u8 ids[8] = {0x0, 0x5, 0x6, 0x7, 0x8, 0x9, 0xa, 0xff};
     u8* p;

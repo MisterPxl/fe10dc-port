@@ -1,4 +1,5 @@
-/* Exact (round m13): fn_80063DFC, draw routine of the two-column item exchange screen (object O made by fn_800656BC).
+#include "game/names.h"
+/* Exact (round m13): tradeScreenDraw, draw routine of the two-column item exchange screen (object O made by mapMenuTradeOpen).
    All locals flat at the top (order found by hill climb), the second column uses its own u/j/q/jt locals,
    alpha passed as (u8)(255.99f * t). */
 extern "C" {
@@ -13,33 +14,33 @@ struct O {
 };
 extern Slot lbl_803CB4D0[2][7];
 extern u8 lbl_8041EB20[];
-f32 fn_8017F68C(f32 a, f32 b, f32 c, f32 d, int e);
-void fn_8017A188(void* p);
-void fn_8007E154(void);
-void fn_8007E164(void);
-void fn_8007E4E4(f32, f32, f32, f32);
-void fn_8007E7DC(u8);
-void fn_8007E720(f32);
-void fn_800720F4(void*, int, int);
-void fn_800718D0(int, int, int, int, int, int);
-void* fn_8012B120(void*, void*);
-void fn_80107C80(void*, void*, int, int);
-int fn_801A2224(void*);
-void fn_800712E8(int, int, int);
-void fn_800715B0(int, int);
-void fn_80072ACC(int, int, int, int, int, int, int);
+f32 easeValue(f32 a, f32 b, f32 c, f32 d, int e);
+void captionPanelDraw(void* p);
+void gfxStateBegin(void);
+void gfxStateEnd(void);
+void transformSetTranslateScale(f32, f32, f32, f32);
+void gfxSetAlphaScale(u8);
+void gfxDepthAdd(f32);
+void listFrameDrawWithHp(void*, int, int);
+void windowFrameDrawThunk(int, int, int, int, int, int);
+void* unitItemUseGateWithPrecheck(void*, void*);
+void itemRowDrawInfoPanel(void*, void*, int, int);
+int helpWindowIsOpen(void*);
+void cursorArrowBounceDraw(int, int, int);
+void cursorArrowDraw(int, int);
+void captionLabelDraw(int, int, int, int, int, int, int);
 
 /* The step count 5 is a local so that 1.0f / 5 is computed at run time, as in the original. */
 static inline f32 frac(int cur) { int total = 5; return 1.0f / total * cur; }
-static inline void setZ(f32 z) { fn_8007E154(); fn_8007E720(z); fn_8007E164(); }
+static inline void setZ(f32 z) { gfxStateBegin(); gfxDepthAdd(z); gfxStateEnd(); }
 static inline void setTint(f32 r, f32 t) {
-    fn_8007E154();
-    fn_8007E4E4(r, 52.0f, 120.0f, 1.0f);
-    fn_8007E7DC((u8)(255.99f * t));
-    fn_8007E164();
+    gfxStateBegin();
+    transformSetTranslateScale(r, 52.0f, 120.0f, 1.0f);
+    gfxSetAlphaScale((u8)(255.99f * t));
+    gfxStateEnd();
 }
 
-void fn_80063DFC(O* o) {
+void tradeScreenDraw(O* o) {
         u8* it;
     s16 sx;
     s16 sy;
@@ -59,35 +60,35 @@ void fn_80063DFC(O* o) {
     case 2: t = frac(n); break;
     default: t = 0.0f; break;
     }
-    fn_8017F68C(0.0f, 1.0f, t, 1.0f, 5);
+    easeValue(0.0f, 1.0f, t, 1.0f, 5);
     if (o->x42 == 1) {
-        fn_8017A188(o->child);
+        captionPanelDraw(o->child);
     }
     setTint(308.0f, t);
     u = o->b;
-    fn_800720F4(u, 0, 0);
-    fn_800718D0(0xc, 0x69, 0x10a, 0xdc, 0, o->x45);
+    listFrameDrawWithHp(u, 0, 0);
+    windowFrameDrawThunk(0xc, 0x69, 0x10a, 0xdc, 0, o->x45);
     setZ(-1.0f);
     for (i = 0, p = lbl_803CB4D0[1]; i < 7; i++, p++) {
         it = p->item;
         if (*(void**)it) {
-            fn_80107C80(it, fn_8012B120(u, *(void**)it), p->x - 0x12a, p->y);
+            itemRowDrawInfoPanel(it, unitItemUseGateWithPrecheck(u, *(void**)it), p->x - 0x12a, p->y);
         }
     }
     setTint(10.0f, t);
     v = o->a;
-    fn_800720F4(v, 0, 0);
-    fn_800718D0(0xc, 0x69, 0x10a, 0xdc, 0, o->x45);
+    listFrameDrawWithHp(v, 0, 0);
+    windowFrameDrawThunk(0xc, 0x69, 0x10a, 0xdc, 0, o->x45);
     setZ(-1.0f);
     for (j = 0, q = lbl_803CB4D0[0]; j < 7; j++, q++) {
         jt = q->item;
         if (*(void**)jt) {
-            fn_80107C80(jt, fn_8012B120(v, *(void**)jt), q->x, q->y);
+            itemRowDrawInfoPanel(jt, unitItemUseGateWithPrecheck(v, *(void**)jt), q->x, q->y);
         }
     }
-    fn_8007E154();
-    fn_8007E7DC(0xff);
-    fn_8007E164();
+    gfxStateBegin();
+    gfxSetAlphaScale(0xff);
+    gfxStateEnd();
     if (o->phase == 0) {
         setZ(-1.0f);
         if (o->x38 < 0) {
@@ -100,16 +101,16 @@ void fn_80063DFC(O* o) {
         sx = lbl_803CB4D0[o->oldSide][o->oldIndex].x;
         sy = lbl_803CB4D0[o->oldSide][o->oldIndex].y;
         setZ(-5.0f);
-        fn_800712E8(o->x38, o->x3a, fn_801A2224(lbl_8041EB20) == 0);
+        cursorArrowBounceDraw(o->x38, o->x3a, helpWindowIsOpen(lbl_8041EB20) == 0);
         setZ(5.0f);
         if (o->flag == 1) {
-            fn_800715B0(sx, sy);
+            cursorArrowDraw(sx, sy);
             setZ(1.0f);
-            fn_80072ACC(sx + 0x75, sy + 0xd, 0xef, 0x18, 0x19, 0x4b, 0);
+            captionLabelDraw(sx + 0x75, sy + 0xd, 0xef, 0x18, 0x19, 0x4b, 0);
             setZ(-1.0f);
         }
         setZ(1.0f);
-        fn_80072ACC(lbl_803CB4D0[o->side][o->index].x + 0x75, o->x3a + 0xd, 0xef, 0x18, 0x19, 0x4b, 1);
+        captionLabelDraw(lbl_803CB4D0[o->side][o->index].x + 0x75, o->x3a + 0xd, 0xef, 0x18, 0x19, 0x4b, 1);
         setZ(-1.0f);
     }
 }

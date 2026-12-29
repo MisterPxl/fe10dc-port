@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rA_800068A0/types.h"
 /* Collects the key events between two frames from the type 5 chunk, padding the list with 0xFFFF. Returns the event count. */
 #if TARGET_PC
@@ -28,7 +29,7 @@ static inline ASet* findSet(AList* an) {
     }
     return 0;
 }
-extern "C" int fn_8000A22C(f32 a, f32 b, AList* an, GKey* out) {
+extern "C" int gAnimEventsCollectInBand(f32 a, f32 b, AList* an, GKey* out) {
     GKey* o;
     int ofs;
     int i;

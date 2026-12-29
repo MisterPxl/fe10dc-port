@@ -1,36 +1,37 @@
+#include "game/names.h"
 #include "game/rI_801DD7D4/types.h"
 extern "C" {
 extern u8 lbl_8041EB20[];
 extern u8 lbl_8036FBC0[];
 struct Ps { s16 x, y; };
-void fn_801E5954(void*);
-int fn_801A2224(void*);
-void fn_801A1CFC(void*);
+void uiTaskWindowUpdateFirst(void*);
+int helpWindowIsOpen(void*);
+void helpWindowClose(void*);
 #if TARGET_PC
-FE10_PROTO void fn_801A1F64(void*, p32arg, f32, f32);
-FE10_PROTO void fn_801A1BE0(void*, void*, p32arg, f32, f32);
+FE10_PROTO void helpWindowShowItem(void*, p32arg, f32, f32);
+FE10_PROTO void helpWindowOpenForItem(void*, void*, p32arg, f32, f32);
 #else
-void fn_801A1F64(void*, int, f32, f32);
-void fn_801A1BE0(void*, void*, int, f32, f32);
+void helpWindowShowItem(void*, int, f32, f32);
+void helpWindowOpenForItem(void*, void*, int, f32, f32);
 #endif
-void* fn_801E5640(void*, int, int);
-void fn_80253EE4(void*, f32);
+void* uiTaskWindowFindById(void*, int, int);
+void soundSfxStart(void*, f32);
 #if TARGET_PC
-FE10_PROTO u32* fn_801116B8(p32arg);
-FE10_PROTO int fn_80111094(p32arg);
+FE10_PROTO u32* itemSlotAttrsPtr(p32arg);
+FE10_PROTO int itemSlotSellPrice(p32arg);
 #else
-u32* fn_801116B8(int);
-int fn_80111094(int);
+u32* itemSlotAttrsPtr(int);
+int itemSlotSellPrice(int);
 #endif
-void fn_800D0AE4(int, int);
+void messageArgSetInt(int, int);
 #if TARGET_PC
-FE10_PROTO void fn_8014C2AC(p32arg);
+FE10_PROTO void talkWindowResetForMessage(p32arg);
 #else
-void fn_8014C2AC(int);
+void talkWindowResetForMessage(int);
 #endif
-void fn_80083DC4(void*, int);
-void fn_80083B78(void*);
-void fn_801E495C(void*, void*, void*, int);
+void procScriptGotoState(void*, int);
+void nodeUnblock(void*);
+void uiSlideTaskCreateModeC(void*, void*, void*, int);
 }
 #if TARGET_PC
 class Pad { public: uint32_t fe10_vt; /* MWCC vptr (fe10/vcall.h, tools/port/vconv.py) */
@@ -79,16 +80,16 @@ static inline int* curVal(W* b) {
     if (r->size == 0) return 0;
     return (int*)adv(r->next, *c)->val;
 }
-static inline void setX(void* o, void* w, s16 x, int f) { s16 yy = *(s16*)((u8*)w + 0xc); Ps t; t.x = x; t.y = yy; fn_801E495C(o, w, &t, f); }
+static inline void setX(void* o, void* w, s16 x, int f) { s16 yy = *(s16*)((u8*)w + 0xc); Ps t; t.x = x; t.y = yy; uiSlideTaskCreateModeC(o, w, &t, f); }
 static inline void setX2(void* o, void* w, s16 x, int f) { setX(o, w, x, f); }
 static inline void setX3(void* o, void* w, s16 x, int f) { setX2(o, w, x, f); }
 struct PC : Ps { PC(s16 a, s16 b) { x = a; y = b; } };
 static inline Ps mkp(s16 a, s16 b) { Ps t; t.x = a; t.y = b; return t; }
-static inline void mv(void* o, void* w, Ps t, int f) { fn_801E495C(o, w, &t, f); }
-static inline void mvr(void* o, void* w, const Ps& t, int f) { fn_801E495C(o, w, (Ps*)&t, f); }
-static inline void mv2(void* o, void* w, s16 x, s16 y, int f) { Ps t; t.x = x; t.y = y; fn_801E495C(o, w, &t, f); }
+static inline void mv(void* o, void* w, Ps t, int f) { uiSlideTaskCreateModeC(o, w, &t, f); }
+static inline void mvr(void* o, void* w, const Ps& t, int f) { uiSlideTaskCreateModeC(o, w, (Ps*)&t, f); }
+static inline void mv2(void* o, void* w, s16 x, s16 y, int f) { Ps t; t.x = x; t.y = y; uiSlideTaskCreateModeC(o, w, &t, f); }
 static inline Ps getPr(W* w) { Ps r = w->v48(); return r; }
-static inline BOOL fA(int id) { return *fn_801116B8(id) & 0x20000; }
+static inline BOOL fA(int id) { return *itemSlotAttrsPtr(id) & 0x20000; }
 #if TARGET_PC   /* id: 32-bit Wii address of the item slot (convoy slots at 0x84..: no sign extension) */
 static inline BOOL fB(int id) { return (((u8*)fe10_p32((u32)id))[5] >> 4) & 1; }
 #else
@@ -99,23 +100,23 @@ static inline BOOL isOk(int id) { return fA(id) || fB(id); }
 static inline void chk(int id, BOOL& r) { r = fA(id) || fB(id); }
 static inline void act(Sc* o, int id) {
     BOOL ok;
-            fn_80253EE4(lbl_8036FBC0 + 0x24, 0.0f);
+            soundSfxStart(lbl_8036FBC0 + 0x24, 0.0f);
             chk(id, ok);
             if (ok) {
-                fn_8014C2AC(o->x48->x14);
+                talkWindowResetForMessage(o->x48->x14);
                 {
                 int s = o->x48->x34;
-                void* w = fn_801E5640(o, -0x1000, 0);
+                void* w = uiTaskWindowFindById(o, -0x1000, 0);
                 if (w) *(int*)((u8*)w + 0x64) = s;
                 }
-                fn_80083DC4(o, 10);
+                procScriptGotoState(o, 10);
             } else {
-                fn_800D0AE4(0, fn_80111094(id));
-                fn_8014C2AC(o->x48->x10);
-                fn_80083B78(o);
+                messageArgSetInt(0, itemSlotSellPrice(id));
+                talkWindowResetForMessage(o->x48->x10);
+                nodeUnblock(o);
             }
 }
-extern "C" void fn_80202FF4(Sc* o) {
+extern "C" void sellShopSellListRun(Sc* o) {
 /*P*/
     W* b;
     int* a;
@@ -125,36 +126,36 @@ extern "C" void fn_80202FF4(Sc* o) {
     b = o->x40;
     a = curVal(b);
     ((SS*)b)->x51 = 1;
-    fn_801E5954(o);
+    uiTaskWindowUpdateFirst(o);
     if (a != curVal(b)) {
         a = curVal(b);
-        if (fn_801A2224(lbl_8041EB20)) {
+        if (helpWindowIsOpen(lbl_8041EB20)) {
             if (a) {
                 Ps q = getPr(b);
-                fn_801A1F64(lbl_8041EB20, *a, q.x, q.y);
+                helpWindowShowItem(lbl_8041EB20, *a, q.x, q.y);
             } else {
-                fn_801A1CFC(lbl_8041EB20);
+                helpWindowClose(lbl_8041EB20);
             }
         }
     }
-    h = (Hd*)fn_801E5640(o, 2, 0);
+    h = (Hd*)uiTaskWindowFindById(o, 2, 0);
     h->x40 = a ? a[1] : 0;
     h->x44 = a ? a[0] : 0;
     if (((SS*)b)->x50 == 0 && !inputBlocked()) {
         e = lbl_804CB5B8->v48();
-        if ((e & 0x400) && a && !fn_801A2224(lbl_8041EB20)) {
+        if ((e & 0x400) && a && !helpWindowIsOpen(lbl_8041EB20)) {
             act(o, a[0]);
-        } else if ((e & 0x2000) && !fn_801A2224(lbl_8041EB20) && a) {
+        } else if ((e & 0x2000) && !helpWindowIsOpen(lbl_8041EB20) && a) {
             Ps q = getPr(b);
-            fn_801A1BE0(lbl_8041EB20, o, *a, q.x, q.y);
+            helpWindowOpenForItem(lbl_8041EB20, o, *a, q.x, q.y);
             *(u32*)lbl_8041EB20 |= 2;
-        } else if ((e & 0x2800) && fn_801A2224(lbl_8041EB20)) {
-            fn_801A1CFC(lbl_8041EB20);
-        } else if ((e & 0x800) && !fn_801A2224(lbl_8041EB20)) {
+        } else if ((e & 0x2800) && helpWindowIsOpen(lbl_8041EB20)) {
+            helpWindowClose(lbl_8041EB20);
+        } else if ((e & 0x800) && !helpWindowIsOpen(lbl_8041EB20)) {
             ((SS*)b)->x51 = 0;
             mv2(o, h, 0x144, *(s16*)((u8*)h + 0xc), 0);
-            fn_80083DC4(o, 11);
-            fn_80253EE4(lbl_8036FBC0 + 0x34, 0.0f);
+            procScriptGotoState(o, 11);
+            soundSfxStart(lbl_8036FBC0 + 0x34, 0.0f);
         }
     }
 }

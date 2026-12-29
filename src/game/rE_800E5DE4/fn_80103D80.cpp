@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rE_800E5DE4/mapunit.h"
 #pragma auto_inline off
 
@@ -54,15 +55,15 @@ extern "C" {
 extern u8 lbl_80367D50[];
 extern u8 lbl_803EC898[];
 #if TARGET_PC
-extern FE10_PROTO p32ret fn_80102E10(MapUnit*, int, p32arg, f32, void*);
+extern FE10_PROTO p32ret unitTurnAnimStart(MapUnit*, int, p32arg, f32, void*);
 #else
-extern int fn_80102E10(MapUnit*, int, int, f32, void*);
+extern int unitTurnAnimStart(MapUnit*, int, int, f32, void*);
 #endif
-extern f32 fn_80113F00(void*, f32, f32);
-extern s8 fn_800F0994(char*);
-extern void fn_80083DC4(void*, int);
-extern CD* fn_800F43F0(MapUnit*);
-extern void fn_800F651C(MapUnit*, int);
+extern f32 mapHeightAt(void*, f32, f32);
+extern s8 animModeIndexByName(char*);
+extern void procScriptGotoState(void*, int);
+extern CD* unitAnimRecordForUnit(MapUnit*);
+extern void unitAnimFilesPreload(MapUnit*, int);
 
 static inline int DirAngle(u8 c) {
     int n;
@@ -81,7 +82,7 @@ static inline int DirAngle(u8 c) {
 }
 static inline int Face(MapUnit* u, int c, int a, int b, void* d) {
     if (c == 0x40 || c == 0) return 0;
-    return fn_80102E10(u, a, b, (f32)DirAngle(c), d);
+    return unitTurnAnimStart(u, a, b, (f32)DirAngle(c), d);
 }
 static inline int DirX(u8 d) {
     switch (d) {
@@ -97,30 +98,30 @@ static inline int DirY(u8 d) {
     }
     return 0;
 }
-void fn_80103D80(Climb* p) {
+void procMuClimbStart(Climb* p) {
     Face(p->u, p->dir, 8, 0, 0);
     p->dur = 0x3C;
     p->x0 = p->u->x;
     p->y0 = p->u->y;
     p->x1 = p->x0 + DirX(p->dir) * 2;
     p->y1 = p->y0 + DirY(p->dir) * 2;
-    p->z0 = fn_80113F00(lbl_803EC898, (f32)p->x0, (f32)p->y0);
-    p->z1 = fn_80113F00(lbl_803EC898, (f32)p->x1, (f32)p->y1);
+    p->z0 = mapHeightAt(lbl_803EC898, (f32)p->x0, (f32)p->y0);
+    p->z1 = mapHeightAt(lbl_803EC898, (f32)p->x1, (f32)p->y1);
     if (p->z1 < p->z0) {
         p->f60 = 0.4f;
-        p->anim = fn_800F0994((char*)lbl_80367D50 + 0xB);
-        fn_80083DC4(p, 0);
+        p->anim = animModeIndexByName((char*)lbl_80367D50 + 0xB);
+        procScriptGotoState(p, 0);
     } else {
         p->f60 = 0.6f;
-        p->anim = fn_800F0994((char*)lbl_80367D50 + 0x10);
-        fn_80083DC4(p, 1);
+        p->anim = animModeIndexByName((char*)lbl_80367D50 + 0x10);
+        procScriptGotoState(p, 1);
     }
-    if (fn_800F43F0(p->u)->v10->b10 & 1) {
+    if (unitAnimRecordForUnit(p->u)->v10->b10 & 1) {
         p->b6B = 1;
     } else {
         p->b6B = 0;
     }
-    fn_800F651C(p->u, p->anim);
+    unitAnimFilesPreload(p->u, p->anim);
     p->u->flags &= ~0x3C0;
 }
 }

@@ -1,13 +1,14 @@
+#include "game/names.h"
 /* Person, job and unit initialisers with the slot constructor, 80118D24, 80118DF4, 8012E264. */
 #include "game/rH_80112B48/unit.h"
 #pragma auto_inline off
 
 extern "C" {
 extern void* memset(void*, int, u32);
-extern void fn_80111B34(void*);
-extern void fn_80111C24(void*, int);
+extern void itemSlotClearReturnSelf(void*);
+extern void itemSlotDtor(void*, int);
 extern void fn_8028BFD8(void*, void*, void*, u32, u32);
-extern void fn_80129150(void*);
+extern void unitEffectHandleClear(void*);
 extern u8 lbl_80379438[];
 
 #if TARGET_PC
@@ -40,7 +41,7 @@ struct JobA {
     u8 padDC[0xfc - 0xdc];
 };
 
-JobA* fn_80118D24(JobA* p) {
+JobA* personRecordInit(JobA* p) {
     s8 z = 0;
     p->a[7] = z;
     p->a[6] = z;
@@ -78,7 +79,7 @@ struct JobB {
     s8 v[4][8];
 };
 
-JobB* fn_80118DF4(JobB* p) {
+JobB* jobRecordInit(JobB* p) {
     {
         Slot* s = p->slots;
         do {
@@ -99,7 +100,7 @@ JobB* fn_80118DF4(JobB* p) {
     return p;
 }
 
-Unit* fn_8012E264(Unit* u) {
+Unit* unitConstruct(Unit* u) {
     u32 z = 0;
     *(u16*)u = z;
     u->flags = z;
@@ -126,7 +127,7 @@ Unit* fn_8012E264(Unit* u) {
             s++;
         } while (s < (Slot*)u->inv);
     }
-    fn_8028BFD8(u->inv, (void*)fn_80111B34, (void*)fn_80111C24, 0x28, 7);
+    fn_8028BFD8(u->inv, (void*)itemSlotClearReturnSelf, (void*)itemSlotDtor, 0x28, 7);
     *(u16*)((u8*)u + 0x382) = 0;
 #if TARGET_PC
     *(u32*)((u8*)u + 0x2ec) = fe10_c32((const void*)(lbl_80379438));
@@ -155,7 +156,7 @@ Unit* fn_8012E264(Unit* u) {
     *(u16*)((u8*)u + 0x38c) = 0;
     *((u8*)u + 0x38e) = 0;
     *((u8*)u + 0x38f) = 0;
-    fn_80129150((u8*)u + 0x3c4);
+    unitEffectHandleClear((u8*)u + 0x3c4);
     return u;
 }
 

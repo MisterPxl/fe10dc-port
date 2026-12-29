@@ -1,3 +1,4 @@
+#include "game/names.h"
 #ifndef RB_ACTWIN_H
 #define RB_ACTWIN_H
 #include "game/rB_8002E1C4/types.h"
@@ -75,15 +76,15 @@ extern "C" {
 extern RangeState lbl_803CA870;
 extern MapState lbl_803EC898;
 extern int lbl_803E7320[];
-void fn_8007E154(void);
-void fn_8007E164(void);
-void fn_8007E4E4(f32 x, f32 y, f32 a, f32 b);
-void fn_8007E7DC(u8 c);
-MapUnit* fn_800CFB0C(void* p);
-void fn_800E48AC(Effect* e, f32 x, f32 y, f32 z);
-Pos* fn_800CFD18(void* layer, int i);
-void fn_80114B44(MapState* m, int a, int b);
-void fn_8013F1C4(void);
+void gfxStateBegin(void);
+void gfxStateEnd(void);
+void transformSetTranslateScale(f32 x, f32 y, f32 a, f32 b);
+void gfxSetAlphaScale(u8 c);
+MapUnit* armyUnitRecordFromIndex(void* p);
+void effectSetPosition(Effect* e, f32 x, f32 y, f32 z);
+Pos* recordListAt(void* layer, int i);
+void mapPlaneFill(MapState* m, int a, int b);
+void moveLimitViewStart(void);
 }
 
 /* reset the move layer and mark every highlighted tile */
@@ -91,13 +92,13 @@ void fn_8013F1C4(void);
     void name(void) \
     { \
         int i; \
-        fn_80114B44(&lbl_803EC898, 6, -1); \
-        fn_80114B44(&lbl_803EC898, 9, 0); \
+        mapPlaneFill(&lbl_803EC898, 6, -1); \
+        mapPlaneFill(&lbl_803EC898, 9, 0); \
         for (i = 0; i < lbl_803E7320[0]; i++) { \
-            Pos* p = fn_800CFD18(lbl_803E7320, i); \
+            Pos* p = recordListAt(lbl_803E7320, i); \
             lbl_803EC898.x710e[p->x + (p->y << 6)] = 1; \
         } \
-        fn_8013F1C4(); \
+        moveLimitViewStart(); \
     }
 
 /* draw the window body and an arrow effect at +8 */
@@ -108,16 +109,16 @@ void fn_8013F1C4(void);
         self->x8->x30->flags |= 0x10; \
         if (c->x40 == 0) return; \
         self->getPos(&x, &y, &col); \
-        fn_8007E154(); \
-        fn_8007E4E4(x + 0x20, y + 0x30, 120.0f, 1.0f); \
-        fn_8007E7DC(col); \
-        fn_8007E164(); \
-        body(fn_800CFB0C(c->x40)); \
+        gfxStateBegin(); \
+        transformSetTranslateScale(x + 0x20, y + 0x30, 120.0f, 1.0f); \
+        gfxSetAlphaScale(col); \
+        gfxStateEnd(); \
+        body(armyUnitRecordFromIndex(c->x40)); \
         self->x8->x30->flags &= ~0x10; \
-        fn_800E48AC(self->x8, x + 0xa4, y + 0x8a, 0.0f); \
-        fn_8007E154(); \
-        fn_8007E7DC(0xff); \
-        fn_8007E164(); \
+        effectSetPosition(self->x8, x + 0xa4, y + 0x8a, 0.0f); \
+        gfxStateBegin(); \
+        gfxSetAlphaScale(0xff); \
+        gfxStateEnd(); \
     }
 
 /* draw the window body only */
@@ -127,14 +128,14 @@ void fn_8013F1C4(void);
         int x, y, col; \
         if (c->x40 == 0) return; \
         self->getPos(&x, &y, &col); \
-        fn_8007E154(); \
-        fn_8007E4E4(x + 0x20, y + 0x30, 120.0f, 1.0f); \
-        fn_8007E7DC(col); \
-        fn_8007E164(); \
-        body(fn_800CFB0C(c->x40)); \
-        fn_8007E154(); \
-        fn_8007E7DC(0xff); \
-        fn_8007E164(); \
+        gfxStateBegin(); \
+        transformSetTranslateScale(x + 0x20, y + 0x30, 120.0f, 1.0f); \
+        gfxSetAlphaScale(col); \
+        gfxStateEnd(); \
+        body(armyUnitRecordFromIndex(c->x40)); \
+        gfxStateBegin(); \
+        gfxSetAlphaScale(0xff); \
+        gfxStateEnd(); \
     }
 
 #endif

@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rA_800068A0/types.h"
 /* Node local matrix from its transform block: scale, rotation (euler or quaternion), pivots and translation. */
 extern "C" {
@@ -23,25 +24,25 @@ typedef struct NNode { FE10_P32(struct NNode) parent; u8 x4[8]; u32 flags; u8 x1
 #else
 typedef struct NNode { struct NNode* parent; u8 x4[8]; u32 flags; u8 x10[0xEC - 0x10]; u32 mode : 28; u32 axis : 4; } NNode;
 #endif
-extern NObj* fn_80007F10(void* a);
+extern NObj* gActorOwnerClip(void* a);
 typedef struct NEv { u32 x0; u32 f; } NEv;
-extern NEv* fn_8000DD0C(f32 t, void* a, NNode* n, NXf* x);
+extern NEv* gAnimNodePoseSample(f32 t, void* a, NNode* n, NXf* x);
 extern void fn_803129AC(Mtx m, const NQuat* q);
-extern void fn_8001D748(Mtx m, int order, f32 x, f32 y, f32 z);
+extern void matrixFromEulerDegrees(Mtx m, int order, f32 x, f32 y, f32 z);
 extern void fn_80312378(const void* a, const void* b, void* c);
 extern void fn_803128AC(Mtx m, f32 x, f32 y, f32 z);
 extern void fn_8031292C(Mtx m, f32 x, f32 y, f32 z);
 extern void fn_80312318(Mtx m);
 extern void fn_80312344(const void* a, void* b);
-void fn_8000E510(f32 t0, void* a, NNode* n, f32* add, void* out1, void* out2) {
+void gAnimNodeMatrixBuild(f32 t0, void* a, NNode* n, f32* add, void* out1, void* out2) {
     NXf x;
     Mtx l;
     Mtx t;
     Mtx m;
     Mtx s;
     NQuat k;
-    NObj* o = fn_80007F10(a);
-    NEv* e = fn_8000DD0C(t0, a, n, &x);
+    NObj* o = gActorOwnerClip(a);
+    NEv* e = gAnimNodePoseSample(t0, a, n, &x);
     u32 f = n->flags;
     if (e != 0) {
         f |= e->f;
@@ -55,17 +56,17 @@ void fn_8000E510(f32 t0, void* a, NNode* n, f32* add, void* out1, void* out2) {
     }
     if (f & 0x10) {
         if (o->flags & 1) {
-            fn_8001D748(m, n->axis, x.rot.x, x.rot.y, x.rot.z);
+            matrixFromEulerDegrees(m, n->axis, x.rot.x, x.rot.y, x.rot.z);
         } else if (o->flags & 2) {
             k = x.quat;
             fn_803129AC(m, &k);
         }
         if (f & 0x40) {
-            fn_8001D748(t, n->axis, x.rotOfs.x, x.rotOfs.y, x.rotOfs.z);
+            matrixFromEulerDegrees(t, n->axis, x.rotOfs.x, x.rotOfs.y, x.rotOfs.z);
             fn_80312378(t, m, m);
         }
         if (f & 0x800) {
-            fn_8001D748(t, n->axis, x.rotPost.x, x.rotPost.y, x.rotPost.z);
+            matrixFromEulerDegrees(t, n->axis, x.rotPost.x, x.rotPost.y, x.rotPost.z);
             fn_80312378(m, t, m);
         }
         if (f & 0x80) {
@@ -108,7 +109,7 @@ void fn_8000E510(f32 t0, void* a, NNode* n, f32* add, void* out1, void* out2) {
         fn_80312344(l, out2);
         NNode* p = n->parent;
         if (p != 0) {
-            fn_8000E510(t0, a, p, 0, 0, l);
+            gAnimNodeMatrixBuild(t0, a, p, 0, 0, l);
             fn_80312378(l, out2, out2);
         }
     }

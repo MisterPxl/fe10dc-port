@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rT_80026898/types.h"
 
 /* Battle setup. A Spec names one combatant: the unit, its tile, and either an
@@ -48,38 +49,38 @@ struct Pos { s8 x, y; u8 pad[2]; u8 f4, f5; };
 extern u8 lbl_803EC898[];
 extern void* lbl_804CA510;
 extern "C" {
-void fn_8002E3D4(BU* p);
-void fn_80025FE0(void* log);
-void fn_8002E6FC(BU* p, Unit* u);
-void fn_8002E738(BU* p);
-void fn_80126EB0(BU* p, s8 x, s8 y);
-void fn_80114888(void* m, int n);
-void fn_80115DEC(void* m, s8 x, s8 y, int a, int b);
+void battleFieldsReset(BU* p);
+void eventClearBuffer(void* log);
+void battleUnitCopy(BU* p, Unit* u);
+void unitStandInInit(BU* p);
+void unitSetTilePosition(BU* p, s8 x, s8 y);
+void mapPlaneSelect(void* m, int n);
+void mapRangeFillFrom(void* m, s8 x, s8 y, int a, int b);
 #if TARGET_PC
-FE10_PROTO void fn_80116098(void* m, s8 x, s8 y, p32arg, p32arg);
+FE10_PROTO void mapRangeFillThroughObjects(void* m, s8 x, s8 y, p32arg, p32arg);
 #else
-void fn_80116098(void* m, s8 x, s8 y, int a, int b);
+void mapRangeFillThroughObjects(void* m, s8 x, s8 y, int a, int b);
 #endif
-void fn_8002ED4C(BU* p, int dist, s8 idx);
-void fn_8002EF48(BU* p, s8 idx);
-void fn_8002F05C(BU* p, Slot* it);
-ItemD* fn_801116B8(Slot* it);
-int fn_8011B77C(void* list, void* key);
-Slot* fn_80030CBC(BU* p);
-void fn_80110D38(Slot* it);
-void fn_8002E910(BU* a, BU* b);
-void fn_8002EB30(BU* a, int d);
-void fn_8002EA20(BU* a, BU* b);
-void fn_8002F14C(BU* p);
-void fn_800282A0(Battle* b, BU* a, BU* d, int k);
-void fn_80126D9C(BU* p, int n);
-u8 fn_80118130(void* m, s8 x, s8 y);
+void weaponSlotSetByRange(BU* p, int dist, s8 idx);
+void weaponSlotSet(BU* p, s8 idx);
+void weaponSlotsSetAndCopy(BU* p, Slot* it);
+ItemD* itemSlotAttrsPtr(Slot* it);
+int skillTableHasName(void* list, void* key);
+Slot* battleUnitUsableWeaponSlotOrDefault(BU* p);
+void itemSlotClear(Slot* it);
+void equipClearIfFlagged(BU* a, BU* b);
+void battleWeaponSlotFixForRange(BU* a, int d);
+void equipClearIfFlaggedAlt(BU* a, BU* b);
+void battleTerrainBonusSet(BU* p);
+void battleStatsPrepare(Battle* b, BU* a, BU* d, int k);
+void unitSetHp(BU* p, int n);
+u8 mapCellTerrainGroup(void* m, s8 x, s8 y);
 
 static inline void reset(Battle* b) {
-    fn_8002E3D4(&b->a);
-    fn_8002E3D4(&b->b);
-    fn_8002E3D4(&b->c);
-    fn_80025FE0(b->log);
+    battleFieldsReset(&b->a);
+    battleFieldsReset(&b->b);
+    battleFieldsReset(&b->c);
+    eventClearBuffer(b->log);
     b->f15e8 = 0;
     b->f15ec = 0;
     b->f15f0 = 0;
@@ -90,22 +91,22 @@ static inline void reset(Battle* b) {
 }
 
 static inline void useItem(Battle* b, Slot* it) {
-    fn_8002F05C(&b->a, it);
-    if ((fn_801116B8(it)->flags & 0x4000) && fn_8011B77C(b->a.u.x12c, lbl_804CA510)) {
+    weaponSlotsSetAndCopy(&b->a, it);
+    if ((itemSlotAttrsPtr(it)->flags & 0x4000) && skillTableHasName(b->a.u.x12c, lbl_804CA510)) {
         b->f15ec |= 0x200;
-        fn_80110D38(fn_80030CBC(&b->b));
+        itemSlotClear(battleUnitUsableWeaponSlotOrDefault(&b->b));
     }
-    fn_8002E910(&b->b, &b->a);
+    equipClearIfFlagged(&b->b, &b->a);
 }
 
-void fn_800269E4(Battle* b, const Spec& sa, const Spec& sd) {
+void battleInitFromBlocks(Battle* b, const Spec& sa, const Spec& sd) {
     reset(b);
-    fn_8002E6FC(&b->a, sa.u);
-    fn_8002E6FC(&b->b, sd.u);
-    fn_80126EB0(&b->a, sa.x, sa.y);
-    fn_80126EB0(&b->b, sd.x, sd.y);
-    fn_80114888(lbl_803EC898, 7);
-    fn_80115DEC(lbl_803EC898, b->a.u.x102, b->a.u.y103, 100, 0x28);
+    battleUnitCopy(&b->a, sa.u);
+    battleUnitCopy(&b->b, sd.u);
+    unitSetTilePosition(&b->a, sa.x, sa.y);
+    unitSetTilePosition(&b->b, sd.x, sd.y);
+    mapPlaneSelect(lbl_803EC898, 7);
+    mapRangeFillFrom(lbl_803EC898, b->a.u.x102, b->a.u.y103, 100, 0x28);
 #if TARGET_PC
     b->f15e8 = (((s16*)fe10_p32(*(u32*)(lbl_803EC898 + 0x15190))))[b->b.u.x102 + b->b.u.y103 * 64];
 #else
@@ -114,8 +115,8 @@ void fn_800269E4(Battle* b, const Spec& sa, const Spec& sd) {
     {
         Slot* it = sa.item;
         if (it == 0) {
-            if (sa.f7 == 0) fn_8002ED4C(&b->a, b->f15e8, sa.idx);
-            else fn_8002EF48(&b->a, sa.idx);
+            if (sa.f7 == 0) weaponSlotSetByRange(&b->a, b->f15e8, sa.idx);
+            else weaponSlotSet(&b->a, sa.idx);
         } else {
             useItem(b, it);
         }
@@ -123,70 +124,70 @@ void fn_800269E4(Battle* b, const Spec& sa, const Spec& sd) {
     {
         Slot* it = sd.item;
         if (it == 0) {
-            if (sd.f7 == 0) fn_8002ED4C(&b->b, b->f15e8, sd.idx);
-            else fn_8002EF48(&b->b, sd.idx);
+            if (sd.f7 == 0) weaponSlotSetByRange(&b->b, b->f15e8, sd.idx);
+            else weaponSlotSet(&b->b, sd.idx);
         } else {
-            fn_8002F05C(&b->b, it);
+            weaponSlotsSetAndCopy(&b->b, it);
         }
     }
-    fn_8002EB30(&b->b, b->f15e8);
-    fn_8002E910(&b->b, &b->a);
-    fn_8002EA20(&b->b, &b->a);
-    if (sa.fc) fn_8002F14C(&b->a);
-    if (sd.fc) fn_8002F14C(&b->b);
+    battleWeaponSlotFixForRange(&b->b, b->f15e8);
+    equipClearIfFlagged(&b->b, &b->a);
+    equipClearIfFlaggedAlt(&b->b, &b->a);
+    if (sa.fc) battleTerrainBonusSet(&b->a);
+    if (sd.fc) battleTerrainBonusSet(&b->b);
 }
 
 static inline void two(Battle* b, Unit* a, Unit* d) {
     Spec sd = {d, d->x102, d->y103, -1, 0, 0, 1};
     Spec sa = {a, a->x102, a->y103, -1, 0, 0, 1};
-    fn_800269E4(b, sa, sd);
+    battleInitFromBlocks(b, sa, sd);
 }
-void fn_80026C44(Battle* b, Unit* a, Unit* d) {
+void battleInitDuelFromTemplates(Battle* b, Unit* a, Unit* d) {
     two(b, a, d);
 }
 
 static inline void setupOne(Battle* b, Spec& s) {
     reset(b);
-    fn_8002E6FC(&b->a, s.u);
-    fn_80126EB0(&b->a, s.x, s.y);
+    battleUnitCopy(&b->a, s.u);
+    unitSetTilePosition(&b->a, s.x, s.y);
     b->f15ec |= 1;
     {
         Slot* it = s.item;
         if (it == 0) {
-            if (s.f7 == 0) fn_8002ED4C(&b->a, b->f15e8, s.idx);
-            else fn_8002EF48(&b->a, s.idx);
+            if (s.f7 == 0) weaponSlotSetByRange(&b->a, b->f15e8, s.idx);
+            else weaponSlotSet(&b->a, s.idx);
         } else {
             useItem(b, it);
         }
     }
-    if (s.fc) fn_8002F14C(&b->a);
+    if (s.fc) battleTerrainBonusSet(&b->a);
 }
 
-void fn_80026CD8(Battle* b, Unit* u, s8 n) {
+void battleInitFromTableWithUnit(Battle* b, Unit* u, s8 n) {
     Spec s = {u, u->x102, u->y103, n, 0, 0, 1};
     setupOne(b, s);
 }
 
-void fn_80027088(Battle* b, Unit* u, s8 n) {
+void battleInitFromTableSingle(Battle* b, Unit* u, s8 n) {
     Spec s = {u, u->x102, u->y103, n, 0, 0, 1};
     setupOne(b, s);
-    fn_800282A0(b, &b->a, 0, 0);
+    battleStatsPrepare(b, &b->a, 0, 0);
 }
 
-void fn_80027228(Battle* b, Unit* u, Slot* it) {
-    fn_80026CD8(b, u, -1);
+void battleInitFromTable(Battle* b, Unit* u, Slot* it) {
+    battleInitFromTableWithUnit(b, u, -1);
     useItem(b, it);
-    fn_800282A0(b, &b->a, 0, 0);
+    battleStatsPrepare(b, &b->a, 0, 0);
 }
 
 static inline void posBody(Battle* b, Unit* u, Pos* p) {
     int y;
     reset(b);
-    fn_8002E6FC(&b->a, u);
-    fn_8002E738(&b->b);
+    battleUnitCopy(&b->a, u);
+    unitStandInInit(&b->b);
     b->b.u.u3f0 = 0;
-    fn_80114888(lbl_803EC898, 7);
-    fn_80116098(lbl_803EC898, b->a.u.x102, b->a.u.y103, 100, 0x28);
+    mapPlaneSelect(lbl_803EC898, 7);
+    mapRangeFillThroughObjects(lbl_803EC898, b->a.u.x102, b->a.u.y103, 100, 0x28);
     {
         y = p->y;
         int x = p->x;
@@ -196,13 +197,13 @@ static inline void posBody(Battle* b, Unit* u, Pos* p) {
         b->f15e8 = (*(s16**)(lbl_803EC898 + 0x15190))[x + y * 64];
 #endif
         *((u8*)&b->b + 0x119) = p->f5;
-        fn_80126D9C(&b->b, p->f4);
+        unitSetHp(&b->b, p->f4);
         b->b.u.f8 = 0;
-        fn_80126EB0(&b->b, p->x, p->y);
+        unitSetTilePosition(&b->b, p->x, p->y);
         b->f15ec |= 0x101;
-        fn_8002ED4C(&b->a, b->f15e8, -1);
-        fn_8002F14C(&b->a);
-        switch (fn_80118130(lbl_803EC898, x, y)) {
+        weaponSlotSetByRange(&b->a, b->f15e8, -1);
+        battleTerrainBonusSet(&b->a);
+        switch (mapCellTerrainGroup(lbl_803EC898, x, y)) {
         case 0xb6:
             b->f15ec |= 0x80000;
             break;
@@ -216,7 +217,7 @@ static inline void posBody(Battle* b, Unit* u, Pos* p) {
     }
 }
 #pragma use_lmw_stmw on
-void fn_80026EE8(Battle* b, Unit* u, Pos* p) {
+void battleInitFromBlocksSingle(Battle* b, Unit* u, Pos* p) {
     posBody(b, u, p);
 }
 #pragma use_lmw_stmw reset

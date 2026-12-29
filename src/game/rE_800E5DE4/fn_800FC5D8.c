@@ -1,7 +1,8 @@
+#include "game/names.h"
 #include "game/rE_800E5DE4/mapunit.h"
 #pragma auto_inline off
 #if TARGET_PC && defined(__cplusplus)   /* the slot holds a window address: compare as pointers */
-#define FE10_E2NE(...) ((void*)p->e2 != (void*)fn_80007F10(m))
+#define FE10_E2NE(...) ((void*)p->e2 != (void*)gActorOwnerClip(m))
 #else
 #define FE10_E2NE(...) __VA_ARGS__
 #endif
@@ -108,88 +109,88 @@ typedef struct Mtx34 { f32 m[3][4]; } Mtx34;
 extern s32 lbl_803EC898[];
 extern u8 lbl_8038536C[];
 extern void* lbl_80367CA4[];
-extern f32 fn_8001EDF8(int, f32, f32, f32, f32);
-extern f32 fn_8001EF30(f32, f32, f32, f32);
-extern f32 fn_8001EBC8(int, f32, f32, f32, f32);
-extern f32 fn_8001ECE4(int, f32, f32, f32, f32);
-extern void fn_80081A90(void*);
-extern void fn_80083B78(void*);
-extern void fn_800F3F08(MapUnit*, int);
-extern int fn_80008C98(void*, int);
-extern int fn_80008CF0(void*, int);
+extern f32 easeInOutCurve(int, f32, f32, f32, f32);
+extern f32 lerpFloat(f32, f32, f32, f32);
+extern f32 easeOutCurve(int, f32, f32, f32, f32);
+extern f32 easeInCurve(int, f32, f32, f32, f32);
+extern void nodeDestroy(void*);
+extern void nodeUnblock(void*);
+extern void unitModelSetAlpha(MapUnit*, int);
+extern int gActorHasEventId(void*, int);
+extern int gActorEventSlotValue(void*, int);
 #if TARGET_PC
-extern FE10_PROTO int fn_800F43B0(MapUnit*);
+extern FE10_PROTO int unitWeaponAnimSlot(MapUnit*);
 #else
-extern void* fn_800F43B0(MapUnit*);
+extern void* unitWeaponAnimSlot(MapUnit*);
 #if TARGET_PC && defined(__cplusplus)
-#define fn_800F43B0(a0) (fe10_anyptr{fn_800F43B0(a0)})   /* C file compiled as C++ */
+#define fn_800F43B0(a0) (fe10_anyptr{unitWeaponAnimSlot(a0)})   /* C file compiled as C++ */
 #endif
 #endif
 #if TARGET_PC
-extern FE10_PROTO void* fn_800F08DC(unsigned int);
+extern FE10_PROTO void* weaponAnimCodeOf(unsigned int);
 #else
-extern void* fn_800F08DC(void*);
+extern void* weaponAnimCodeOf(void*);
 #if TARGET_PC && defined(__cplusplus)
-#define fn_800F08DC(a0) (fe10_anyptr{fn_800F08DC(a0)})   /* C file compiled as C++ */
+#define fn_800F08DC(a0) (fe10_anyptr{weaponAnimCodeOf(a0)})   /* C file compiled as C++ */
 #endif
 #endif
 #if TARGET_PC
-extern FE10_PROTO unsigned char * fn_80068DE4(void);
+extern FE10_PROTO unsigned char * procBMapVisualizeFind(void);
 #else
-extern int fn_80068DE4(void);
+extern int procBMapVisualizeFind(void);
 #endif
 #if TARGET_PC
-extern FE10_PROTO void* fn_80179040(void*, int, int, void *);
+extern FE10_PROTO void* trailCreateFromBonePair(void*, int, int, void *);
 #else
-extern void* fn_80179040(void*, void*, int, int);
+extern void* trailCreateFromBonePair(void*, void*, int, int);
 #if TARGET_PC && defined(__cplusplus)
-#define fn_80179040(a0, a1, a2, a3) (fe10_anyptr{fn_80179040(a0, a1, a2, a3)})   /* C file compiled as C++ */
+#define fn_80179040(a0, a1, a2, a3) (fe10_anyptr{trailCreateFromBonePair(a0, a1, a2, a3)})   /* C file compiled as C++ */
 #endif
 #endif
-extern void fn_80177FCC(void*, GXColor);
+extern void trailColourSet(void*, GXColor);
 #if TARGET_PC
-extern FE10_PROTO void * fn_80007F10(void*);
+extern FE10_PROTO void * gActorOwnerClip(void*);
 #else
-extern int fn_80007F10(void*);
+extern int gActorOwnerClip(void*);
 #endif
-extern void fn_801780B0(void*);
+extern void trailProcStop(void*);
 extern void fn_80312654(Mtx34*, int, f32);
 extern void fn_80312DB4(Mtx34*, Vec*, Vec*);
 
-void fn_800FCBFC(Turn* p) {
+void procUnitHeadingEaseUpdate(Turn* p) {
     f32 a;
     int k;
     p->t++;
-    a = fn_8001EDF8(2, p->from, p->to, (f32)p->n, (f32)p->t);
+    a = easeInOutCurve(2, p->from, p->to, (f32)p->n, (f32)p->t);
     k = a / 360.0f;
     p->u->angle = 64.0f * (a - 360.0f * (f32)k);
     if (p->t == p->n) {
         p->u->angle = 64.0f * p->target;
-        fn_80081A90(p);
+        nodeDestroy(p);
     }
 }
 
-void fn_800FD108(Hop* p) {
+void procMuThrowUpdate(Hop* p) {
     int a;
     f32 x, y, z;
     p->t++;
     if (p->t >= p->n) {
         p->t = p->n;
-        fn_80083B78(p);
+        nodeUnblock(p);
     }
-    a = fn_8001EDF8(2, 0.0f, 255.0f, (f32)p->n, (f32)p->t);
-    x = fn_8001EF30(p->sx, p->ex, (f32)p->n, (f32)p->t);
-    y = fn_8001EF30(p->sy, p->ey, (f32)p->n, (f32)p->t);
-    z = fn_8001EF30(p->sz, p->ez, (f32)p->n, (f32)p->t);
+    a = easeInOutCurve(2, 0.0f, 255.0f, (f32)p->n, (f32)p->t);
+    x = lerpFloat(p->sx, p->ex, (f32)p->n, (f32)p->t);
+    y = lerpFloat(p->sy, p->ey, (f32)p->n, (f32)p->t);
+    z = lerpFloat(p->sz, p->ez, (f32)p->n, (f32)p->t);
     {
         f32 h = 0.5f * (f32)p->n;
         if ((f32)p->t < h) {
-            z += fn_8001EBC8(2, 0.0f, -0.5f, h, (f32)p->t);
+            z += easeOutCurve(2, 0.0f, -0.5f, h, (f32)p->t);
         } else {
-            z += fn_8001ECE4(2, -0.5f, 0.0f, h, (f32)p->t - h);
+            z += easeInCurve(2, -0.5f, 0.0f, h, (f32)p->t - h);
         }
     }
-    fn_800F3F08(p->u, a);
+    unitModelSetAlpha(p->u, a);
     {
         MapUnit* u = p->u;
         u->x = x;
@@ -201,49 +202,49 @@ void fn_800FD108(Hop* p) {
 #pragma use_lmw_stmw on
 static inline void KillFx(Fxp* p) {
     if (p->e) {
-        fn_801780B0(p->e);
+        trailProcStop(p->e);
         p->e = 0;
         p->e2 = 0;
     }
 }
-void fn_800FD368(Fxp* p) {
+void procMuTraceUpdate(Fxp* p) {
     void* k;
     int n;
     u8* m = (u8*)p->u + 0x28;
-    if (fn_80008C98(m, 0x50)) {
-        u16 f = fn_80008CF0(m, 0x50);
+    if (gActorHasEventId(m, 0x50)) {
+        u16 f = gActorEventSlotValue(m, 0x50);
         n = 1;
         if (f) n = 3;
         if (p->e) {
-            fn_80081A90(p->e);
+            nodeDestroy(p->e);
             p->e = 0;
             p->e2 = 0;
         }
-        k = fn_800F08DC(fn_800F43B0(p->u));
+        k = weaponAnimCodeOf(unitWeaponAnimSlot(p->u));
         if (k) {
             u8* m2 = (u8*)p->u + 0x28;
 #if TARGET_PC && defined(__cplusplus)
-            p->e = fn_80179040(m2, (int)(uintptr_t)k, n, fn_80068DE4());
+            p->e = trailCreateFromBonePair(m2, (int)(uintptr_t)k, n, procBMapVisualizeFind());
 #else
-            p->e = fn_80179040(m2, k, n, fn_80068DE4());
+            p->e = trailCreateFromBonePair(m2, k, n, procBMapVisualizeFind());
 #endif
-            fn_80177FCC(p->e, p->c);
+            trailColourSet(p->e, p->c);
             *((u8*)p->e + 0x50) |= 0x20;
-            p->e2 = (void*)fn_80007F10(m2);
+            p->e2 = (void*)gActorOwnerClip(m2);
         }
     }
-    if (fn_80008C98(m, 0x51)) {
+    if (gActorHasEventId(m, 0x51)) {
         KillFx(p);
     }
     if (p->e) {
-        if (FE10_E2NE((u32)p->e2 != fn_80007F10(m))) {
+        if (FE10_E2NE((u32)p->e2 != gActorOwnerClip(m))) {
             KillFx(p);
         }
     }
 }
 #pragma use_lmw_stmw off
 
-void fn_800FD51C(Knock* p) {
+void procUnitAwayInit(Knock* p) {
     Mtx34 m;
     int x, y;
     MapUnit* u = p->u;

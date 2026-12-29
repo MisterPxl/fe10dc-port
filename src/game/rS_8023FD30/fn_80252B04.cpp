@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rS_8023FD30/audio.h"
 /* Sound thread main loop, and setting one value on every player of pool A. */
 #if TARGET_PC
@@ -33,7 +34,7 @@ extern "C" {
 #define lbl_8042ED88 fe10_snd_sPoolA   /* host pool (see fn_8024F3FC.cpp) */
 #endif
 extern SndObj* lbl_8042ED88[];
-void fn_80252B04(f32 v) {
+void soundBgmPauseAll(f32 v) {
     /*P*/
     SndObj* s;
     SndObj** q;

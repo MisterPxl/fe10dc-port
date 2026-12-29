@@ -1,5 +1,6 @@
+#include "game/names.h"
 /*
- * fn_80093084 (round 22, exact): story-flag lookup by name. Returns the flag bit of `name` in
+ * scriptFlagTest (round 22, exact): story-flag lookup by name. Returns the flag bit of `name` in
  * the flag table lbl_803CAB38, 0 for an empty name or an unknown flag.
  * The name parameter is a plain `char*`: with `const char*` (old wip in wip/fn_80092E10.cpp)
  * the `lbz` of name[0] is scheduled before the register saves (7 words off).
@@ -34,12 +35,12 @@ typedef struct FlagTable {
 #endif
 
 extern FlagTable lbl_803CAB38;
-u32 fn_80076D18(const char* s);                /* string hash */
+u32 stringHash(const char* s);                /* string hash */
 int fn_80291188(const char* a, const char* b); /* strcmp */
 
 static inline int flagFind(FlagTable* t, char* name)
 {
-    u32 h = fn_80076D18(name);
+    u32 h = stringHash(name);
     int i;
     for (i = 0; i < 0x80; i++) {
         if (h == t->hashes[i] && fn_80291188(t->names[i], name) == 0) {
@@ -65,7 +66,7 @@ static inline BOOL flagGetBit(FlagTable* t, int i)
     return flagTestBit(t, i);
 }
 
-BOOL fn_80093084(char* name)
+BOOL scriptFlagTest(char* name)
 {
     if (*name == '\0') {
         return 0;

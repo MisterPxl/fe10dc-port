@@ -1,4 +1,5 @@
-/* fn_80144BAC (round m29): exact. The original keeps the dead stack store of the raw z velocity (stfs f6,0x10(r1));
+#include "game/names.h"
+/* particleStep (round m29): exact. The original keeps the dead stack store of the raw z velocity (stfs f6,0x10(r1));
  * the x/y raw stores survive because the next asm block is a barrier, the z store only survives as a volatile store. */
 /* Weather particle step: add the quantized velocity (s16 with 8 fraction bits, read through GQR5)
  * plus wind to the position and fade the alpha in over the first fifth of the life and out over
@@ -13,7 +14,7 @@ struct Part {
     Vec pos;    /* 0x0C */
 };
 extern "C" {
-u8 fn_8001F04C(int, int, int, int);
+u8 lerpInt(int, int, int, int);
 }
 #if TARGET_PC   /* GQR5 emulation: type s16, load scale = bits 24..29 */
 static u32 sGQR5;
@@ -24,7 +25,7 @@ static inline void SetGQR5(register u32 v) { asm { mtspr GQR5, v } }
 static inline f32 LD5(register const void* p) { register f32 r; asm { psq_l r, 0(p), 1, 5 } return r; }
 #endif
 
-extern "C" int fn_80144BAC(Part* p, Vec* wind, int a) {
+extern "C" int particleStep(Part* p, Vec* wind, int a) {
     Vec d;
     int k;
     SetGQR5(0x08070807);
@@ -40,9 +41,9 @@ extern "C" int fn_80144BAC(Part* p, Vec* wind, int a) {
     }
     k = p->life / 5;
     if (p->t < k) {
-        p->alpha = fn_8001F04C(0, a, k, p->t);
+        p->alpha = lerpInt(0, a, k, p->t);
     } else {
-        p->alpha = fn_8001F04C(a, 0, p->life - k, p->t - k);
+        p->alpha = lerpInt(a, 0, p->life - k, p->t - k);
     }
     p->pos.x += d.x;
     p->pos.y += d.y;

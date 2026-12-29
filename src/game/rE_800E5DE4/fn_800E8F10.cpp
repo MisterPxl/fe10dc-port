@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rE_800E5DE4/types.h"
 #pragma auto_inline off
 typedef struct BSeq { u8 b0; u8 b1; s16 kind; } BSeq;
@@ -23,46 +24,46 @@ class Snd { public:
 #endif
 extern "C" {
 extern Snd* lbl_804CB5B8;
-extern int fn_800E46C4(Cmd*, int);
-extern Vec fn_800D5B4C(Handle*);
-extern Vec fn_800D5C44(Handle*);
-extern void fn_8013C14C(int, int, EP*, f32);
-extern void fn_800EE1BC(Vec, EP*);
+extern int effectNodeChainMatchesId(Cmd*, int);
+extern Vec effectActorUnitPosition(Handle*);
+extern Vec effectActorUnitCentrePos(Handle*);
+extern void procMapQuakeSpawn(int, int, EP*, f32);
+extern void missIconSpawn(Vec, EP*);
 #if TARGET_PC
-extern FE10_PROTO void fn_800EDE14(const void*, EP*);  /* FE10_PROTO: argument convention of the definition (tools/port/byvalfix.py) */
-#define fn_800EDE14(a0, a1) fn_800EDE14(FE10_ADDR(a0), a1)  /* FE10_PROTO */
+extern FE10_PROTO void noDamageIconSpawn(const void*, EP*);  /* FE10_PROTO: argument convention of the definition (tools/port/byvalfix.py) */
+#define fn_800EDE14(a0, a1) noDamageIconSpawn(FE10_ADDR(a0), a1)  /* FE10_PROTO */
 #else
-extern void fn_800EDE14(Vec, EP*);
+extern void noDamageIconSpawn(Vec, EP*);
 #endif
-extern void fn_800EE270(Vec, EP*);
-extern void fn_800EDEC8(Vec, EP*);
+extern void missIconSpawnActive(Vec, EP*);
+extern void effectIconSpawnActive(Vec, EP*);
 #if TARGET_PC
-extern FE10_PROTO void fn_800EE61C(const void*, int, EP*);  /* FE10_PROTO: argument convention of the definition (tools/port/byvalfix.py) */
-#define fn_800EE61C(a0, a1, a2) fn_800EE61C(FE10_ADDR(a0), a1, a2)  /* FE10_PROTO */
+extern FE10_PROTO void numberPopupSpawn(const void*, int, EP*);  /* FE10_PROTO: argument convention of the definition (tools/port/byvalfix.py) */
+#define fn_800EE61C(a0, a1, a2) numberPopupSpawn(FE10_ADDR(a0), a1, a2)  /* FE10_PROTO */
 #else
-extern void fn_800EE61C(Vec, int, EP*);
+extern void numberPopupSpawn(Vec, int, EP*);
 #endif
-extern void fn_800EE6CC(Vec, int, EP*);
-extern void fn_802549C4(const char*, const Vec&, f32);
-extern int fn_801CE5B8(Handle*);
-extern void fn_800EFEB8(Handle*, int, EP*);
-extern void fn_80103234(void*, int, int, EP*);
-extern void fn_80102C6C(void*, const char*, int, int, int);
+extern void numberPopupSpawnActive(Vec, int, EP*);
+extern void soundSfxStartAt(const char*, const Vec&, f32);
+extern int fighterHpDepletedCheck(Handle*);
+extern void onBtVaryNodeSpawn(Handle*, int, EP*);
+extern void unitFlashReplaceSpawn(void*, int, int, EP*);
+extern void unitAnimRecordStartByName(void*, const char*, int, int, int);
 #if TARGET_PC
-extern FE10_PROTO void fn_80102CD8(void*, p32arg, p32arg, p32arg);
-extern FE10_PROTO void fn_80102D70(void*, const char*, p32arg, p32arg);
+extern FE10_PROTO void unitAnimWaitSpawn(void*, p32arg, p32arg, p32arg);
+extern FE10_PROTO void unitAnimWaitSpawnByName(void*, const char*, p32arg, p32arg);
 #else
-extern void fn_80102CD8(void*, int, int, int);
-extern void fn_80102D70(void*, const char*, int, int);
+extern void unitAnimWaitSpawn(void*, int, int, int);
+extern void unitAnimWaitSpawnByName(void*, const char*, int, int);
 #endif
-extern void fn_8008319C(Cmd*);
-extern void fn_800E28E4(Cmd*);
-extern Handle* fn_800D6840(BSeq*);
-extern void fn_800EFC38(Handle*);
-extern void fn_800EFCD4(Handle*);
-extern void* fn_800D621C(BSeq*);
-extern void* fn_800E3810(void*, EP*);
-extern void fn_800E48AC(void*, f32, f32, f32);
+extern void nodeReleaseParent(Cmd*);
+extern void effectCameraFramingUpdate(Cmd*);
+extern Handle* battleTargetedFighter(BSeq*);
+extern void namePlatesShakeForUnit(Handle*);
+extern void namePlatesShakeNumbersForUnit(Handle*);
+extern void* battleEventEffectRecordFor(BSeq*);
+extern void* effectNodeCreateByName(void*, EP*);
+extern void effectSetPosition(void*, f32, f32, f32);
 #pragma pool_strings on
 void pool_707c() {
     const char* volatile s;
@@ -110,7 +111,7 @@ void pool_707c() {
 }
 
 struct V : Vec { V(const Vec& o) { x = o.x; y = o.y; z = o.z; } };
-#define Snd(s, e) fn_802549C4(s, V(e), 0.0f);
+#define Snd(s, e) soundSfxStartAt(s, V(e), 0.0f);
 static inline void* Act(Handle* h) { return h->obj ? h->obj->actor : 0; }
 static inline int Neg(EP* p) {
     if (p->h2->unkE < 0) {
@@ -121,50 +122,50 @@ static inline int Neg(EP* p) {
     }
     return 0;
 }
-void fn_800E8F10(Cmd* c) {
+void attackEffectUpdate(Cmd* c) {
     EP* p = c->proc;
     void* a = Act(p->h2);
-    if (fn_800E46C4(c, 0)) {
-        Vec pos = fn_800D5B4C(p->h2);
+    if (effectNodeChainMatchesId(c, 0)) {
+        Vec pos = effectActorUnitPosition(p->h2);
         s16 dmg = p->h2->unkE;
         switch (p->b78) {
         case 0: case 1: case 2: case 4:
-            fn_8013C14C(6, 2, p, 15.0f);
+            procMapQuakeSpawn(6, 2, p, 15.0f);
             if (dmg == 0) {
                 if (p->seq->kind == 0x70) {
-                    fn_800EE1BC(fn_800D5C44(p->h2), p);
+                    missIconSpawn(effectActorUnitCentrePos(p->h2), p);
                     Snd("SFX_BMP_MISS1", pos)
                 } else {
-                    fn_800EDE14(fn_800D5C44(p->h2), p);
+                    noDamageIconSpawn(effectActorUnitCentrePos(p->h2), p);
                     Snd("SFX_BMP_NO_DAMAGE1", pos)
                 }
             } else {
-                if (fn_801CE5B8(p->h2)) {
+                if (fighterHpDepletedCheck(p->h2)) {
                     Snd("SFX_BMP_DAMAGE_FINISH1", pos)
                 } else {
                     Snd("SFX_BMP_DAMAGE_DOWN1", pos)
                 }
-                fn_800EFEB8(p->h2, dmg, p);
-                fn_800EE61C(fn_800D5C44(p->h2), dmg, p);
+                onBtVaryNodeSpawn(p->h2, dmg, p);
+                numberPopupSpawn(effectActorUnitCentrePos(p->h2), dmg, p);
             }
-            if (a) fn_80103234(a, 1, 4, p);
+            if (a) unitFlashReplaceSpawn(a, 1, 4, p);
             break;
         case 3:
-            fn_800EFEB8(p->h2, dmg, p);
-            fn_800EE61C(fn_800D5C44(p->h2), dmg, p);
-            if (a) fn_80103234(a, 1, 0x20, p);
+            onBtVaryNodeSpawn(p->h2, dmg, p);
+            numberPopupSpawn(effectActorUnitCentrePos(p->h2), dmg, p);
+            if (a) unitFlashReplaceSpawn(a, 1, 0x20, p);
             break;
         }
         if (Neg(p) && a) {
-            fn_80102C6C(a, "\x83""_\x83""\x81""\x81""[\x83""W", 8, 0, 0);
-            fn_80102CD8(a, -1, 0x10, 0);
+            unitAnimRecordStartByName(a, "\x83""_\x83""\x81""\x81""[\x83""W", 8, 0, 0);
+            unitAnimWaitSpawn(a, -1, 0x10, 0);
         }
         if (p->cb && !p->doneCb) {
             p->doneCb = 1;
             p->cb(p);
         }
     }
-    if (fn_800E46C4(c, 5)) fn_8008319C(c);
-    fn_800E28E4(c);
+    if (effectNodeChainMatchesId(c, 5)) nodeReleaseParent(c);
+    effectCameraFramingUpdate(c);
 }
 }

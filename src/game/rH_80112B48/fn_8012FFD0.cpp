@@ -1,10 +1,11 @@
+#include "game/names.h"
 /* Camera key interpolation, 8012FFD0. */
 #include "game/rH_80112B48/map.h"
 #pragma auto_inline off
 extern "C" {
 struct Ev { u8 kind; s16 key; Vec v; u32 d; };
-extern f32 fn_8001EFE4(f32, f32, f32, f32, f32);
-Vec fn_8012FFD0(Ev* e, int n, f32 t) {
+extern f32 splineCatmullRomFloat(f32, f32, f32, f32, f32);
+Vec eventCameraTrackAt(Ev* e, int n, f32 t) {
     Ev* a;
     Ev* b;
     Ev* q;
@@ -38,9 +39,9 @@ Vec fn_8012FFD0(Ev* e, int n, f32 t) {
                 } else {
                     b = q;
                 }
-                r.x = fn_8001EFE4(a->v.x, q[-1].v.x, q->v.x, b->v.x, s);
-                r.y = fn_8001EFE4(a->v.y, q[-1].v.y, q->v.y, b->v.y, s);
-                r.z = fn_8001EFE4(a->v.z, q[-1].v.z, q->v.z, b->v.z, s);
+                r.x = splineCatmullRomFloat(a->v.x, q[-1].v.x, q->v.x, b->v.x, s);
+                r.y = splineCatmullRomFloat(a->v.y, q[-1].v.y, q->v.y, b->v.y, s);
+                r.z = splineCatmullRomFloat(a->v.z, q[-1].v.z, q->v.z, b->v.z, s);
             }
             return r;
         }

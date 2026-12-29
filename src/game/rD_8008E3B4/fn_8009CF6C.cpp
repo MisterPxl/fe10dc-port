@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Script system startup, global flags, event caller: 0x8009CF6C..0x8009E7CC. */
 #include "game/rD_8008E3B4/types.h"
 
@@ -22,7 +23,7 @@ typedef struct FlagTable {
 #endif
 
 extern FlagTable lbl_803CAB38;
-u32 fn_80076D18(const char* s);        /* string hash */
+u32 stringHash(const char* s);        /* string hash */
 int fn_80291188(const char* a, const char* b); /* strcmp */
 
 extern u32 lbl_804CB700;
@@ -39,7 +40,7 @@ extern u32 lbl_804CB620;
 extern u32 lbl_804CB624;
 
 /* Three 0x24-byte script contexts at 0x803E5040. */
-#if TARGET_PC   /* the window objects (lbl_803E5064 is also reached by name, fn_800A2388) */
+#if TARGET_PC   /* the window objects (lbl_803E5064 is also reached by name, scriptTutorialCall) */
 extern "C" u8 lbl_803E5040[0x24], lbl_803E5064[0x24], lbl_803E5088[0x24];
 #define sCtx0 lbl_803E5040
 #define sCtx1 lbl_803E5064
@@ -50,54 +51,54 @@ static u8 sCtx1[0x24];
 static u8 sCtx2[0x24];
 #endif
 
-void fn_800C3784(int a, int b);
-void fn_801D0B20(void* ctx, int n);
-void fn_800C3560(void* ctx);
-void fn_80091E38(void);
-void fn_8009AE54(void);
-void fn_800A35E0(void);
-void fn_80181318(void);
-void fn_800E1048(void);
-void fn_8009CEA4(void);
-void fn_801D0B08(void);
-void fn_800C3840(const char* name, int k);
-u8* fn_800C3558(void);
+void scriptPoolsCreate(int a, int b);
+void scriptVmStackAlloc(void* ctx, int n);
+void scriptVmSetCurrent(void* ctx);
+void scriptApiRegisterUnits(void);
+void scriptApiRegisterEvents(void);
+void tutorialApiRegister(void);
+void scriptEventArrowRegister(void);
+void mapEventCommandsRegister(void);
+void scriptApiRegisterMovie(void);
+void scriptRegisterTfxTstSignal(void);
+void scriptCmLoadScript(const char* name, int k);
+u8* scriptVmGetCurrent(void);
 #if TARGET_PC
-FE10_PROTO void * fn_800C357C(void);
+FE10_PROTO void * scriptVmStatus(void);
 #else
-int fn_800C357C(void);
+int scriptVmStatus(void);
 #endif
-void fn_801D0C88(void* ctx, void* v);
-void* fn_800C3BC8(void* p);
-void fn_80256A78(f32 v);
-void* fn_80083B84(void* cls);
-void fn_800846BC(void* cls);
-void fn_800C900C(int a, int b);
-void fn_80250E38(int k, f32 a, f32 b);
-void fn_80250F0C(int k, f32 a, f32 b);
-void fn_80250FE0(int k, f32 a, f32 b);
-void fn_80250D64(int k, f32 a, f32 b);
-u8* fn_80251174(int k);
-u8* fn_8025121C(int k);
-void* fn_80076F54(void* p);
-void* fn_80081194(void* cls, void* parent);
-void* fn_80081050(void* cls, void* parent);
-void fn_801D0D58(void* ctx, void* p);
-void fn_801D0E18(void* ctx);
-void fn_80081A90(void* p);
-void* fn_80085708(const char* name);
-void fn_80084F0C(const char* name);
-void fn_800C3568(void* ctx);
-void fn_8012FCB0(void);
-void fn_8012FCC0(void);
-void fn_800450A4(void* p);
-void fn_800A248C(void);
-void* fn_800A2918(void);
-void fn_80083DC4(void* p, int k);
+void scriptVmLoadByName(void* ctx, void* v);
+void* scriptNodeNext(void* p);
+void soundVoiceStopAll(f32 v);
+void* procFindByScript(void* cls);
+void nodeTableDestroyByScript(void* cls);
+void forceFadeStart(int a, int b);
+void soundEnvVolumeRamp(int k, f32 a, f32 b);
+void soundSfxVolumeRamp(int k, f32 a, f32 b);
+void soundVoiceVolumeRamp(int k, f32 a, f32 b);
+void soundBgmVolumeRamp(int k, f32 a, f32 b);
+u8* soundBgmRampGet(int k);
+u8* soundEnvRampGet(int k);
+void* residentSymbolFind(void* p);
+void* spriteCreateActive(void* cls, void* parent);
+void* procCreate(void* cls, void* parent);
+void scriptVmPushFrame(void* ctx, void* p);
+void scriptVmRunAndPop(void* ctx);
+void nodeDestroy(void* p);
+void* nodeTableFindByName(const char* name);
+void nodeTableDestroyByName(const char* name);
+void scriptVmSetCurrentMarkPrev(void* ctx);
+void cameraLock(void);
+void cameraUnlock(void);
+void moveSessionInit(void* p);
+void eventNodesTearDown(void);
+void* eventParentFind(void);
+void procScriptGotoState(void* p, int k);
 
 static inline int flagFind(FlagTable* t, const char* const& name)
 {
-    u32 h = fn_80076D18(name);
+    u32 h = stringHash(name);
     int i;
     for (i = 0; i < 0x80; i++) {
         if (h == t->hashes[i] && fn_80291188(t->names[i], name) == 0) {
@@ -126,7 +127,7 @@ static inline void flagRegist(char* name)
         for (i = 0; i < 0x80; i++) {
             if (!flagSlotUsed(&lbl_803CAB38, i)) {
                 lbl_803CAB38.names[i] = name;
-                lbl_803CAB38.hashes[i] = fn_80076D18(name);
+                lbl_803CAB38.hashes[i] = stringHash(name);
                 flagClearBit(&lbl_803CAB38, i);
                 break;
             }
@@ -209,7 +210,7 @@ static inline void flagClrBit(FlagTable* t, int i)
 static inline int flagFindR(FlagTable*& q, const char* name, u32& h)
 {
     int k;
-    h = fn_80076D18(name);
+    h = stringHash(name);
     q = &lbl_803CAB38;
     for (k = 0; k < 0x80; k++, q = (FlagTable*)((u32*)q + 1)) {
         if (h == q->hashes[0] && fn_80291188(q->names[0], name) == 0) {
@@ -219,22 +220,22 @@ static inline int flagFindR(FlagTable*& q, const char* name, u32& h)
     return -1;
 }
 
-void fn_8009CF6C(void)
+void scriptSystemInit(void)
 {
     int i;
-    fn_800C3784(0x20, 0x300);
-    fn_801D0B20(sCtx0, 0x80);
-    fn_801D0B20(sCtx1, 0x80);
-    fn_801D0B20(sCtx2, 0x80);
-    fn_800C3560(sCtx0);
-    fn_80091E38();
-    fn_8009AE54();
-    fn_800A35E0();
-    fn_80181318();
-    fn_800E1048();
-    fn_8009CEA4();
-    fn_801D0B08();
-    fn_800C3840(lbl_80364A70, 0);
+    scriptPoolsCreate(0x20, 0x300);
+    scriptVmStackAlloc(sCtx0, 0x80);
+    scriptVmStackAlloc(sCtx1, 0x80);
+    scriptVmStackAlloc(sCtx2, 0x80);
+    scriptVmSetCurrent(sCtx0);
+    scriptApiRegisterUnits();
+    scriptApiRegisterEvents();
+    tutorialApiRegister();
+    scriptEventArrowRegister();
+    mapEventCommandsRegister();
+    scriptApiRegisterMovie();
+    scriptRegisterTfxTstSignal();
+    scriptCmLoadScript(lbl_80364A70, 0);
     for (i = 0; i < 0x80; i++) {
         lbl_803CAB38.names[i] = NULL;
         lbl_803CAB38.hashes[i] = 0;
@@ -250,7 +251,7 @@ void fn_8009CF6C(void)
     flagRegist(lbl_80364A70 + 0x52);
     flagRegist(lbl_80364A70 + 0x5f);
     flagRegist(lbl_80364A70 + 0x6c);
-    fn_801D0C88(fn_800C3558(), lbl_80364A70 + 0x79);
+    scriptVmLoadByName(scriptVmGetCurrent(), lbl_80364A70 + 0x79);
 }
 
 static inline s16 rd16(u8* p)
@@ -271,7 +272,7 @@ static inline int rd32(u8* p)
 
 #pragma push
 #pragma use_lmw_stmw on
-void* fn_8009D958(u8* obj, const char* name)
+void* scriptStreamFindByName(u8* obj, const char* name)
 {
     /*P*/
     u8* p;
@@ -333,7 +334,7 @@ void* fn_8009D958(u8* obj, const char* name)
     return NULL;
 }
 
-void* fn_8009DA7C(int x, int y)
+void* mapObjectEventItemAt(int x, int y)
 {
     /*P*/
     const char* name;
@@ -342,7 +343,7 @@ void* fn_8009DA7C(int x, int y)
     int i;
     u8* p;
 /*E*/
-    p = (u8*)fn_800C3BC8(NULL);
+    p = (u8*)scriptNodeNext(NULL);
     while (p != NULL) {
         if ((int)p[0xc] == 5 && (s8)x == *(s16*)(p + 0x14) && (s8)y == *(s16*)(p + 0x16)) {
             BOOL r;
@@ -358,20 +359,20 @@ void* fn_8009DA7C(int x, int y)
                 r = flagGetBit(&lbl_803CAB38, i);
             }
             if (!r) {
-                return fn_8009D958(p, lbl_80364A70 + 0x8b);
+                return scriptStreamFindByName(p, lbl_80364A70 + 0x8b);
             }
         }
-        p = (u8*)fn_800C3BC8(p);
+        p = (u8*)scriptNodeNext(p);
     }
     return NULL;
 }
 #pragma pop
 
-void fn_8009DF90(void)
+void eventSkipCancelFlagSet(void)
 {
     flagSetBit(&lbl_803CAB38, flagFind(&lbl_803CAB38, lbl_80364B30));
     lbl_804CB700 |= 1;
-    fn_80256A78(0.0f);
+    soundVoiceStopAll(0.0f);
 }
 
 static inline BOOL flagGet2(FlagTable* t, const char* const& name)
@@ -382,7 +383,7 @@ static inline BOOL flagGet2(FlagTable* t, const char* const& name)
     return flagGetBit(t, flagFind(t, name));
 }
 
-int fn_8009E080(void)
+int scriptComeback(void)
 {
     /*P*/
     FlagTable* q;
@@ -392,44 +393,44 @@ int fn_8009E080(void)
 /*E*/
     if ((lbl_804CB700 & 1) == 0) {
         if (!flagGet2(&lbl_803CAB38, lbl_80364B30)) {
-            if (fn_80083B84(lbl_80381B58) == NULL) {
+            if (procFindByScript(lbl_80381B58) == NULL) {
                 return 0;
             }
         }
     }
-    fn_800846BC(lbl_80381B58);
+    nodeTableDestroyByScript(lbl_80381B58);
     name = lbl_80364B30;
     i = flagFindR(q, name, h);
     flagClrBit(&lbl_803CAB38, i);
     lbl_804CB700 &= ~1;
-    fn_800C900C(0, 0);
-    fn_80250E38(1, 1.0f, 266.0f);
-    fn_80250F0C(1, 1.0f, 266.0f);
-    fn_80250FE0(1, 1.0f, 266.0f);
+    forceFadeStart(0, 0);
+    soundEnvVolumeRamp(1, 1.0f, 266.0f);
+    soundSfxVolumeRamp(1, 1.0f, 266.0f);
+    soundVoiceVolumeRamp(1, 1.0f, 266.0f);
     return 1;
 }
 
 static inline void eventStop(void)
 {
-    int* p = (int*)fn_800C3558();
+    int* p = (int*)scriptVmGetCurrent();
     u8 v = 0;
     p[8] = v;
     lbl_803C8DA0[0xa1] = v;
 }
 
-void fn_8009E3D4(void)
+void eventRunFinish(void)
 {
     flagClrBit(&lbl_803CAB38, flagFind(&lbl_803CAB38, lbl_80364B30));
     lbl_804CB700 &= ~1;
-    fn_800C900C(0, 0);
-    fn_80250E38(1, 1.0f, 266.0f);
-    fn_80250F0C(1, 1.0f, 266.0f);
-    fn_80250FE0(1, 1.0f, 266.0f);
-    if (1.0f != *(f32*)(fn_80251174(6) + 0x10)) {
-        fn_80250D64(6, 1.0f, 266.0f);
+    forceFadeStart(0, 0);
+    soundEnvVolumeRamp(1, 1.0f, 266.0f);
+    soundSfxVolumeRamp(1, 1.0f, 266.0f);
+    soundVoiceVolumeRamp(1, 1.0f, 266.0f);
+    if (1.0f != *(f32*)(soundBgmRampGet(6) + 0x10)) {
+        soundBgmVolumeRamp(6, 1.0f, 266.0f);
     }
-    if (1.0f != *(f32*)(fn_8025121C(6) + 0x10)) {
-        fn_80250E38(6, 1.0f, 266.0f);
+    if (1.0f != *(f32*)(soundEnvRampGet(6) + 0x10)) {
+        soundEnvVolumeRamp(6, 1.0f, 266.0f);
     }
     eventStop();
 }
@@ -447,7 +448,7 @@ static inline void clrRun1(void)
 
 #pragma push
 #pragma use_lmw_stmw on
-void fn_8009E554(void* a, void* parent)
+void eventStartFromResident(void* a, void* parent)
 {
     /*P*/
     const char* name;
@@ -457,75 +458,75 @@ void fn_8009E554(void* a, void* parent)
     u32 h;
     int i;
 /*E*/
-    x = fn_80076F54(a);
+    x = residentSymbolFind(a);
     if (x != NULL) {
-        p = fn_80081194(lbl_80381B80, parent);
+        p = spriteCreateActive(lbl_80381B80, parent);
         name = lbl_80364B30;
         i = flagFindR(q, name, h);
         flagClrBit(&lbl_803CAB38, i);
         clrRun1();
         ((RunBits*)&lbl_804CB700)->b4 = 0;
 #if TARGET_PC
-        *(u32*)(fn_800C3558() + 0x20) = fe10_c32((const void*)(p));
+        *(u32*)(scriptVmGetCurrent() + 0x20) = fe10_c32((const void*)(p));
 #else
-        *(void**)(fn_800C3558() + 0x20) = p;
+        *(void**)(scriptVmGetCurrent() + 0x20) = p;
 #endif
-        fn_801D0D58(fn_800C3558(), x);
-        fn_801D0E18(fn_800C3558());
-        if (fn_800C357C() == 0) {
+        scriptVmPushFrame(scriptVmGetCurrent(), x);
+        scriptVmRunAndPop(scriptVmGetCurrent());
+        if (scriptVmStatus() == 0) {
             eventStop();
-            fn_80081A90(p);
+            nodeDestroy(p);
         }
     }
 }
 #pragma pop
 
-void fn_8009E694(int stop)
+void eventRunnerStop(int stop)
 {
-    void* p = fn_80083B84(lbl_80381B80);
+    void* p = procFindByScript(lbl_80381B80);
     if (p != NULL) {
         if (stop) {
             eventStop();
         }
-        fn_80081A90(p);
+        nodeDestroy(p);
     }
 }
 
-void fn_8009E704(void)
+void scriptSuspendEvent(void)
 {
     u8* p;
     lbl_804CB700 |= 0x10;
-    p = (u8*)fn_80083B84(lbl_80379FA8);
+    p = (u8*)procFindByScript(lbl_80379FA8);
     lbl_804CB620 = p != NULL ? *(u32*)(p + 4) : 0;
     if (p == NULL) {
-        fn_80081050(lbl_80379F58, fn_80081194(lbl_80379FA8, fn_80085708(lbl_80364B30 + 0xc)));
+        procCreate(lbl_80379F58, spriteCreateActive(lbl_80379FA8, nodeTableFindByName(lbl_80364B30 + 0xc)));
     }
-    p = (u8*)fn_80083B84(lbl_8037DB60);
+    p = (u8*)procFindByScript(lbl_8037DB60);
     lbl_804CB624 = p != NULL ? *(u32*)(p + 4) : 0;
-    fn_80084F0C(lbl_80364B30 + 0x1b);
-    fn_800C3568(sCtx2);
-    fn_8012FCB0();
+    nodeTableDestroyByName(lbl_80364B30 + 0x1b);
+    scriptVmSetCurrentMarkPrev(sCtx2);
+    cameraLock();
 }
 
-void fn_8009E7CC(void)
+void scriptResumeEvent(void)
 {
     u8* p;
-    fn_800450A4(lbl_803CA870);
-    fn_800A248C();
+    moveSessionInit(lbl_803CA870);
+    eventNodesTearDown();
     lbl_804CB700 &= 0xFFBFF76F;
-    p = (u8*)fn_80083B84(lbl_80379FA8);
+    p = (u8*)procFindByScript(lbl_80379FA8);
     if (lbl_804CB620) {
         *(u32*)(p + 4) = lbl_804CB620;
     } else {
-        fn_800846BC(lbl_80379FA8);
+        nodeTableDestroyByScript(lbl_80379FA8);
     }
     if (lbl_804CB624) {
-        u8* q = (u8*)fn_80081194(lbl_8037DB60, p);
+        u8* q = (u8*)spriteCreateActive(lbl_8037DB60, p);
         *(u32*)(q + 4) = lbl_804CB624;
     }
-    fn_800C3568(sCtx0);
-    fn_80083DC4(fn_80081194(lbl_80381B80, fn_800A2918()), 0);
-    fn_8012FCC0();
+    scriptVmSetCurrentMarkPrev(sCtx0);
+    procScriptGotoState(spriteCreateActive(lbl_80381B80, eventParentFind()), 0);
+    cameraUnlock();
 }
 
 }

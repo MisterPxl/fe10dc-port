@@ -1,5 +1,6 @@
+#include "game/names.h"
 /* near misses; take the declarations from ../fn_801BA664.cpp */
-int fn_801BB334(void* self, Row* e, int col) {
+int helpListSkillSortKey(void* self, Row* e, int col) {
     int r = 0;
     U* u = e->u;
     switch (col) {
@@ -12,14 +13,14 @@ Slot* s; int i; SkillD* d;
     case 2:
         return Aff(u);
     case 3: {
-        U* o = fn_8012E3A4(u);
-        if (o) return fn_8012E8A0(o, fn_8012E9B4(o, u));
+        U* o = unitFindSupportTargetUnit(u);
+        if (o) return unitGetSupportPoints(o, unitSupportIndexOfUnit(o, u));
     }
     }
     return 0;
 }
 
-void fn_801BB530(void* self, Row* e, int r5, f32 x, f32 y) {
+void helpListSkillCellDraw(void* self, Row* e, int r5, f32 x, f32 y) {
     Slot* out[6];
     U* o;
     int k;
@@ -30,11 +31,11 @@ void fn_801BB530(void* self, Row* e, int r5, f32 x, f32 y) {
     U* u;
     int i;
 
-    fn_8007E154();
-    fn_8007E4E4(x, y, 300.0f, 1.0f);
-    fn_8007E74C((void*)fn_801B5E3C, 0);
-    fn_8007E7DC(0xFF);
-    fn_8007E164();
+    gfxStateBegin();
+    transformSetTranslateScale(x, y, 300.0f, 1.0f);
+    gfxSetStateCallback((void*)unitListSetScissorRightPane, 0);
+    gfxSetAlphaScale(0xFF);
+    gfxStateEnd();
     u = e->u;
     {
         n = 0;
@@ -45,13 +46,13 @@ void fn_801BB530(void* self, Row* e, int r5, f32 x, f32 y) {
             }
         }
     }
-    ICONS->v4(0x174, 0, fn_801196F0((u8)Aff(u)));
-    o = fn_8012E3A4(u);
+    ICONS->v4(0x174, 0, affinityIconIndex((u8)Aff(u)));
+    o = unitFindSupportTargetUnit(u);
     k = 0x1A6;
     if (o) {
-        ICONS->v4(k, 0, fn_801196F0((u8)Aff(o)));
-        fn_801B5EB4(2, r5, (void*)fn_80118C44(o->ec), 32.0f + (x + (f32)k), y);
+        ICONS->v4(k, 0, affinityIconIndex((u8)Aff(o)));
+        unitListTextDrawShaded(2, r5, (void*)personDisplayName(o->ec), 32.0f + (x + (f32)k), y);
     } else {
-        fn_801B5EB4(2, r5, lbl_80389CD8, 32.0f + (x + (f32)k), y);
+        unitListTextDrawShaded(2, r5, lbl_80389CD8, 32.0f + (x + (f32)k), y);
     }
 }

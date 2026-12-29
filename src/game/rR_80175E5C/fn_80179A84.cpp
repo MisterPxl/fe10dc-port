@@ -1,4 +1,5 @@
-/* fn_80179A84: scroll bar of the text panel: positions and steps the two arrows, then draws the track (top, tiled
+#include "game/names.h"
+/* scrollGaugeDraw: scroll bar of the text panel: positions and steps the two arrows, then draws the track (top, tiled
  * middle, bottom) and the thumb (one piece when shorter than 16, else cap, tiled body, cap). Names guessed. */
 #include "game/rR_80175E5C/types.h"
 #pragma use_lmw_stmw off
@@ -54,22 +55,22 @@ public:
 };
 #endif
 extern "C" {
-void fn_80179214(Arrow*);
-void fn_8007E7DC(u8);
-void fn_8007E4E4(f32, f32, f32, f32);
+void scrollArrowsUpdate(Arrow*);
+void gfxSetAlphaScale(u8);
+void transformSetTranslateScale(f32, f32, f32, f32);
 #if TARGET_PC
-FE10_PROTO void fn_8007E374(void*, p32arg, int);
+FE10_PROTO void gfxStateLoadSheetTexture(void*, p32arg, int);
 #else
-void fn_8007E374(void*, int, int);
+void gfxStateLoadSheetTexture(void*, int, int);
 #endif
-void fn_80080410(f32, f32, f32, f32);
+void gfxSetQuadUv(f32, f32, f32, f32);
 
 static inline void ArrowPos(Arrow* a, f32 x, f32 y) {
     a->x3C = x;
     a->x40 = y;
 }
 
-void fn_80179A84(Bar* b) {
+void scrollGaugeDraw(Bar* b) {
     int x = (int)b->x;
     int y = (int)b->y;
     int h = b->len;
@@ -92,11 +93,11 @@ void fn_80179A84(Bar* b) {
         ArrowPos(b->up, x + 4, y - 8);
         b->up->x44 = b->z;
         b->up->x39 = b->alpha;
-        fn_80179214(b->up);
+        scrollArrowsUpdate(b->up);
         ArrowPos(b->down, x + 4, y + h + 8);
         b->down->x44 = b->z;
         b->down->x39 = b->alpha;
-        fn_80179214(b->down);
+        scrollArrowsUpdate(b->down);
         if (b->pos < b->prev) {
             Arrow* a = b->up;
             if (a->x5C) {
@@ -114,28 +115,28 @@ void fn_80179A84(Bar* b) {
             }
         }
     }
-    fn_8007E7DC(b->alpha);
-    fn_8007E154();
-    fn_8007E4E4(x, y, 1.0f + b->z, 1.0f);
-    fn_8007E374(b->tex, 2, 0x11);
-    fn_8007E164();
-    fn_800800D4(1);
-    fn_80080430(0.0f, 0.0f, 0.0f, 0.0f, 8.0f, 24.0f);
-    fn_80080578(0);
-    fn_80080308();
-    fn_800800D4(1);
-    fn_80080430(0.0f, h - 0x18, 0.0f, 0.0f, 8.0f, 24.0f);
-    fn_800804B4();
-    fn_80080578(0);
-    fn_80080308();
-    fn_8007E154();
-    fn_8007E4E4(x, y, 1.0f + b->z, 1.0f);
-    fn_8007E374(b->tex, 3, 0x11);
-    fn_8007E164();
-    fn_800800D4(1);
-    fn_80080430(-4.0f, 24.0f, 0.0f, 0.0f, 16.0f, h - 0x30);
-    fn_80080578(0);
-    fn_80080308();
+    gfxSetAlphaScale(b->alpha);
+    gfxStateBegin();
+    transformSetTranslateScale(x, y, 1.0f + b->z, 1.0f);
+    gfxStateLoadSheetTexture(b->tex, 2, 0x11);
+    gfxStateEnd();
+    gfxDrawBegin(1);
+    gfxSetQuadRectOffset(0.0f, 0.0f, 0.0f, 0.0f, 8.0f, 24.0f);
+    drawStateQuadFinish(0);
+    gfxDrawEnd();
+    gfxDrawBegin(1);
+    gfxSetQuadRectOffset(0.0f, h - 0x18, 0.0f, 0.0f, 8.0f, 24.0f);
+    gfxQuadFlipV();
+    drawStateQuadFinish(0);
+    gfxDrawEnd();
+    gfxStateBegin();
+    transformSetTranslateScale(x, y, 1.0f + b->z, 1.0f);
+    gfxStateLoadSheetTexture(b->tex, 3, 0x11);
+    gfxStateEnd();
+    gfxDrawBegin(1);
+    gfxSetQuadRectOffset(-4.0f, 24.0f, 0.0f, 0.0f, 16.0f, h - 0x30);
+    drawStateQuadFinish(0);
+    gfxDrawEnd();
     {
         int off = (h - 0x30) * b->pos / b->total;
         int sz = (h - 0x30) * b->vis / b->total;
@@ -147,51 +148,51 @@ void fn_80179A84(Bar* b) {
             if (sz <= 4) {
                 sz = 4;
             }
-            fn_8007E154();
-            fn_8007E4E4(x + 2, y + off + 0x18, b->z, 1.0f);
-            fn_8007E374(b->tex, b->bodyTile(), 0x11);
-            fn_8007E164();
-            fn_800800D4(1);
-            fn_800803F0(0.0f, 0.0f, 8.0f, sz);
-            fn_80080410(0.0f, 0.0f, 8.0f, 24.0f);
-            fn_80080578(0);
-            fn_80080508(b->col);
-            fn_80080308();
+            gfxStateBegin();
+            transformSetTranslateScale(x + 2, y + off + 0x18, b->z, 1.0f);
+            gfxStateLoadSheetTexture(b->tex, b->bodyTile(), 0x11);
+            gfxStateEnd();
+            gfxDrawBegin(1);
+            gfxSetQuadCorners(0.0f, 0.0f, 8.0f, sz);
+            gfxSetQuadUv(0.0f, 0.0f, 8.0f, 24.0f);
+            drawStateQuadFinish(0);
+            gfxSetColourPacked(b->col);
+            gfxDrawEnd();
         } else {
-            fn_8007E154();
+            gfxStateBegin();
             y = y + off + 0x18;
-            fn_8007E4E4(x + 2, y, b->z, 1.0f);
-            fn_8007E374(b->tex, b->capTile(), 0x11);
-            fn_8007E164();
-            fn_800800D4(1);
-            fn_80080430(0.0f, 0.0f, 0.0f, 0.0f, 8.0f, 8.0f);
-            fn_80080578(0);
-            fn_80080508(b->col);
-            fn_80080308();
-            fn_8007E154();
-            fn_8007E4E4(x + 2, y + 8, b->z, 1.0f);
-            fn_8007E374(b->tex, b->bodyTile(), 0x11);
-            fn_80080508(b->col);
-            fn_8007E164();
-            fn_800800D4(1);
-            fn_800803F0(0.0f, 0.0f, 8.0f, sz - 0x10);
-            fn_80080410(0.0f, 0.0f, 8.0f, 24.0f);
-            fn_80080578(0);
-            fn_80080508(b->col);
-            fn_80080308();
-            fn_8007E154();
-            fn_8007E4E4(x + 2, sz + y - 8, b->z, 1.0f);
-            fn_8007E374(b->tex, b->capTile(), 0x11);
-            fn_8007E164();
-            fn_800800D4(1);
-            fn_80080430(0.0f, 0.0f, 0.0f, 0.0f, 8.0f, 8.0f);
-            fn_800804B4();
-            fn_80080578(0);
-            fn_80080508(b->col);
-            fn_80080308();
+            transformSetTranslateScale(x + 2, y, b->z, 1.0f);
+            gfxStateLoadSheetTexture(b->tex, b->capTile(), 0x11);
+            gfxStateEnd();
+            gfxDrawBegin(1);
+            gfxSetQuadRectOffset(0.0f, 0.0f, 0.0f, 0.0f, 8.0f, 8.0f);
+            drawStateQuadFinish(0);
+            gfxSetColourPacked(b->col);
+            gfxDrawEnd();
+            gfxStateBegin();
+            transformSetTranslateScale(x + 2, y + 8, b->z, 1.0f);
+            gfxStateLoadSheetTexture(b->tex, b->bodyTile(), 0x11);
+            gfxSetColourPacked(b->col);
+            gfxStateEnd();
+            gfxDrawBegin(1);
+            gfxSetQuadCorners(0.0f, 0.0f, 8.0f, sz - 0x10);
+            gfxSetQuadUv(0.0f, 0.0f, 8.0f, 24.0f);
+            drawStateQuadFinish(0);
+            gfxSetColourPacked(b->col);
+            gfxDrawEnd();
+            gfxStateBegin();
+            transformSetTranslateScale(x + 2, sz + y - 8, b->z, 1.0f);
+            gfxStateLoadSheetTexture(b->tex, b->capTile(), 0x11);
+            gfxStateEnd();
+            gfxDrawBegin(1);
+            gfxSetQuadRectOffset(0.0f, 0.0f, 0.0f, 0.0f, 8.0f, 8.0f);
+            gfxQuadFlipV();
+            drawStateQuadFinish(0);
+            gfxSetColourPacked(b->col);
+            gfxDrawEnd();
         }
     }
-    fn_8007E7DC(0xff);
+    gfxSetAlphaScale(0xff);
     b->prev = b->pos;
 }
 }

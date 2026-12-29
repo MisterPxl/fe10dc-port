@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* r19: copied from wip/fn_80264034.cpp; `sched` level (same instructions per basic block, order differs). */
 /* Dictionary menu: list building and paging */
 #include "game/rN_8025EEF0/dict.h"
@@ -7,13 +8,13 @@
 extern "C" {
 
 int fn_80291188(const char* a, const char* b);
-BOOL fn_8025F6B8(const char* s, int mode);
-void fn_80078E24(void* p);
-void* fn_80078CCC(int size, const char* name, int a);
-void fn_800C4240(void* p);
-void fn_800C3FD0(void* p);
-void* fn_800C6118(void* a, int b, int c, int d, void* e);
-void* fn_80076F54(const char* s);
+BOOL dictionaryFlagOpByName(const char* s, int mode);
+void gameHeapFree(void* p);
+void* heapAllocActive(int size, const char* name, int a);
+void faceRelease(void* p);
+void faceIdDummy(void* p);
+void* faceCreateInFreeSlot(void* a, int b, int c, int d, void* e);
+void* residentSymbolFind(const char* s);
 
 static inline int dictFind(void* sel, Dict14* e, int n) {
     int i = 0;
@@ -35,12 +36,12 @@ static inline int dictFind4(void* sel, Dict10* e, int n) {
 }
 #pragma push
 #pragma auto_inline off
-void fn_80264204(int page, int cur, int instant) {
+void glossaryListMoveCursor(int page, int cur, int instant) {
     u8* save;
     DictState* pg;
     int ofs;
     pg = DICT_PAGE(lbl_804CC004, page);
-    save = fn_8024BC94();
+    save = saveSystemBlockAddress();
     ofs = cur - (int)pg->f40;
     if (ofs < 0) {
         ofs = 0;
@@ -86,7 +87,7 @@ void fn_80264204(int page, int cur, int instant) {
 }
 #pragma pop
 
-void fn_80264034(int cur) {
+void glossaryListSelectEntry(int cur) {
     DictState* st = lbl_804CC004;
     st->mode = 1;
     lbl_804CC004->page = 0;
@@ -117,7 +118,7 @@ void fn_80264034(int cur) {
     pg->f40 = top;
     pg->m48 = 1;
     pg->m44 = 1;
-    fn_80264204(0, cur, 1);
+    glossaryListMoveCursor(0, cur, 1);
     int z = 0;
     DictState* pg2;
     DictState* s1 = lbl_804CC004;
@@ -130,22 +131,22 @@ void fn_80264034(int cur) {
     DictState* s2 = lbl_804CC004;
     pg2 = DICT_PAGE(s2, s2->page);
     if (s2->m74 != 0) {
-        fn_800C4240(s2->m74);
+        faceRelease(s2->m74);
         lbl_804CC004->m74 = (void*)z;
     }
     DictState* s3 = lbl_804CC004;
     if (s3->page == 0 && s3->mode == 1) {
 #if TARGET_PC   /* list entry: dictionary.bin (big-endian name); the record's +0x10 is a 32-bit slot */
-        u8* e = (u8*)fn_80076F54((const char*)fe10_p32(fe10_ld32((const void*)s3->list[pg2->cur])));
+        u8* e = (u8*)residentSymbolFind((const char*)fe10_p32(fe10_ld32((const void*)s3->list[pg2->cur])));
         if (e != 0) {
-            fn_800C3FD0(fe10_p32(*(u32*)(e + 0x10)));
-            lbl_804CC004->m74 = fn_800C6118(fe10_p32(*(u32*)(e + 0x10)), 0, 0, 0x640E, lbl_804CC000);
+            faceIdDummy(fe10_p32(*(u32*)(e + 0x10)));
+            lbl_804CC004->m74 = faceCreateInFreeSlot(fe10_p32(*(u32*)(e + 0x10)), 0, 0, 0x640E, lbl_804CC000);
         }
 #else
-        void** e = (void**)fn_80076F54(*(const char**)s3->list[pg2->cur]);
+        void** e = (void**)residentSymbolFind(*(const char**)s3->list[pg2->cur]);
         if (e != 0) {
-            fn_800C3FD0(e[4]);
-            lbl_804CC004->m74 = fn_800C6118(e[4], 0, 0, 0x640E, lbl_804CC000);
+            faceIdDummy(e[4]);
+            lbl_804CC004->m74 = faceCreateInFreeSlot(e[4], 0, 0, 0x640E, lbl_804CC000);
         }
 #endif
     }

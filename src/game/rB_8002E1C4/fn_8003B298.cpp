@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rB_8002E1C4/types.h"
 
 /* Visit the tiles next to a position with a stack functor. */
@@ -33,13 +34,13 @@ extern u8 lbl_803E7320[];
 extern MapState lbl_803EC898;
 extern u8 lbl_80379548[];
 extern u8 lbl_80379538[];
-void fn_800CFB34(void* layer);
+void pairListInit(void* layer);
 #if TARGET_PC
-FE10_PROTO void fn_800CFC50(void* layer, s8 x, s8 y, u8 v, p32arg);
+FE10_PROTO void recordListAppendInit(void* layer, s8 x, s8 y, u8 v, p32arg);
 #else
-void fn_800CFC50(void* layer, s8 x, s8 y, u8 v, int mode);
+void recordListAppendInit(void* layer, s8 x, s8 y, u8 v, int mode);
 #endif
-void fn_801151BC(MapState* m, MapUnit* u);
+void mapMoveCostGridBuildForUnit(MapState* m, MapUnit* u);
 
 static inline void visit4(TileFunctor* f, s8 y, s8 x)
 {
@@ -50,18 +51,18 @@ static inline void visit4(TileFunctor* f, s8 y, s8 x)
     if ((n = x - 1) >= 0) f->visit(n, y);
 }
 
-void fn_8003B298(s8 x, s8 y)
+void stoneTargetsScan(s8 x, s8 y)
 {
     void* vt;
     u8 id;
     vt = lbl_80379548;
-    fn_800CFB34(lbl_803E7320);
+    pairListInit(lbl_803E7320);
     id = *(x + (y << 6) + lbl_803EC898.grid);
-    if (id != 0) fn_800CFC50(lbl_803E7320, x, y, id, 1);
+    if (id != 0) recordListAppendInit(lbl_803E7320, x, y, id, 1);
     visit4((TileFunctor*)&vt, y, x);
 }
 
-void fn_8003B3DC(MapUnit* u, s8 n)
+void reachScanFromCell(MapUnit* u, s8 n)
 {
     FObj f;
     s8 y, x;
@@ -69,8 +70,8 @@ void fn_8003B3DC(MapUnit* u, s8 n)
     f.vt = lbl_80379538;
     f.u = u;
     f.x10 = n;
-    fn_800CFB34(lbl_803E7320);
-    fn_801151BC(&lbl_803EC898, f.u);
+    pairListInit(lbl_803E7320);
+    mapMoveCostGridBuildForUnit(&lbl_803EC898, f.u);
     y = f.u->y;
     x = f.u->x;
     p = &lbl_803EC898.x508e[x + (y << 6)];

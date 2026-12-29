@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rI_801DD7D4/types.h"
 #include "game/rI_801DD7D4/vobj.h"
 #include "game/rI_801DD7D4/rlist.h"
@@ -14,46 +15,46 @@ extern char lbl_803CAB38[];
 extern char lbl_8036EE94[];
 extern char lbl_8038CC64[];
 extern char* lbl_804CB810;
-int* fn_8006074C(void*);
-int fn_80060754(void*);
+int* gameDataCurrentChapterRecord(void*);
+int gameDataHasConvoy(void*);
 int fn_80290D04(char*, int, const char*, ...);
-u8* fn_80077064(const char*);
+u8* residentDataFindByName(const char*);
 #if TARGET_PC
-FE10_PROTO p32ret fn_800D0864(p32arg);
+FE10_PROTO p32ret messageTextResolve(p32arg);
 #else
-int fn_800D0864(int);
+int messageTextResolve(int);
 #endif
-void fn_8010E41C(u8*, int);
-s8 fn_8012C9BC(void*, int);
-void* fn_801059B0(void);
+void armyRelationTableBuild(u8*, int);
+s8 unitIndexOfItem(void*, int);
+void* convoyListForCurrentArmy(void);
 #if TARGET_PC
-FE10_PROTO int fn_80105328(void*, p32arg);
+FE10_PROTO int itemListFindItem(void*, p32arg);
 #else
-int fn_80105328(void*, int);
+int itemListFindItem(void*, int);
 #endif
-void* fn_8024BC94(void);
+void* saveSystemBlockAddress(void);
 #if TARGET_PC
-FE10_PROTO void fn_8024519C(void*, p32arg);
+FE10_PROTO void conversationFlagRegister(void*, p32arg);
 #else
-void fn_8024519C(void*, int);
+void conversationFlagRegister(void*, int);
 #endif
-void* fn_80076F54(const char*);
-void fn_8007E154(void);
-void fn_8007E164(void);
-void fn_8007E720(f32);
-void fn_80011CBC(void*, void*);
-extern char fn_80006EE0[];
-void fn_801D7014(int, int, int, int, int);
-void fn_801D8C24(int, int, int);
-void fn_80072ACC(int, int, int, int, int, int, int);
-void fn_801E2204(void*, s16*, s16*);
+void* residentSymbolFind(const char*);
+void gfxStateBegin(void);
+void gfxStateEnd(void);
+void gfxDepthAdd(f32);
+void gSceneDeferredCallAdd(void*, void*);
+extern char gActorDestroy[];
+void panelBorderDraw(int, int, int, int, int);
+void unitListFrameDraw(int, int, int);
+void captionLabelDraw(int, int, int, int, int, int, int);
+void uiNodeMapPoint(void*, s16*, s16*);
 
-u8 fn_801E7024(void) {
+u8 shopPersonLookup(void) {
     char buf[0x20];
     u8* p;
     u8 r;
-    fn_80290D04(buf, 0x20, lbl_8036EE94, FE10_CHAPNAME(fn_8006074C(lbl_803CAB38)));
-    p = fn_80077064(buf);
+    fn_80290D04(buf, 0x20, lbl_8036EE94, FE10_CHAPNAME(gameDataCurrentChapterRecord(lbl_803CAB38)));
+    p = residentDataFindByName(buf);
     r = 0;
     if (p[0] != 0) {
         r = p[0];
@@ -67,35 +68,35 @@ u8 fn_801E7024(void) {
     return r;
 }
 
-u8 fn_801E70C4(void) {
+u8 shopPersonLookupWeapon(void) {
     char buf[0x20];
-    fn_80290D04(buf, 0x20, lbl_8036EE94, FE10_CHAPNAME(fn_8006074C(lbl_803CAB38)));
-    return fn_80077064(buf)[0];
+    fn_80290D04(buf, 0x20, lbl_8036EE94, FE10_CHAPNAME(gameDataCurrentChapterRecord(lbl_803CAB38)));
+    return residentDataFindByName(buf)[0];
 }
 
-u8 fn_801E7114(void) {
+u8 shopPersonLookupItem(void) {
     char buf[0x20];
-    fn_80290D04(buf, 0x20, lbl_8036EE94, FE10_CHAPNAME(fn_8006074C(lbl_803CAB38)));
-    return fn_80077064(buf)[1];
+    fn_80290D04(buf, 0x20, lbl_8036EE94, FE10_CHAPNAME(gameDataCurrentChapterRecord(lbl_803CAB38)));
+    return residentDataFindByName(buf)[1];
 }
 
-u8 fn_801E7164(void) {
+u8 shopPersonLookupSell(void) {
     char buf[0x20];
-    fn_80290D04(buf, 0x20, lbl_8036EE94, FE10_CHAPNAME(fn_8006074C(lbl_803CAB38)));
-    return fn_80077064(buf)[2];
+    fn_80290D04(buf, 0x20, lbl_8036EE94, FE10_CHAPNAME(gameDataCurrentChapterRecord(lbl_803CAB38)));
+    return residentDataFindByName(buf)[2];
 }
 
-u8 fn_801E71B4(void) {
+u8 shopPersonLookupForge(void) {
     char buf[0x20];
-    fn_80290D04(buf, 0x20, lbl_8036EE94, FE10_CHAPNAME(fn_8006074C(lbl_803CAB38)));
-    return fn_80077064(buf)[3];
+    fn_80290D04(buf, 0x20, lbl_8036EE94, FE10_CHAPNAME(gameDataCurrentChapterRecord(lbl_803CAB38)));
+    return residentDataFindByName(buf)[3];
 }
 
-int fn_801E7204(u8 i) {
+int shopMessageByKind(u8 i) {
 #if TARGET_PC   /* gen_data widens this pointer table to host pointers (8 bytes per slot) */
-    return fn_800D0864(((const char**)lbl_8038CC64)[i]);
+    return messageTextResolve(((const char**)lbl_8038CC64)[i]);
 #else
-    return fn_800D0864(((int*)lbl_8038CC64)[i]);
+    return messageTextResolve(((int*)lbl_8038CC64)[i]);
 #endif
 }
 
@@ -159,8 +160,8 @@ static inline int countItem(UnitT* u, u32 id) {
 
 #pragma use_lmw_stmw off
 
-int fn_801E733C(u32);
-int fn_801E7490(Item* it) {
+int shopItemOwnedCount(u32);
+int shopItemOwnedCountOfRow(Item* it) {
     u32 v;
     if (it == NULL || (v = it->id) == 0) {
         return 0;
@@ -168,7 +169,7 @@ int fn_801E7490(Item* it) {
     if (it->used) {
         return 1;
     }
-    return fn_801E733C(v);
+    return shopItemOwnedCount(v);
 }
 
 #if TARGET_PC
@@ -231,7 +232,7 @@ static inline void hClear(Menu* o) {
             HNode* t;
             if (h != NULL) {
                 if (h[1] != NULL) {
-                    fn_80011CBC(fn_80006EE0, h[1]);
+                    gSceneDeferredCallAdd(gActorDestroy, h[1]);
                 }
             }
             t = p;
@@ -242,7 +243,7 @@ static inline void hClear(Menu* o) {
     }
 }
 
-void fn_801E7730(Menu* o) {
+void unitListWindowClearEntries(Menu* o) {
     hClear(o);
     o->x52 = 0;
 }
@@ -294,8 +295,8 @@ public:
 };
 #endif
 
-void fn_801E77E8(Menu*, int);
-void fn_801E7938(Menu* o, void* c) {
+void gridCursorToCellScrolling(Menu*, int);
+void unitListWindowCursorToEntry(Menu* o, void* c) {
     HNode* n;
     HNode* first = o->list.next;
     n = first;
@@ -307,11 +308,11 @@ void fn_801E7938(Menu* o, void* c) {
         for (; first != n; first = first->next) {
             k++;
         }
-        fn_801E77E8(o, (s16)k);
+        gridCursorToCellScrolling(o, (s16)k);
     }
 }
 
-BOOL fn_801E7BC0(Menu* o, int a) {
+BOOL unitListWindowRowSelectable(Menu* o, int a) {
     BOOL r = 1;
     if (o->x7c != NULL) {
 #if TARGET_PC   /* list entry is a 32-bit Wii address: pointer callees get the window pointer, int callees its low half */
@@ -323,25 +324,25 @@ BOOL fn_801E7BC0(Menu* o, int a) {
     return r;
 }
 
-void fn_801E7DA4(void* o, int x, int y, int w, int h, int k) {
-    fn_80072ACC(x + (w >> 1), y + (h >> 1), w, 0x17, 0x19, 0x4c, k);
+void unitListWindowMarkerDraw(void* o, int x, int y, int w, int h, int k) {
+    captionLabelDraw(x + (w >> 1), y + (h >> 1), w, 0x17, 0x19, 0x4c, k);
 }
 
-void fn_801E7DD0(VO0* o) {
+void unitListWindowBorderDraw(VO0* o) {
     o->v14();
-    fn_8007E154();
-    fn_8007E720(3.0f);
-    fn_8007E164();
-    fn_801D8C24(0, 0, 0x10);
+    gfxStateBegin();
+    gfxDepthAdd(3.0f);
+    gfxStateEnd();
+    unitListFrameDraw(0, 0, 0x10);
 }
 
-void fn_801E89D4(VO0* o) { o->v24(); }
+void unitListWindowUpdate(VO0* o) { o->v24(); }
 
-void* fn_8012E3A4(void*);
-s8 fn_8012E9B4(void*, void*);
-int fn_8012EA2C(void*, int);
+void* unitFindSupportTargetUnit(void*);
+s8 unitSupportIndexOfUnit(void*, void*);
+int unitSupportAtThreshold(void*, int);
 
-int fn_801E89E4(Menu* o, void* a) {
+int partnerListWindowRowSelectable(Menu* o, void* a) {
     if (o->x7c != NULL) {
 #if TARGET_PC
         return ((u8 (*)(void*, void*))(u8 (*)(int, void*))o->x7c)(fe10_i2p((u32)(uintptr_t)a), o->x80) != 0;
@@ -349,31 +350,31 @@ int fn_801E89E4(Menu* o, void* a) {
         return o->x7c((int)a, o->x80) != 0;
 #endif
     }
-    if (fn_8012E3A4(o->x84) == a) {
+    if (unitFindSupportTargetUnit(o->x84) == a) {
         return 1;
     }
     {
-        s8 k = fn_8012E9B4(o->x84, a);
+        s8 k = unitSupportIndexOfUnit(o->x84, a);
         if (k >= 0) {
-            return fn_8012EA2C(o->x84, k);
+            return unitSupportAtThreshold(o->x84, k);
         }
     }
     return 0;
 }
 
-void fn_801E8CF8(Menu* o) {
+void partnerListWindowBorderDraw(Menu* o) {
     ((VO0*)o)->v14();
-    fn_801D7014(0, 0, (s16)(o->xe - o->xa), (s16)(o->x10 - o->xc), 0x10);
+    panelBorderDraw(0, 0, (s16)(o->xe - o->xa), (s16)(o->x10 - o->xc), 0x10);
 }
 
-int fn_801E8E50(void) { return 4; }
+int unitListWindowVisibleRows(void) { return 4; }
 
-s16 fn_801E8E58(Menu* o) {
+s16 unitListWindowCellWidth(Menu* o) {
     return (s16)(o->x16 - o->x12) / o->x5c;
 }
 
-void fn_801E8E78(void) {}
-void fn_801E8E7C(void) {}
-int fn_801E8E80(void) { return 10; }
+void unitListWindowFinishNop(void) {}
+void unitListWindowSetupNop(void) {}
+int partnerListWindowVisibleRows(void) { return 10; }
 
 }

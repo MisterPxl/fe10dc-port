@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rI_801DD7D4/types.h"
 #include "game/rI_801DD7D4/vobj.h"
 #if TARGET_PC   /* second argument (r4) that the Wii code hands on without naming it */
@@ -25,41 +26,41 @@ class V3x { public: uint32_t fe10_vt; /* MWCC vptr (fe10/vcall.h, tools/port/vco
 class V3x { public: virtual int v08(); virtual int v0C(); virtual int v10(); virtual int v14(); virtual int v18(); virtual int v1C();
  virtual int v20(); virtual int v24(); virtual int v28(); virtual int v2C(); virtual int v30(); virtual int v34(); virtual int v38(); virtual int v3C(int); };
 #endif
-void fn_802135E0(V3x* o, int a) {
+void supportUnitRowDraw(V3x* o, int a) {
     o->v34();
     o->v3C(a);
 }
 
 #if TARGET_PC
-FE10_PROTO void fn_801E17FC(void*, ptr32<const void>);
+FE10_PROTO void uiLabelWindowDraw(void*, ptr32<const void>);
 #else
-void fn_801E17FC(void*, void*);
+void uiLabelWindowDraw(void*, void*);
 #endif
-int fn_8012EA2C(void*, int);
-u8 fn_8012E830(void*);
-void* fn_8012E854(void*, int);
-void* fn_8012E3A4(void*);
-void fn_8007E154(void);
-void fn_8007E720(f32);
+int unitSupportAtThreshold(void*, int);
+u8 unitSupportPartnerCount(void*);
+void* unitSupportPartnerAt(void*, int);
+void* unitFindSupportTargetUnit(void*);
+void gfxStateBegin(void);
+void gfxDepthAdd(f32);
 #if TARGET_PC
-FE10_PROTO void fn_8007E174(p32arg, u32);
+FE10_PROTO void gfxStateLoadTexture(p32arg, u32);
 #else
-void fn_8007E174(int, u32);
+void gfxStateLoadTexture(int, u32);
 #endif
-void fn_8007E164(void);
-int fn_800CB0FC(f32, int);
-void fn_800800D4(int);
-void fn_80176F7C(int, int, int, int, int);
-void fn_80080308(void);
-void fn_801D9064(int, int, int);
-void fn_801E40B0(void*, int);
-void* fn_801E5640(void*, int, int);
-void fn_801E5448(void*, void*);
-void fn_801E5734(void*, void*);
-void fn_801E459C(void*, void*, void*, int);
-void* fn_801E7A28(void*);
-int fn_80058718(void);
-int fn_8002460C(void);
+void gfxStateEnd(void);
+int textLineHeightScaled(f32, int);
+void gfxDrawBegin(int);
+void textDrawNumberAligned(int, int, int, int, int);
+void gfxDrawEnd(void);
+void supportPartnerFaceRuleDraw(int, int, int);
+void uiWindowTaskDestroy(void*, int);
+void* uiTaskWindowFindById(void*, int, int);
+void uiSlideTaskInsertEntry(void*, void*);
+void uiSlideTaskMoveEntryToEnd(void*, void*);
+void uiSlideTaskCreateModeB(void*, void*, void*, int);
+void* unitListWindowEntryAtCursor(void*);
+int sallyProcIsRunning(void);
+int reinforceProcIsRunning(void);
 
 extern void* lbl_8038C294[];
 extern char lbl_803712F8[];
@@ -99,7 +100,7 @@ class V18 { public: uint32_t fe10_vt; /* MWCC vptr (fe10/vcall.h, tools/port/vco
 #else
 class V18 { public: virtual int v08(); virtual int v0C(); virtual int v10(); virtual int v14(); virtual int v18(void*); };
 #endif
-void fn_8021363C(V18* o, void* a) {
+void supportCountLabelDraw(V18* o, void* a) {
     s16 n;
     s16 h;
     int i;
@@ -107,7 +108,7 @@ void fn_8021363C(V18* o, void* a) {
     void* t;
     s16 x;
     W* w = (W*)o;
-    fn_801E17FC(o, a);
+    uiLabelWindowDraw(o, a);
     o->v18(a);
 #if TARGET_PC
     t = ((void*)fe10_p32(*(u32*)((u8*)o + 0x50)));
@@ -116,29 +117,29 @@ void fn_8021363C(V18* o, void* a) {
 #endif
     if (t != NULL) {
         n = 0;
-        for (i = 0; i < fn_8012E830(t); i++) {
-            if (fn_8012EA2C(t, i) != 0) {
+        for (i = 0; i < unitSupportPartnerCount(t); i++) {
+            if (unitSupportAtThreshold(t, i) != 0) {
                 n++;
             }
         }
-        fn_8007E154();
-        fn_8007E720(-1.0f);
-        fn_8007E174(0, (u16)(w->flags | 3));
-        fn_8007E164();
+        gfxStateBegin();
+        gfxDepthAdd(-1.0f);
+        gfxStateLoadTexture(0, (u16)(w->flags | 3));
+        gfxStateEnd();
         x = w->tx + (s16)(w->ix1 - w->ix0);
         y = w->ty;
         h = w->iy1 - w->iy0;
-        y += (h - fn_800CB0FC(1.0f, -1)) >> 1;
-        fn_800800D4(5);
-        fn_80176F7C(x, y, 0, 0, n);
-        fn_80080308();
+        y += (h - textLineHeightScaled(1.0f, -1)) >> 1;
+        gfxDrawBegin(5);
+        textDrawNumberAligned(x, y, 0, 0, n);
+        gfxDrawEnd();
     }
 }
 
-void fn_8021376C(VO0* o) {
+void supportPartnerFaceDrawFrame(VO0* o) {
     o->v14();
-    fn_801D9064(0, 0, 0x10);
-    fn_801D9064(0x90, 0, 0x10);
+    supportPartnerFaceRuleDraw(0, 0, 0x10);
+    supportPartnerFaceRuleDraw(0x90, 0, 0x10);
 }
 
 #if TARGET_PC
@@ -160,7 +161,7 @@ static inline void m44dtor(P44* p) {
     }
 }
 
-void* fn_8021395C(void* p, int del) {
+void* supportRowFrameDtor(void* p, int del) {
     if (p != NULL) {
         m44dtor((P44*)p);
         if (del > 0) {
@@ -170,7 +171,7 @@ void* fn_8021395C(void* p, int del) {
     return p;
 }
 
-void* fn_802139D8(void* p, int del) {
+void* supportUnitRowDtor(void* p, int del) {
     if (p != NULL) {
         if (p != NULL) {
             m44dtor((P44*)p);
@@ -189,16 +190,16 @@ void* name(void* p, int del) { \
     } \
     return p; \
 }
-FREE_FN(fn_80213A58)
-FREE_FN(fn_80213A98)
+FREE_FN(supportCountLabelDtor)
+FREE_FN(supportPartnerFaceDtor)
 
 static inline s16 wW(W* w) { return w->x1 - w->x0; }
 static inline s16 wH(W* w) { return w->y1 - w->y0; }
 static inline s16 wH2(W* w) { s16 a = w->y0; s16 b = w->y1; return b - a; }
 static inline void setI(W* w, s16 a, s16 b, s16 c, s16 d) { w->ix0 = a; w->iy0 = b; w->ix1 = c; w->iy1 = d; }
 static inline void setI2(W* w, int a, int b, int c, int d) { w->ix0 = a; w->iy0 = b; w->ix1 = c; w->iy1 = d; }
-void fn_80213AE0(W* w) { setI2(w, 0, 0, wW(w), wH(w)); }
-void fn_80213B10(W* w) { setI(w, 0x20, 0, wW(w) - 0x20, wH(w)); }
+void supportPartnerFaceLayout(W* w) { setI2(w, 0, 0, wW(w), wH(w)); }
+void supportCountLabelLayout(W* w) { setI(w, 0x20, 0, wW(w) - 0x20, wH(w)); }
 
 #if TARGET_PC
 class RObj2 { public: uint32_t fe10_vt; /* MWCC vptr (fe10/vcall.h, tools/port/vconv.py) */
@@ -212,10 +213,10 @@ struct S54 { u8 pad[0x44]; FE10_P32(RObj2) a; FE10_P32(RObj2) b; FE10_P32(RObj2)
 #else
 struct S54 { u8 pad[0x44]; RObj2* a, *b, *c, *d, *e; };
 #endif
-void fn_80213E24(S54* o) {
+void procBaseSupportDtor(S54* o) {
     if (o != NULL) {
         REL(a) REL(b) REL(c) REL(d) REL(e)
-        fn_801E40B0(o, 0);
+        uiWindowTaskDestroy(o, 0);
     }
 }
 
@@ -231,45 +232,45 @@ struct Sc { u8 p[0x40]; int a40; Wi* a44, *a48, *a4c, *a50, *a54; };
 #endif
 struct Pt { s16 x, y; };
 
-static inline void mv(Sc* s, Wi* w, s16 x, s16 y, int f) { Pt p; p.x = x; p.y = y; fn_801E459C(s, w, &p, f); }
-static inline void setHelp(Sc* s, char* const& str) { Wi* h = (Wi*)fn_801E5640(s, -0x1000, 0); if (h != NULL) h->a64 = str; }
+static inline void mv(Sc* s, Wi* w, s16 x, s16 y, int f) { Pt p; p.x = x; p.y = y; uiSlideTaskCreateModeB(s, w, &p, f); }
+static inline void setHelp(Sc* s, char* const& str) { Wi* h = (Wi*)uiTaskWindowFindById(s, -0x1000, 0); if (h != NULL) h->a64 = str; }
 
 
-#define FIND(res, id, fld) res = (Wi*)fn_801E5640(s, id, 0); if (res == NULL) { res = s->fld; fn_801E5448(s, res); }
+#define FIND(res, id, fld) res = (Wi*)uiTaskWindowFindById(s, id, 0); if (res == NULL) { res = s->fld; uiSlideTaskInsertEntry(s, res); }
 
 #if TARGET_PC   /* w0 is a 32-bit slot (read only) */
-static inline Wi* findOr(Sc* s, int id, Wi* w0) { Wi* r = (Wi*)fn_801E5640(s, id, 0); if (r == NULL) { r = w0; fn_801E5448(s, r); } return r; }
+static inline Wi* findOr(Sc* s, int id, Wi* w0) { Wi* r = (Wi*)uiTaskWindowFindById(s, id, 0); if (r == NULL) { r = w0; uiSlideTaskInsertEntry(s, r); } return r; }
 #else
-static inline Wi* findOr(Sc* s, int id, Wi*& w0) { Wi* r = (Wi*)fn_801E5640(s, id, 0); if (r == NULL) { r = w0; fn_801E5448(s, r); } return r; }
+static inline Wi* findOr(Sc* s, int id, Wi*& w0) { Wi* r = (Wi*)uiTaskWindowFindById(s, id, 0); if (r == NULL) { r = w0; uiSlideTaskInsertEntry(s, r); } return r; }
 #endif
-void fn_80214704(Sc* s) {
+void supportSidePanelsDoneAndCaption(Sc* s) {
     Wi* a = findOr(s, 0x81, s->a44);
     Wi* b; Wi* c; Wi* d;
-    if (a->y != 0x1c) { Pt p; p.x = a->x; p.y = 0x1c; fn_801E459C(s, a, &p, 1); }
+    if (a->y != 0x1c) { Pt p; p.x = a->x; p.y = 0x1c; uiSlideTaskCreateModeB(s, a, &p, 1); }
     a->b50 = 0;
     b = findOr(s, 0x83, s->a4c);
     if (b->x != 0x20) mv(s, b, 0x20, b->y, 0);
-    b->a40 = fn_801E7A28(a);
+    b->a40 = unitListWindowEntryAtCursor(a);
     c = findOr(s, 0x87, s->a50);
     if (c->x != 0x12c) mv(s, c, 0x12c, c->y, 0);
 #if TARGET_PC
-    *(u32*)((u8*)c + 0x50) = fe10_c32((const void*)(fn_801E7A28(a)));
+    *(u32*)((u8*)c + 0x50) = fe10_c32((const void*)(unitListWindowEntryAtCursor(a)));
 #else
-    *(void**)((u8*)c + 0x50) = fn_801E7A28(a);
+    *(void**)((u8*)c + 0x50) = unitListWindowEntryAtCursor(a);
 #endif
     d = findOr(s, 0x86, s->a54);
     if (d->x != 0x12c) mv(s, d, 0x12c, d->y, 0);
-    d->a40 = fn_801E7A28(a);
+    d->a40 = unitListWindowEntryAtCursor(a);
     {
-        Wi* t = (Wi*)fn_801E5640(s, 0x80, 0);
+        Wi* t = (Wi*)uiTaskWindowFindById(s, 0x80, 0);
         t->a40 = lbl_803712F8;
-        fn_801E5734(s, a);
+        uiSlideTaskMoveEntryToEnd(s, a);
         setHelp(s, lbl_803712F8 + 0x1a);
     }
 }
 
-int fn_80214618(void* u) {
-    void* c = fn_8012E3A4(u);
+int unitHasSupportAvailable(void* u) {
+    void* c = unitFindSupportTargetUnit(u);
     if (c != NULL) {
 #if TARGET_PC
         switch (*(u8*)(((u8*)fe10_p32(*(u32*)((u8*)c + 0xf4))) + 8))
@@ -285,10 +286,10 @@ int fn_80214618(void* u) {
     {
         int i;
         int r;
-        int n = fn_8012E830(u);
+        int n = unitSupportPartnerCount(u);
         r = 0;
         for (i = 0; i < n; i++) {
-            void* e = fn_8012E854(u, i);
+            void* e = unitSupportPartnerAt(u, i);
             if (e != NULL) {
 #if TARGET_PC
                 switch (*(u8*)(((u8*)fe10_p32(*(u32*)((u8*)e + 0xf4))) + 8))
@@ -298,7 +299,7 @@ int fn_80214618(void* u) {
                 {
                 case 0:
                 case 5:
-                    if (fn_8012EA2C(u, i) != 0) {
+                    if (unitSupportAtThreshold(u, i) != 0) {
                         r = 1;
                         goto end;
                     }
@@ -310,17 +311,17 @@ int fn_80214618(void* u) {
     }
 }
 
-void fn_80215024(Sc* s) {
+void supportSidePanelsReturn(Sc* s) {
     Wi* a;
-    Wi* w = (Wi*)fn_801E5640(s, 0x84, 0);
+    Wi* w = (Wi*)uiTaskWindowFindById(s, 0x84, 0);
     if (w->x != 0x20) mv(s, w, 0x20, w->y, 1);
     FIND(a, 0x82, a48)
     if (a->x != 0x138) mv(s, a, 0x138, a->y, 0);
     a->b50 = 0;
     {
-        Wi* t = (Wi*)fn_801E5640(s, 0x80, 0);
+        Wi* t = (Wi*)uiTaskWindowFindById(s, 0x80, 0);
         t->a40 = lbl_803712F8 + 0x66;
-        fn_801E5734(s, a);
+        uiSlideTaskMoveEntryToEnd(s, a);
         setHelp(s, lbl_803712F8 + 0x7f);
     }
 }
@@ -369,8 +370,8 @@ static inline void wbInit(WB* b, s16 x0, s16 y0, s16 x1, s16 y1, s16 ix1, s16 iy
         b->a58 = iy1; b->a5c = iy1;
         b->a54 = 0.75f;
 }
-/* fn_80213B4C: near miss, see wip/fn_802135E0.cpp */
-void fn_80213B4C(Sc* s);
+/* supportHeaderAndHelpBuild: near miss, see wip/fn_802135E0.cpp */
+void supportHeaderAndHelpBuild(Sc* s);
 
 
 #if TARGET_PC
@@ -378,19 +379,19 @@ extern VO0NW* lbl_804CB5B8;
 #else
 extern VO0N* lbl_804CB5B8;
 #endif
-void fn_801E495C(void*, void*, void*, int);
-void fn_801E5954(void*);
-void fn_801E6B64(const char*, void*, f32, f32);
+void uiSlideTaskCreateModeC(void*, void*, void*, int);
+void uiTaskWindowUpdateFirst(void*);
+void procBasePopupHelpSpawn(const char*, void*, f32, f32);
 #if TARGET_PC
-FE10_PROTO void fn_801E6C44(void*, void*, p32arg);
+FE10_PROTO void procBaseXinfoSpawn(void*, void*, p32arg);
 #else
-void fn_801E6C44(void*, void*, int);
+void procBaseXinfoSpawn(void*, void*, int);
 #endif
-void fn_801E6D50(void*, void*);
-void fn_80083DC4(void*, int);
-void fn_80083B78(void*);
-void fn_80253EE4(const char*, f32);
-int fn_801A2224(void*);
+void procBaseUlistSpawn(void*, void*);
+void procScriptGotoState(void*, int);
+void nodeUnblock(void*);
+void soundSfxStart(const char*, f32);
+int helpWindowIsOpen(void*);
 extern char lbl_8041EB20[];
 #if TARGET_PC
 class WV { public:
@@ -406,31 +407,31 @@ class WV { public:
  virtual int v40(); virtual int v44(); virtual int v48(); virtual int v4C(); virtual int v50(void*);
 };
 #endif
-static inline void mv2(Sc* s, Wi* w, s16 x, s16 y, int f) { Pt p; p.x = x; p.y = y; fn_801E495C(s, w, &p, f); }
+static inline void mv2(Sc* s, Wi* w, s16 x, s16 y, int f) { Pt p; p.x = x; p.y = y; uiSlideTaskCreateModeC(s, w, &p, f); }
 
 #if TARGET_PC   /* r is the {x, y} pair as the host returns it: x in the low half */
 static inline Pt wpos(WV* a) { u32 r = a->v3C(); Pt p0; p0.x = (s16)r; p0.y = (s16)(r >> 16); return p0; }
 #else
 static inline Pt wpos(WV* a) { u32 r = a->v3C(); Pt p0; p0.x = r >> 16; p0.y = r; return p0; }
 #endif
-static inline void msgAt(const char* m, void* s, s16 x, s16 y) { f32 fx = x; f32 fy = y; fn_801E6B64(m, s, fx, fy); }
-static inline void msgAt2(const char* const& m, void* s, f32 x, f32 y) { fn_801E6B64(m, s, x, y); }
-void fn_8021491C(Sc* s) {
+static inline void msgAt(const char* m, void* s, s16 x, s16 y) { f32 fx = x; f32 fy = y; procBasePopupHelpSpawn(m, s, fx, fy); }
+static inline void msgAt2(const char* const& m, void* s, f32 x, f32 y) { procBasePopupHelpSpawn(m, s, x, y); }
+void supportRosterRun(Sc* s) {
     Wi* a;
     Wi* b;
     Wi* c;
     Wi* d;
     void* sel;
 
-    a = (Wi*)fn_801E5640(s, 0x81, 0);
-    b = (Wi*)fn_801E5640(s, 0x83, 0);
-    c = (Wi*)fn_801E5640(s, 0x87, 0);
-    d = (Wi*)fn_801E5640(s, 0x86, 0);
-    sel = fn_801E7A28(a);
+    a = (Wi*)uiTaskWindowFindById(s, 0x81, 0);
+    b = (Wi*)uiTaskWindowFindById(s, 0x83, 0);
+    c = (Wi*)uiTaskWindowFindById(s, 0x87, 0);
+    d = (Wi*)uiTaskWindowFindById(s, 0x86, 0);
+    sel = unitListWindowEntryAtCursor(a);
     a->b50 = 1;
-    fn_801E5954(s);
-    if (sel != fn_801E7A28(a)) {
-        sel = fn_801E7A28(a);
+    uiTaskWindowUpdateFirst(s);
+    if (sel != unitListWindowEntryAtCursor(a)) {
+        sel = unitListWindowEntryAtCursor(a);
     }
     b->a40 = sel;
 #if TARGET_PC
@@ -450,20 +451,20 @@ void fn_8021491C(Sc* s) {
                 mv2(s, b, -0x34, b->y, 0);
                 mv2(s, c, 0x180, c->y, 0);
                 mv2(s, d, 0x180, d->y, 0);
-                fn_80083B78(s);
-                fn_80253EE4(lbl_803712F8 + 0x46, 0.0f);
+                nodeUnblock(s);
+                soundSfxStart(lbl_803712F8 + 0x46, 0.0f);
             }
         } else if ((btn & 0x2000) && sel != NULL) {
-            fn_801E6C44(sel, s, 1);
+            procBaseXinfoSpawn(sel, s, 1);
             s->a40 = 6;
-            fn_80083DC4(s, 0xf);
+            procScriptGotoState(s, 0xf);
         } else if ((btn & 0x1000) && sel != NULL) {
-            fn_801E6D50(sel, s);
+            procBaseUlistSpawn(sel, s);
             s->a40 = 6;
-            fn_80083DC4(s, 0x10);
+            procScriptGotoState(s, 0x10);
         } else if (btn & 0x800) {
-            fn_80083DC4(s, 0x11);
-            fn_80253EE4(lbl_803712F8 + 0x56, 0.0f);
+            procScriptGotoState(s, 0x11);
+            soundSfxStart(lbl_803712F8 + 0x56, 0.0f);
         }
     }
 }
@@ -478,78 +479,78 @@ struct N34 { u8 p[0x34]; f32 z; u32 p38; FE10_P32(struct N34) parent; };
 #else
 struct N34 { u8 p[0x34]; f32 z; u32 p38; struct N34* parent; };
 #endif
-f32 fn_801E3468(N34*);
-static inline f32 z3(N34* o) { f32 v = o->z; if (o->parent != NULL) { v *= fn_801E3468(o->parent); } return v; }
+f32 uiWindowChainBrightness(N34*);
+static inline f32 z3(N34* o) { f32 v = o->z; if (o->parent != NULL) { v *= uiWindowChainBrightness(o->parent); } return v; }
 static inline f32 z2(N34* o) { f32 v = o->z; if (o->parent != NULL) { v *= z3(o->parent); } return v; }
 static inline f32 z1(N34* o) { f32 v = o->z; if (o->parent != NULL) { v *= z2(o->parent); } return v; }
 static inline f32 z0(N34* o) { f32 v = o->z; if (o->parent != NULL) { v *= z1(o->parent); } return v; }
 
-void fn_801E518C(void*, void*, int, f32);
-static inline void animTo(void* s, N34* w, f32 v) { if (v != z0(w)) fn_801E518C(s, w, 0, v); }
+void uiBrightnessTaskCreate(void*, void*, int, f32);
+static inline void animTo(void* s, N34* w, f32 v) { if (v != z0(w)) uiBrightnessTaskCreate(s, w, 0, v); }
 #define animB(s, a, k) { \
     f32 v3; f32 v2; f32 v1; f32 v0; N34* p; N34* q; N34* r; N34* o; \
     v0 = a->z; p = a->parent; \
-    if (p) { v1 = p->z; q = p->parent; if (q) { v2 = q->z; r = q->parent; if (r) { v3 = r->z; o = r->parent; if (o) { v3 *= fn_801E3468(o); } v2 *= v3; } v1 *= v2; } v0 *= v1; } \
-    if (k != v0) fn_801E518C(s, a, 0, k); \
+    if (p) { v1 = p->z; q = p->parent; if (q) { v2 = q->z; r = q->parent; if (r) { v3 = r->z; o = r->parent; if (o) { v3 *= uiWindowChainBrightness(o); } v2 *= v3; } v1 *= v2; } v0 *= v1; } \
+    if (k != v0) uiBrightnessTaskCreate(s, a, 0, k); \
 }
 #define animA(s, a, k) { \
     f32 v0; f32 v1; f32 v2; f32 v3; N34* p; N34* q; N34* r; N34* o; \
     v0 = a->z; p = a->parent; \
-    if (p) { v1 = p->z; q = p->parent; if (q) { v2 = q->z; r = q->parent; if (r) { v3 = r->z; o = r->parent; if (o) { v3 *= fn_801E3468(o); } v2 *= v3; } v1 *= v2; } v0 *= v1; } \
-    if (k != v0) fn_801E518C(s, a, 0, k); \
+    if (p) { v1 = p->z; q = p->parent; if (q) { v2 = q->z; r = q->parent; if (r) { v3 = r->z; o = r->parent; if (o) { v3 *= uiWindowChainBrightness(o); } v2 *= v3; } v1 *= v2; } v0 *= v1; } \
+    if (k != v0) uiBrightnessTaskCreate(s, a, 0, k); \
 }
 extern u8 lbl_803CA870[0x130];
-void fn_80215B44(Sc* s) {
+void supportConfirmAnswer(Sc* s) {
     N34* a; N34* b;
-    a = (N34*)fn_801E5640(s, 0x84, 0);
-    b = (N34*)fn_801E5640(s, 0x85, 0);
+    a = (N34*)uiTaskWindowFindById(s, 0x84, 0);
+    b = (N34*)uiTaskWindowFindById(s, 0x85, 0);
     switch (lbl_803CA870[0xc]) {
     case 0x81:
-        fn_80083DC4(s, (u8)s->a40);
+        procScriptGotoState(s, (u8)s->a40);
         break;
     case 0x80:
         animA(s, a, 1.0f);
         animTo(s, b, 1.0f);
-        fn_80083DC4(s, 0xb);
+        procScriptGotoState(s, 0xb);
         break;
     }
 }
 
-void* fn_801E00D0(const char*);
-void* fn_801E041C(const char*, const char*);
-void* fn_800D5448(void*, void*, int);
-void fn_800D56E8(void*);
-s8 fn_8012E9B4(void*, void*);
-s8 fn_8012E944(void*, void*);
-u8 fn_8012E8BC(void*, int);
-void fn_8012ED88(void*, int);
-void fn_8012EC10(void*, int);
-void* fn_8012E390(void*);
+void* askWindowBuildMultiLine(const char*);
+void* messageWindowBuildYesNo(const char*, const char*);
+void* menuNodeCreate(void*, void*, int);
+void menuNodeRebuildRows(void*);
+s8 unitSupportIndexOfUnit(void*, void*);
+s8 unitSupportIndexOfPerson(void*, void*);
+u8 unitSupportRankAt(void*, int);
+void unitClearSupportPoints(void*, int);
+void unitAddSupportPoint(void*, int);
+void* unitGetSupportTarget(void*);
 #if TARGET_PC
-FE10_PROTO void fn_8012E388(void*, p32arg);
+FE10_PROTO void unitSetSupportTarget(void*, p32arg);
 #else
-void fn_8012E388(void*, int);
+void unitSetSupportTarget(void*, int);
 #endif
-void fn_8012E398(void*, void*);
-void* fn_80085EF8(u8);
-void* fn_800D0864(const char*);
+void unitSetSupportPartner(void*, void*);
+void* nodeTableAt(u8);
+void* messageTextResolve(const char*);
 #if TARGET_PC
-FE10_PROTO void fn_801ABBA8(void*, ptr32<const void>, void*, int);
+FE10_PROTO void procReportSpawn(void*, ptr32<const void>, void*, int);
 #else
-void fn_801ABBA8(void*, const char*, void*, int);
+void procReportSpawn(void*, const char*, void*, int);
 #endif
 extern u32 lbl_804CB728;
 
-static inline void mv48(Sc* s) { s16 y2 = s->a48->y; Pt p2; p2.x = 0x18c; p2.y = y2; fn_801E495C(s, s->a48, &p2, 0); }
-void fn_80215148(Sc* s) {
+static inline void mv48(Sc* s) { s16 y2 = s->a48->y; Pt p2; p2.x = 0x18c; p2.y = y2; uiSlideTaskCreateModeC(s, s->a48, &p2, 0); }
+void supportPartnerListRun(Sc* s) {
     void* sel;
     Wi* w;
-    w = (Wi*)fn_801E5640(s, 0x84, 0);
+    w = (Wi*)uiTaskWindowFindById(s, 0x84, 0);
     s->a48->b50 = 1;
-    sel = fn_801E7A28(s->a48);
-    fn_801E5954(s);
-    if (sel != fn_801E7A28(s->a48)) {
-        sel = fn_801E7A28(s->a48);
+    sel = unitListWindowEntryAtCursor(s->a48);
+    uiTaskWindowUpdateFirst(s);
+    if (sel != unitListWindowEntryAtCursor(s->a48)) {
+        sel = unitListWindowEntryAtCursor(s->a48);
     }
     if (!inputBlocked()) {
         u32 btn = lbl_804CB5B8->v48();
@@ -563,23 +564,23 @@ void fn_80215148(Sc* s) {
             if (sel == NULL || ((k = *(u8*)(*(u8**)((u8*)sel + 0xf4) + 8)) != 0 && k != 5))
 #endif
             {
-                fn_801E6B64(lbl_803712F8 + 0x93, s, fx, fy);
+                procBasePopupHelpSpawn(lbl_803712F8 + 0x93, s, fx, fy);
             } else if (((WV*)s->a48)->v50(sel) == 0) {
-                fn_801E6B64(lbl_803712F8 + 0xa8, s, fx, fy);
+                procBasePopupHelpSpawn(lbl_803712F8 + 0xa8, s, fx, fy);
             } else {
                 mv48(s);
-                fn_80083B78(s);
-                fn_80253EE4(lbl_803712F8 + 0x46, 0.0f);
+                nodeUnblock(s);
+                soundSfxStart(lbl_803712F8 + 0x46, 0.0f);
             }
         } else if ((btn & 0x2000) && sel != NULL) {
-            fn_801E6C44(sel, s, 1);
+            procBaseXinfoSpawn(sel, s, 1);
             s->a40 = 9;
-            fn_80083DC4(s, 0xf);
+            procScriptGotoState(s, 0xf);
         } else if ((btn & 0x1000) && sel != NULL) {
-            fn_801E6D50(sel, s);
+            procBaseUlistSpawn(sel, s);
             s->a40 = 9;
-            fn_80083DC4(s, 0x10);
-        } else if ((btn & 0x800) && fn_801A2224(lbl_8041EB20) == 0) {
+            procScriptGotoState(s, 0x10);
+        } else if ((btn & 0x800) && helpWindowIsOpen(lbl_8041EB20) == 0) {
             mv2(s, w, -0x34, w->y, 0);
             mv48(s);
             {
@@ -589,57 +590,57 @@ void fn_80215148(Sc* s) {
                     s->a48 = NULL;
                 }
             }
-            fn_80083DC4(s, 5);
-            fn_80253EE4(lbl_803712F8 + 0x56, 0.0f);
+            procScriptGotoState(s, 5);
+            soundSfxStart(lbl_803712F8 + 0x56, 0.0f);
         }
     }
 }
 
-static inline u8* dlg2(const char* no, const char* yes) { return (u8*)fn_801E041C(yes, no); }
+static inline u8* dlg2(const char* no, const char* yes) { return (u8*)messageWindowBuildYesNo(yes, no); }
 #pragma use_lmw_stmw on
-/* fn_80215688: near miss, see wip/fn_802135E0.cpp */
-void fn_80215688(Sc* s);
+/* supportTalkAskOpen: near miss, see wip/fn_802135E0.cpp */
+void supportTalkAskOpen(Sc* s);
 
 
 #pragma use_lmw_stmw off
-void fn_80215828(Sc* s) {
-    void* u = fn_801E7A28(s->a44);
-    void* v = fn_801E7A28(s->a48);
+void supportTalkAskAnswer(Sc* s) {
+    void* u = unitListWindowEntryAtCursor(s->a44);
+    void* v = unitListWindowEntryAtCursor(s->a48);
     Wi* w;
-    fn_801E5640(s, 0x84, 0);
-    w = (Wi*)fn_801E5640(s, 0x85, 0);
+    uiTaskWindowFindById(s, 0x84, 0);
+    w = (Wi*)uiTaskWindowFindById(s, 0x85, 0);
     switch (lbl_803CA870[0xc]) {
     case 0x81:
-        if ((fn_8012E390(u) == NULL && fn_8012E390(v) == NULL) || fn_8012E3A4(u) == v) {
-            fn_80083DC4(s, 0xd);
+        if ((unitGetSupportTarget(u) == NULL && unitGetSupportTarget(v) == NULL) || unitFindSupportTargetUnit(u) == v) {
+            procScriptGotoState(s, 0xd);
         } else {
             s->a40 = 0xd;
-            fn_80083DC4(s, 0xc);
+            procScriptGotoState(s, 0xc);
         }
         break;
     case 0x80:
-        if (fn_8012E3A4(u) == v && !(*(u8*)&lbl_804CB728 & 8)) {
+        if (unitFindSupportTargetUnit(u) == v && !(*(u8*)&lbl_804CB728 & 8)) {
             s->a40 = 0xe;
-            fn_80083DC4(s, 0xc);
+            procScriptGotoState(s, 0xc);
         } else {
             mv2(s, w, 0x18c, w->y, 0);
-            fn_80083DC4(s, 8);
+            procScriptGotoState(s, 8);
         }
         break;
     }
 }
 
-void fn_80215984(Sc* s) {
+void supportTalkConfirmOpen(Sc* s) {
     N34* a;
     N34* b;
-    a = (N34*)fn_801E5640(s, 0x84, 0);
-    b = (N34*)fn_801E5640(s, 0x85, 0);
+    a = (N34*)uiTaskWindowFindById(s, 0x84, 0);
+    b = (N34*)uiTaskWindowFindById(s, 0x85, 0);
     animA(s, a, 0.5f);
     animTo(s, b, 0.5f);
     {
-        u8* m = (u8*)fn_801E00D0(lbl_803712F8 + 0xfa);
+        u8* m = (u8*)askWindowBuildMultiLine(lbl_803712F8 + 0xfa);
         m[0x24] = 1;
-        fn_800D5448(m, s, 0);
+        menuNodeCreate(m, s, 0);
     }
     setHelp(s, lbl_803712F8 + 0xe7);
 }
@@ -647,181 +648,181 @@ void fn_80215984(Sc* s) {
 static inline void bl1(void* u, void* v) {
 }
 #if TARGET_PC
-#define UNLINK(x, y) if (fn_8012E390(x) != NULL) { void* e = ((void*)fe10_p32(*(uint32_t*)((u8*)y + 0xec))); if (fn_8012E390(x) != e) { \
-    int k = fn_8012E944(x, fn_8012E390(x)); \
-    fn_8012ED88(x, k); \
-    { void* o = fn_8012E3A4(x); if (o != NULL) { k = fn_8012E944(o, ((void*)fe10_p32(*(uint32_t*)((u8*)x + 0xec)))); fn_8012ED88(o, k); } } } \
+#define UNLINK(x, y) if (unitGetSupportTarget(x) != NULL) { void* e = ((void*)fe10_p32(*(uint32_t*)((u8*)y + 0xec))); if (unitGetSupportTarget(x) != e) { \
+    int k = unitSupportIndexOfPerson(x, unitGetSupportTarget(x)); \
+    unitClearSupportPoints(x, k); \
+    { void* o = unitFindSupportTargetUnit(x); if (o != NULL) { k = unitSupportIndexOfPerson(o, ((void*)fe10_p32(*(uint32_t*)((u8*)x + 0xec)))); unitClearSupportPoints(o, k); } } } \
 }
 #else
-#define UNLINK(x, y) if (fn_8012E390(x) != NULL) { void* e = *(void**)((u8*)y + 0xec); if (fn_8012E390(x) != e) { \
-    int k = fn_8012E944(x, fn_8012E390(x)); \
-    fn_8012ED88(x, k); \
-    { void* o = fn_8012E3A4(x); if (o != NULL) { k = fn_8012E944(o, *(void**)((u8*)x + 0xec)); fn_8012ED88(o, k); } } } \
+#define UNLINK(x, y) if (unitGetSupportTarget(x) != NULL) { void* e = *(void**)((u8*)y + 0xec); if (unitGetSupportTarget(x) != e) { \
+    int k = unitSupportIndexOfPerson(x, unitGetSupportTarget(x)); \
+    unitClearSupportPoints(x, k); \
+    { void* o = unitFindSupportTargetUnit(x); if (o != NULL) { k = unitSupportIndexOfPerson(o, *(void**)((u8*)x + 0xec)); unitClearSupportPoints(o, k); } } } \
 }
 #endif
 #if TARGET_PC
-#define UNLINK2(x, y) if (fn_8012E390(x) != NULL) { void* e = ((void*)fe10_p32(*(uint32_t*)((u8*)y + 0xec))); if (fn_8012E390(x) != e) { \
-    fn_8012E388(fn_8012E3A4(x), 0); } \
+#define UNLINK2(x, y) if (unitGetSupportTarget(x) != NULL) { void* e = ((void*)fe10_p32(*(uint32_t*)((u8*)y + 0xec))); if (unitGetSupportTarget(x) != e) { \
+    unitSetSupportTarget(unitFindSupportTargetUnit(x), 0); } \
 }
 #else
-#define UNLINK2(x, y) if (fn_8012E390(x) != NULL) { void* e = *(void**)((u8*)y + 0xec); if (fn_8012E390(x) != e) { \
-    fn_8012E388(fn_8012E3A4(x), 0); } \
+#define UNLINK2(x, y) if (unitGetSupportTarget(x) != NULL) { void* e = *(void**)((u8*)y + 0xec); if (unitGetSupportTarget(x) != e) { \
+    unitSetSupportTarget(unitFindSupportTargetUnit(x), 0); } \
 }
 #endif
-void fn_80215D04(Sc* s) {
+void unitPairLink(Sc* s) {
     N34* a; N34* b; void* u; void* v;
-    u = fn_801E7A28(s->a44);
-    v = fn_801E7A28(s->a48);
-    a = (N34*)fn_801E5640(s, 0x84, 0);
-    b = (N34*)fn_801E5640(s, 0x85, 0);
+    u = unitListWindowEntryAtCursor(s->a44);
+    v = unitListWindowEntryAtCursor(s->a48);
+    a = (N34*)uiTaskWindowFindById(s, 0x84, 0);
+    b = (N34*)uiTaskWindowFindById(s, 0x85, 0);
     animA(s, a, 0.5f);
     animTo(s, b, 0.5f);
     UNLINK(u, v)
     UNLINK(v, u)
     UNLINK2(u, v)
     UNLINK2(v, u)
-    fn_8012E398(u, v);
-    fn_8012E398(v, u);
+    unitSetSupportPartner(u, v);
+    unitSetSupportPartner(v, u);
     {
-        s8 a1 = fn_8012E9B4(u, v);
-        s8 b1 = fn_8012E9B4(v, u);
-        fn_8012EC10(u, a1);
-        fn_8012EC10(v, b1);
-        switch (fn_8012E8BC(u, a1)) {
+        s8 a1 = unitSupportIndexOfUnit(u, v);
+        s8 b1 = unitSupportIndexOfUnit(v, u);
+        unitAddSupportPoint(u, a1);
+        unitAddSupportPoint(v, b1);
+        switch (unitSupportRankAt(u, a1)) {
         case 1:
-            fn_801ABBA8(fn_800D0864(lbl_803712F8 + 0x113), lbl_803712F8 + 0x125, s, 2);
+            procReportSpawn(messageTextResolve(lbl_803712F8 + 0x113), lbl_803712F8 + 0x125, s, 2);
             break;
         case 2:
-            fn_801ABBA8(fn_800D0864(lbl_803712F8 + 0x136), lbl_803712F8 + 0x125, s, 2);
+            procReportSpawn(messageTextResolve(lbl_803712F8 + 0x136), lbl_803712F8 + 0x125, s, 2);
             break;
         case 3:
-            fn_801ABBA8(fn_800D0864(lbl_803712F8 + 0x148), lbl_803712F8 + 0x125, s, 2);
+            procReportSpawn(messageTextResolve(lbl_803712F8 + 0x148), lbl_803712F8 + 0x125, s, 2);
             break;
         }
     }
 }
 
-void fn_802160C0(Sc* s) {
-    N34* a = (N34*)fn_801E5640(s, 0x84, 0);
-    Wi* b = (Wi*)fn_801E5640(s, 0x85, 0);
+void supportTalkFinish(Sc* s) {
+    N34* a = (N34*)uiTaskWindowFindById(s, 0x84, 0);
+    Wi* b = (Wi*)uiTaskWindowFindById(s, 0x85, 0);
     animB(s, a, 1.0f);
     mv2(s, b, 0x18c, b->y, 0);
-    fn_80083DC4(s, 8);
+    procScriptGotoState(s, 8);
 }
 
-void fn_802161FC(Sc* s) {
+void unitPairUnlink(Sc* s) {
     void* e; N34* a; void* u; void* v; N34* b;
-    u = fn_801E7A28(s->a44);
-    v = fn_801E7A28(s->a48);
-    a = (N34*)fn_801E5640(s, 0x84, 0);
-    b = (N34*)fn_801E5640(s, 0x85, 0);
+    u = unitListWindowEntryAtCursor(s->a44);
+    v = unitListWindowEntryAtCursor(s->a48);
+    a = (N34*)uiTaskWindowFindById(s, 0x84, 0);
+    b = (N34*)uiTaskWindowFindById(s, 0x85, 0);
     animA(s, a, 0.5f);
     animTo(s, b, 0.5f);
-    if (fn_8012E390(u) != NULL) {
-        int k = fn_8012E944(u, fn_8012E390(u));
-        fn_8012ED88(u, k);
+    if (unitGetSupportTarget(u) != NULL) {
+        int k = unitSupportIndexOfPerson(u, unitGetSupportTarget(u));
+        unitClearSupportPoints(u, k);
     }
-    if (fn_8012E390(v) != NULL) {
-        int k = fn_8012E944(v, fn_8012E390(v));
-        fn_8012ED88(v, k);
+    if (unitGetSupportTarget(v) != NULL) {
+        int k = unitSupportIndexOfPerson(v, unitGetSupportTarget(v));
+        unitClearSupportPoints(v, k);
     }
-    if (fn_8012E390(u) != NULL) {
-        fn_8012E388(fn_8012E3A4(u), 0);
+    if (unitGetSupportTarget(u) != NULL) {
+        unitSetSupportTarget(unitFindSupportTargetUnit(u), 0);
     }
-    if (fn_8012E390(v) != NULL) {
+    if (unitGetSupportTarget(v) != NULL) {
 #if TARGET_PC
         e = ((void*)fe10_p32(*(u32*)((u8*)u + 0xec)));
 #else
         e = *(void**)((u8*)u + 0xec);
 #endif
-        if (fn_8012E390(v) != e) {
-            fn_8012E388(fn_8012E3A4(v), 0);
+        if (unitGetSupportTarget(v) != e) {
+            unitSetSupportTarget(unitFindSupportTargetUnit(v), 0);
         }
     }
-    fn_8012E388(u, 0);
-    fn_8012E388(v, 0);
-    fn_801ABBA8(fn_800D0864(lbl_803712F8 + 0x15a), lbl_803712F8 + 0x16c, s, 2);
+    unitSetSupportTarget(u, 0);
+    unitSetSupportTarget(v, 0);
+    procReportSpawn(messageTextResolve(lbl_803712F8 + 0x15a), lbl_803712F8 + 0x16c, s, 2);
 }
 
-void fn_80216478(Sc* s) {
-    N34* a = (N34*)fn_801E5640(s, 0x84, 0);
-    Wi* b = (Wi*)fn_801E5640(s, 0x85, 0);
+void supportPanelsSlideBack(Sc* s) {
+    N34* a = (N34*)uiTaskWindowFindById(s, 0x84, 0);
+    Wi* b = (Wi*)uiTaskWindowFindById(s, 0x85, 0);
     animB(s, a, 1.0f);
     mv2(s, b, 0x18c, b->y, 0);
-    fn_80083DC4(s, 8);
+    procScriptGotoState(s, 8);
 }
 
 extern char lbl_803CAB38[];
-u8* fn_80060728(void*);
+u8* gameDataSettingsPtr(void*);
 #if TARGET_PC
-FE10_PROTO void fn_801E7938(void*, p32arg);
+FE10_PROTO void unitListWindowCursorToEntry(void*, p32arg);
 #else
-void fn_801E7938(void*, int);
+void unitListWindowCursorToEntry(void*, int);
 #endif
 #define HLP(name, off) \
 void name(Sc* s) { \
     switch (s->a40) { \
-    case 6: { void* w = fn_801E5640(s, 0x81, 0); if (w != NULL) fn_801E7938(w, *(int*)(fn_80060728(lbl_803CAB38) + off)); break; } \
-    case 9: { void* w = fn_801E5640(s, 0x82, 0); if (w != NULL) fn_801E7938(w, *(int*)(fn_80060728(lbl_803CAB38) + off)); break; } \
+    case 6: { void* w = uiTaskWindowFindById(s, 0x81, 0); if (w != NULL) unitListWindowCursorToEntry(w, *(int*)(gameDataSettingsPtr(lbl_803CAB38) + off)); break; } \
+    case 9: { void* w = uiTaskWindowFindById(s, 0x82, 0); if (w != NULL) unitListWindowCursorToEntry(w, *(int*)(gameDataSettingsPtr(lbl_803CAB38) + off)); break; } \
     } \
-    fn_80083DC4(s, (u8)s->a40); \
+    procScriptGotoState(s, (u8)s->a40); \
 }
-HLP(fn_802165B4, 0x24)
-HLP(fn_8021667C, 0x28)
+HLP(supportRosterRestoreRow, 0x24)
+HLP(supportRosterRestoreRowAlt, 0x28)
 
 #if TARGET_PC
-FE10_PROTO void* fn_80081050(void*, p32arg);
+FE10_PROTO void* procCreate(void*, p32arg);
 #else
-void* fn_80081050(void*, int);
+void* procCreate(void*, int);
 #endif
 #if TARGET_PC
-FE10_PROTO void* fn_80081194(void*, p32arg);
+FE10_PROTO void* spriteCreateActive(void*, p32arg);
 #else
-void* fn_80081194(void*, int);
+void* spriteCreateActive(void*, int);
 #endif
-void fn_801E4094(void*);
+void uiWindowTaskInit(void*);
 extern void* lbl_8038F5C8[];
 struct P58 { u8 p[0x40]; int a, b, c, d, e, f; };
-P58* fn_80216744(int x) {
+P58* procBaseSupportSpawn(int x) {
     P58* o;
     if (x != 0) {
-        o = (P58*)fn_80081194(lbl_8038F5C8, x);
+        o = (P58*)spriteCreateActive(lbl_8038F5C8, x);
     } else {
-        o = (P58*)fn_80081050(lbl_8038F5C8, x);
+        o = (P58*)procCreate(lbl_8038F5C8, x);
     }
     if (o != NULL) {
-        fn_801E4094(o);
+        uiWindowTaskInit(o);
         o->a = 0; o->b = 0; o->c = 0; o->d = 0; o->e = 0; o->f = 0;
     }
     return o;
 }
 
-void fn_80072ACC(int, int, int, int, int, int, int);
-void fn_80216D74(void* o, int x, int y, int w, int h, int c) {
-    fn_80072ACC(x + (w >> 1), y + (h >> 1), w, 0x18, 0x19, 0x4c, c);
+void captionLabelDraw(int, int, int, int, int, int, int);
+void shopListWindowMarkerDraw(void* o, int x, int y, int w, int h, int c) {
+    captionLabelDraw(x + (w >> 1), y + (h >> 1), w, 0x18, 0x19, 0x4c, c);
 }
 
-void fn_80011CBC(void*, void*); extern void* lbl_8038FAA0[];
-void fn_8021721C(void*);
-void fn_80006EE0(void*);
+void gSceneDeferredCallAdd(void*, void*); extern void* lbl_8038FAA0[];
+void shopPreviewModelFree(void*);
+void gActorDestroy(void*);
 #if TARGET_PC
-FE10_PROTO void fn_8023F1A8(ptr32<const void>);
+FE10_PROTO void fileTableReleaseByHandle(ptr32<const void>);
 #else
-void fn_8023F1A8(void*);
+void fileTableReleaseByHandle(void*);
 #endif
-void fn_801E2E00(void*, int);
+void uiListWindowDtor(void*, int);
 #if TARGET_PC   /* WF-family window: Wii layout (32-bit vptr word and pointer slots) */
 struct S6C { FE10_P32(void) vt; u8 p[0x5c]; FE10_P32(void) a60; FE10_P32(void) a64; FE10_P32(void) a68; };
 #else
 struct S6C { void* vt; u8 p[0x5c]; void* a60; void* a64; void* a68; };
 #endif
-S6C* fn_8021696C(S6C* o, int del) {
+S6C* shopListWindowDtorBase(S6C* o, int del) {
     if (o != NULL) {
         o->vt = lbl_8038FAA0;
-        if (o->a60 != NULL) fn_80011CBC(fn_8021721C, o->a60);
-        if (o->a64 != NULL) fn_80011CBC(fn_80006EE0, o->a64);
-        if (o->a68 != NULL) fn_80011CBC(fn_8023F1A8, o->a68);
-        fn_801E2E00(o, 0);
+        if (o->a60 != NULL) gSceneDeferredCallAdd(shopPreviewModelFree, o->a60);
+        if (o->a64 != NULL) gSceneDeferredCallAdd(gActorDestroy, o->a64);
+        if (o->a68 != NULL) gSceneDeferredCallAdd(fileTableReleaseByHandle, o->a68);
+        uiListWindowDtor(o, 0);
         if (del > 0) fn_80079210(o);
     }
     return o;
@@ -848,9 +849,9 @@ class LW { public:
 };
 #endif
 typedef struct XY { s16 x, y; } XY;
-void* fn_801E2204(void*, void*, void*);
-static inline void* mp(void* o, void* r, s16 x, s16 y) { XY p; p.x = x; p.y = y; return fn_801E2204(o, r, &p); }
-u32 fn_80216A1C(const LW* o) {
+void* uiNodeMapPoint(void*, void*, void*);
+static inline void* mp(void* o, void* r, s16 x, s16 y) { XY p; p.x = x; p.y = y; return uiNodeMapPoint(o, r, &p); }
+u32 shopListWindowCursorPoint(const LW* o) {
     u32 r[3]; XY p;
     s16 h = o->rowH;
     int c = ((VO0N*)o)->v34();
@@ -858,9 +859,9 @@ u32 fn_80216A1C(const LW* o) {
     int y = m + o->ty;
     p.x = o->tx;
     p.y = y;
-    return *(u32*)fn_801E2204((void*)o, r, &p);
+    return *(u32*)uiNodeMapPoint((void*)o, r, &p);
 }
-u32 fn_80217BC4(const LW* o) {
+u32 shopGridWindowCursorPoint(const LW* o) {
     u32 r[3]; XY p;
     s16 h = o->rowH;
     int c = ((VO0N*)o)->v34();
@@ -868,28 +869,28 @@ u32 fn_80217BC4(const LW* o) {
     int y = m + o->ty;
     p.x = 0;
     p.y = y;
-    return *(u32*)fn_801E2204((void*)o, r, &p);
+    return *(u32*)uiNodeMapPoint((void*)o, r, &p);
 }
 
 extern char lbl_80371974[];
-#if TARGET_PC   /* mouse pointing (port/rvl-extra/mouse.cpp): the draw (fn_80216DA0 / fn_80218448) finds the
+#if TARGET_PC   /* mouse pointing (port/rvl-extra/mouse.cpp): the draw (shopListWindowDrawCursor / shopGridWindowDrawCursor) finds the
                    row under the mouse, this input step sets it so the screen sees the move */
 extern "C" int fe10_mouse_rows(int x0, int y0, int w, int rh, int vis, const float* m60);
 extern "C" void fe10_mouse_grid_defer(const void* o, int t);
 extern "C" int fe10_mouse_grid_take(const void* o);
 extern "C" int fe10_mouse_grid_stale(const void* o);
-extern "C" f32* fn_8007E4C4(f32*);
+extern "C" f32* drawStateMatrixGet(f32*);
 static void mouseLW(LW* o, int x0, int y0, int w) {
     int n = o->v54();
     int t = fe10_mouse_grid_stale(o);   /* no input step took it */
     if (t >= 0 && t < n && t != o->cur) o->cur = t;
-    t = fe10_mouse_rows(x0, y0, w, o->rowH, n, fn_8007E4C4(0));
+    t = fe10_mouse_rows(x0, y0, w, o->rowH, n, drawStateMatrixGet(0));
     if (t >= 0 && t != o->cur) fe10_mouse_grid_defer(o, t);
 }
 #endif
-void fn_80216F84(LW* o, void* a) {
+void shopListWindowMoveCursor(LW* o, void* a) {
 #if TARGET_PC
-    { int t = fe10_mouse_grid_take(o); if (t >= 0 && t < o->v54() && t != o->cur) { o->cur = t; fn_80253EE4(lbl_80371974 + 0x34, 0.0f); } }
+    { int t = fe10_mouse_grid_take(o); if (t >= 0 && t < o->v54() && t != o->cur) { o->cur = t; soundSfxStart(lbl_80371974 + 0x34, 0.0f); } }
 #endif
     s16 n = o->v54();
     s16 c = o->v34();
@@ -911,33 +912,33 @@ void fn_80216F84(LW* o, void* a) {
             }
         }
         if (old != o->cur) {
-            fn_80253EE4(lbl_80371974 + 0x34, 0.0f);
+            soundSfxStart(lbl_80371974 + 0x34, 0.0f);
         }
     }
 }
 
-/* forwarders: the caller's r4 goes on to v24 (fn_80216F84 uses it) */
-void fn_802170D8(LW* o R4_ARG) { LW_V24(o); }
-void fn_801D95A0(int, int, int, int);
-void fn_80217368(LW* o) {
+/* forwarders: the caller's r4 goes on to v24 (shopListWindowMoveCursor uses it) */
+void shopListWindowUpdate(LW* o R4_ARG) { LW_V24(o); }
+void shopRowsFrameDraw(int, int, int, int);
+void shopRowsWindowBorderDraw(LW* o) {
     o->v14();
-    fn_801D95A0(0, 0, (s16)(o->x1 - o->x0), 0x10);
+    shopRowsFrameDraw(0, 0, (s16)(o->x1 - o->x0), 0x10);
 }
-int fn_802172F8(LW* o) { return o->v34(); }
+int shopRowsWindowCursorSlot(LW* o) { return o->v34(); }
 extern void* lbl_8038F758[];
-void* fn_80217328(LW* o) { return lbl_8038F758[o->v34()]; }
-void fn_80217638(LW* o R4_ARG) { if (o->a70 != 1) LW_V24(o); }
-void fn_801D9788(int, int, u32);
-void fn_80217658(LW* o) {
+void* shopRowsWindowHelpText(LW* o) { return lbl_8038F758[o->v34()]; }
+void shopRowsWindowUpdate(LW* o R4_ARG) { if (o->a70 != 1) LW_V24(o); }
+void unitInfoCardFrameDraw(int, int, u32);
+void unitInfoCardWindowDraw(LW* o) {
     o->v14();
-    fn_801D9788(0, 0, o->flags);
+    unitInfoCardFrameDraw(0, 0, o->flags);
 }
 #if TARGET_PC
 struct Slot { u32 a, b; FE10_P32(void) p; };
 #else
 struct Slot { u32 a, b; void* p; };
 #endif
-int fn_80217220(LW* o, int i) {
+int shopRowsWindowRowFilled(LW* o, int i) {
     Slot* s = o->tbl + i * 10;
     int r = 0;
     int j;
@@ -947,7 +948,7 @@ int fn_80217220(LW* o, int i) {
     }
     return r;
 }
-s16 fn_802179DC(LW* o) {
+s16 shopGridWindowRowCount(LW* o) {
     Slot* s = o->tbl + o->page * 10;
     s16 n = 0;
     int j;
@@ -957,12 +958,12 @@ s16 fn_802179DC(LW* o) {
     }
     return n;
 }
-void* fn_8010B228(void*);
+void* itemRecordByName(void*);
 void
 #if TARGET_PC
 *
 #endif
-fn_80217ABC(const LW* o) {
+shopGridCellItem(const LW* o) {
     Slot* s = o->tbl + o->page * 10;
     s16 c = ((LW*)o)->v34();
     s16 n = 0;
@@ -971,41 +972,41 @@ fn_80217ABC(const LW* o) {
         if (s->p != NULL && n++ == c) break;
     }
 #if TARGET_PC   /* forge list: file data or DOL default (fe10_ld32_fd) */
-    return fn_8010B228(fe10_p32(fe10_ld32_fd(&s->p)));
+    return itemRecordByName(fe10_p32(fe10_ld32_fd(&s->p)));
 #else
-    fn_8010B228(s->p);
+    itemRecordByName(s->p);
 #endif
 }
-void fn_801D9818(int, int, int, int, int, u32);
-void fn_80217C34(LW* o) {
+void listPanelDraw(int, int, int, int, int, u32);
+void shopGridWindowBorderDraw(LW* o) {
     o->v14();
     {
         s16 w = o->x1 - o->x0;
         s16 n = o->v54();
-        fn_801D9818(0, 0, w, o->v34(), n, o->flags);
+        listPanelDraw(0, 0, w, o->v34(), n, o->flags);
     }
 }
-void fn_80107C80(void*, int, int, int);
-void fn_802176A0(LW* o, void* a) {
+void itemRowDrawInfoPanel(void*, int, int, int);
+void shopGridWindowDrawFrame(LW* o, void* a) {
     o->v30();
     o->v18(a);
-    fn_8007E154();
-    fn_8007E720(-1.0f);
-    fn_8007E174(0, (u16)(o->flags | 3));
-    fn_8007E164();
+    gfxStateBegin();
+    gfxDepthAdd(-1.0f);
+    gfxStateLoadTexture(0, (u16)(o->flags | 3));
+    gfxStateEnd();
 #if TARGET_PC
     { void* m = ((void*)fe10_p32(*(u32*)((u8*)o + 0x40))); int x = o->tx; int y = o->ty; if (m != NULL)
 #else
     { void* m = *(void**)((u8*)o + 0x40); int x = o->tx; int y = o->ty; if (m != NULL)
 #endif
     {
-        fn_80107C80(m, 1, x, y);
+        itemRowDrawInfoPanel(m, 1, x, y);
     } }
 }
 
 int fn_8028DB44(int);
-void fn_800712E8(int, int, int);
-void fn_8007E7E8(int);
+void cursorArrowBounceDraw(int, int, int);
+void gfxSetRgbScale(int);
 #if TARGET_PC   /* Wii layout: 32-bit pointer slots */
 struct Ctx { u8 p[0x2d]; u8 a2d; u8 a2e; u8 p2f[5]; int a34; struct Ctx_a38_t { u8 p[8]; FE10_P32(void) a8; }; FE10_P32(Ctx_a38_t) a38; };
 #else
@@ -1015,7 +1016,7 @@ static inline BOOL ctxBusy(Ctx* c) { BOOL b = FALSE; if (c->a2d != 0 || c->a2e !
 static inline void* ctxTop(Ctx* c) { return c->a34 != 0 ? c->a38->a8 : NULL; }
 static inline int ctxSel(Ctx* c, void* o) { int sel = 0; if (!ctxBusy(c)) { if (ctxTop(c) == o) sel = 1; } return sel; }
 
-void fn_80216DA0(LW* o, Ctx* c) {
+void shopListWindowDrawCursor(LW* o, Ctx* c) {
     s16 w, h, tx;
     int sel;
     s16 ax;
@@ -1046,24 +1047,24 @@ void fn_80216DA0(LW* o, Ctx* c) {
 #if TARGET_PC
         if (sel) mouseLW(o, tx, o->ty, w);
 #endif
-        fn_8007E154();
-        fn_8007E720(-2.0f);
-        fn_8007E164();
+        gfxStateBegin();
+        gfxDepthAdd(-2.0f);
+        gfxStateEnd();
         {
             hh = o->rowH;
-            fn_800712E8(o->a50, o->a52 + ((hh - fn_800CB0FC(1.0f, -1)) >> 1), sel);
+            cursorArrowBounceDraw(o->a50, o->a52 + ((hh - textLineHeightScaled(1.0f, -1)) >> 1), sel);
         }
-        fn_8007E154();
-        fn_8007E720(3.0f);
-        fn_8007E164();
+        gfxStateBegin();
+        gfxDepthAdd(3.0f);
+        gfxStateEnd();
         o->v58((s16)(tx - o->tx), y, w, h, sel);
     }
-    fn_8007E154();
-    fn_8007E7E8(0x80);
-    fn_8007E164();
+    gfxStateBegin();
+    gfxSetRgbScale(0x80);
+    gfxStateEnd();
 }
 
-void fn_80218448(LW* o, Ctx* c) {
+void shopGridWindowDrawCursor(LW* o, Ctx* c) {
     s16 hh;
     s16 h;
     int sel;
@@ -1084,40 +1085,40 @@ void fn_80218448(LW* o, Ctx* c) {
 #if TARGET_PC
         if (sel) mouseLW(o, 0, 8, o->ix1 - o->ix0);
 #endif
-        fn_8007E154();
-        fn_8007E720(-2.0f);
-        fn_8007E164();
+        gfxStateBegin();
+        gfxDepthAdd(-2.0f);
+        gfxStateEnd();
         hh = o->rowH;
-        { int d = (hh - fn_800CB0FC(1.0f, -1)) >> 1; fn_800712E8(o->a50, d + o->a52 + 8, sel); }
+        { int d = (hh - textLineHeightScaled(1.0f, -1)) >> 1; cursorArrowBounceDraw(o->a50, d + o->a52 + 8, sel); }
     }
-    fn_8007E154();
-    fn_8007E7E8(0x80);
-    fn_8007E164();
+    gfxStateBegin();
+    gfxSetRgbScale(0x80);
+    gfxStateEnd();
 }
 
-void fn_800CB3A8(f32, f32, int, int, int, int, int, void*, ...);
-void fn_80080ABC(f32, int);
-void fn_801D8ADC(int, int, int, int);
-void fn_80217CD4(LW* o, int x, int y, const char* msg, int n) {
+void textDrawFormattedSized(f32, f32, int, int, int, int, int, void*, ...);
+void gfxTextSetOffsetX(f32, int);
+void scrollListRowFrameDraw(int, int, int, int);
+void shopGridWindowStatRowDraw(LW* o, int x, int y, const char* msg, int n) {
     s16 h = o->rowH;
     s16 w = (s16)(o->ix1 - o->ix0) - 0x65 - o->tx * 2;
-    int t = (h - fn_800CB0FC(1.0f, -1)) >> 1;
-    fn_8007E154();
-    fn_8007E174(0, (u16)(o->flags | 3));
-    fn_8007E164();
+    int t = (h - textLineHeightScaled(1.0f, -1)) >> 1;
+    gfxStateBegin();
+    gfxStateLoadTexture(0, (u16)(o->flags | 3));
+    gfxStateEnd();
     t = (int)y + (int)t;
-    fn_800CB3A8(1.0f, 0.0f, (s16)(x + 8), (s16)t, 0x1d, 1, 0, fn_800D0864(msg));
-    fn_800800D4(5);
-    fn_80080ABC(2.0f, 1);
-    fn_80176F7C(x + w - 8, t, 0, 0, n);
-    fn_80080308();
-    fn_801D8ADC(x, (s16)(y + o->rowH - 10), w, 0x10);
+    textDrawFormattedSized(1.0f, 0.0f, (s16)(x + 8), (s16)t, 0x1d, 1, 0, messageTextResolve(msg));
+    gfxDrawBegin(5);
+    gfxTextSetOffsetX(2.0f, 1);
+    textDrawNumberAligned(x + w - 8, t, 0, 0, n);
+    gfxDrawEnd();
+    scrollListRowFrameDraw(x, (s16)(y + o->rowH - 10), w, 0x10);
 }
 
-void* fn_80110BB4(void*, void*);
-void fn_802185D4(LW* o, void* a) {
+void* itemSlotInit(void*, void*);
+void shopGridWindowMoveCursor(LW* o, void* a) {
     s16 c = o->v34();
-    fn_80216F84(o, a);
+    shopListWindowMoveCursor(o, a);
     if (c != o->v34()) {
         Slot* s = o->tbl + o->page * 10;
         s16 k = o->v34();
@@ -1127,9 +1128,9 @@ void fn_802185D4(LW* o, void* a) {
             if (s->p != NULL && n++ == k) break;
         }
 #if TARGET_PC   /* forge list: file data or DOL default (fe10_ld32_fd) */
-        fn_80110BB4(&o->a70, fn_8010B228(fe10_p32(fe10_ld32_fd(&s->p))));
+        itemSlotInit(&o->a70, itemRecordByName(fe10_p32(fe10_ld32_fd(&s->p))));
 #else
-        fn_80110BB4(&o->a70, fn_8010B228(s->p));
+        itemSlotInit(&o->a70, itemRecordByName(s->p));
 #endif
         o->v50(&o->a70);
 #if TARGET_PC
@@ -1141,18 +1142,18 @@ void fn_802185D4(LW* o, void* a) {
 }
 
 extern void* lbl_8038F788[];
-void* fn_80218B38(LW* o) { return lbl_8038F788[o->v34()]; }
-void fn_801DA350(int, int, int, u32);
-void fn_80218C34(LW* o) {
+void* forgeOptionWindowHelpText(LW* o) { return lbl_8038F788[o->v34()]; }
+void windowNinePatchDraw(int, int, int, u32);
+void forgeOptionWindowBorderDraw(LW* o) {
     o->v14();
-    fn_801DA350(0, 0, (s16)(o->x1 - o->x0), o->flags);
+    windowNinePatchDraw(0, 0, (s16)(o->x1 - o->x0), o->flags);
 }
-void fn_801DA618(int, int, int, u32);
-void fn_8021A89C(LW* o) {
+void shopItemListFrameDraw(int, int, int, u32);
+void shopItemListWindowBorderDraw(LW* o) {
     o->v14();
-    fn_801DA618(0, 0, (s16)(o->x1 - o->x0), o->flags);
+    shopItemListFrameDraw(0, 0, (s16)(o->x1 - o->x0), o->flags);
 }
-void fn_801E2F40(void*, void*);
+void uiWindowAddChild(void*, void*);
 extern void* lbl_8038FA04[];
 #if TARGET_PC
 class LX { public:
@@ -1179,7 +1180,7 @@ struct WD { WF w; FE10_P32(void) a40; };
 #else
 struct WD { WF w; void* a40; };
 #endif
-void fn_8021A27C(LX* o) {
+void shopItemListWindowLayout(LX* o) {
     setI((W*)o, 4, 4, wW((W*)o) - 4, wH((W*)o) - 4);
     o->tx = 0x12;
     o->ty = 8;
@@ -1199,11 +1200,11 @@ void fn_8021A27C(LX* o) {
             ((VO0N*)d)->v2C();
         }
         o->a88 = d;
-        fn_801E2F40(o, d);
+        uiWindowAddChild(o, d);
     }
 }
 
-void fn_8021A434(LW* o, void* a) {
+void shopItemListWindowSetSelected(LW* o, void* a) {
     FE10_SLOT(void, o->a70) = a;
     o->v50(a);
 #if TARGET_PC
@@ -1212,7 +1213,7 @@ void fn_8021A434(LW* o, void* a) {
     *(int*)((u8*)*(void**)((u8*)o + 0x88) + 0x40) = o->a70;
 #endif
 }
-u32 fn_80218B78(const LW* o) {
+u32 forgeOptionWindowCursorPoint(const LW* o) {
     u32 r[3]; XY p;
     s16 h = o->rowH;
     s16 c = ((LW*)o)->v34();
@@ -1234,21 +1235,21 @@ u32 fn_80218B78(const LW* o) {
     }
     p.x = x;
     p.y = y;
-    return *(u32*)fn_801E2204((void*)o, r, &p);
+    return *(u32*)uiNodeMapPoint((void*)o, r, &p);
 }
 
-void fn_80111FE4(void*, void*);
-void* fn_80110F08(void*);
+void itemSlotNameTruncate(void*, void*);
+void* itemSlotNameText(void*);
 struct C4 { u8 r, g, b, a; };
 struct It { u8 p[5]; u8 fl; u8 p6[0x18]; s8 a1e, a1f, a20, a21; u8 a22[4]; };
 extern const C4 lbl_804CFBDC;
 #define COLK 0x80,0x80,0x80,0xff
-void fn_80218A48(LW* o, It* it) {
+void forgeOptionWindowSetItem(LW* o, It* it) {
     It* old = FE10_SLOT(It, o->a70);
     if (old != NULL) old->fl &= ~0x20;
     FE10_SLOT(It, o->a70) = it;
     if (!(it->fl >> 5 & 1)) {
-        fn_80111FE4(FE10_SLOT(It, o->a70), fn_80110F08(it));
+        itemSlotNameTruncate(FE10_SLOT(It, o->a70), itemSlotNameText(it));
         (FE10_SLOT(It, o->a70))->a1e = 0;
         (FE10_SLOT(It, o->a70))->a1f = 0;
         (FE10_SLOT(It, o->a70))->a20 = 0;
@@ -1272,25 +1273,25 @@ void fn_80218A48(LW* o, It* it) {
 #endif
 }
 
-void fn_801DAE3C(int, int, int);
-void fn_8021B408(LW* o) { o->v14(); fn_801DAE3C(0, 0, 0x10); }
-void fn_8021CCE0(LW* o) { o->v24(); }
-void fn_801DAEF4(int, int, int, int, u32);
-void fn_8021CD64(LW* o) {
+void forgeCoinFrameDraw(int, int, int);
+void forgeCoinPanelDrawFrame(LW* o) { o->v14(); forgeCoinFrameDraw(0, 0, 0x10); }
+void forgeCardListUpdate(LW* o) { o->v24(); }
+void forgeItemCaptionFrameDraw(int, int, int, int, u32);
+void forgeItemCaptionDrawFrame(LW* o) {
     o->v14();
-    fn_801DAEF4(0, 0, (s16)(o->x1 - o->x0), (s16)(o->y1 - o->y0), o->flags);
+    forgeItemCaptionFrameDraw(0, 0, (s16)(o->x1 - o->x0), (s16)(o->y1 - o->y0), o->flags);
 }
 #if TARGET_PC
-void* fn_8021CD4C(u8* o) { return fn_800D0864(*(const FE10_BP32(const char)*)fe10_p32(*(u32*)(o + 0x44))); }   /* FSHOP_CARD_DATA: BE message-id pointer */
+void* forgeCardPanelItemName(u8* o) { return messageTextResolve(*(const FE10_BP32(const char)*)fe10_p32(*(u32*)(o + 0x44))); }   /* FSHOP_CARD_DATA: BE message-id pointer */
 #else
-void* fn_8021CD4C(u8* o) { return fn_800D0864(**(const char***)(o + 0x44)); }
+void* forgeCardPanelItemName(u8* o) { return messageTextResolve(**(const char***)(o + 0x44)); }
 #endif
-u32 fn_8021CD58(u8* o) { return *(u32*)(o + 0x44) + 4; }
-void* fn_80077064(void*);
+u32 forgeCardPanelItemBonusData(u8* o) { return *(u32*)(o + 0x44) + 4; }
+void* residentDataFindByName(void*);
 struct Ent12 { u32 a, b, c; };
 struct H12 { u32 n; Ent12 e[1]; };
-void fn_8021CCF0(u8* o, s8 k) {
-    u8* d = (u8*)fn_80077064(lbl_80371974 + 0x17d) + 4;
+void forgeCardPanelItemSet(u8* o, s8 k) {
+    u8* d = (u8*)residentDataFindByName(lbl_80371974 + 0x17d) + 4;
     o[0x40] = k;
 #if TARGET_PC
     *(u32*)(o + 0x44) = fe10_c32((const void*)(d + k * 0xc));
@@ -1299,14 +1300,14 @@ void fn_8021CCF0(u8* o, s8 k) {
 #endif
 }
 void memcpy(void*, const void*, u32);
-void fn_8021C6DC(u8* o) { memcpy((u8*)lbl_803CAB38 + 0x94, o + 0x62, 6); }
+void forgeCardListCommitRandomState(u8* o) { memcpy((u8*)lbl_803CAB38 + 0x94, o + 0x62, 6); }
 #if TARGET_PC
 class V3C { public: uint32_t fe10_vt; /* MWCC vptr (fe10/vcall.h, tools/port/vconv.py) */
  int v08() { return fe10_vcall_vt<int>(this, this->fe10_vt, 0x08); } int v0C(void* a0, int a1) { return fe10_vcall_vt<int>(this, this->fe10_vt, 0x0C, a0, a1); } };
 #else
 class V3C { public: virtual int v08(); virtual int v0C(void*, int); };
 #endif
-void fn_8021C638(V3C* o, int i) {
+void forgeCardListRemoveCard(V3C* o, int i) {
 #if TARGET_PC   /* +0x4C: five 32-bit card slots (Wii layout) */
     u32* s = (u32*)o + 0x13 + i;
     if (*s != 0) {
@@ -1321,13 +1322,13 @@ void fn_8021C638(V3C* o, int i) {
     }
 #endif
 }
-u32 fn_8021C68C(const u8* o) {
+u32 forgeCardListCursorPoint(const u8* o) {
     u32 r; XY p;
     p.y = *(s16*)(o + 0x20) + 0x5b;
     p.x = *(s16*)(o + 0x1e) + *(s16*)(o + 0x6a) * 0x78 + 0x3c;
-    return *(u32*)fn_801E2204((void*)o, &r, &p);
+    return *(u32*)uiNodeMapPoint((void*)o, &r, &p);
 }
-void fn_8021CBC8(u8* o) {
+void forgeCardListMoveCursor(u8* o) {
     if (!inputBlocked() && o[0x60] == 1) {
         int a = ((VO0N*)lbl_804CB5B8)->v3C();
         int b = lbl_804CB5B8->v48();
@@ -1346,23 +1347,23 @@ void fn_8021CBC8(u8* o) {
             }
         }
         if (old != *(s16*)(o + 0x6a)) {
-            fn_80253EE4(lbl_80371974 + 0x34, 0.0f);
+            soundSfxStart(lbl_80371974 + 0x34, 0.0f);
         }
     }
 }
 extern void* lbl_8038F868[];
-void fn_8021BFBC(void*);
+void forgeCardPanelFree(void*);
 #if TARGET_PC   /* WF-family window: Wii layout (32-bit vptr word and pointer slots) */
 struct S4C { FE10_P32(void) vt; u8 p[0x44]; FE10_P32(void*) a48; };
 #else
 struct S4C { void* vt; u8 p[0x44]; void** a48; };
 #endif
-S4C* fn_8021BA84(S4C* o, int del) {
+S4C* forgeCardPanelDtor(S4C* o, int del) {
     if (o != NULL) {
         o->vt = lbl_8038F868;
         if (o->a48 != NULL) {
             *o->a48 = NULL;
-            fn_80011CBC(fn_8021BFBC, o->a48);
+            gSceneDeferredCallAdd(forgeCardPanelFree, o->a48);
         }
         if (del > 0) fn_80079210(o);
     }
@@ -1380,7 +1381,7 @@ class V343 { public:
  virtual int v20(); virtual int v24(); virtual int v28(); virtual int v2C(); virtual int v30(); virtual int v34(int);
 };
 #endif
-void fn_8021BA28(V343* o, int a) { o->v30(); o->v34(a); }
+void forgeCoinPanelDraw(V343* o, int a) { o->v30(); o->v34(a); }
 f64 fn_80295A9C(f64, f64);
 #define MODK 360.0
 #define ADDK 180.0f
@@ -1390,38 +1391,38 @@ struct S44 { u8 p[0x28]; s16 a28; u8 p2a[6]; s8 a30; int a34; f32 a38, a3c; FE10
 #else
 struct S44 { u8 p[0x28]; s16 a28; u8 p2a[6]; s8 a30; int a34; f32 a38, a3c; A44* a40; };
 #endif
-void fn_8021C1B0(S44* o) {
+void procFlipForgeCardDtor(S44* o) {
     f32 v = o->a3c;
     A44* t = o->a40;
     t->a44 = fn_80295A9C(v, MODK);
 }
-f32 fn_8017F68C(f32, f32, f32, f32, int);
-/* fn_8021C1EC: near miss, see wip/fn_802135E0.cpp */
-void fn_8021C1EC(S44* o);
+f32 easeValue(f32, f32, f32, f32, int);
+/* procFlipForgeCardDraw: near miss, see wip/fn_802135E0.cpp */
+void procFlipForgeCardDraw(S44* o);
 
 extern void* lbl_8038F7BC[];
-/* fn_8021C278: near miss, see wip/fn_802135E0.cpp */
-void fn_8021C278(u8* t, s8 k, int n, void* par, int mode);
+/* procFlipForgeCardSpawn: near miss, see wip/fn_802135E0.cpp */
+void procFlipForgeCardSpawn(u8* t, s8 k, int n, void* par, int mode);
 
-int fn_800CA3DC(f32, const void*, int);
+int textWidthEscaped(f32, const void*, int);
 void fn_80290D04(void*, int, const char*, ...);
 
-void fn_8021CDCC(LW* o, s16 x, s16 y, const char* m, int k) {
+void forgeItemCaptionDrawContent(LW* o, s16 x, s16 y, const char* m, int k) {
     char buf[0x40];
     int fh;
     s16 w = (s16)(o->ix1 - o->ix0) - o->tx * 2;
-    fh = (0x1b - fn_800CB0FC(1.0f, -1)) >> 1;
-    fn_8007E154();
-    fn_8007E174(0, (u16)(o->flags | 3));
-    fn_8007E164();
+    fh = (0x1b - textLineHeightScaled(1.0f, -1)) >> 1;
+    gfxStateBegin();
+    gfxStateLoadTexture(0, (u16)(o->flags | 3));
+    gfxStateEnd();
     if (k > 0) {
-        fn_80290D04(buf, 0x40, lbl_80371974 + 0x18d, fn_800D0864(m), 4, k);
+        fn_80290D04(buf, 0x40, lbl_80371974 + 0x18d, messageTextResolve(m), 4, k);
     } else {
-        fn_80290D04(buf, 0x40, lbl_80371974 + 0x19c, fn_800D0864(m));
+        fn_80290D04(buf, 0x40, lbl_80371974 + 0x19c, messageTextResolve(m));
     }
     {
-        int tw = fn_800CA3DC(1.0f, buf, -1);
-        fn_800CB3A8(1.0f, 0.0f, (s16)(x + ((w - tw) >> 1)), (s16)(y + fh), 1, 1, 0, buf);
+        int tw = textWidthEscaped(1.0f, buf, -1);
+        textDrawFormattedSized(1.0f, 0.0f, (s16)(x + ((w - tw) >> 1)), (s16)(y + fh), 1, 1, 0, buf);
     }
 }
 }

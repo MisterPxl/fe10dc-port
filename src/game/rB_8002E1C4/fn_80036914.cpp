@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rE_800E5DE4/types.h"
 #if TARGET_PC
 #include "fe10/calm.h"   /* decoration at normal tempo in turbo */
@@ -13,34 +14,34 @@ typedef struct Pn { u8 pad[0x34]; FE10_P32(C4) pal; int x, y, w1, w2, h1, h2; u8
 typedef struct Pn { u8 pad[0x34]; C4* pal; int x, y, w1, w2, h1, h2; u8 mode; } Pn;
 #endif
 extern "C" {
-extern void fn_8007E154(void);
-extern void fn_8007E164(void);
+extern void gfxStateBegin(void);
+extern void gfxStateEnd(void);
 #if TARGET_PC
-extern FE10_PROTO void fn_8007E174(p32arg, int);
+extern FE10_PROTO void gfxStateLoadTexture(p32arg, int);
 #else
-extern void fn_8007E174(int, int);
+extern void gfxStateLoadTexture(int, int);
 #endif
-extern void fn_8007E4E4(f32, f32, f32, f32);
+extern void transformSetTranslateScale(f32, f32, f32, f32);
 extern int fn_8028DB44(int);
-extern void fn_800800D4(int);
-extern void fn_80080388(f32, f32, f32, f32);
-extern void fn_80080578(int);
-extern void fn_80080308(void);
+extern void gfxDrawBegin(int);
+extern void gfxSetQuadRect(f32, f32, f32, f32);
+extern void drawStateQuadFinish(int);
+extern void gfxDrawEnd(void);
 #if TARGET_PC
-extern FE10_PROTO void fn_80080940(fe10_rgba, fe10_rgba, fe10_rgba, fe10_rgba);  /* FE10_PROTO: argument convention of the definition (tools/port/byvalfix.py) */
-#define fn_80080940(a0, a1, a2, a3) fn_80080940(*(const fe10_rgba*)(a0), *(const fe10_rgba*)(a1), *(const fe10_rgba*)(a2), *(const fe10_rgba*)(a3))  /* FE10_PROTO */
+extern FE10_PROTO void gfxSetVertexColours(fe10_rgba, fe10_rgba, fe10_rgba, fe10_rgba);  /* FE10_PROTO: argument convention of the definition (tools/port/byvalfix.py) */
+#define fn_80080940(a0, a1, a2, a3) gfxSetVertexColours(*(const fe10_rgba*)(a0), *(const fe10_rgba*)(a1), *(const fe10_rgba*)(a2), *(const fe10_rgba*)(a3))  /* FE10_PROTO */
 #else
-extern void fn_80080940(C4*, C4*, C4*, C4*);
+extern void gfxSetVertexColours(C4*, C4*, C4*, C4*);
 #endif
-extern u32 fn_8017FA1C(void);
+extern u32 gameTimeCounterGet(void);
 static inline C4 Col0(const C4& s) { C4 c; c.r = s.r; c.g = s.g; c.b = s.b; c.a = s.a; return c; }
 #if TARGET_PC
 #define IDX(k) p->pal[((k) - (u32)fe10_calm_frames()) & 0x1F]
 #else
-#define IDX(k) p->pal[((k) - fn_8017FA1C()) & 0x1F]
+#define IDX(k) p->pal[((k) - gameTimeCounterGet()) & 0x1F]
 #endif
 #define WRAP(a, b) static inline void a(Pn* p, int c) { b(p, c); }
-#define GD(name, C, a1, a2, a3, a4) static inline void name(Pn* p, int c) { C4 d = C(IDX(a1)); C4 k = C(IDX(a2)); C4 b = C(IDX(a3)); C4 a = C(IDX(a4)); fn_80080940(&a, &b, &k, &d); }
+#define GD(name, C, a1, a2, a3, a4) static inline void name(Pn* p, int c) { C4 d = C(IDX(a1)); C4 k = C(IDX(a2)); C4 b = C(IDX(a3)); C4 a = C(IDX(a4)); gfxSetVertexColours(&a, &b, &k, &d); }
 static inline C4 Col1(const C4& s) { return Col0(s); }
 static inline C4 Col2(const C4& s) { return Col1(s); }
 static inline C4 Col3(const C4& s) { return Col2(s); }
@@ -286,10 +287,10 @@ static inline void body(Pn* p) {
     int n5;
     int n6;
 /*E*/
-    fn_8007E154();
-    fn_8007E4E4(0.0f, 0.0f, 20.0f, 1.0f);
-    fn_8007E174(0, 0);
-    fn_8007E164();
+    gfxStateBegin();
+    transformSetTranslateScale(0.0f, 0.0f, 20.0f, 1.0f);
+    gfxStateLoadTexture(0, 0);
+    gfxStateEnd();
     if (p->mode) {
     fix1 = p->y;
     end1 = p->x + p->w1;
@@ -297,16 +298,16 @@ static inline void body(Pn* p) {
     n1 = fn_8028DB44(5);
     step1 = (end1 - pos1) / (f32)n1;
     for (i1 = 0; i1 < n1; i1++) {
-        fn_800800D4(3);
+        gfxDrawBegin(3);
         if (step1 >= 0.0f) {
-            fn_80080388(pos1, fix1, step1, 2.0f);
+            gfxSetQuadRect(pos1, fix1, step1, 2.0f);
             H0_1_11(p, i1);
         } else {
-            fn_80080388(pos1 + step1, fix1, -step1, 2.0f);
+            gfxSetQuadRect(pos1 + step1, fix1, -step1, 2.0f);
             H1_1_11(p, i1);
         }
-        fn_80080578(0);
-        fn_80080308();
+        drawStateQuadFinish(0);
+        gfxDrawEnd();
         pos1 += step1;
     }
     fix2 = p->x + p->w1;
@@ -316,16 +317,16 @@ static inline void body(Pn* p) {
     step2 = (end2 - pos2) / (f32)n2;
     for (i2 = 0; i2 < n2; i2++) {
         c2 = i2 + 5;
-        fn_800800D4(3);
+        gfxDrawBegin(3);
         if (step2 >= 0.0f) {
-            fn_80080388(fix2, pos2, 2.0f, step2);
+            gfxSetQuadRect(fix2, pos2, 2.0f, step2);
             V0_2_10(p, c2);
         } else {
-            fn_80080388(fix2, pos2 + step2, 2.0f, -step2);
+            gfxSetQuadRect(fix2, pos2 + step2, 2.0f, -step2);
             V1_2_10(p, c2);
         }
-        fn_80080578(0);
-        fn_80080308();
+        drawStateQuadFinish(0);
+        gfxDrawEnd();
         pos2 += step2;
     }
     fix3 = p->y + p->h1;
@@ -334,16 +335,16 @@ static inline void body(Pn* p) {
     step3 = (end3 - pos3) / (f32)n2;
     for (i3 = 0; i3 < n2; i3++) {
         c3 = i3 + 16;
-        fn_800800D4(3);
+        gfxDrawBegin(3);
         if (step3 >= 0.0f) {
-            fn_80080388(pos3, fix3, step3, 2.0f);
+            gfxSetQuadRect(pos3, fix3, step3, 2.0f);
             H0_3_9(p, c3);
         } else {
-            fn_80080388(pos3 + step3, fix3, -step3, 2.0f);
+            gfxSetQuadRect(pos3 + step3, fix3, -step3, 2.0f);
             H1_3_9(p, c3);
         }
-        fn_80080578(0);
-        fn_80080308();
+        drawStateQuadFinish(0);
+        gfxDrawEnd();
         pos3 += step3;
     }
     fix4 = p->w2 + (p->x + p->w1);
@@ -352,16 +353,16 @@ static inline void body(Pn* p) {
     step4 = (end4 - pos4) / (f32)n1;
     for (i4 = 0; i4 < n1; i4++) {
         c4 = i4 + 27;
-        fn_800800D4(3);
+        gfxDrawBegin(3);
         if (step4 >= 0.0f) {
-            fn_80080388(fix4, pos4, 2.0f, step4);
+            gfxSetQuadRect(fix4, pos4, 2.0f, step4);
             V0_4_8(p, c4);
         } else {
-            fn_80080388(fix4, pos4 + step4, 2.0f, -step4);
+            gfxSetQuadRect(fix4, pos4 + step4, 2.0f, -step4);
             V1_4_8(p, c4);
         }
-        fn_80080578(0);
-        fn_80080308();
+        drawStateQuadFinish(0);
+        gfxDrawEnd();
         pos4 += step4;
     }
     fix5 = p->h2 + (p->y + p->h1);
@@ -370,16 +371,16 @@ static inline void body(Pn* p) {
     n3 = fn_8028DB44(0x10);
     step5 = (end5 - pos5) / (f32)n3;
     for (i5 = 0; i5 < n3; i5++) {
-        fn_800800D4(3);
+        gfxDrawBegin(3);
         if (step5 >= 0.0f) {
-            fn_80080388(pos5, fix5, step5, 2.0f);
+            gfxSetQuadRect(pos5, fix5, step5, 2.0f);
             H0_5_7(p, i5);
         } else {
-            fn_80080388(pos5 + step5, fix5, -step5, 2.0f);
+            gfxSetQuadRect(pos5 + step5, fix5, -step5, 2.0f);
             H1_5_7(p, i5);
         }
-        fn_80080578(0);
-        fn_80080308();
+        drawStateQuadFinish(0);
+        gfxDrawEnd();
         pos5 += step5;
     }
     fix6 = p->x;
@@ -388,16 +389,16 @@ static inline void body(Pn* p) {
     step6 = (end6 - pos6) / (f32)n3;
     for (i6 = 0; i6 < n3; i6++) {
         c6 = i6 + 16;
-        fn_800800D4(3);
+        gfxDrawBegin(3);
         if (step6 >= 0.0f) {
-            fn_80080388(fix6, pos6, 2.0f, step6);
+            gfxSetQuadRect(fix6, pos6, 2.0f, step6);
             V0_6_6(p, c6);
         } else {
-            fn_80080388(fix6, pos6 + step6, 2.0f, -step6);
+            gfxSetQuadRect(fix6, pos6 + step6, 2.0f, -step6);
             V1_6_6(p, c6);
         }
-        fn_80080578(0);
-        fn_80080308();
+        drawStateQuadFinish(0);
+        gfxDrawEnd();
         pos6 += step6;
     }
     } else {
@@ -407,16 +408,16 @@ static inline void body(Pn* p) {
     n4 = fn_8028DB44(0x10);
     step7 = (end7 - pos7) / (f32)n4;
     for (i7 = 0; i7 < n4; i7++) {
-        fn_800800D4(3);
+        gfxDrawBegin(3);
         if (step7 >= 0.0f) {
-            fn_80080388(pos7, fix7, step7, 2.0f);
+            gfxSetQuadRect(pos7, fix7, step7, 2.0f);
             H0_7_5(p, i7);
         } else {
-            fn_80080388(pos7 + step7, fix7, -step7, 2.0f);
+            gfxSetQuadRect(pos7 + step7, fix7, -step7, 2.0f);
             H1_7_5(p, i7);
         }
-        fn_80080578(0);
-        fn_80080308();
+        drawStateQuadFinish(0);
+        gfxDrawEnd();
         pos7 += step7;
     }
     fix8 = p->w2 + (p->x + p->w1);
@@ -425,16 +426,16 @@ static inline void body(Pn* p) {
     step8 = (end8 - pos8) / (f32)n4;
     for (i8 = 0; i8 < n4; i8++) {
         c8 = i8 + 16;
-        fn_800800D4(3);
+        gfxDrawBegin(3);
         if (step8 >= 0.0f) {
-            fn_80080388(fix8, pos8, 2.0f, step8);
+            gfxSetQuadRect(fix8, pos8, 2.0f, step8);
             V0_8_4(p, c8);
         } else {
-            fn_80080388(fix8, pos8 + step8, 2.0f, -step8);
+            gfxSetQuadRect(fix8, pos8 + step8, 2.0f, -step8);
             V1_8_4(p, c8);
         }
-        fn_80080578(0);
-        fn_80080308();
+        drawStateQuadFinish(0);
+        gfxDrawEnd();
         pos8 += step8;
     }
     fix9 = p->h2 + (p->y + p->h1);
@@ -443,16 +444,16 @@ static inline void body(Pn* p) {
     n5 = fn_8028DB44(5);
     step9 = (end9 - pos9) / (f32)n5;
     for (i9 = 0; i9 < n5; i9++) {
-        fn_800800D4(3);
+        gfxDrawBegin(3);
         if (step9 >= 0.0f) {
-            fn_80080388(pos9, fix9, step9, 2.0f);
+            gfxSetQuadRect(pos9, fix9, step9, 2.0f);
             H0_9_3(p, i9);
         } else {
-            fn_80080388(pos9 + step9, fix9, -step9, 2.0f);
+            gfxSetQuadRect(pos9 + step9, fix9, -step9, 2.0f);
             H1_9_3(p, i9);
         }
-        fn_80080578(0);
-        fn_80080308();
+        drawStateQuadFinish(0);
+        gfxDrawEnd();
         pos9 += step9;
     }
     fix10 = p->x + p->w1;
@@ -462,16 +463,16 @@ static inline void body(Pn* p) {
     step10 = (end10 - pos10) / (f32)n6;
     for (i10 = 0; i10 < n6; i10++) {
         c10 = i10 + 5;
-        fn_800800D4(3);
+        gfxDrawBegin(3);
         if (step10 >= 0.0f) {
-            fn_80080388(fix10, pos10, 2.0f, step10);
+            gfxSetQuadRect(fix10, pos10, 2.0f, step10);
             V0_10_2(p, c10);
         } else {
-            fn_80080388(fix10, pos10 + step10, 2.0f, -step10);
+            gfxSetQuadRect(fix10, pos10 + step10, 2.0f, -step10);
             V1_10_2(p, c10);
         }
-        fn_80080578(0);
-        fn_80080308();
+        drawStateQuadFinish(0);
+        gfxDrawEnd();
         pos10 += step10;
     }
     fix11 = p->y + p->h1;
@@ -480,16 +481,16 @@ static inline void body(Pn* p) {
     step11 = (end11 - pos11) / (f32)n6;
     for (i11 = 0; i11 < n6; i11++) {
         c11 = i11 + 16;
-        fn_800800D4(3);
+        gfxDrawBegin(3);
         if (step11 >= 0.0f) {
-            fn_80080388(pos11, fix11, step11, 2.0f);
+            gfxSetQuadRect(pos11, fix11, step11, 2.0f);
             H0_11_1(p, c11);
         } else {
-            fn_80080388(pos11 + step11, fix11, -step11, 2.0f);
+            gfxSetQuadRect(pos11 + step11, fix11, -step11, 2.0f);
             H1_11_1(p, c11);
         }
-        fn_80080578(0);
-        fn_80080308();
+        drawStateQuadFinish(0);
+        gfxDrawEnd();
         pos11 += step11;
     }
     fix12 = p->x;
@@ -498,19 +499,19 @@ static inline void body(Pn* p) {
     step12 = (end12 - pos12) / (f32)n5;
     for (i12 = 0; i12 < n5; i12++) {
         c12 = i12 + 27;
-        fn_800800D4(3);
+        gfxDrawBegin(3);
         if (step12 >= 0.0f) {
-            fn_80080388(fix12, pos12, 2.0f, step12);
+            gfxSetQuadRect(fix12, pos12, 2.0f, step12);
             V0_12(p, c12);
         } else {
-            fn_80080388(fix12, pos12 + step12, 2.0f, -step12);
+            gfxSetQuadRect(fix12, pos12 + step12, 2.0f, -step12);
             V1_12(p, c12);
         }
-        fn_80080578(0);
-        fn_80080308();
+        drawStateQuadFinish(0);
+        gfxDrawEnd();
         pos12 += step12;
     }
     }
 }
-void fn_80036914(Pn* p) { body(p); }
+void noticeLFrameUpdate(Pn* p) { body(p); }
 }

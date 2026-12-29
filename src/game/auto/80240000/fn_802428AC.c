@@ -1,25 +1,26 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
-s32 fn_800A06F8();
+s32 conversationNodeCount();
 #if TARGET_PC
-FE10_PROTO int fn_800A07B8(int);
-FE10_PROTO int fn_800A08F0(int);
+FE10_PROTO int conversationNodeFlagIsSet(int);
+FE10_PROTO int conversationNodeRun(int);
 #else
-s32 fn_800A07B8();
-s32 fn_800A08F0();
+s32 conversationNodeFlagIsSet();
+s32 conversationNodeRun();
 #endif
 
-s32 fn_802428AC(void) {
+s32 conversationAnyAvailable(void) {
     s32 temp_r31;
     s32 var_r30;
 
-    temp_r31 = fn_800A06F8();
+    temp_r31 = conversationNodeCount();
     var_r30 = 0;
     goto loop_5;
 block_1:
-    if (fn_800A08F0(var_r30) == 0) {
+    if (conversationNodeRun(var_r30) == 0) {
         goto block_4;
     }
-    if (fn_800A07B8(var_r30) != 0) {
+    if (conversationNodeFlagIsSet(var_r30) != 0) {
         goto block_4;
     }
     return 1;

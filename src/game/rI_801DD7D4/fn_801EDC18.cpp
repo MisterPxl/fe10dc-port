@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rI_801DD7D4/types.h"
 #include "game/rI_801DD7D4/vobj.h"
 #include "game/rI_801DD7D4/rlist.h"
@@ -11,8 +12,8 @@ extern VO0NW* lbl_804CB5B8;
 #else
 extern VO0N* lbl_804CB5B8;
 #endif
-void fn_80253EE4(const char*, f32);
-void fn_801E1CC0(void*, int);
+void soundSfxStart(const char*, f32);
+void uiPagedWindowSetPage(void*, int);
 
 #if TARGET_PC
 class LW {
@@ -61,7 +62,7 @@ void fn(LW* o) { \
                         } \
                     } \
                     if (old != F16(c, cu)) { \
-                        fn_80253EE4(snd, 0.0f); \
+                        soundSfxStart(snd, 0.0f); \
                     } \
                 } else if (k & 0x400004) { \
                     int last = n - 1; \
@@ -78,12 +79,12 @@ void fn(LW* o) { \
                         } \
                     } \
                     if (old != F16(c, cu)) { \
-                        fn_80253EE4(snd, 0.0f); \
+                        soundSfxStart(snd, 0.0f); \
                     } \
                 } \
             } \
         } \
-        fn_801E1CC0(((void*)fe10_p32(*(uint32_t*)((u8*)o + 0x4c))), (s16)(F16(c, 0x58) * 0x1c - (int)*(f32*)((u8*)o + sm))); \
+        uiPagedWindowSetPage(((void*)fe10_p32(*(uint32_t*)((u8*)o + 0x4c))), (s16)(F16(c, 0x58) * 0x1c - (int)*(f32*)((u8*)o + sm))); \
     } \
 }
 #else
@@ -118,7 +119,7 @@ void fn(LW* o) { \
                         } \
                     } \
                     if (old != F16(c, cu)) { \
-                        fn_80253EE4(snd, 0.0f); \
+                        soundSfxStart(snd, 0.0f); \
                     } \
                 } else if (k & 0x400004) { \
                     int last = n - 1; \
@@ -135,19 +136,19 @@ void fn(LW* o) { \
                         } \
                     } \
                     if (old != F16(c, cu)) { \
-                        fn_80253EE4(snd, 0.0f); \
+                        soundSfxStart(snd, 0.0f); \
                     } \
                 } \
             } \
         } \
-        fn_801E1CC0(*(void**)((u8*)o + 0x4c), (s16)(F16(c, 0x58) * 0x1c - (int)*(f32*)((u8*)o + sm))); \
+        uiPagedWindowSetPage(*(void**)((u8*)o + 0x4c), (s16)(F16(c, 0x58) * 0x1c - (int)*(f32*)((u8*)o + sm))); \
     } \
 }
 #endif
-INP(fn_801FF9F0, 0x98, 0x8e, 0x70, 0x90, lbl_8036F03C + 0x2af)
-INP(fn_801EDC18, 0x88, 0x7e, 0x68, 0x80, lbl_8036EFBC + 0xd)
-INP(fn_801EEC20, 0x74, 0x6a, 0x5e, 0x6c, lbl_8036EFBC + 0xd)
-INP(fn_801EFC28, 0x80, 0x76, 0x64, 0x78, lbl_8036EFBC + 0xd)
+INP(outfitScrollListMoveCursor, 0x98, 0x8e, 0x70, 0x90, lbl_8036F03C + 0x2af)
+INP(scrollListMoveCursor, 0x88, 0x7e, 0x68, 0x80, lbl_8036EFBC + 0xd)
+INP(tabScrollListMoveCursor, 0x74, 0x6a, 0x5e, 0x6c, lbl_8036EFBC + 0xd)
+INP(pageScrollListMoveCursor, 0x80, 0x76, 0x64, 0x78, lbl_8036EFBC + 0xd)
 
 typedef void (RObj::*MF)(int);
 typedef struct FnT { MF f; int arg; } FnT;
@@ -201,18 +202,18 @@ void fn(MW* o, int arg) { \
     g.arg = arg; \
     forEach(o->l.next, (LNode*)&o->l.prev, g); \
 }
-FOREACH(fn_801EDE3C, lbl_8038D070)
-FOREACH(fn_801EEE44, lbl_8038D094)
-FOREACH(fn_801EFE4C, lbl_8038D0F0)
-FOREACH(fn_801FFC14, lbl_8038DDB0)
+FOREACH(childrenUpdateAll, lbl_8038D070)
+FOREACH(tabScrollListUpdate, lbl_8038D094)
+FOREACH(pageScrollListUpdate, lbl_8038D0F0)
+FOREACH(outfitScrollListUpdate, lbl_8038DDB0)
 
 typedef struct KB { u8 pad[0x2d]; u8 x2d; u8 x2e; u8 pad2f[5]; RList l; } KB;
 static inline BOOL kbTest(KB* a) { return a->x2d != 0 || a->x2e != 0; }
 int fn_8028DB44(int);
-int fn_800CB0FC(int, f32);
-void fn_800712E8(int, int, int);
-void fn_8007E154(void);
-void fn_8007E164(void);
-void fn_8007E720(f32);
-void fn_8007E7E8(int);
+int textLineHeightScaled(int, f32);
+void cursorArrowBounceDraw(int, int, int);
+void gfxStateBegin(void);
+void gfxStateEnd(void);
+void gfxDepthAdd(f32);
+void gfxSetRgbScale(int);
 }

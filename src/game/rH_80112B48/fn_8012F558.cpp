@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Map camera object (global at lbl_804CB81C), 8012F558..8012FF30. */
 #include "game/rH_80112B48/types.h"
 #pragma auto_inline off
@@ -56,9 +57,9 @@ public:
 #endif
 
 extern Cam* lbl_804CB81C;
-extern void fn_8012F800(Cam*);
+extern void cameraBuildViewMatrices(Cam*);
 
-void fn_8012F558(Cam* c) {
+void cameraResetOffsets(Cam* c) {
     c->v20 = -1000.0f;
     c->v2C = -1000.0f;
     c->col.x = 0.0f;
@@ -67,12 +68,12 @@ void fn_8012F558(Cam* c) {
     c->v68 = 1.0f;
 }
 
-void fn_8012F580(Cam* c, f32 v) {
+void cameraSnapDistance(Cam* c, f32 v) {
     c->a.z = v;
     c->b.z = v;
 }
 
-void fn_8012F58C(Cam* c) {
+void cameraClassifyZoomTier(Cam* c) {
     if (c->a.z < lbl_804CDD8C) {
         c->mode = 0;
     } else if (c->a.z > lbl_804CDD90) {
@@ -82,46 +83,46 @@ void fn_8012F58C(Cam* c) {
     }
 }
 
-void fn_8012F610(Cam* c, Vec* v) {
+void cameraSetOffset(Cam* c, Vec* v) {
     f32 z; f32 y; f32 x; x = v->x; y = v->y; z = v->z; c->col.x = x; c->col.y = y; c->col.z = z;
 }
 
-void fn_8012F62C(Cam* c) {
+void cameraClearOffset(Cam* c) {
     f32 k = lbl_804CDD74;
     c->col.x = k;
     c->col.y = k;
     c->col.z = k;
 }
 
-u8 fn_8012FA3C(void) {
+u8 cameraGetModeValue(void) {
     return lbl_804CB820;
 }
 
-void fn_8012FC4C(void) {
+void cameraStepActive(void) {
     if ((lbl_804CB838 & 4) == 0) {
         lbl_804CB81C->v5();
-        fn_8012F800(lbl_804CB81C);
+        cameraBuildViewMatrices(lbl_804CB81C);
     }
 }
 
-void fn_8012FC90(void) {
+void cameraLockCountSave(void) {
     lbl_804CA718 = lbl_804CB818;
 }
 
-void fn_8012FC9C(void) {
+void cameraLockCountRestore(void) {
     lbl_804CB818 = lbl_804CA718;
     lbl_804CA718 = 0xff;
 }
 
-void fn_8012FCB0(void) {
+void cameraLock(void) {
     lbl_804CB818++;
 }
 
-void fn_8012FCC0(void) {
+void cameraUnlock(void) {
     lbl_804CB818--;
 }
 
-Cam* fn_8012FCD0(void) {
+Cam* cameraGetActive(void) {
     return lbl_804CB81C;
 }
 
@@ -133,7 +134,7 @@ static inline void CamSync(Cam* c) {
     }
 }
 
-BOOL fn_8012FCD8(int k) {
+BOOL cameraFocusIsOffTarget(int k) {
     Cam* c = lbl_804CB81C;
     f32 t;
     if (c == 0) {
@@ -153,32 +154,32 @@ BOOL fn_8012FCD8(int k) {
     return (f32)__fabs((f64)(c->tgt.y - c->cur.y)) > t;
 }
 
-void fn_8012FED4(void) {
+void cameraSnapFocusToTarget(void) {
     Cam* c = lbl_804CB81C;
     if (c) {
         CamSync(c);
         c->cur.x = c->tgt.x;
         c->cur.y = c->tgt.y;
         c->cur.z = c->tgt.z;
-        fn_8012F800(lbl_804CB81C);
+        cameraBuildViewMatrices(lbl_804CB81C);
     }
 }
 
-void fn_8012FF30(void) {
+void cameraSnapFocusAndEye(void) {
     Cam* c = lbl_804CB81C;
     if (c) {
         CamSync(c);
         c->cur.x = c->tgt.x;
         c->cur.y = c->tgt.y;
         c->cur.z = c->tgt.z;
-        fn_8012F800(lbl_804CB81C);
+        cameraBuildViewMatrices(lbl_804CB81C);
     }
     c = lbl_804CB81C;
     if (c) {
         c->b.x = c->a.x;
         c->b.y = c->a.y;
         c->b.z = c->a.z;
-        fn_8012F800(lbl_804CB81C);
+        cameraBuildViewMatrices(lbl_804CB81C);
     }
 }
 

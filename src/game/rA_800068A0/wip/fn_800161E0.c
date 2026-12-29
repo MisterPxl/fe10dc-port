@@ -1,5 +1,6 @@
-/* fn_800161E0: near miss, 24 of 98 words differ. Depends on types and helpers from ../fn_800148C0.c; goes there in address order. */
-void fn_800161E0(ActC* a, ActC* b) {
+#include "game/names.h"
+/* gParticleGroupsCopy: near miss, 24 of 98 words differ. Depends on types and helpers from ../fn_800148C0.c; goes there in address order. */
+void gParticleGroupsCopy(ActC* a, ActC* b) {
     StC* s = a->st;
     StC* d = b->st;
     InfoC* info;

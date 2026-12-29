@@ -1,4 +1,5 @@
-/* fn_801F3D28, zero-idiom family, round 20 copy: complete self-contained draft, class `other`.
+#include "game/names.h"
+/* tradePartnerRefreshAfterTrade, zero-idiom family, round 20 copy: complete self-contained draft, class `other`.
  * Source: wip/fn_801F3D28.cpp (unchanged). 264 of 264 instructions.
  * Is the mr/li instruction the only difference? YES (apart from register numbers): the original has
  * `mr r26,r29` (zero copied from the loop counter) where this has `li r23,0`. Functionally equal.
@@ -6,13 +7,13 @@
 // Round 8 near miss: 46 of 264 words. See NOTES_round8_a.md.
 #pragma auto_inline off
 extern "C" {
-void* fn_80081194(void*, void*);
+void* spriteCreateActive(void*, void*);
 #include "game/rI_801DD7D4/fn_shop.h"
 void* memcpy(void*, const void*, u32);
-void fn_801FEA10(void*, void*);
-void fn_801FDC38(void*, void*);
-void fn_801FE76C(void*, int);
-void fn_801E5890(void*);
+void outfitScrollListRemoveUnitEntries(void*, void*);
+void rowListMergeSort(void*, void*);
+void uiPagedListScrollClamp(void*, int);
+void procLockDec(void*);
 extern u8 lbl_8038D690[];
 #if TARGET_PC
 class VT { public: uint32_t fe10_vt; /* MWCC vptr (fe10/vcall.h, tools/port/vconv.py) */
@@ -44,7 +45,7 @@ static inline void clamp(int j, Sl* l, s16* c) {
 }
 static inline void fill(PS* s, u8*& a, int*& p, int& i, u8* b) {
     memcpy(b, s->cur, 0x18);
-    fn_801FEA10(s, a);
+    outfitScrollListRemoveUnitEntries(s, a);
     p = (int*)(a + 0x1bc);
     for (i = 0; i < 7; i++, p += 10) {
         if (p == NULL || *p == 0) break;
@@ -76,7 +77,7 @@ struct Gs { u8* a; u8* b; };
 #endif
 static inline Gs* gp() { return (Gs*)lbl_803CA870; }
 static inline Gs& gr() { return *(Gs*)lbl_803CA870; }
-void fn_801F3D28(Sc* o) {
+void tradePartnerRefreshAfterTrade(Sc* o) {
     /*P*/
     int* p1;
     u8* a1;
@@ -109,7 +110,7 @@ void fn_801F3D28(Sc* o) {
     fill(s, a1, p1, i0, b1);
     clamp(0, ll, cc);
     i = 0;
-    while (1) { EC e; fn_801FDC38((u8*)s + i * 0xc + 0x98, &e); if (++i == 12) break; }
+    while (1) { EC e; rowListMergeSort((u8*)s + i * 0xc + 0x98, &e); if (++i == 12) break; }
     {
         for (k = 0; k < 7; k++) {
             u8* q = (u8*)G0 + k * 0x28;
@@ -121,11 +122,11 @@ void fn_801F3D28(Sc* o) {
     }
     {
         int q = ((VL*)s)->v34();
-        fn_801FE76C(s, s->cur[q]);
+        uiPagedListScrollClamp(s, s->cur[q]);
     }
-    fn_801E5890(o);
-    fn_80081194(lbl_8038D690, o);
-    fn_80083B78(o);
+    procLockDec(o);
+    spriteCreateActive(lbl_8038D690, o);
+    nodeUnblock(o);
 }
 #pragma use_lmw_stmw off
 }

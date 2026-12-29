@@ -1,4 +1,5 @@
-/* EQUIVALENT (regs, round 19b): fn_8011C330, median-of-three step of the skill slot quicksort: orders *a, *b, *c so the median ends in *c (the pivot slot). The ordering predicate fn_8011A804 is inlined three times (local copy below).
+#include "game/names.h"
+/* EQUIVALENT (regs, round 19b): skillEntryOrderThree, median-of-three step of the skill slot quicksort: orders *a, *b, *c so the median ends in *c (the pivot slot). The ordering predicate skillEntryLess is inlined three times (local copy below).
  * Caveat: the swap goes through a plain three-member view `Raw` so the copy is member-wise; a port should use one SkillSlot type and std::swap. */
 #include "game/rH_80112B48/types.h"
 #pragma auto_inline off
@@ -24,7 +25,7 @@ static inline BOOL SlotCmpP(SkillSlot* a, SkillSlot* b, u8* ia, u8* ib) {
     BOOL hb;BOOL ha;u8 kb;u8 ka;hb = b->f.hide; kb = KB(hb, ib); ha = a->f.hide; ka = KB(ha, ia); if (ka != kb) {u8 k2 = KB(hb, ib); u8 k3 = KB(ha, ia); return k3 < k2;}
     return ia[0x1c] < ib[0x1c];
 }
-/* Local inline copy of fn_8011A804: the original inlines it here. */
+/* Local inline copy of skillEntryLess: the original inlines it here. */
 static inline BOOL SlotLessCall(SkillSlot* a, SkillSlot* b) {
     u8* ib = b->item; u8* ia;
     if (ib == 0) { return 1; }
@@ -62,7 +63,7 @@ static inline void SwapSlot(SkillSlot* a, SkillSlot* b) {
     *(Raw*)a = *(Raw*)b;
     *(Raw*)b = t;
 }
-void fn_8011C330(SkillSlot* a, SkillSlot* b, SkillSlot* c, SlotLess* cmp) {
+void skillEntryOrderThree(SkillSlot* a, SkillSlot* b, SkillSlot* c, SlotLess* cmp) {
     BOOL x = !SlotLessCall(c, a);
     BOOL y = !SlotLessCall(b, c);
     if (x && y) {

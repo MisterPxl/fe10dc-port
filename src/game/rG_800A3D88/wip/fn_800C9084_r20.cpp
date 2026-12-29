@@ -1,4 +1,5 @@
-/* Round 20 draft, NOT at a counted level (check_regs.py: other): fn_800C9084. Self-contained, complete source. Instruction count ours 33 orig 33. What differs: same instructions except the first proc script argument: the original has lis/addi of lbl_80382930 in r30 and addi r3,r30,0 (pooled file statics in .data: scripts at +0, +0x40, +0x58, +0x80 with a jump table between them), ours splits lis and addi. Needs the real pooled data definitions. */
+#include "game/names.h"
+/* Round 20 draft, NOT at a counted level (check_regs.py: other): screenFadeNodesCreate. Self-contained, complete source. Instruction count ours 33 orig 33. What differs: same instructions except the first proc script argument: the original has lis/addi of lbl_80382930 in r30 and addi r3,r30,0 (pooled file statics in .data: scripts at +0, +0x40, +0x58, +0x80 with a jump table between them), ours splits lis and addi. Needs the real pooled data definitions. */
 #include "game/rG_800A3D88/types.h"
 
 // Screen fade / colour fade / filter processes and their globals (lbl_804CB6D0..DC).
@@ -54,47 +55,47 @@ extern FadeG* lbl_804CB6D4;
 extern FadeG* lbl_804CB6D8;
 extern FadeS* lbl_804CB6DC;
 
-void fn_800C8000(FadeG*, int, int);
+void fadeOverlayStart(FadeG*, int, int);
 void fn_803047B0(int, int, int, int);
 void fn_80304814(int, int, int, int);
 void fn_80305020(void*, int);
 void fn_80303D74();
 void fn_803061BC();
-void* fn_80081050(void*, int);
-void fn_800846BC(void*);
-void* fn_80083B84(void*);
-void fn_8007E154();
-void fn_8007E164();
-void fn_8007E174(int, int);
-void fn_8007E4E4(f32, f32, f32, f32);
-void fn_800800D4(int);
-void fn_80080388(f32, f32, f32, f32);
-void fn_80080308();
-void fn_80083E20(void (*)(void*));
-int fn_800893BC(void*);
-void fn_800893C4(void*);
-void fn_800893D4(void*);
-void fn_80079978(void*);
-f32 fn_8017F68C(int, f32, f32, f32, f32);
-void fn_80021F7C(int, int, int, int);
-void fn_80021EF8(int, int);
-void fn_80021CB4(int, int, int, int);
-void fn_80021E20(int, int, int, int, int);
-void fn_80021D18(int, int, int, int, int, int);
-void fn_80021E8C(int, int, int, int, int);
-void fn_80021D9C(int, int, int, int, int, int);
-void fn_80077C08(int);
-void fn_800C835C(int a, int b);
+void* procCreate(void*, int);
+void nodeTableDestroyByScript(void*);
+void* procFindByScript(void*);
+void gfxStateBegin();
+void gfxStateEnd();
+void gfxStateLoadTexture(int, int);
+void transformSetTranslateScale(f32, f32, f32, f32);
+void gfxDrawBegin(int);
+void gfxSetQuadRect(f32, f32, f32, f32);
+void gfxDrawEnd();
+void nodeTableForEachLive(void (*)(void*));
+int procHoldCountGet(void*);
+void procHoldCountInc(void*);
+void procHoldCountDec(void*);
+void heapFreeAligned(void*);
+f32 easeValue(int, f32, f32, f32, f32);
+void gfxSetTextureCoordGenCached(int, int, int, int);
+void gfxSetCombinerOpCached(int, int);
+void gfxSetCombinerOrderCached(int, int, int, int);
+void gfxSetCombinerColorInputCached(int, int, int, int, int);
+void gfxSetCombinerColorOpCached(int, int, int, int, int, int);
+void gfxSetCombinerAlphaInputCached(int, int, int, int, int);
+void gfxSetCombinerAlphaOpCached(int, int, int, int, int, int);
+void systemFontPreload(int);
+void fadeOverlayStartMapped(int a, int b);
 
-BOOL fn_800C8778();
+BOOL flashIsRunning();
 
-void fn_800C8C3C(int t);
+void wipeStartClose(int t);
 
-void fn_800C8C90(int t);
+void wipeStartOpen(int t);
 
-void fn_800C8CE4();
+void wipeClearState();
 
-BOOL fn_800C8CF4();
+BOOL wipeIsRunning();
 
 
 #if TARGET_PC
@@ -108,23 +109,23 @@ struct Holder54 {
     FadeG* m54;
 };
 #endif
-void fn_800C8D1C(Holder54* h);
+void fadeOverlaySnapshotCapture(Holder54* h);
 
-void fn_800C900C(int a, int b);
+void forceFadeStart(int a, int b);
 
-u32 fn_800C9020();
+u32 transitionBusy();
 
-BOOL fn_800C9030();
+BOOL fadeStateIsBlackHolding();
 
-BOOL fn_800C9054();
+BOOL fadeStateIsWhiteHolding();
 
-u16 fn_800C9078();
+u16 forceFadeGetState();
 
-void fn_800C9108();
+void drawFullScreenQuad();
 
-BOOL fn_800C916C();
+BOOL scriptSetWhiteBackdrop();
 
-BOOL fn_800C919C();
+BOOL scriptRemoveBackdrop();
 
 
 #if TARGET_PC
@@ -154,23 +155,23 @@ struct BlurP {
     void* m48;
 };
 #endif
-void fn_800C9244(void* p);
+void nodeDropHoldIfHeld(void* p);
 
-void fn_800C9280(BlurP* p);
+void pauseRelease(BlurP* p);
 
-void fn_800C96A8(BlurP* p);
+void pauseFadeLevelUpdate(BlurP* p);
 
-void fn_800C9718();
+void pauseToggle();
 
-void fn_800C9770();
+void gxTevStage0SetDefault();
 
-void fn_800C97C0();
+void gxTevRasColourTexAlpha();
 
-int fn_800C9D58();
+int tileSpritePictureIndex();
 
-int fn_800C9D60();
+int tileSpritePaletteNameZero();
 
-void fn_800C9EB8();
+void systemFontPreloadBootCall();
 
 
 } // extern "C"
@@ -180,16 +181,16 @@ void fn_800C9EB8();
 /* ---- from rG_800A3D88/wip/fn_800C9084.cpp ---- */
 extern "C" {
 // 13/33: base gets r31, z r30; want reversed.
-void fn_800C9084() {
+void screenFadeNodesCreate() {
     int z;
     u8* base = lbl_80382930;
-    lbl_804CB6D4 = (FadeG*)fn_80081050(base, 8);
+    lbl_804CB6D4 = (FadeG*)procCreate(base, 8);
     z = 0;
     lbl_804CB6D4->m48 = (void*)z;
-    lbl_804CB6D0 = (FadeG*)fn_80081050(base + 0x80, 8);
-    lbl_804CB6D8 = (FadeG*)fn_80081050(base + 0x40, 8);
+    lbl_804CB6D0 = (FadeG*)procCreate(base + 0x80, 8);
+    lbl_804CB6D8 = (FadeG*)procCreate(base + 0x40, 8);
     lbl_804CB6D8->m32 = z;
-    lbl_804CB6DC = (FadeS*)fn_80081050(base + 0x58, 8);
+    lbl_804CB6DC = (FadeS*)procCreate(base + 0x58, 8);
     lbl_804CB6DC->m32 = z;
 }
 }

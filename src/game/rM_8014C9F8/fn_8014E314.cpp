@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rM_8014C9F8/types.h"
 struct Part {
     f32 x, y;
@@ -16,23 +17,23 @@ struct Emit : Proc {
 };
 extern "C" {
 extern u8 lbl_80386D04[];
-void* fn_800791B0(int);
+void* heapAllocMain(int);
 double fn_80295534(double);
 double fn_80295940(double);
 double fn_802952C8(double);
-u32 fn_80089ED0(void);
-void fn_8007E154(void);
-void fn_8007E4E4(f32, f32, f32, f32);
+u32 randStir(void);
+void gfxStateBegin(void);
+void transformSetTranslateScale(f32, f32, f32, f32);
 #if TARGET_PC
-FE10_PROTO void fn_8007E174(p32arg, int);
+FE10_PROTO void gfxStateLoadTexture(p32arg, int);
 #else
-void fn_8007E174(int, int);
+void gfxStateLoadTexture(int, int);
 #endif
-void fn_8007E164(void);
-void fn_800800D4(int);
-void fn_80080388(f32, f32, f32, f32);
-void fn_800804D4(int, int, int, int);
-void fn_80080308(void);
+void gfxStateEnd(void);
+void gfxDrawBegin(int);
+void gfxSetQuadRect(f32, f32, f32, f32);
+void gfxSetColour(int, int, int, int);
+void gfxDrawEnd(void);
 
 static inline void Find2(Emit* p, Part*& out) {
     int j;
@@ -62,7 +63,7 @@ static inline void Spawn(Part* q, u8 ang, f32 x, f32 y, u8 spd) {
 }
 
 extern const f32 lbl_804CE1D8;
-void fn_8014E314(void* parent) {
+void orbitEmitterCreate(void* parent) {
     
     int i;
     Part* q;
@@ -76,9 +77,9 @@ void fn_8014E314(void* parent) {
 
     f32 ang;
     f32 dx;
-    p = (Emit*)fn_80081050(lbl_80386D04, parent);
+    p = (Emit*)procCreate(lbl_80386D04, parent);
     if (p) {
-        p->parts = (Part*)fn_800791B0(0x4000);
+        p->parts = (Part*)heapAllocMain(0x4000);
         for (j = 0; j < 0x400; j++) {
             p->parts[j].life = 0;
         }
@@ -116,9 +117,9 @@ void fn_8014E314(void* parent) {
                 if (q == 0) {
                     break;
                 }
-                life = fn_80089ED0() % 200 + 400;
-                Spawn(q, ang, p->x, p->y, p->s0 + fn_80089ED0() % p->s1);
-                q->b = fn_80089ED0();
+                life = randStir() % 200 + 400;
+                Spawn(q, ang, p->x, p->y, p->s0 + randStir() % p->s1);
+                q->b = randStir();
                 q->life = life;
                 q->age = 0;
             }
@@ -127,18 +128,18 @@ void fn_8014E314(void* parent) {
                 f32 s;
                 c = 32.0f * (f32)fn_80295534(0.024543693f * ang);
                 s = 32.0f * (f32)fn_80295940(0.024543693f * ang);
-                fn_8007E154();
-                fn_8007E4E4(0.0f, 0.0f, 300.0f, 1.0f);
-                fn_8007E174(0, 0);
-                fn_8007E164();
-                fn_800800D4(1);
-                fn_80080388(p->x - 4.0f, p->y - 4.0f, 8.0f, 8.0f);
-                fn_800804D4(0xFF, 0, 0, 0xFF);
-                fn_80080308();
-                fn_800800D4(4);
-                fn_80080388(p->x, p->y, c, s);
-                fn_800804D4(0xFF, 0xFF, 0, 0xFF);
-                fn_80080308();
+                gfxStateBegin();
+                transformSetTranslateScale(0.0f, 0.0f, 300.0f, 1.0f);
+                gfxStateLoadTexture(0, 0);
+                gfxStateEnd();
+                gfxDrawBegin(1);
+                gfxSetQuadRect(p->x - 4.0f, p->y - 4.0f, 8.0f, 8.0f);
+                gfxSetColour(0xFF, 0, 0, 0xFF);
+                gfxDrawEnd();
+                gfxDrawBegin(4);
+                gfxSetQuadRect(p->x, p->y, c, s);
+                gfxSetColour(0xFF, 0xFF, 0, 0xFF);
+                gfxDrawEnd();
             }
             for (j2 = 0, ofs = 0; j2 < 0x400; j2++, ofs += 0x10) {
                 q2 = (Part*)((u8*)p->parts + ofs);
@@ -151,7 +152,7 @@ void fn_8014E314(void* parent) {
                         q2->x += vx;
                         q2->y += vy;
                     }
-                    q2->ang += (s8)(fn_80089ED0() % 9 - 4);
+                    q2->ang += (s8)(randStir() % 9 - 4);
                     if (q2->x < -64.0f || q2->x > 608.0f) {
                         q2->life = 0;
                     }

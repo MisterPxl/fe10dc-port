@@ -1,5 +1,6 @@
-/* fn_80136E74: functionally equal (regs level per tools/check_regs.py; registers differ from the original). From wip/near4.cpp. */
-/* ===== fn_80136E74 (0x8B0): masked diff is 0, 100 lines of register ranks. The parameter must rank near the bottom (r22, wanted) but always takes r31 here, and hoisted 0, 6 and the map pointer must then move up. Wrappers, inlines and named copies do not move it. ===== */
+#include "game/names.h"
+/* sceneryOverlayBuild: functionally equal (regs level per tools/check_regs.py; registers differ from the original). From wip/near4.cpp. */
+/* ===== sceneryOverlayBuild (0x8B0): masked diff is 0, 100 lines of register ranks. The parameter must rank near the bottom (r22, wanted) but always takes r31 here, and hoisted 0, 6 and the map pointer must then move up. Wrappers, inlines and named copies do not move it. ===== */
 /* Builds the display list of the terrain outline from the tile heights. */
 #include "game/rL_80133EB4/types.h"
 #if TARGET_PC
@@ -34,11 +35,11 @@ struct Obj {
 extern "C" {
 extern Map lbl_803EC898;
 extern char lbl_803694D4[];
-extern void* fn_80078D9C(int, char*, int);
-extern void* fn_80078CCC(u32, char*, int);
-extern void fn_80078E24(void*);
-extern Tile* fn_801181E8(Map*, int, int);
-extern f32 fn_801146A8(Map*, int, int, int);
+extern void* heapAllocFileCacheMode(int, char*, int);
+extern void* heapAllocActive(u32, char*, int);
+extern void gameHeapFree(void*);
+extern Tile* mapCellTerrainRecord(Map*, int, int);
+extern f32 mapGridCornerHeightChecked(Map*, int, int, int);
 extern void DCInvalidateRange(void*, u32);
 extern void DCFlushRange(void*, u32);
 extern void fn_803079FC(void*, u32);
@@ -61,7 +62,7 @@ static inline s16 Lv(TileDef* d, int j) {
     return v < 0 ? 0x7FFF : v;
 }
 
-void fn_80136E74(Obj* o) {
+void sceneryOverlayBuild(Obj* o) {
     /*P*/
     int k2;
     int xx;
@@ -76,7 +77,7 @@ void fn_80136E74(Obj* o) {
     Map* m2;
     Map* map;
 /*E*/
-    b = (u8*)fn_80078D9C(-0x4000, lbl_803694D4 + 0x103, 0);
+    b = (u8*)heapAllocFileCacheMode(-0x4000, lbl_803694D4 + 0x103, 0);
     map = &lbl_803EC898;
     f32 lim = 0.01f;
     y = map->y0;
@@ -86,7 +87,7 @@ void fn_80136E74(Obj* o) {
         p = x + (b + ky);
         for (; x < map->x1; x++) {
             *p = 0;
-            TileDef* t = fn_801181E8(&lbl_803EC898, (s8)x, (s8)y)->def;
+            TileDef* t = mapCellTerrainRecord(&lbl_803EC898, (s8)x, (s8)y)->def;
             if ((t->x7 & 1) == 0) {
                 for (int j = 0; j < 23; j++) {
                     if (Lv(t, j) != 0x7FFF) goto F;
@@ -100,10 +101,10 @@ void fn_80136E74(Obj* o) {
                         } else if (p[-1] == 0) {
                             *p |= 1;
                         } else {
-                            f32 a = fn_801146A8(map, (s8)(x - 1), (s8)y, 1);
-                            f32 dx = fn_801146A8(map, (s8)x, (s8)y, 0) - a;
-                            a = fn_801146A8(map, (s8)(x - 1), (s8)y, 3);
-                            f32 dy = fn_801146A8(map, (s8)x, (s8)y, 2) - a;
+                            f32 a = mapGridCornerHeightChecked(map, (s8)(x - 1), (s8)y, 1);
+                            f32 dx = mapGridCornerHeightChecked(map, (s8)x, (s8)y, 0) - a;
+                            a = mapGridCornerHeightChecked(map, (s8)(x - 1), (s8)y, 3);
+                            f32 dy = mapGridCornerHeightChecked(map, (s8)x, (s8)y, 2) - a;
                             if (dx * dx + dy * dy >= lim) *p |= 1;
                         }
                         if (y == map->y0) {
@@ -111,10 +112,10 @@ void fn_80136E74(Obj* o) {
                         } else if (p[-0x80] == 0) {
                             *p |= 8;
                         } else {
-                            f32 a = fn_801146A8(map, (s8)x, (s8)(y - 1), 2);
-                            f32 dx = fn_801146A8(map, (s8)x, (s8)y, 0) - a;
-                            a = fn_801146A8(map, (s8)x, (s8)(y - 1), 3);
-                            f32 dy = fn_801146A8(map, (s8)x, (s8)y, 1) - a;
+                            f32 a = mapGridCornerHeightChecked(map, (s8)x, (s8)(y - 1), 2);
+                            f32 dx = mapGridCornerHeightChecked(map, (s8)x, (s8)y, 0) - a;
+                            a = mapGridCornerHeightChecked(map, (s8)x, (s8)(y - 1), 3);
+                            f32 dy = mapGridCornerHeightChecked(map, (s8)x, (s8)y, 1) - a;
                             if (dx * dx + dy * dy >= lim) *p |= 8;
                         }
                     }
@@ -124,7 +125,7 @@ void fn_80136E74(Obj* o) {
         }
         ky += 0x80;
     }
-    d = (u8*)fn_80078D9C(-0x40000, lbl_803694D4 + 0x103, 0);
+    d = (u8*)heapAllocFileCacheMode(-0x40000, lbl_803694D4 + 0x103, 0);
     DCInvalidateRange(d, 0x40000);
     fn_803079FC(d, 0x40000);
     {
@@ -138,31 +139,31 @@ void fn_80136E74(Obj* o) {
             if (*q) switch (*q) {
             case 6:
                 fn_80304314(0xB0, 0, 3);
-                V(xx + 1, yy, fn_801146A8(&lbl_803EC898, (s8)xx, (s8)yy, 1));
-                V(xx + 1, yy + 1, fn_801146A8(&lbl_803EC898, (s8)xx, (s8)yy, 3));
-                V(xx, yy + 1, fn_801146A8(&lbl_803EC898, (s8)xx, (s8)yy, 2));
+                V(xx + 1, yy, mapGridCornerHeightChecked(&lbl_803EC898, (s8)xx, (s8)yy, 1));
+                V(xx + 1, yy + 1, mapGridCornerHeightChecked(&lbl_803EC898, (s8)xx, (s8)yy, 3));
+                V(xx, yy + 1, mapGridCornerHeightChecked(&lbl_803EC898, (s8)xx, (s8)yy, 2));
                 break;
             case 7:
                 fn_80304314(0xB0, 0, 4);
-                V(xx + 1, yy, fn_801146A8(&lbl_803EC898, (s8)xx, (s8)yy, 1));
-                V(xx + 1, yy + 1, fn_801146A8(&lbl_803EC898, (s8)xx, (s8)yy, 3));
-                V(xx, yy + 1, fn_801146A8(&lbl_803EC898, (s8)xx, (s8)yy, 2));
-                V(xx, yy, fn_801146A8(&lbl_803EC898, (s8)xx, (s8)yy, 0));
+                V(xx + 1, yy, mapGridCornerHeightChecked(&lbl_803EC898, (s8)xx, (s8)yy, 1));
+                V(xx + 1, yy + 1, mapGridCornerHeightChecked(&lbl_803EC898, (s8)xx, (s8)yy, 3));
+                V(xx, yy + 1, mapGridCornerHeightChecked(&lbl_803EC898, (s8)xx, (s8)yy, 2));
+                V(xx, yy, mapGridCornerHeightChecked(&lbl_803EC898, (s8)xx, (s8)yy, 0));
                 break;
             case 14:
                 fn_80304314(0xB0, 0, 4);
-                V(xx, yy, fn_801146A8(&lbl_803EC898, (s8)xx, (s8)yy, 0));
-                V(xx + 1, yy, fn_801146A8(&lbl_803EC898, (s8)xx, (s8)yy, 1));
-                V(xx + 1, yy + 1, fn_801146A8(&lbl_803EC898, (s8)xx, (s8)yy, 3));
-                V(xx, yy + 1, fn_801146A8(&lbl_803EC898, (s8)xx, (s8)yy, 2));
+                V(xx, yy, mapGridCornerHeightChecked(&lbl_803EC898, (s8)xx, (s8)yy, 0));
+                V(xx + 1, yy, mapGridCornerHeightChecked(&lbl_803EC898, (s8)xx, (s8)yy, 1));
+                V(xx + 1, yy + 1, mapGridCornerHeightChecked(&lbl_803EC898, (s8)xx, (s8)yy, 3));
+                V(xx, yy + 1, mapGridCornerHeightChecked(&lbl_803EC898, (s8)xx, (s8)yy, 2));
                 break;
             case 15:
                 fn_80304314(0xB0, 0, 5);
-                V(xx, yy, fn_801146A8(&lbl_803EC898, (s8)xx, (s8)yy, 0));
-                V(xx + 1, yy, fn_801146A8(&lbl_803EC898, (s8)xx, (s8)yy, 1));
-                V(xx + 1, yy + 1, fn_801146A8(&lbl_803EC898, (s8)xx, (s8)yy, 3));
-                V(xx, yy + 1, fn_801146A8(&lbl_803EC898, (s8)xx, (s8)yy, 2));
-                V(xx, yy, fn_801146A8(&lbl_803EC898, (s8)xx, (s8)yy, 0));
+                V(xx, yy, mapGridCornerHeightChecked(&lbl_803EC898, (s8)xx, (s8)yy, 0));
+                V(xx + 1, yy, mapGridCornerHeightChecked(&lbl_803EC898, (s8)xx, (s8)yy, 1));
+                V(xx + 1, yy + 1, mapGridCornerHeightChecked(&lbl_803EC898, (s8)xx, (s8)yy, 3));
+                V(xx, yy + 1, mapGridCornerHeightChecked(&lbl_803EC898, (s8)xx, (s8)yy, 2));
+                V(xx, yy, mapGridCornerHeightChecked(&lbl_803EC898, (s8)xx, (s8)yy, 0));
                 break;
             }
             q++;
@@ -172,16 +173,16 @@ void fn_80136E74(Obj* o) {
     }
     u32 n = fn_80307AAC();
     if (o->dl) {
-        fn_80078E24(o->dl);
+        gameHeapFree(o->dl);
         o->dl = 0;
     }
-    o->dl = fn_80078CCC(n, lbl_803694D4 + 0x103, 0);
+    o->dl = heapAllocActive(n, lbl_803694D4 + 0x103, 0);
     o->dlSize = n;
     DCFlushRange(o->dl, n);
     memcpy(o->dl, d, n);
     DCFlushRange(o->dl, n);
-    fn_80078E24(d);
-    fn_80078E24(b);
+    gameHeapFree(d);
+    gameHeapFree(b);
 }
 }
 

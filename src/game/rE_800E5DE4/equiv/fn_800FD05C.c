@@ -1,4 +1,5 @@
-/* Round 20, functionally equal (check_regs.py: sched): fn_800FD05C. Self-contained. fn_800FCA40.c with exported bodies removed plus the draft from wip/fn_800FCD10.c. Moved (harmless): the first two float loads (a constant and the field at 0x48) are in the other order. */
+#include "game/names.h"
+/* Round 20, functionally equal (check_regs.py: sched): procMuBounceUpdate. Self-contained. fn_800FCA40.c with exported bodies removed plus the draft from wip/fn_800FCD10.c. Moved (harmless): the first two float loads (a constant and the field at 0x48) are in the other order. */
 #include "game/rE_800E5DE4/mapunit.h"
 
 /* Map-unit effect processes (guessed): small processes that animate one
@@ -48,22 +49,22 @@ typedef struct NameEnt {
 } NameEnt;
 
 extern u8 lbl_80367D50[];
-extern CharDesc* fn_800F43F0(MapUnit*);
-extern NameEnt* fn_800F0AA8(int);
-extern int fn_800F0994(char*);
-extern int fn_800F4628(MapUnit*, int);
-extern void fn_800F651C(MapUnit*, int);
-extern BOOL fn_800F66F8(MapUnit*, int);
-extern void fn_80102928(MapUnit*, s32, s32, s32, s32);
-extern void fn_80083B78(void*);
+extern CharDesc* unitAnimRecordForUnit(MapUnit*);
+extern NameEnt* animModeRecordAt(int);
+extern int animModeIndexByName(char*);
+extern int unitAnimRecordHasSlot(MapUnit*, int);
+extern void unitAnimFilesPreload(MapUnit*, int);
+extern BOOL unitAnimFilesReady(MapUnit*, int);
+extern void unitAnimRecordStart(MapUnit*, s32, s32, s32, s32);
+extern void nodeUnblock(void*);
 extern double fn_80295940(double);
-extern f32 fn_8001EF44(f32, f32, int, int);
-extern f32 fn_8001EF30(f32, f32, f32, f32);
-extern u32 fn_80175E7C(GXColor, GXColor, f32);
-extern void fn_80008F10(void*, u8, u8, u8);
-extern void fn_800F3EB0(MapUnit*, GXColor);
-extern void fn_800F3F08(MapUnit*, int);
-extern void fn_80081A90(void*);
+extern f32 lerpPingPongFloat(f32, f32, int, int);
+extern f32 lerpFloat(f32, f32, f32, f32);
+extern u32 colourRgbaLerp(GXColor, GXColor, f32);
+extern void gActorSetRgb(void*, u8, u8, u8);
+extern void unitFigureTintSet(MapUnit*, GXColor);
+extern void unitModelSetAlpha(MapUnit*, int);
+extern void nodeDestroy(void*);
 
 static inline void SetOff(MapUnit* m, f32 x, f32 y, f32 z) {
     m->offX = x;
@@ -77,52 +78,52 @@ static inline void ColorFromU32(GXColor* c, u32 v) {
     c->g = v >> 16;
     c->b = v >> 8;
 }
-void fn_800FCA40(UProc* p, MapUnit* m, u16 f);
+void procMuRotateInit(UProc* p, MapUnit* m, u16 f);
 
-BOOL fn_800FCB30(UProc* p);
+BOOL procMuRotateFilesReadyCond(UProc* p);
 
-void fn_800FCB74(UProc* p);
+void procMuRotateWalkAnimStart(UProc* p);
 
-void fn_800FCBD0(UProc* p);
+void procMuRotateEnd(UProc* p);
 
-void fn_800FCCFC(UProc* p);
+void procUnitQuakeInit(UProc* p);
 
-void fn_800FCD90(UProc* p);
+void procUnitQuakeEnd(UProc* p);
 
-void fn_800FCDA8(UProc* p);
+void muFlashSaveColour(UProc* p);
 
-void fn_800FCEBC(UProc* p);
+void procMuFlashEnd(UProc* p);
 
-void fn_800FCED8(UProc* p);
+void procUnitTintInit(UProc* p);
 
-void fn_800FCFEC(UProc* p);
+void unitFigureTintSetFromRecord(UProc* p);
 
-void fn_800FD034(UProc* p);
+void procMuBounceInit(UProc* p);
 
-void fn_800FD0CC(UProc* p);
+void procMuBounceEnd(UProc* p);
 
-void fn_800FD0EC(UProc* p);
+void procPositionTweenInit(UProc* p);
 
-void fn_800FD330(UProc* p);
+void procPositionTweenEnd(UProc* p);
 
-void fn_800FD358(UProc* p);
+void procMuTraceInit(UProc* p);
 
-void fn_800FD4D4(UProc* p);
+void muTraceDestroy(UProc* p);
 
-void fn_800FD768(UProc* p);
+void procMuStepInit(UProc* p);
 
-void fn_800FD774(UProc* p);
+void procMuStepUpdate(UProc* p);
 
-void fn_800FD7B0(UProc* p);
+void procMuStepRestart(UProc* p);
 
-void fn_800FD7D8(UProc* p);
+void procMuStepEnd(UProc* p);
 
 
 #pragma use_lmw_stmw off
 /* ---- from rE_800E5DE4/wip/fn_800FCD10.c ---- */
 
 
-void fn_800FD05C(UProc* p) {
+void procMuBounceUpdate(UProc* p) {
     f32 t = p->s48.f + 1.0f;
     f32 z;
     p->s48.f = t;
@@ -134,6 +135,6 @@ void fn_800FD05C(UProc* p) {
     }
     p->unit->z = z;
     if (p->s40.f < 0.01f) {
-        fn_80083B78(p);
+        nodeUnblock(p);
     }
 }

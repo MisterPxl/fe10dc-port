@@ -1,11 +1,12 @@
+#include "game/names.h"
 #include "game/rF_8017F400/types.h"
 #pragma auto_inline off
 extern "C" {
-extern void fn_801BD170(int, int, int, int, f32, f32, f32);
-extern void fn_801BD2EC(int, int, int, int, f32, f32, f32, f32);
-#define A fn_801BD170
-#define B fn_801BD2EC
-void fn_801BD780(int p, f32 x, f32 y, f32 w, f32 h, f32 t) {
+extern void tplEntryDrawScaledPulse(int, int, int, int, f32, f32, f32);
+extern void tplEntryDrawRectPulse(int, int, int, int, f32, f32, f32, f32);
+#define A tplEntryDrawScaledPulse
+#define B tplEntryDrawRectPulse
+void windowFrameDraw(int p, f32 x, f32 y, f32 w, f32 h, f32 t) {
 /*P*/
     f32 y1;
     f32 ww;

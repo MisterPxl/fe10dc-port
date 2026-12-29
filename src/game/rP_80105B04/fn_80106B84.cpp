@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* System save header ("SYSF", version 0x20050201) reset with a fresh seed, then marked invalid. */
 #include "game/rP_80105B04/rp.h"
 extern "C" {
@@ -33,7 +34,7 @@ extern u8 lbl_8037F7E0[];
 void fn_802F56CC(int, u64*);
 s64 OSGetTime(void);
 u32 fn_80331194(void);
-u8 fn_80105E98(void);
+u8 systemDataLanguageFromOS(void);
 void* memset(void* p, int v, u32 n);
 static inline void SysInit(SysF* h) {
     u64 t;
@@ -49,7 +50,7 @@ static inline void SysInit(SysF* h) {
     h->x45 = 0;
     h->x46 = 0x40;
     h->x47 = 0;
-    h->x48 = fn_80105E98();
+    h->x48 = systemDataLanguageFromOS();
     h->x4b = 0;
     memset(h->s12, 0, 0x1e);
     memset(h->x49, 0, 2);
@@ -58,7 +59,7 @@ static inline void SysInit(SysF* h) {
     h->w3c = 0;
     h->w40 = 0;
 }
-void fn_80106B84(void) {
+void saveDataHeaderStaticInit(void) {
     lbl_803EC180.p30 = lbl_8037F7E0;
     SysInit(&lbl_803EC180);
     lbl_803EC180.magic = 0xFFFFFFFF;

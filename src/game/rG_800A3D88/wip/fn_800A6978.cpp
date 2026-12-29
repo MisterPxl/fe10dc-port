@@ -1,3 +1,4 @@
+#include "game/names.h"
 // WIP, does not match: 14 lines: name/n and j registers. Frame struct gives the stack; a plain local order may be nicer.
 #include "game/rG_800A3D88/types.h"
 
@@ -27,16 +28,16 @@ extern char lbl_803651B0[];
 extern u8* lbl_804CB680;
 extern u8* lbl_804CB684;
 extern u8* lbl_804CB688;
-void fn_800E24F8(const char*);
-u8 fn_800A6844(Req*, int);
-void fn_801CDAE8();
-u32 fn_80109A2C(u8**);
+void effectRecordPreload(const char*);
+u8 fxKindForMode(Req*, int);
+void effectHandPowderPreload();
+u32 bufReadBE16(u8**);
 int fn_80291188(const char*, const char*);
 int fn_80290DDC(char*, const char*, ...);
-int fn_8023F9F4(const char*);
-void fn_8023F1A0(const char*, int);
-void* fn_800AF114();
-void fn_800AEE68(void*, void*);
+int fileTableFlagsOfName(const char*);
+void filePreloadByName(const char*, int);
+void* procBSkyActorFind();
+void battleSkyPreloadByKey(void*, void*);
 #if TARGET_PC
 struct FA6978 { FE10_P32(u8) r0; FE10_P32(u8) r1; FE10_P32(u8) r2; FE10_P32(u8) r3; char buf[0x40]; };
 #else
@@ -44,14 +45,14 @@ struct FA6978 { u8* r0; u8* r1; u8* r2; u8* r3; char buf[0x40]; };
 #endif
 static inline u16 Count(u8** r, u8* tbl) {
     *r = tbl;
-    u16 n = fn_80109A2C(r);
-    fn_80109A2C(r);
+    u16 n = bufReadBE16(r);
+    bufReadBE16(r);
     return n;
 }
 static inline u8* Data(u8** r, u8* tbl) {
     *r = tbl;
-    fn_80109A2C(r);
-    fn_80109A2C(r);
+    bufReadBE16(r);
+    bufReadBE16(r);
     return *r;
 }
 static inline E688* Find688(FA6978* f, const char* name) {
@@ -98,11 +99,11 @@ static inline E680* Get680(FA6978* f, int j) {
 }
 static inline const char* Exists(char* buf, const char* s) {
     fn_80290DDC(buf, lbl_803651B0 + 0x1F, s);
-    if (fn_8023F9F4(buf) == 0x40000) return NULL;
+    if (fileTableFlagsOfName(buf) == 0x40000) return NULL;
     return buf;
 }
 #pragma use_lmw_stmw on
-void fn_800A6978(Req* q, int k) {
+void fxActionPreloadForMode(Req* q, int k) {
     FA6978 f;
 /*P*/
 int i;
@@ -111,11 +112,11 @@ E688* e;
 E684* g;
 void* p;
 /*E*/
-    fn_800E24F8(q->m0c);
-    fn_800E24F8(q->m10);
-    fn_800E24F8(q->m14);
-    fn_800E24F8(q->m18);
-    if (fn_800A6844(q, -1) == 9) fn_801CDAE8();
+    effectRecordPreload(q->m0c);
+    effectRecordPreload(q->m10);
+    effectRecordPreload(q->m14);
+    effectRecordPreload(q->m18);
+    if (fxKindForMode(q, -1) == 9) effectHandPowderPreload();
     e = Find688(&f, q->m14);
     if (e != NULL) {
         g = Get684(&f, e, k);
@@ -124,12 +125,12 @@ void* p;
             for (i = 0; i < n; i++) {
                 E680* h = Get680(&f, g->idx[i]);
                 if (h != NULL) {
-                    if (Exists(f.buf, h->name)) fn_8023F1A0(f.buf, 0x40);
+                    if (Exists(f.buf, h->name)) filePreloadByName(f.buf, 0x40);
                 }
             }
         }
     }
-    p = fn_800AF114();
-    if (p != NULL) fn_800AEE68(p, q->m1c);
+    p = procBSkyActorFind();
+    if (p != NULL) battleSkyPreloadByKey(p, q->m1c);
 }
 }

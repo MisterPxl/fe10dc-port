@@ -1,11 +1,12 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 #if TARGET_PC
-FE10_PROTO void * fn_80083B84(void *);
+FE10_PROTO void * procFindByScript(void *);
 #else
-s32 fn_80083B84();
+s32 procFindByScript();
 #endif
 extern u8 lbl_80387860[0x18];
 
-s32 fn_80175018(void) {
-    return fn_80083B84(lbl_80387860) != 0;
+s32 aiTwiceMoveSeqVsIsRunning(void) {
+    return procFindByScript(lbl_80387860) != 0;
 }

@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rI_801DD7D4/types.h"
 #include "game/rI_801DD7D4/vobj.h"
 #pragma auto_inline off
@@ -15,47 +16,47 @@ extern VO0NW* lbl_804CB5B8;
 extern VO0N* lbl_804CB5B8;
 #endif
 #if TARGET_PC
-FE10_PROTO s8 fn_80127520(p32arg);
-FE10_PROTO void fn_80129CB8(p32arg, int);
+FE10_PROTO s8 unitEquippedWeaponIndex(p32arg);
+FE10_PROTO void unitEquipWeapon(p32arg, int);
 #else
-s8 fn_80127520(u32);
-void fn_80129CB8(u32, int);
+s8 unitEquippedWeaponIndex(u32);
+void unitEquipWeapon(u32, int);
 #endif
 #if TARGET_PC
-FE10_PROTO void fn_80102C6C(p32arg, char*, int, int, int);
+FE10_PROTO void unitAnimRecordStartByName(p32arg, char*, int, int, int);
 #else
-void fn_80102C6C(u32, char*, int, int, int);
+void unitAnimRecordStartByName(u32, char*, int, int, int);
 #endif
-void fn_801EA538(void*, void*);
-int fn_801E999C(void*, int);
-void fn_801E5448(void*, void*);
-void fn_801E459C(void*, void*, void*, int);
-void fn_801E495C(void*, void*, void*, int);
-void* fn_801E5640(void*, int, int);
-void fn_801E5558(void*, void*, int);
-void fn_801E5734(void*, void*);
-void fn_801E9BE0(void*);
-u32* fn_801116B8(void*);
-void* fn_801059B0(void);
-s16 fn_80105194(void*);
-int fn_801051D8(void*, void*);
-void fn_80110D38(void*);
-void fn_80081194(void*, void*);
-void fn_800893AC(void*);
-void fn_800D56E8(void*);
-void fn_80083174(void*);
-int fn_801A2224(void*);
-void fn_801A1DCC(void*, void*, f32, f32);
-void fn_80253EE4(const char*, f32);
-void fn_8007E154(void);
-void fn_8007E164(void);
-void fn_8007E720(f32);
-void fn_8007E7E8(int);
-void fn_800712E8(int, int, int);
-void fn_80072ACC(int, int, int, int, int, int, int);
-int fn_800CB0FC(int, f32);
-int fn_800CA3DC(const char*, f32, int);
-int fn_800CA7A4(const char*, f32, int);
+void unitPanelModelAttach(void*, void*);
+int unitItemListNextSlot(void*, int);
+void uiSlideTaskInsertEntry(void*, void*);
+void uiSlideTaskCreateModeB(void*, void*, void*, int);
+void uiSlideTaskCreateModeC(void*, void*, void*, int);
+void* uiTaskWindowFindById(void*, int, int);
+void uiTaskWindowRemove(void*, void*, int);
+void uiSlideTaskMoveEntryToEnd(void*, void*);
+void unitItemListCompact(void*);
+u32* itemSlotAttrsPtr(void*);
+void* convoyListForCurrentArmy(void);
+s16 itemListFirstEmptySlot(void*);
+int itemListAddItem(void*, void*);
+void itemSlotClear(void*);
+void spriteCreateActive(void*, void*);
+void procChildCountDec(void*);
+void menuNodeRebuildRows(void*);
+void nodeHoldParent(void*);
+int helpWindowIsOpen(void*);
+void helpWindowShowText(void*, void*, f32, f32);
+void soundSfxStart(const char*, f32);
+void gfxStateBegin(void);
+void gfxStateEnd(void);
+void gfxDepthAdd(f32);
+void gfxSetRgbScale(int);
+void cursorArrowBounceDraw(int, int, int);
+void captionLabelDraw(int, int, int, int, int, int, int);
+int textLineHeightScaled(int, f32);
+int textWidthEscaped(const char*, f32, int);
+int textHeightMeasureEscaped(const char*, f32, int);
 
 typedef struct Pt { s16 x, y; } Pt;
 #if TARGET_PC
@@ -135,14 +136,14 @@ typedef struct Proc2 {
 #endif
 
 static inline void closeList(Proc* o) {
-    if (fn_80127520(lbl_803CA870[0]) < 0) {
-        fn_80129CB8(lbl_803CA870[0], -1);
+    if (unitEquippedWeaponIndex(lbl_803CA870[0]) < 0) {
+        unitEquipWeapon(lbl_803CA870[0], -1);
     }
     if (lbl_803CA870[0] != 0) {
-        fn_80102C6C(lbl_803CA870[0], lbl_804CA990, 4, 0, 0);
+        unitAnimRecordStartByName(lbl_803CA870[0], lbl_804CA990, 4, 0, 0);
     }
     if (o->x44 != NULL && o->x44->x40 != NULL) {
-        fn_801EA538(o->x44, o->x44->x40);
+        unitPanelModelAttach(o->x44, o->x44->x40);
     }
 }
 static inline void resetQ(Q58* q, int z) {
@@ -160,36 +161,36 @@ static inline void mvB(Proc2* o, W* const& w, s16 x, s16 y, int f) {
     Pt p;
     p.x = x;
     p.y = y;
-    fn_801E495C(o, w, &p, f);
+    uiSlideTaskCreateModeC(o, w, &p, f);
 }
-void fn_801FAD10(Proc2* o) {
+void convoyScreenClose(Proc2* o) {
     LMH* m = o->x4c;
     W* w;
     m->x68 = 1;
     m->x4e = 0;
     w = o->x40;
-    fn_801E5448(o, w);
+    uiSlideTaskInsertEntry(o, w);
     {
         Pt p;
         p.x = w->xa;
         p.y = 0x1c;
-        fn_801E459C(o, w, &p, 0);
+        uiSlideTaskCreateModeB(o, w, &p, 0);
     }
     {
         s16 y = ((W*)o->x54)->xc;
         Pt p;
         p.x = 0x189;
         p.y = y;
-        fn_801E495C(o, o->x54, &p, 1);
+        uiSlideTaskCreateModeC(o, o->x54, &p, 1);
     }
     RELM(x54)
-    fn_801E5558(o, fn_801E5640(o, 0x10a, 0), 0);
+    uiTaskWindowRemove(o, uiTaskWindowFindById(o, 0x10a, 0), 0);
     {
         s16 y = ((W*)o->x58)->xc;
         Pt p;
         p.x = 0x197;
         p.y = y;
-        fn_801E495C(o, o->x58, &p, 0);
+        uiSlideTaskCreateModeC(o, o->x58, &p, 0);
     }
     RELM(x58)
 }
@@ -200,7 +201,7 @@ typedef struct It { u32 a; u8 x4; u8 q:2; u8 b:1; u8 p:5; u8 p6[0x22]; } It;  /*
 typedef struct It { u32 a; u8 x4; u8 p:5; u8 b:1; u8 q:2; u8 p6[0x22]; } It;
 #endif
 #pragma use_lmw_stmw on
-void fn_801FAE74(Proc* o) {
+void outfitConvoyStoreCarriedItems(Proc* o) {
     int t;
     It* it;
     LMH* m;
@@ -213,27 +214,27 @@ void fn_801FAE74(Proc* o) {
     m = o->x4c;
     it = (It*)(st + 0x1bc);
     do {
-        if (it->a != 0 && !(fn_801116B8(it)[1] & 4)) {
+        if (it->a != 0 && !(itemSlotAttrsPtr(it)[1] & 4)) {
             t = 1;
-            if ((fn_801116B8(it)[0] & 0x1000000) == 0 && it->b == 0) {
+            if ((itemSlotAttrsPtr(it)[0] & 0x1000000) == 0 && it->b == 0) {
                 t = 0;
             }
             if (t == 0) {
-                if (fn_80105194(fn_801059B0()) < 0) {
+                if (itemListFirstEmptySlot(convoyListForCurrentArmy()) < 0) {
                     break;
                 }
-                if (fn_801051D8(fn_801059B0(), it)) {
-                    fn_80110D38(it);
+                if (itemListAddItem(convoyListForCurrentArmy(), it)) {
+                    itemSlotClear(it);
                 }
             }
         }
         i++;
         it++;
     } while (i < 7);
-    fn_801E9BE0(m);
-    m->x50 = fn_801E999C(m, 0);
+    unitItemListCompact(m);
+    m->x50 = unitItemListNextSlot(m, 0);
     lbl_803CA870[1] = 0;
-    fn_80081194(lbl_8038D690, o);
+    spriteCreateActive(lbl_8038D690, o);
 }
 #pragma use_lmw_stmw off
 
@@ -264,7 +265,7 @@ typedef struct Ent { u8 pad[0x30]; s16 x, y; FE10_P32(VE) x34; } Ent;
 #else
 typedef struct Ent { u8 pad[0x30]; s16 x, y; VE* x34; } Ent;
 #endif
-Ent* fn_80085EF8(int);
+Ent* nodeTableAt(int);
 #if TARGET_PC
 typedef struct LL {
     u8 pad[0x2d];
@@ -298,7 +299,7 @@ typedef struct LL {
     s8 xa7;
 } LL;
 #endif
-void fn_801FCAA0(void* o, LL* l) {
+void menuHorizontalCursorStep(void* o, LL* l) {
     int k;
     if (inputBlocked()) {
         return;
@@ -311,37 +312,37 @@ void fn_801FCAA0(void* o, LL* l) {
     if (l->xa6 != l->xa4 - 1 && (k & 0x200002)) {
         l->xa6++;
     }
-    if (l->xa6 != l->xa7 && fn_801A2224(lbl_8041EB20)) {
-        Ent* e1 = fn_80085EF8(l->ids[l->xa6]);
+    if (l->xa6 != l->xa7 && helpWindowIsOpen(lbl_8041EB20)) {
+        Ent* e1 = nodeTableAt(l->ids[l->xa6]);
         f32 x = l->x30 + e1->x;
-        Ent* e2 = fn_80085EF8(l->ids[l->xa6]);
+        Ent* e2 = nodeTableAt(l->ids[l->xa6]);
         f32 y = l->x32 + e2->y;
-        void* s = fn_80085EF8(l->ids[l->xa6])->x34->v10();
+        void* s = nodeTableAt(l->ids[l->xa6])->x34->v10();
         if (s != NULL) {
-            fn_801A1DCC(lbl_8041EB20, s, x, y);
+            helpWindowShowText(lbl_8041EB20, s, x, y);
         }
     }
     if (l->xa6 != l->xa7) {
-        Ent* e = fn_80085EF8(l->ids[l->xa7]);
+        Ent* e = nodeTableAt(l->ids[l->xa7]);
         e->x34->v48(l, e);
-        e = fn_80085EF8(l->ids[l->xa6]);
+        e = nodeTableAt(l->ids[l->xa6]);
         e->x34->v44(l, e);
-        fn_80253EE4(lbl_8038E008, 0.0f);
+        soundSfxStart(lbl_8038E008, 0.0f);
     }
 }
 
 static inline BOOL cfT(LL* c) { return c->x2d != 0 || c->x2e != 0; }
 static inline int cfA(LL* c) { return c->x2d == 0 && c->x2e == 0; }
-void fn_801FCCEC(VO4* o, LL* l) {
-    Ent* e = fn_80085EF8(l->ids[l->xa6]);
+void outfitConvoyMenuDrawCursor(VO4* o, LL* l) {
+    Ent* e = nodeTableAt(l->ids[l->xa6]);
     s16 x = e->x;
     s16 y = e->y;
     int hw;
     int w2;
     s16 h;
-    hw = (s16)fn_800CA3DC(e->x34->v0C(), 1.0f, -1) >> 1;
+    hw = (s16)textWidthEscaped(e->x34->v0C(), 1.0f, -1) >> 1;
     x -= hw;
-    y += (0x20 - fn_800CA7A4(e->x34->v0C(), 1.0f, -1)) >> 1;
+    y += (0x20 - textHeightMeasureEscaped(e->x34->v0C(), 1.0f, -1)) >> 1;
     if (l->x38 < 0 || l->x3a < 0) {
         l->x38 = x;
         l->x3a = y;
@@ -349,30 +350,30 @@ void fn_801FCCEC(VO4* o, LL* l) {
         l->x38 = (l->x38 + x) / 2;
         l->x3a = (l->x3a + y) / 2;
     }
-    fn_8007E154();
-    fn_8007E720(-1.0f);
+    gfxStateBegin();
+    gfxDepthAdd(-1.0f);
     {
         BOOL b = cfT(l);
         int a = 0x40;
         if (!b) {
             a = 0x80;
         }
-        fn_8007E7E8(a);
+        gfxSetRgbScale(a);
     }
-    fn_8007E164();
-    fn_800712E8(l->x38, l->x3a, cfA(l));
+    gfxStateEnd();
+    cursorArrowBounceDraw(l->x38, l->x3a, cfA(l));
     w2 = o->v58();
-    h = fn_800CB0FC(-1, 1.0f);
-    fn_8007E154();
-    fn_8007E720(1.5f);
-    fn_8007E164();
-    fn_80072ACC(l->x38 + hw, l->x3a + (h >> 1), (s16)w2, 0x17, 0x19, 0x4c, cfA(l));
-    fn_8007E154();
-    fn_8007E720(-1.5f);
-    fn_8007E164();
-    fn_8007E154();
-    fn_8007E7E8(0x80);
-    fn_8007E164();
+    h = textLineHeightScaled(-1, 1.0f);
+    gfxStateBegin();
+    gfxDepthAdd(1.5f);
+    gfxStateEnd();
+    captionLabelDraw(l->x38 + hw, l->x3a + (h >> 1), (s16)w2, 0x17, 0x19, 0x4c, cfA(l));
+    gfxStateBegin();
+    gfxDepthAdd(-1.5f);
+    gfxStateEnd();
+    gfxStateBegin();
+    gfxSetRgbScale(0x80);
+    gfxStateEnd();
 }
 
 }

@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Show the disabled-entry hint or create the command process. */
 #pragma use_lmw_stmw on
 struct Base { int value; };
@@ -16,10 +17,10 @@ struct Entry { unsigned char pad[0x30]; short x,y; unsigned char p34[5]; unsigne
 extern "C" {
 extern char lbl_80379300[];
 extern char lbl_80379048[];
-const char* fn_800D0864(const char*);
-void fn_801A23E0(int,int,const char*,Parent*);
-void* fn_80081194(void*,void*);
-int fn_80025CC8(void*,Parent* parent,Entry* entry) {
+const char* messageTextResolve(const char*);
+void helpWindowOpenForMessage(int,int,const char*,Parent*);
+void* spriteCreateActive(void*,void*);
+int menuSelectMapIntr(void*,Parent* parent,Entry* entry) {
  /*P*/
  int wy;
  const char* text;
@@ -29,16 +30,16 @@ int fn_80025CC8(void*,Parent* parent,Entry* entry) {
  int wx;
 /*E*/
  if(entry->disabled) {
-  text=fn_800D0864(lbl_80379300);
+  text=messageTextResolve(lbl_80379300);
   w=parent->widget;
   y=entry->y;
   x=entry->x;
   wy=(short)w->v64();
   wx=(short)w->v60();
-  fn_801A23E0(wx+x,wy+y,text,parent);
+  helpWindowOpenForMessage(wx+x,wy+y,text,parent);
   return 0;
  }
- fn_80081194(lbl_80379048,parent);
+ spriteCreateActive(lbl_80379048,parent);
  return 4;
 }
 }

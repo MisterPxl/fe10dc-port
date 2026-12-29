@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 f64 fn_802952C8();
 extern f32 lbl_804CE418;
@@ -7,7 +8,7 @@ extern f32 lbl_804CE444;
 extern f32 lbl_804CE448;
 extern f32 lbl_804CE44C;
 
-f32 fn_80176A4C(f32 farg0, f32 farg1, f32 farg2, f32 farg3) {
+f32 angleBetween(f32 farg0, f32 farg1, f32 farg2, f32 farg3) {
     f32 temp_f1;
     f32 temp_f31;
     f32 var_f3;

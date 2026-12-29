@@ -1,4 +1,5 @@
-/* fn_801E041C (round 20, exact): prompt window with caller-supplied labels (defaults M_ASK_Y / M_ASK_N), width 0xc8, 50.0f spacing.
+#include "game/names.h"
+/* messageWindowBuildYesNo (round 20, exact): prompt window with caller-supplied labels (defaults M_ASK_Y / M_ASK_N), width 0xc8, 50.0f spacing.
  * The two key-label objects are real function-local statics (guard byte + inline constructor); check with
  *   python3 -I tools/check_func.py <this file> --strict-references -v --symbol-map <this file>.symbols.json
  * KB/KA/KC stand in for a small class hierarchy with virtual functions (vtables by label). */
@@ -128,7 +129,7 @@ extern "C++" { template <class... A> static inline int kbCall(KBw* o, unsigned s
 #if TARGET_PC
 extern "C" KBw kbw_a FE10_ASM_SYM("lbl_8041F010"); extern "C" KBw kbw_b FE10_ASM_SYM("lbl_8041F020");
 #endif
-Win* fn_801E041C(const char* s1, const char* s2) {
+Win* messageWindowBuildYesNo(const char* s1, const char* s2) {
     Win* w;
 #if TARGET_PC
     KBw* pa = kbInit(&kbw_a, lbl_8038C448, lbl_804CA930);

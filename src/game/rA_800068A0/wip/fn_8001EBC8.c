@@ -1,5 +1,6 @@
-/* fn_8001EBC8: near miss, 14 of 71 words differ. Depends on types and helpers from ../fn_80016368.c; goes there in address order. */
-f32 fn_8001EBC8(f32 a, f32 b, f32 x, f32 y, int n) {
+#include "game/names.h"
+/* easeOutCurve: near miss, 14 of 71 words differ. Depends on types and helpers from ../fn_80016368.c; goes there in address order. */
+f32 easeOutCurve(f32 a, f32 b, f32 x, f32 y, int n) {
     f32 d = x - y;
     f32 p;
     f32 q;

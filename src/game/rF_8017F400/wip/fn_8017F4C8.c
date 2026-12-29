@@ -1,6 +1,7 @@
-/* fn_8017F4C8 LZ77 decompress: near miss, 70/100 words differ (header reg order; unrolled copy loop emits an extra len<=0 guard on cr1). */
+#include "game/names.h"
+/* decompressLz77Stream LZ77 decompress: near miss, 70/100 words differ (header reg order; unrolled copy loop emits an extra len<=0 guard on cr1). */
 #include "game/rF_8017F400/types.h"
-int fn_8017F4C8(u8* src, u8* dst)
+int decompressLz77Stream(u8* src, u8* dst)
 {
     u8* start = dst;
     s8 flags;

@@ -1,4 +1,5 @@
-/* fn_800512D8 (round 16): menu-command effect that sets action 5 from the command and picks the item slot. Locals ordered by sw.py. */
+#include "game/names.h"
+/* menuSelectDoorOrChest (round 16): menu-command effect that sets action 5 from the command and picks the item slot. Locals ordered by sw.py. */
 #include "game/rC_8004BE18/decls.h"
 #pragma use_lmw_stmw on
 #if TARGET_PC
@@ -20,11 +21,11 @@ public:
     virtual Mask v60();                      /* 0x60 */
 };
 #endif
-extern "C" void fn_800482F8(UnitCmdState* st, Mask m);
-extern "C" int fn_8012C6C4(Unit* u, const Mask& m);
-extern "C" void fn_801A23E0(int x, int y, const char* t, Menu* b);
+extern "C" void actionDoorChestChoiceStore(UnitCmdState* st, Mask m);
+extern "C" int unitFindItemWithFlag(Unit* u, const Mask& m);
+extern "C" void helpWindowOpenForMessage(int x, int y, const char* t, Menu* b);
 
-extern "C" int fn_800512D8(CmdM* a, Menu* b, MenuEntry* c) {
+extern "C" int menuSelectDoorOrChest(CmdM* a, Menu* b, MenuEntry* c) {
 /*P*/
     int oy;
     const char* t;
@@ -43,17 +44,17 @@ extern "C" int fn_800512D8(CmdM* a, Menu* b, MenuEntry* c) {
         t = a->v58();
         oy = o->v64();
         ox = o->v60();
-        fn_801A23E0(ox + x, oy + y, t, b);
+        helpWindowOpenForMessage(ox + x, oy + y, t, b);
         return 0;
     }
     k = a->v5C();
-    fn_800453B4(&lbl_803CA870, (u8)k);
+    actionStateSet(&lbl_803CA870, (u8)k);
     {
-        Mask m = fn_8012C5D8(lbl_803CA870.unit);
-        fn_800482F8(&lbl_803CA870, m);
+        Mask m = unitUnlockFlags(lbl_803CA870.unit);
+        actionDoorChestChoiceStore(&lbl_803CA870, m);
     }
     u = lbl_803CA870.unit;
-    r = fn_8012C6C4(u, a->v60());
+    r = unitFindItemWithFlag(u, a->v60());
     lbl_803CA870.itemIdx = r >= 0 ? r : -1;
     return 5;
 }

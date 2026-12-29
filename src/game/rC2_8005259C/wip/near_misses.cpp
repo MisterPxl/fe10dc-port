@@ -1,12 +1,13 @@
+#include "game/names.h"
 /* Near misses for region rC2_8005259C. Not part of the matched build.
  * Each block says how close it got; compile against ../decls.h. */
 #include "game/rC2_8005259C/decls.h"
 #pragma use_lmw_stmw on
 
-/* fn_8005B508 and 14 copies with the same instructions (B6E4, B8C0, BACC, BCD8, BEB4, C090, C26C, C448, C624,
+/* prepOutfitBackdropWindowBuild and 14 copies with the same instructions (B6E4, B8C0, BACC, BCD8, BEB4, C090, C26C, C448, C624,
  * C800, C9DC, CBB0, CD8C, CF68): 25 of 98 words off. Only the temporaries' registers differ:
  * the original loads 0x190 into r0, -1 into r5 and 0 into r11; ours uses -1 in r0, 0x190 in r11, 0 in r12.
- * fn_8005D474 inlines the same constructor and has the same problem.
+ * prepCaptionBarBuildUnlessAction81 inlines the same constructor and has the same problem.
  * Stores come out in source order, so their order is fixed. These make no difference (all still 25 words):
  * base/derived inline nesting, real C++ classes with inline constructors and operator new, inline helpers with
  * constant parameters (int or s16) over any run of fields, helpers writing through a struct at &p->fN (every range),
@@ -64,7 +65,7 @@ static inline Spr* newSpr(void) {
     return p;
 }
 
-extern "C" void fn_8005B508(void* proc) {
+extern "C" void prepOutfitBackdropWindowBuild(void* proc) {
     Spr* p = newSpr();
     Spr* q;
     p->f8 = -0x1000;
@@ -73,23 +74,23 @@ extern "C" void fn_8005B508(void* proc) {
     p->f38 |= 0x10;
     p->f60 = 0;
     p->f28 = 8;
-    fn_801E5448(proc, p);
-    q = fn_801E5640(proc, -0x1000, 0);
+    uiSlideTaskInsertEntry(proc, p);
+    q = uiTaskWindowFindById(proc, -0x1000, 0);
     if (q) {
         q->f60 = 1;
     }
-    fn_80083B78(proc);
+    nodeUnblock(proc);
 }
 
-/* fn_8005260C: 38 words and one instruction too long. The original materialises &lbl_803CAB38 before the 0x33 test (same issue as rC fn_80051FF4), which shifts most of the diff. */
-extern "C" void fn_8005260C(Cmd0* c) {
+/* menuOrderRowTint: 38 words and one instruction too long. The original materialises &lbl_803CAB38 before the 0x33 test (same issue as rC ordersMenuOpen), which shifts most of the diff. */
+extern "C" void menuOrderRowTint(Cmd0* c) {
     u8* q;
     GameData* g = &lbl_803CAB38;
     u32 k = 3;
     if (lbl_804CB3F8 == 0x33) {
         k = 0;
     }
-    q = (u8*)fn_80062A9C(g, k);
+    q = (u8*)gameDataArmyOrders(g, k);
     if (q) {
         u8 b = q[4];
         if (b == (u8)c->v58()) {
@@ -98,8 +99,8 @@ extern "C" void fn_8005260C(Cmd0* c) {
             if (lbl_804CB3F8 == 0x33) {
                 n = 7;
             }
-            col = *fn_800CD204(n);
-            fn_80080508(&col);
+            col = *textColourGet(n);
+            gfxSetColourPacked(&col);
         }
     }
 }

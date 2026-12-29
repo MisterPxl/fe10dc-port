@@ -1,5 +1,6 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
-s32 fn_802401F4(s8 *arg0) {
+s32 conversationSpeakerCount(s8 *arg0) {
     s32 temp_r4;
     s32 var_r5;
 

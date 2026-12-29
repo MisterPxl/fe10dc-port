@@ -96,17 +96,18 @@ extern "C" int fe10_proc_running(uint32_t script);
 #include <unistd.h>
 
 #include "fe10/endian.h"
+#include "fe10/names.h"
 
 extern "C" {
 extern uint8_t lbl_803CAB38[];
 extern uint8_t lbl_803E7320[];   /* target list of the attack selection, see aimTarget */
 extern uint8_t* lbl_804CB810;
 extern uint32_t lbl_803CA870[];  /* [0]: unit whose command menu is open */
-extern uint32_t lbl_804CB860;   /* map object (fn_8013B9A8) */
+extern uint32_t lbl_804CB860;   /* map object (sceneryRootGet) */
 extern uint8_t lbl_803EC898[];
 }
 
-/* entries of the last menu the game opened (rK fn_800D5448), for act */
+/* entries of the last menu the game opened (rK menuNodeCreate), for act */
 static std::vector<std::string> gMenu;
 static int gMenuSerial;
 static bool gTutNo;   /* tutno */
@@ -123,11 +124,11 @@ static signed char* gBaseCur;   /* the Wait after an attack was taken (Canto) */
 extern "C" int fe10_rng_force;   /* rnglow */
 extern "C" int fe10_blink_pin;   /* blinkpin */
 extern "C" uint8_t lbl_804CB830;   /* map mode, 1 = fog of war (docs/formats/maps_events.md) */
-extern "C" int fn_800DDAB8(int x, int y);   /* script DoorOpen */
-extern "C" int fn_800DD7C4(int x, int y);   /* script InstantDoorOpen */
-extern "C" int fn_800DDDAC(int x, int y);   /* script TBoxOpen */
-extern "C" int fn_8009317C(const char* name);   /* script set(): setflag */
-extern "C" int fn_80251838(int slot, const char* name, float ms);   /* play into pool A slot */
+extern "C" int scriptDoorOpen(int x, int y);   /* script DoorOpen */
+extern "C" int scriptInstantDoorOpen(int x, int y);   /* script InstantDoorOpen */
+extern "C" int scriptTBoxOpen(int x, int y);   /* script TBoxOpen */
+extern "C" int scriptSet(const char* name);   /* script set(): setflag */
+extern "C" int soundBgmStartInSlot(int slot, const char* name, float ms);   /* play into pool A slot */
 extern "C" void* fe10_alloc(unsigned long size, unsigned long align);
 extern "C" uint16_t lbl_804CB5D0[3];   /* rngset: game RNG state (rD fn_80089AA8.cpp, seeded from OSGetTick at boot) */
 extern "C" int fe10_statedump(const char* path, const char* label, int frame);   /* statedump.cpp */
@@ -430,7 +431,7 @@ void actCheckHit() {
 /* act, before each OK of an attack: in the game's target selection, move the highlight onto the
    intended target (the game starts on the first of its list, not always that one). The list
    (lbl_803E7320: count, then 0x24-byte entries at +8: s8 x, s8 y, u8 unit) is a ring, d-pad 0x4 is
-   the next entry, and the map cursor stands on the highlighted one (fn_800CFEC0, fn_800D042C); in
+   the next entry, and the map cursor stands on the highlighted one (gridSelectorCursorUpdate, cursorProcSpawn); in
    the menus before it the cursor is on the attacker. A target out of the weapon's reach is not in
    the list: the game's choice is attacked then, and remembered as the target. */
 int gAimLeft;
@@ -956,7 +957,7 @@ void step() {
            the game part of every unit record (+0xEC..+0x3F0) and the phase have not changed for
            FRAMES frames (default 300). Turn-start heals (Renewal etc.) count the hp bar up and
            write the final hp only at the end, ~200 frames into the player phase
-           (fn_8005449C -> fn_80054B28 -> fn_8002BCC4; docs/port/ORACLE.md) */
+           (unitTurnStartHealQueue -> roundHpStepWriteBack -> battleResultsWriteBack; docs/port/ORACLE.md) */
         static uint64_t h0; static int calm;
         uint64_t h = 1469598103934665603ULL ^ (uint64_t)phaseSide();
         for (int i = 1; i <= 0xFE; i++) {
@@ -1206,12 +1207,12 @@ void step() {
         next();
     } else if (c.op == "setflag") {   /* setflag NAME: test shortcut, the script command set("NAME") (gf_complete wins the map) */
         fprintf(stderr, "fe10-bot: setflag %s (frame %d)\n", c.text.c_str(), gFrame);
-        fn_8009317C(c.text.c_str());
+        scriptSet(c.text.c_str());
         next();
     } else if (c.op == "bgm") {   /* bgm LABEL: test shortcut, play LABEL as the map music (pool A slot 0), as an event BGM change */
         char* w = (char*)fe10_alloc(c.text.size() + 1, 4);   /* 32-bit addressable copy */
         memcpy(w, c.text.c_str(), c.text.size() + 1);
-        fprintf(stderr, "fe10-bot: bgm %s -> %d (frame %d)\n", w, fn_80251838(0, w, 500.0f), gFrame);
+        fprintf(stderr, "fe10-bot: bgm %s -> %d (frame %d)\n", w, soundBgmStartInSlot(0, w, 500.0f), gFrame);
         next();
     } else if (c.op == "winafter") {   /* winafter N: test shortcut, set gf_complete once the map's turn counter reached N */
         /* by turns played on this map: the endgame keeps counting the turn across its maps (it
@@ -1221,7 +1222,7 @@ void step() {
         if (base < 0 || turn < last || gMapStart != serial) base = turn, serial = gMapStart;
         last = turn;
         int played = turn - base + 1;
-        if (played >= c.a) { fprintf(stderr, "fe10-bot: winafter %lld: turn %d (%d on this map), setflag gf_complete\n", c.a, turn, played); fn_8009317C("gf_complete"); }
+        if (played >= c.a) { fprintf(stderr, "fe10-bot: winafter %lld: turn %d (%d on this map), setflag gf_complete\n", c.a, turn, played); scriptSet("gf_complete"); }
         next();
     } else if (c.op == "blinkpin") {
         fe10_blink_pin = c.a != 0;
@@ -1370,8 +1371,8 @@ void step() {
         }
     } else if (c.op == "door" || c.op == "instdoor" || c.op == "chest") {
         /* door|instdoor|chest X Y: test setups for map scenery, the script commands DoorOpen /
-           InstantDoorOpen / TBoxOpen (rK fn_800DDAB8 / fn_800DD7C4 / fn_800DDDAC) */
-        int r = c.op == "door" ? fn_800DDAB8((int)c.a, (int)c.b) : c.op == "instdoor" ? fn_800DD7C4((int)c.a, (int)c.b) : fn_800DDDAC((int)c.a, (int)c.b);
+           InstantDoorOpen / TBoxOpen (rK scriptDoorOpen / scriptInstantDoorOpen / scriptTBoxOpen) */
+        int r = c.op == "door" ? scriptDoorOpen((int)c.a, (int)c.b) : c.op == "instdoor" ? scriptInstantDoorOpen((int)c.a, (int)c.b) : scriptTBoxOpen((int)c.a, (int)c.b);
         fprintf(stderr, "fe10-bot: %s %lld,%lld -> %d\n", c.op.c_str(), c.a, c.b, r);
         next();
     } else if (c.op == "rewindopen") {   /* rewindopen: as the rewind button (opens the overlay) */
@@ -1471,7 +1472,7 @@ void step() {
 }
 } // namespace
 
-extern "C" int fe10_blink_pin = 0;   /* blinkpin: read by fn_800C6468 */
+extern "C" int fe10_blink_pin = 0;   /* blinkpin: read by portraitMouthUpdate */
 extern "C" int fe10_rng_force = 0;   /* read by the game's rnd() (rD fn_80089AA8.cpp) */
 
 extern "C" void fe10_bot_menu_proc(void* proc, int curOff) {

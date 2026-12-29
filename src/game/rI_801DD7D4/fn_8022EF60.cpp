@@ -1,26 +1,27 @@
+#include "game/names.h"
 #include "game/rI_801DD7D4/types.h"
 extern "C" {
 typedef struct C4 { u8 r, g, b, a; } C4;
-void* fn_801E5640(void*, int, int);
+void* uiTaskWindowFindById(void*, int, int);
 #if TARGET_PC
-FE10_PROTO ptr32<const C4> fn_8021CD58(void*);
+FE10_PROTO ptr32<const C4> forgeCardPanelItemBonusData(void*);
 #else
-const C4* fn_8021CD58(void*);
+const C4* forgeCardPanelItemBonusData(void*);
 #endif
-void* fn_80081194(void*, void*);
+void* spriteCreateActive(void*, void*);
 void* fn_80079150(u32);
-void fn_8021A47C(void*, u8, int);
-void fn_8021B14C(void*, s8);
-void fn_80253EE4(const char*, f32);
-void fn_80083DC4(void*, int);
+void forgeStatChangePopup(void*, u8, int);
+void forgeParamUpApply(void*, s8);
+void soundSfxStart(const char*, f32);
+void procScriptGotoState(void*, int);
 #if TARGET_PC
-FE10_PROTO ptr32<void> fn_802172F8(void*);
+FE10_PROTO ptr32<void> shopRowsWindowCursorSlot(void*);
 #else
-void* fn_802172F8(void*);
+void* shopRowsWindowCursorSlot(void*);
 #endif
-void fn_802167C8(void*, int, int, int, int, int, int);
-void fn_80111B34(void*);
-void fn_801E5448(void*, void*);
+void shopListWindowCtor(void*, int, int, int, int, int, int);
+void itemSlotClearReturnSelf(void*);
+void uiSlideTaskInsertEntry(void*, void*);
 extern char lbl_80390AE8[];
 extern u8 lbl_80390AB0[], lbl_8038F9A0[];
 #if TARGET_PC
@@ -28,12 +29,12 @@ struct PS { u8 p[0x30]; s8 x30; u8 x31, x32, x33, x34; u8 p2[3]; FE10_P32(void) 
 #else
 struct PS { u8 p[0x30]; s8 x30; u8 x31, x32, x33, x34; u8 p2[3]; void* x38; void* x3c; };
 #endif
-void* fn_80232428(void* o) {
-    void* a = fn_801E5640(o, 0xe, 0);
-    void* b = fn_801E5640(o, 3, 0);
-    void* c = fn_801E5640(o, 0xb, 0);
-    C4 col = *fn_8021CD58(a);
-    PS* p = (PS*)fn_80081194(lbl_80390AB0, o);
+void* procBaseForgeParamUpSpawn(void* o) {
+    void* a = uiTaskWindowFindById(o, 0xe, 0);
+    void* b = uiTaskWindowFindById(o, 3, 0);
+    void* c = uiTaskWindowFindById(o, 0xb, 0);
+    C4 col = *forgeCardPanelItemBonusData(a);
+    PS* p = (PS*)spriteCreateActive(lbl_80390AB0, o);
     p->x30 = 0;
     p->x31 = col.r;
     p->x32 = col.g;
@@ -59,14 +60,14 @@ struct PO { u8 p[0x68]; FE10_P32(void) x68; FE10_P32(WA) x6c; };
 #else
 struct PO { u8 p[0x68]; void* x68; WA* x6c; };
 #endif
-void fn_8022EF60(PO* o) {
+void forgeShopTypeGridBuild(PO* o) {
     void* a = o->x68;
     WA* w = (WA*)fn_80079150(0xa0);
     if (w) {
-        a = fn_802172F8(a);
-        fn_802167C8(w, 0x134, 0x66, 0x160, 0xda, 0x212, 1);
+        a = shopRowsWindowCursorSlot(a);
+        shopListWindowCtor(w, 0x134, 0x66, 0x160, 0xda, 0x212, 1);
         w->vt = lbl_8038F9A0;
-        fn_80111B34(w->x70);
+        itemSlotClearReturnSelf(w->x70);
         w->x98 = a;
         w->x9c = 0;
         ((V*)w)->v2c();
@@ -76,7 +77,7 @@ void fn_8022EF60(PO* o) {
     o->x6c->x8 = 1;
     o->x6c->x28 = 8;
     ((V*)o->x6c)->v38(0);
-    fn_801E5448(o, o->x6c);
+    uiSlideTaskInsertEntry(o, o->x6c);
 }
 
 #pragma pool_strings on
@@ -92,7 +93,7 @@ const char* dummy1(int i) {
     }
     return 0;
 }
-void* fn_8010B228(const char*);
+void* itemRecordByName(const char*);
 #if TARGET_PC   /* team array (rH Team: head/tail/n, 12 bytes): 32-bit slots */
 extern ptr32<void>* lbl_804CB814;
 #else
@@ -100,18 +101,18 @@ extern void** lbl_804CB814;
 #endif
 extern u8 lbl_803CAB38[];
 #if TARGET_PC
-FE10_PROTO int fn_80231968(void*, ptr32<const void>);
+FE10_PROTO int unitRemoveFirstMatchingItem(void*, ptr32<const void>);
 #else
-int fn_80231968(void*, void*);
+int unitRemoveFirstMatchingItem(void*, void*);
 #endif
-int fn_80060754(void*);
+int gameDataHasConvoy(void*);
 #if TARGET_PC
 struct Cv { int n; FE10_P32(struct It) a; };
 #else
 struct Cv { int n; struct It* a; };
 #endif
-Cv* fn_801059B0(void);
-void* fn_80110D38(void*);
+Cv* convoyListForCurrentArmy(void);
+void* itemSlotClear(void*);
 #if TARGET_PC
 struct It { FE10_P32(void) x0; u8 p[1]; u8 x5c : 5; u8 x5b : 1; u8 x5a : 2; };  /* host: Wii bit-field order (tools/port/bitfix.py) */
 #else
@@ -122,28 +123,28 @@ struct Un { u8 p[0xe8]; FE10_P32(Un) next; };
 #else
 struct Un { u8 p[0xe8]; Un* next; };
 #endif
-void fn_802319E8(void) {
+void forgeShopCoinConsume(void) {
         Un* nx;
     int off;
     void* k;
     int i;
     Un* u;
-    k = fn_8010B228("IID_COIN");
+    k = itemRecordByName("IID_COIN");
     for (u = (Un*)lbl_804CB814[0]; u; u = nx) {
         nx = u->next;
-        if (fn_80231968(u, k)) return;
+        if (unitRemoveFirstMatchingItem(u, k)) return;
     }
     for (u = (Un*)lbl_804CB814[0xf]; u; u = nx) {
         nx = u->next;
-        if (fn_80231968(u, k)) return;
+        if (unitRemoveFirstMatchingItem(u, k)) return;
     }
-    if (fn_80060754(lbl_803CAB38)) {
+    if (gameDataHasConvoy(lbl_803CAB38)) {
         i = 0;
         off = 0;
-        for (; i < fn_801059B0()->n; i++) {
-            It* e = (It*)((u8*)fn_801059B0()->a + off);
+        for (; i < convoyListForCurrentArmy()->n; i++) {
+            It* e = (It*)((u8*)convoyListForCurrentArmy()->a + off);
             if (e && e->x0 && !e->x5b && k == e->x0) {
-                fn_80110D38(e);
+                itemSlotClear(e);
                 return;
             }
             off += 0x28;
@@ -156,9 +157,9 @@ struct P2 { u8 p[0x28]; s16 x28; u8 p2[6]; u8 x30; u8 x31; u8 x32; u8 p3[5]; str
 #else
 struct P2 { u8 p[0x28]; s16 x28; u8 p2[6]; u8 x30; u8 x31; u8 x32; u8 p3[5]; struct { u8 p[0x4c]; W2* x4c[1]; }* x38; };
 #endif
-void fn_801E5D60(void*, W2*, s16*, int);
-void fn_801E6120(void*, W2*, s16*, int);
-void fn_8023126C(P2* o) {
+void uiSliderTaskCreateModeB(void*, W2*, s16*, int);
+void uiSliderTaskCreateModeC(void*, W2*, s16*, int);
+void slideRowStep(P2* o) {
     W2* c = o->x38->x4c[(s8)o->x31];
     switch ((s8)o->x30) {
     case 0: {
@@ -172,7 +173,7 @@ void fn_8023126C(P2* o) {
         c->xa = x;
         c->x10 = ny + (s16)(c->x10 - c->xc);
         c->xc = ny;
-        fn_801E5D60(o, c, p, 0);
+        uiSliderTaskCreateModeB(o, c, p, 0);
         break;
     }
     case 1: {
@@ -182,7 +183,7 @@ void fn_8023126C(P2* o) {
         int s = y + 0x40;
         p[0] = x;
         p[1] = s;
-        fn_801E6120(o, c, p, 0);
+        uiSliderTaskCreateModeC(o, c, p, 0);
         break;
     }
     }
@@ -194,9 +195,9 @@ void fn_8023126C(P2* o) {
         o->x28 = c->x28;
         int m = o->x30;
         if (m == 1) {
-            fn_80083DC4(o, 4);
+            procScriptGotoState(o, 4);
         } else {
-            fn_80083DC4(o, 1);
+            procScriptGotoState(o, 1);
         }
     }
 }

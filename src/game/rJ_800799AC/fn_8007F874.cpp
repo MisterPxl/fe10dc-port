@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* 2D render pass: draws the sorted node list. */
 #include "game/rJ_800799AC/types.h"
 
@@ -22,32 +23,32 @@ void fn_80307D98(void* m, int x);
 void fn_803031CC(void);
 void fn_80302B80(int a, int b);
 void fn_80303200(int a, int b, int c, int d, int e);
-void fn_80021B2C(int a);
-void fn_80021A08(int a, int b, int c, int d, int e, int f, int g);
-void fn_80021BF4(int a);
+void gfxSetNumChansCached(int a);
+void gfxSetChannelControlCached(int a, int b, int c, int d, int e, int f, int g);
+void gfxSetCombinerStageCountCached(int a);
 void fn_80308144(u32* a, u32* b, u32* d, u32* e);
 void fn_803080DC(u32 a, u32 b, u32 d, u32 e);
 void fn_80308090(f32 a, f32 b, f32 d, f32 e, f32 f, f32 g);
-void fn_80021860(int a, int b, int d);
-void fn_800217CC(int a);
-void fn_80021808(int a, int b, int d, int e, int f);
-void fn_80021784(int a);
-void fn_8007EB30(u16 f, void* tex, void* a, void* b);
-void fn_8007F048(void* a, u32 b, u8 c);
+void gfxSetDepthModeCached(int a, int b, int d);
+void gfxSetZCompLocCached(int a);
+void gfxSetAlphaCompareCached(int a, int b, int d, int e, int f);
+void gfxSetCurrentMatrixCached(int a);
+void renderSetupTexturing(u16 f, void* tex, void* a, void* b);
+void drawQueuedObject(void* a, u32 b, u8 c);
 void fn_80307E48(void* a, int b);
 #if TARGET_PC
 void fe10_prim_mtx(const f32* m);   /* gx_aurora.cpp */
 #endif
 u32 OSGetTick(void);
 #if TARGET_PC
-ptr32<u8>* fn_8007FFDC(void);
+ptr32<u8>* renderDrawListSort(void);
 #else
-u8** fn_8007FFDC(void);
+u8** renderDrawListSort(void);
 #endif
 #if TARGET_PC
-void fn_8007FCB8(ptr32<u8>* np);
+void renderQueuedObjectDraw(ptr32<u8>* np);
 #else
-void fn_8007FCB8(u8** np);
+void renderQueuedObjectDraw(u8** np);
 #endif
 
 static inline void setupProjection(void* m) {
@@ -60,21 +61,21 @@ static inline void setupProjection(void* m) {
     fn_80303200(0, 9, 1, 4, 0);
     fn_80303200(0, 0xB, 1, 5, 0);
     fn_80303200(0, 0xD, 1, 4, 0);
-    fn_80021B2C(1);
-    fn_80021A08(4, 0, 0, 1, 0, 0, 2);
-    fn_80021BF4(1);
+    gfxSetNumChansCached(1);
+    gfxSetChannelControlCached(4, 0, 0, 1, 0, 0, 2);
+    gfxSetCombinerStageCountCached(1);
 }
 
 static inline void depthOpaque(void) {
-    fn_80021860(1, 3, 1);
-    fn_800217CC(0);
-    fn_80021808(6, 0x80, 1, 0, 0);
+    gfxSetDepthModeCached(1, 3, 1);
+    gfxSetZCompLocCached(0);
+    gfxSetAlphaCompareCached(6, 0x80, 1, 0, 0);
 }
 
 static inline void depthBlend(void) {
-    fn_80021860(1, 3, 0);
-    fn_800217CC(1);
-    fn_80021808(7, 0, 1, 7, 0);
+    gfxSetDepthModeCached(1, 3, 0);
+    gfxSetZCompLocCached(1);
+    gfxSetAlphaCompareCached(7, 0, 1, 7, 0);
 }
 
 #define DRAW_NODE()                                                            \
@@ -82,10 +83,10 @@ static inline void depthBlend(void) {
     if (x0 != x1 || y0 != y1 || w0 != w1 || h0 != h1) {                        \
         fn_803080DC(x0, y0, w0, h0);                                           \
     }                                                                          \
-    fn_8007FCB8(list);
+    renderQueuedObjectDraw(list);
 
 /* Render the state's list */
-void fn_8007F874(void) {
+void renderDrawListFlush(void) {
 #if TARGET_PC
     ptr32<u8>* list;
 #else
@@ -103,7 +104,7 @@ void fn_8007F874(void) {
     u32 h1;
     lbl_804CB5C0->tick = OSGetTick();
     setupProjection(m);
-    list = fn_8007FFDC();
+    list = renderDrawListSort();
     fn_80308144(&x0, &y0, &w0, &h0);
     fn_80308090(0.0f, 0.0f, 608.0f, 448.0f, lbl_804CB5C0->v9C, lbl_804CB5C0->vA0);
     depthOpaque();
@@ -153,9 +154,9 @@ typedef void (*NodeCbH)(u32, void*, void*, void*, u32);   /* not u16, u8: Win64 
 
 /* Draw one node */
 #if TARGET_PC
-void fn_8007FCB8(ptr32<u8>* np)
+void renderQueuedObjectDraw(ptr32<u8>* np)
 #else
-void fn_8007FCB8(u8** np)
+void renderQueuedObjectDraw(u8** np)
 #endif
 {
     u8* n = *np;
@@ -167,7 +168,7 @@ void fn_8007FCB8(u8** np)
 #endif
         *(u16*)(*np + 0x10) &= ~0x1000;
     } else {
-        fn_8007EB30(*(u16*)(n + 0x10), n + 0x24, n + 0x44, (void*)(u32)n[0x12]);
+        renderSetupTexturing(*(u16*)(n + 0x10), n + 0x24, n + 0x44, (void*)(u32)n[0x12]);
     }
     if (*(s16*)(*np + 0xC) < 0) {
 #if TARGET_PC
@@ -190,7 +191,7 @@ void fn_8007FCB8(u8** np)
             i++;
         }
     }
-    fn_80021784(*(s16*)(*np + 0xC));
+    gfxSetCurrentMatrixCached(*(s16*)(*np + 0xC));
     n = *np;
 #if TARGET_PC
     fe10_prim_mtx((const f32*)(n + 0x50));
@@ -208,15 +209,15 @@ void fn_8007FCB8(u8** np)
         if (a == 0xFF || ((k = *np), *(u16*)(k + 0x10) & 0x400)) {
             k = *np;
 #if TARGET_PC
-            fn_8007F048(((void*)fe10_p32(*(u32*)(k + 4))), k[0x13], k[0x14]);
+            drawQueuedObject(((void*)fe10_p32(*(u32*)(k + 4))), k[0x13], k[0x14]);
 #else
-            fn_8007F048(*(void**)(k + 4), k[0x13], k[0x14]);
+            drawQueuedObject(*(void**)(k + 4), k[0x13], k[0x14]);
 #endif
         } else if (a != 0) {
 #if TARGET_PC
-            fn_8007F048(((void*)fe10_p32(*(u32*)(k + 4))), ((a * k[0x13]) >> 8) & 0xFF, k[0x14]);
+            drawQueuedObject(((void*)fe10_p32(*(u32*)(k + 4))), ((a * k[0x13]) >> 8) & 0xFF, k[0x14]);
 #else
-            fn_8007F048(*(void**)(k + 4), ((a * k[0x13]) >> 8) & 0xFF, k[0x14]);
+            drawQueuedObject(*(void**)(k + 4), ((a * k[0x13]) >> 8) & 0xFF, k[0x14]);
 #endif
         }
     }

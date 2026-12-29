@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rS_8023FD30/types.h"
 /* Builds the Wii save banner (title, banner texture, 8 icons) and writes it as banner.bin. */
 #if TARGET_PC
@@ -24,11 +25,11 @@ s32 fn_80313A38(char*, s32, s32);
 s32 fn_8031490C(char*, void*, s32, void*, u32);
 s32 fn_80313D74(void*, void*, u32);
 s32 fn_80314C40(void*);
-void* fn_80079958(u32, u32);
-void fn_80079978(void*);
+void* heapAllocAlignedTail(u32, u32);
+void heapFreeAligned(void*);
 int fn_80325918(void);
-void* fn_8017F44C(void*, int, u32);
-void* fn_8017F480(void*, void*, u32);
+void* wordFill(void*, int, u32);
+void* copyWords(void*, void*, u32);
 void fn_803162AC(void*, int, u16*, u16*);
 int fn_802F6718(const char*, void*);
 int fn_802F6C90(void*, void*, u32, int, int);
@@ -47,7 +48,7 @@ static inline u32 crcCalc(u32* t, u8* p, int n) {
 struct FI { u8 pad[0x34]; u32 length; u8 pad2[8]; };
 extern "C" {
 #pragma use_lmw_stmw on
-int fn_802465E0(void*) {
+int saveJobCreateBannerFile(void*) {
     /*P*/
     u8* p;
     s32 err;
@@ -66,11 +67,11 @@ int fn_802465E0(void*) {
     char tmp[0x40];
     char name[0x40];
     k3 = fn_80325918();
-    b = (Banner*)fn_80079958(0xF0A0, 0x40);
-    fn_8017F44C(b, -1, 0xF0A0);
-    work = fn_80079958(0x2000, 0x40);
-    t = (u32*)fn_80079958(0x400, 0x40);
-    fn_8017F44C(title, 0, 0x80);
+    b = (Banner*)heapAllocAlignedTail(0xF0A0, 0x40);
+    wordFill(b, -1, 0xF0A0);
+    work = heapAllocAlignedTail(0x2000, 0x40);
+    t = (u32*)heapAllocAlignedTail(0x400, 0x40);
+    wordFill(title, 0, 0x80);
     {
         u16* s = lbl_80372968[(u8)k3];
         u16* d = title;
@@ -82,17 +83,17 @@ int fn_802465E0(void*) {
         goto done;
     }
     sz = (fi.length + 0x1F) & ~0x1F;
-    buf = fn_80079958(sz, 0x40);
+    buf = heapAllocAlignedTail(sz, 0x40);
     if (fn_802F6C90(&fi, buf, sz, 0, 2) < 0) {
-        fn_80079978(buf);
+        heapFreeAligned(buf);
         err = -8;
         goto done;
     }
     fn_802F69C4(&fi);
     fn_8032DAD8(buf);
-    fn_8017F480((u8*)b + 0xA0, fn_8032DBEC(buf, 0)->img->data, 0x6000);
+    copyWords((u8*)b + 0xA0, fn_8032DBEC(buf, 0)->img->data, 0x6000);
     for (i = 0; i < 8; i++) {
-        fn_8017F480(b->icon[i], fn_8032DBEC(buf, i + 1)->img->data, 0x1200);
+        copyWords(b->icon[i], fn_8032DBEC(buf, i + 1)->img->data, 0x1200);
         switch (i) {
         case 0:
             SPEED(b, i, 3);
@@ -106,7 +107,7 @@ int fn_802465E0(void*) {
             break;
         }
     }
-    fn_80079978(buf);
+    heapFreeAligned(buf);
     do {
         err = fn_80315C6C(tmp);
         if (err != 0) goto done;
@@ -151,9 +152,9 @@ int fn_802465E0(void*) {
     done:
         lbl_804CBFCC = err;
     } while (err == -3);
-    fn_80079978(b);
-    fn_80079978(work);
-    fn_80079978(t);
+    heapFreeAligned(b);
+    heapFreeAligned(work);
+    heapFreeAligned(t);
     return 0;
 }
 }

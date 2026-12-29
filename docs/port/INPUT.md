@@ -86,9 +86,9 @@ game reads rotated) and the bindings belong in settings.ini next to the other sw
   Controller (Xbox names): stick/d-pad = directions, A = confirm, B = cancel, X = Wii A,
   Y = Wii B, Menu = +, View = -, RB = turbo, LB = rewind, right stick = map camera, R3 = camera mode, LT = unit status, Xbox button or View+Menu held 0.5 s = mod menu (chord buttons never reach the game,
   [MOD_MENU.md](MOD_MENU.md)).
-- **Map shortcuts** (free map cursor only, hook in rC2 fn_80052B64): `Next unit` (RT, key C;
+- **Map shortcuts** (free map cursor only, hook in rC2 inputDispatchForNode): `Next unit` (RT, key C;
   action `next_unit`) feeds the game's own B+2 jump to the next unit that has not moved (game
-  pad bit 0x1000, fn_80067880). Wii B alone (Y, key V) does nothing on the map in the original
+  pad bit 0x1000, armyNextActionableUnit). Wii B alone (Y, key V) does nothing on the map in the original
   (it is the modifier of B+2 next unit, B+1 status, B+d-pad); a tap of it with no other game
   button joining toggles the mod menu's danger zone (`map.danger_zone`, saved, mark/unmark
   sound, badge "Danger zone on/off"). Y+A still works as before. Test:
@@ -96,9 +96,9 @@ game reads rotated) and the bindings belong in settings.ini next to the other sw
   Wii->game pad bits on the free cursor: 2 -> 0x400, 1 -> 0x800, A -> 0x10 (map menu),
   + -> 0x4000, - -> 0x100, B+2 -> 0x1000, B+1 -> 0x2000, B+d-pad -> 0x2000000, Home -> 0x10000.
 - **Map camera** (2026-12-20): the original turns and tilts the map camera with the pad's second
-  stick: B + d-pad on the sideways remote (rJ fn_8007CC1C writes pad axis[2]/[3]), the right stick
+  stick: B + d-pad on the sideways remote (rJ nunchukControllerRead writes pad axis[2]/[3]), the right stick
   on the Classic Controller; B + A (raw 0x40) switches the camera mode. Camera updates rH
-  fn_80131628 (smooth) / fn_80131828 (45-degree snaps with sounds). Port actions `cam_left
+  todayCameraPadControl (smooth) / gameCameraPadControl (45-degree snaps with sounds). Port actions `cam_left
   cam_right cam_up cam_down cam_mode` (controller right stick / R3, keys J L I K / Q) are written
   into axis[2]/[3] and raw 0x40 at the end of both remote readers (`PORT_CAMERA`,
   fe10_input_camera): analogue on a stick, no Wii B needed, so Y + direction (V + WASD) still
@@ -107,7 +107,7 @@ game reads rotated) and the bindings belong in settings.ini next to the other sw
   prologue_pp1 (map ~2700).
 - **Unit status in one press** (2026-12-20): action `status` (LT, key E) holds the game's own
   Wii B + 1 (status of the unit under the map cursor, friend or enemy; Help in menus that offer
-  B + 1). The map help bar (rF fn_801912E0) then shows the trigger cell `#P048` (Classic ZL,
+  B + 1). The map help bar (rF controlHelpLineBuild) then shows the trigger cell `#P048` (Classic ZL,
   drawn as LT / L2 / ZL by the button-icons mod) in place of "B + 1" while `pad.status` is
   `lefttrigger` (fe10_input_status_glyph). Test: `FE10_VPAD_PRESS="3000:lefttrigger:8"` from
   prologue_pp1 -> Micaiah's status screen.
@@ -184,7 +184,7 @@ The mouse wheel is up/down as before, the controller defaults did not change.
 ## Game pad bits (2026-12-14)
 
 The game's pad object (`lbl_804CB5B8`) does not keep the KPAD core bits. With the sideways flag
-(`lbl_804CB5BC & 1`, set at pad init, `fn_8007A868`) the reader `fn_8007D5B8` / `fn_8007CC1C`
+(`lbl_804CB5BC & 1`, set at pad init, `inputPadUpdate`) the reader `remoteControllerRead` / `nunchukControllerRead`
 (`rJ/fn_8007C4B8.cpp`) remaps them, so a mask such as `0x800` in game code is not Wii A:
 
 | Wii button | game bit | | Wii button | game bit |
@@ -195,8 +195,8 @@ The game's pad object (`lbl_804CB5B8`) does not keep the KPAD core bits. With th
 
 Skips, read from the code, not tested in game:
 
-- Event scene: `+` (`fn_8009E2C8` tests `0x4000`, unless `lbl_804CB700 & 0x84`), then `fn_8009DF90`.
-- Conversation: `fn_8014D220` tests `0x800` (Wii 1).
+- Event scene: `+` (`eventSkipProcSpawnOnInput` tests `0x4000`, unless `lbl_804CB700 & 0x84`), then `eventSkipCancelFlagSet`.
+- Conversation: `messageSkipReadyUpdate` tests `0x800` (Wii 1).
 
 ## Mouse (2026-11-22, `port/rvl-extra/mouse.cpp`)
 
@@ -212,8 +212,8 @@ Skips, read from the code, not tested in game:
   click beside the entries is ignored. Right click stays Cancel.
 - **Other menus (gauntlet chase):** most 2D screens (shops, forge, battle preparation lists such
   as Choose Units, item lists in the base) do not share a layout, but they all draw the menu
-  gauntlet (rO `fn_800712E8` / `fn_800715B0`) at the entry they point at; the file menu draws
-  its orb marker (rF `fn_8019AD58`, hooked as a gauntlet too). `fe10_mouse_hand` records each
+  gauntlet (rO `cursorArrowBounceDraw` / `cursorArrowDraw`) at the entry they point at; the file menu draws
+  its orb marker (rF `fileMenuArrowDraw`, hooked as a gauntlet too). `fe10_mouse_hand` records each
   gauntlet per frame (2D position through the rJ matrix), `fe10_mouse_pad` then presses the
   d-pad one step at a time (3 frames held, then wait until the gauntlet stops sliding) until it
   points at the row under the mouse; row height and column width are learnt from its own steps.
@@ -222,60 +222,60 @@ Skips, read from the code, not tested in game:
   not move the gauntlet (end of a list, a number prompt) stops the chase, swallows that click and
   turns later clicks into plain Confirm until the gauntlet moves. The title screen and dialogs
   without a gauntlet: a click is Confirm. Exception: the new-game difficulty window (rF
-  `fn_80194D58`) has its own hook: hover moves the frame to Easy / Normal / Hard, a click selects
+  `procRankSeleWinUpdate`) has its own hook: hover moves the frame to Easy / Normal / Hard, a click selects
   the choice under the mouse and then confirms it. Base menu, base submenus, Buy/Quit, the preparation
   menu are rK menus (above).
 - **Target selection** (Attack, staves, Trade partner: an action picked, UnitCmdState
   `lbl_803CA870+0x0C` != 0 with the range flag 0x400): the cursor goes only onto tiles with a
   unit (map unit layer +0x0D); a click elsewhere does nothing, a click on the target confirms
-  (forecast -> battle). Map selections run by rK `fn_800CFEC0` (MapSelProc) wrap the cursor
+  (forecast -> battle). Map selections run by rK `gridSelectorCursorUpdate` (MapSelProc) wrap the cursor
   update in `fe10_mouse_select(1/0)`: then only tiles in the candidate TileList `lbl_803E7320`
-  (`fn_800CFCB4`) count, hover elsewhere leaves the cursor, a click there is dropped. Map selections where the cursor hook does not run but the cursor is shown:
+  (`recordListFindByPair`) count, hover elsewhere leaves the cursor, a click there is dropped. Map selections where the cursor hook does not run but the cursor is shown:
   `cycle()` presses the d-pad toward the clicked tile until the cursor is there.
 - **Tutorial demonstrations and scripted scenes** (2026-12-13): while the game plays its own button
-  presses (flags `lbl_804CB700` 0x20, set by TutPadActor `fn_800A286C`, and 0x800, set by
-  `fn_800A307C`), it wipes the pad each frame. The mouse used to set the map cursor and menu rows
+  presses (flags `lbl_804CB700` 0x20, set by TutPadActor `scriptPa`, and 0x800, set by
+  `tutorialProcOpenIntroTalk`), it wipes the pad each frame. The mouse used to set the map cursor and menu rows
   directly, past that lock: in the prologue's first tutorial, moving the mouse led the scripted
   presses into the wrong menus and the game stopped. Now the mouse points at nothing during these
   scenes and a click is a plain Confirm, wiped like the pad's. The port's next-unit and danger-zone
-  shortcuts (`fn_80052B64`) wait too. Checked with simulated mouse moves
+  shortcuts (`inputDispatchForNode`) wait too. Checked with simulated mouse moves
   (`FE10_MOUSE_SIM`): same cursor path as without a mouse, the demonstration ends, and the mouse
   works again afterwards.
-- **rI grid lists** (`fn_801E82D4`, focused widget: Support unit grid, other unit/item lists):
+- **rI grid lists** (`unitListWindowDrawCursor`, focused widget: Support unit grid, other unit/item lists):
   `fe10_mouse_grid` maps the mouse to a cell (origin +0x1E/+0x20, cell v44() x +0x5E, columns
-  +0x5C, top row +0x5A, count +0x70) and the game's own `fn_801E77E8` sets the cursor.
+  +0x5C, top row +0x5A, count +0x70) and the game's own `gridCursorToCellScrolling` sets the cursor.
 - **Direct pointing (2026-12-10, no d-pad walk, no jumping):** these screens set their cursor
   straight to the entry under the mouse (only when the mouse moved or clicked, so keys and pad
   keep working) and play the game's cursor sound; a click selects and then confirms:
-  - Trade (rC2 `fn_80063DFC`, slots `lbl_803CB4D0[2][7]`, enabled slots only, help panel updated).
-  - Tabbed item lists, rI DRAWL `fn_801FF6D4/fn_801ED8FC/fn_801EE904/fn_801EF90C` (shop
+  - Trade (rC2 `tradeScreenDraw`, slots `lbl_803CB4D0[2][7]`, enabled slots only, help panel updated).
+  - Tabbed item lists, rI DRAWL `outfitScrollListDrawCursor/fn_801ED8FC/fn_801EE904/fn_801EF90C` (shop
     buy/sell, convoy, Items): `mouseList` reads the tab's cursor/top/count/visible rows, rows
     of 0x1C at the widget's +0x1E/+0x20; not while the list scrolls or a prompt is over it.
-  - Choose Units / unit list (rF `fn_801B8DB4`, 9 rows of 32 at 0x28,0x68, cursor +0x62).
-  - Options (rF `fn_8018F4F4`, 9 rows of 32 at 22,96, cursor +0x48/top +0x42); a click on the
+  - Choose Units / unit list (rF `unitListInputUpdate`, 9 rows of 32 at 0x28,0x68, cursor +0x62).
+  - Options (rF `configMenuUpdate`, 9 rows of 32 at 22,96, cursor +0x48/top +0x42); a click on the
     values column (local x > 228) steps the value once to the right (`fe10_mouse_step_right`).
   - rK menus with several entries on one row (Items command menu 2 columns, Yes/No): the
-    nearest entry column; centred Yes/No menus (rI `fn_801DF814` reports
+    nearest entry column; centred Yes/No menus (rI `askWindowDrawCursor` reports
     `fe10_mouse_menu_centered`) by nearest x.
-  - Confirm dialogs of rN `fn_802836C0` ("Is it OK to save?"): Yes/No split at the middle
+  - Confirm dialogs of rN `sysMessWinInput` ("Is it OK to save?"): Yes/No split at the middle
     between the two labels, located through the gauntlet drawn at the cursor
     (`fe10_mouse_hand_pos`); before, the gauntlet chase confirmed Yes when No was clicked.
-  - File menu slot lists (rF `fn_8019AEA8` NAVL/NAVL39 and the two save NAVW, wrapped as
+  - File menu slot lists (rF `fileMenuUpdate` NAVL/NAVL39 and the two save NAVW, wrapped as
     `MSLOT`): 6 rows of 0x38 from y 0x3e; a slot the game would skip (empty on load) is not
     taken, a click there is dropped. The top-level file menu windows still use the chase.
-  - rI unit/item grids (`fn_801E82D4` draw): the cell is found in the draw and set in the next
-    input step `fn_801E8680` (`fe10_mouse_grid_defer/_take`), so the screen notices the move like
+  - rI unit/item grids (`unitListWindowDrawCursor` draw): the cell is found in the draw and set in the next
+    input step `uiGridCursorMove` (`fe10_mouse_grid_defer/_take`), so the screen notices the move like
     a d-pad step (base Items/Skills/Award Exp unit panel follows the hover, a click picks that
     unit); grids without that input step get it from the draw two frames later (`_stale`).
-  - Forge (rI `fn_802135E0` type/material lists, input `fn_80216F84`; tuning `fn_8021991C` with
-    input `fn_80219C68`: rows Mt/Hit/Crit/Wt, Color y 0x98, OK 0xc4, Return 0xe5, arrow clicks at
+  - Forge (rI `supportUnitRowDraw` type/material lists, input `shopListWindowMoveCursor`; tuning `forgeOptionWindowDrawCursor` with
+    input `forgeEditorInput`: rows Mt/Hit/Crit/Wt, Color y 0x98, OK 0xc4, Return 0xe5, arrow clicks at
     x 0xb2/0xf2 step the value (`fe10_mouse_step`), a swatch click picks the colour).
-  - Skill list (rI `fn_8022333C` draw, input `fn_80223580`), base Info conversations (rS
-    `fn_802410C0`, input `fn_802412A8`), top file menu windows (`NAVWW`, x 0x98, 0x38 apart),
-    Library Terms list (rN `fn_80261728`, 9 rows of 0x1C at 0x18,0x78) and its tabs (hover = one
+  - Skill list (rI `eduUnitListDrawCursor` draw, input `eduUnitListMoveCursor`), base Info conversations (rS
+    `conversationListDrawCursor`, input `conversationListMoveCursor`), top file menu windows (`NAVWW`, x 0x98, 0x38 apart),
+    Library Terms list (rN `glossaryEntryListInput`, 9 rows of 0x1C at 0x18,0x78) and its tabs (hover = one
     d-pad press, `fe10_mouse_step_v`; a click on the list enters it).
   `fe10_mouse_rows[_at]` is the shared row hit test (2D space, optional rJ matrix).
-- **Relation chart** (Library, rN `fn_80262744`): the free chart cursor (+0x2A/+0x2C in chart
+- **Relation chart** (Library, rN `glossaryRelationUpdate`): the free chart cursor (+0x2A/+0x2C in chart
   space, screen = chart * zoom - scroll) goes under the mouse; a click there opens the unit.
 - **Status screen and other pagers:** when no mouse handler is active, a click on the left/right
   edge of the picture (outer 8 %) presses d-pad left/right (page arrows) instead of Confirm.
@@ -284,14 +284,14 @@ Skips, read from the code, not tested in game:
 - **Talk scenes on the map:** the cursor walk (`cycle()`) only runs with an action picked
   (UnitCmdState +0x0C), otherwise clicks are plain Confirm (advance the text).
 - World map (between chapters): narration only, a click advances it.
-- How: the map tile pass (rL `fn_8013F3D8`) draws each tile as a world-space quad
-  `[x, x+1] x [y, y+1]` at the grid heights (`fn_801146A8` corners). `fe10_mouse_map_drawn`
-  keeps the view matrix (`fn_8000FB88`), `GXGetProjectionv` and `GXGetViewportv` of that pass;
-  `fe10_mouse_cursor` (called from the cursor update rH `fn_80131DE4`) projects all tile quads
+- How: the map tile pass (rL `mapTerrainOverlayDraw`) draws each tile as a world-space quad
+  `[x, x+1] x [y, y+1]` at the grid heights (`mapGridCornerHeightChecked` corners). `fe10_mouse_map_drawn`
+  keeps the view matrix (`sharedCameraViewMtx`), `GXGetProjectionv` and `GXGetViewportv` of that pass;
+  `fe10_mouse_cursor` (called from the cursor update rH `mapCursorUpdate`) projects all tile quads
   and takes the nearest one under the mouse, then sets the cursor target and position
   (GameData `+0x934/+0x938`, `+0x944/+0x948`). The camera target is GameData `+0x93C/+0x940`
-  (height `+0x94C`), written by `fn_80062230` and followed by rH `fn_8012FCD8`;
-  `fe10_mouse_cursor_after` restores it. Menus: rK `fn_800D4FAC` (menu main) asks
+  (height `+0x94C`), written by `mapCameraTargetSet` and followed by rH `cameraFocusIsOffTarget`;
+  `fe10_mouse_cursor_after` restores it. Menus: rK `menuNodeUpdate` (menu main) asks
   `fe10_mouse_menu_local` for the mouse in 2D coordinates (608 x 448, rJ ortho; these menus
   are placed in frame buffer coordinates also in 16:9) relative to `MenuProc` x/y and hit-tests
   the entries (`ItemProc` x/y, row height `MenuDef` slot 0x5C, width `MenuProc` w).

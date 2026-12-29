@@ -1,8 +1,9 @@
+#include "game/names.h"
 /* Six words differ in the availability-loop registers; control flow matches. */
 #pragma use_lmw_stmw on
 extern "C" {
 struct Flags { int pad; unsigned int flags; };
-Flags* fn_801116B8(void*);
+Flags* itemSlotAttrsPtr(void*);
 #if TARGET_PC
 struct Slot { int pad; FE10_P32(void) item; unsigned char p8[0x24]; unsigned char enabled; unsigned char p2d[3]; };
 #else
@@ -10,8 +11,8 @@ struct Slot { int pad; void* item; unsigned char p8[0x24]; unsigned char enabled
 #endif
 extern Slot lbl_803CB4D0[2][7];
 struct O { unsigned char pad[0x3c]; signed char side,index,oldSide,oldIndex;unsigned char a,b,pad42[2],mode; };
-static inline int enabled(Slot* p, int yes) {if(p->item) {if(fn_801116B8(&p->item)->flags&0x60)yes=1;}return yes;}
-void fn_800649AC(O* o) {
+static inline int enabled(Slot* p, int yes) {if(p->item) {if(itemSlotAttrsPtr(&p->item)->flags&0x60)yes=1;}return yes;}
+void tradeSwitchSide(O* o) {
 /*P*/
  int j;
  int i;

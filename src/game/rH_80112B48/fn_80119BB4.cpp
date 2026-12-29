@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Pair list: add an unordered pair (a, b) with a byte value unless present (at most 0x60). */
 #include "game/rH_80112B48/types.h"
 extern "C" {
@@ -8,7 +9,7 @@ struct Pr { void* a; void* b; u8 c; };
 #endif
 extern Pr lbl_80412C18[0x60];
 extern int lbl_804CB80C;
-void fn_80119BB4(void* a, void* b, u8 c) {
+void supportEntryAddFromFe8(void* a, void* b, u8 c) {
     /*P*/
     int i;
     Pr* e;

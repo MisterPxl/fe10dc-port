@@ -1,4 +1,5 @@
-/* fn_800EB048: 6 of 139 words. The zero used for the Vec words and h88 is r30, r29 in the original (which then reuses r29 for fn_800EA848). */
+#include "game/names.h"
+/* stoneMeasureAndStart: 6 of 139 words. The zero used for the Vec words and h88 is r30, r29 in the original (which then reuses r29 for stoneTrailColourSet). */
 #include "game/rE_800E5DE4/types.h"
 #include "game/rE_800E5DE4/evproc.h"
 #pragma auto_inline off
@@ -14,11 +15,11 @@ typedef struct EvX {
 extern u8 lbl_8036707C[];
 extern u8 lbl_803CAB38[];
 extern f32 fn_80313508(Vec*);
-extern f32 fn_80176A4C(f32, f32, f32, f32);
-extern void fn_800E4AD4(EvCmd*, f32);
-extern void fn_800E49AC(EvCmd*, f32);
-extern void fn_800EA848(EvCmd*);
-extern void fn_800EA894(EvCmd*);
+extern f32 angleBetween(f32, f32, f32, f32);
+extern void effectSetUniformSize(EvCmd*, f32);
+extern void effectSetAngleYOrRandom(EvCmd*, f32);
+extern void stoneTrailColourSet(EvCmd*);
+extern void stoneFly(EvCmd*);
 
 static inline void Init(EvX* p) {
     Vec v;
@@ -33,24 +34,24 @@ static inline void Init(EvX* p) {
     p->h8A = 8.0f * p->f8C;
     if (p->h8A <= 0) p->h8A = 1;
 }
-void fn_800EB048(EvX* p) {
+void stoneMeasureAndStart(EvX* p) {
     void (*u2)(EvCmd*);
     void (*u1)(EvCmd*);
     EvCmd* c;
     f32 a;
     Init(p);
-    a = fn_80176A4C((f32)p->b.unk7C, (f32)p->b.unk7D, (f32)p->b.unk7E, (f32)p->b.unk7F);
-    u1 = fn_800EA848;
-    u2 = fn_800EA894;
-    c = fn_800E3810((char*)lbl_8036707C + 0x1EF, p);
+    a = angleBetween((f32)p->b.unk7C, (f32)p->b.unk7D, (f32)p->b.unk7E, (f32)p->b.unk7F);
+    u1 = stoneTrailColourSet;
+    u2 = stoneFly;
+    c = effectNodeCreateByName((char*)lbl_8036707C + 0x1EF, p);
     if (c) {
-        fn_800E4904(c, 0, p);
-        fn_800E48F0(c, 1, 0);
+        effectSetSlotAlt(c, 0, p);
+        effectSetSlot(c, 1, 0);
         c->ctl->onUpdate = u1;
         c->ctl->onEvent = u2;
         c->ctl->flags |= 0x901;
-        fn_800E4AD4(c, 1.5f);
-        fn_800E49AC(c, a);
+        effectSetUniformSize(c, 1.5f);
+        effectSetAngleYOrRandom(c, a);
     }
-    fn_800620A8(lbl_803CAB38, (f32)p->b.unk7E, (f32)p->b.unk7F);
+    mapCursorSetTilePos(lbl_803CAB38, (f32)p->b.unk7E, (f32)p->b.unk7F);
 }

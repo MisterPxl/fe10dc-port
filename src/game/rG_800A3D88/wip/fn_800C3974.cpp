@@ -1,5 +1,6 @@
-// 12/53: f gets r30 and i r31, want reversed (same family as fn_800AE500, fn_800BE2BC).
-BOOL fn_800C3974() {
+#include "game/names.h"
+// 12/53: f gets r30 and i r31, want reversed (same family as battleSeqGaugesMoving, fxEntityShadowDraw).
+BOOL scriptCmFreeScript() {
     lbl_804CB6B8 = 0;
     CmbFile* f = lbl_804CB6A0;
     CmbFile* n;
@@ -20,7 +21,7 @@ BOOL fn_800C3974() {
         }
         h->next = NULL;
     }
-    fn_8023F1A8(f);
+    fileTableReleaseByHandle(f);
     return 1;
 }
 

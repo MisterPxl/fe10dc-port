@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 #pragma use_lmw_stmw on
 #if TARGET_PC
@@ -8,20 +9,20 @@ class V { public: virtual int s0(); virtual int s1(); virtual int s2(); virtual 
 #endif
 extern "C" {
 #if TARGET_PC
-FE10_PROTO void fn_80083DC4(p32arg, s32);
+FE10_PROTO void procScriptGotoState(p32arg, s32);
 #else
-void fn_80083DC4(s32, s32);
+void procScriptGotoState(s32, s32);
 #endif
-s8 *fn_8024BCA0();
+s8 *saveGameBlockAddress();
 extern V *lbl_804CB5B8;
 #if TARGET_PC
-void fn_8009C4CC(s8 *arg0) /* host: the running Proc* (process-script callback) */
+void finEffectSkipOnInput(s8 *arg0) /* host: the running Proc* (process-script callback) */
 #else
-void fn_8009C4CC(s32 arg0)
+void finEffectSkipOnInput(s32 arg0)
 #endif
 {
-    if (((u8) M2C_FIELD(fn_8024BCA0(), u8 *, 0x34) > 1U) && (lbl_804CB5B8->s16() & 0x4000)) {
-        fn_80083DC4(arg0, 0x63);
+    if (((u8) M2C_FIELD(saveGameBlockAddress(), u8 *, 0x34) > 1U) && (lbl_804CB5B8->s16() & 0x4000)) {
+        procScriptGotoState(arg0, 0x63);
     }
 }
 }

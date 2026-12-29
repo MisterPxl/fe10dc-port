@@ -1,20 +1,21 @@
+#include "game/names.h"
 #include "game/rI_801DD7D4/types.h"
 #include "game/rI_801DD7D4/rlist.h"
 #pragma auto_inline off
 #pragma use_lmw_stmw on
 extern "C" {
-void fn_8007E154(void);
-void fn_8007E164(void);
-void fn_8007E720(f32);
-void fn_8007E7E8(int);
-void fn_8007E7B4(void);
-void fn_800712E8(int, int, int);
+void gfxStateBegin(void);
+void gfxStateEnd(void);
+void gfxDepthAdd(f32);
+void gfxSetRgbScale(int);
+void gfxClearStateCallback(void);
+void cursorArrowBounceDraw(int, int, int);
 int fn_8028DB44(int);
-void* fn_8010B22C(int);
+void* skillRecordAt(int);
 #if TARGET_PC
-FE10_PROTO int fn_80119F24(void*, p32arg);
+FE10_PROTO int skillIsObtainable(void*, p32arg);
 #else
-int fn_80119F24(void*, int);
+int skillIsObtainable(void*, int);
 #endif
 extern int lbl_804CB7A8;
 #if TARGET_PC   /* Wii layout: 32-bit pointer slots */
@@ -46,7 +47,7 @@ struct L2 { int size; FE10_P32(LN2) prev; FE10_P32(LN2) next; };
 #else
 struct L2 { int size; LN2* prev; LN2* next; };
 #endif
-void fn_8021CA54(C1* o, Ctx* a) {
+void forgeCardListDrawCursor(C1* o, Ctx* a) {
         int hl;
     int px;
     s16 x;
@@ -74,21 +75,21 @@ void fn_8021CA54(C1* o, Ctx* a) {
             if (a->x34) t = a->x38->x8; else t = 0;
             if (t == o) hl = 1;
         }
-        fn_8007E154();
-        fn_8007E720(-2.0f);
-        fn_8007E164();
-        fn_800712E8(o->x6c, o->x6e, hl);
+        gfxStateBegin();
+        gfxDepthAdd(-2.0f);
+        gfxStateEnd();
+        cursorArrowBounceDraw(o->x6c, o->x6e, hl);
     }
-    fn_8007E154();
-    fn_8007E7B4();
-    fn_8007E7E8(0x80);
-    fn_8007E164();
+    gfxStateBegin();
+    gfxClearStateCallback();
+    gfxSetRgbScale(0x80);
+    gfxStateEnd();
 }
-#if TARGET_PC   /* list callback (fn_801E7BC0): the entry comes as a 32-bit Wii address in an int */
-int fn_80225C70(int o_) {
+#if TARGET_PC   /* list callback (unitListWindowRowSelectable): the entry comes as a 32-bit Wii address in an int */
+int eduSkillUnitCanEdit(int o_) {
     Bk* o = (Bk*)fe10_p32((u32)o_);
 #else
-int fn_80225C70(Bk* o) {
+int eduSkillUnitCanEdit(Bk* o) {
 #endif
     u8* b = (u8*)o;
         S8* e;
@@ -103,12 +104,12 @@ int fn_80225C70(Bk* o) {
         off += 8;
     }
     for (i = 0; i < lbl_804CB7A8; i++) {
-        Ib* b = (Ib*)fn_8010B22C(i);
-        if (b->x1f && fn_80119F24(b, (int)o)) return 1;
+        Ib* b = (Ib*)skillRecordAt(i);
+        if (b->x1f && skillIsObtainable(b, (int)o)) return 1;
     }
     return 0;
 }
-void fn_80224AAC(L2* a, L2* b) {
+void rowListMergeByByte33(L2* a, L2* b) {
         LN2* ae;
     LN2* ai;
     LN2* bi;

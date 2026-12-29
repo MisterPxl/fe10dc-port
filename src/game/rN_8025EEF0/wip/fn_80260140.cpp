@@ -1,4 +1,5 @@
-/* NEAR MISS: fn_80260140, 19 lines, registers only: first lookup block st/pg want r7/r6 (ours r6/r7), final DICT_PAGE pointer r28 and zero r29. */
+#include "game/names.h"
+/* NEAR MISS: glossaryLoadSheets, 19 lines, registers only: first lookup block st/pg want r7/r6 (ours r6/r7), final DICT_PAGE pointer r28 and zero r29. */
 /* Dictionary menu: restore state from the save, load files, build lists */
 #include "game/rN_8025EEF0/calls.h"
 #include "game/rN_8025EEF0/dict.h"
@@ -14,35 +15,35 @@ extern f32 lbl_80391920[];
 extern f32 lbl_80391930[];
 #endif
 extern char lbl_804CA798[8];
-void* fn_80078CCC(int size, const char* name, int a);
-void fn_801C6EAC(const char* a, const char* b, char* out);
-void fn_800068EC(void* d, const char* s, int n);
-void* fn_80075D78(const char* s);
-void fn_802639D0(void);
-void fn_80263E5C(void);
-void fn_80264204(int page, int i, int a);
-BOOL fn_8025F6B8(const char* s, int mode);
-void fn_800C4A58(void* p);
-void fn_800C4240(void* p);
-u8* fn_80076F54(const char* s);
-void fn_800C3FD0(void* p);
-void* fn_800C6118(void* a, int b, int c, int d, void* e);
-void* fn_800D4188(const char* s, void* p);
-void* fn_80179660(void* p);
-void fn_80179854(void* p, f32 v);
-void fn_8017980C(void* p, int a, int b, int c);
-u8* fn_800CD204(int i);
+void* heapAllocActive(int size, const char* name, int a);
+void pathBuildLanguage(const char* a, const char* b, char* out);
+void tplLoadAndBindFlags(void* d, const char* s, int n);
+void* residentFileLoadLinked(const char* s);
+void glossaryLoadDictionary(void);
+void glossaryEntriesFilterLoad(void);
+void glossaryListMoveCursor(int page, int i, int a);
+BOOL dictionaryFlagOpByName(const char* s, int mode);
+void faceTplLoadForAspect(void* p);
+void faceRelease(void* p);
+u8* residentSymbolFind(const char* s);
+void faceIdDummy(void* p);
+void* faceCreateInFreeSlot(void* a, int b, int c, int d, void* e);
+void* menuObjectSpawn(const char* s, void* p);
+void* scrollbarCtor(void* p);
+void scrollbarSetDepth(void* p, f32 v);
+void scrollbarSetRect(void* p, int a, int b, int c);
+u8* textColourGet(int i);
 #if TARGET_PC
-FE10_PROTO void fn_80179A58(void* p, const void*);  /* FE10_PROTO: argument convention of the definition (tools/port/byvalfix.py) */
-#define fn_80179A58(a0, a1) fn_80179A58(a0, FE10_ADDR(a1))  /* FE10_PROTO */
+FE10_PROTO void scrollbarSetColour(void* p, const void*);  /* FE10_PROTO: argument convention of the definition (tools/port/byvalfix.py) */
+#define fn_80179A58(a0, a1) scrollbarSetColour(a0, FE10_ADDR(a1))  /* FE10_PROTO */
 #else
-void fn_80179A58(void* p, C4 c);
+void scrollbarSetColour(void* p, C4 c);
 #endif
-void fn_801798A8(void* p, int a);
-void fn_80068C58(void);
+void scrollbarArrowsReplace(void* p, int a);
+void mapVisualizeHoldRaise(void);
 }
 
-extern "C" void fn_80260140(void) {
+extern "C" void glossaryLoadSheets(void) {
     char name[0x80];
     char rid[0x40];
 /*P*/
@@ -90,7 +91,7 @@ extern "C" void fn_80260140(void) {
     a = 0;
     b = 0;
     c = 0;
-    sv = fn_8024BC94();
+    sv = saveSystemBlockAddress();
     if (*(s16*)(sv + 0x18E8) != -1) a = *(s16*)(sv + 0x18E8);
     if (*(s16*)(sv + 0x18EA) != -1) b = *(s16*)(sv + 0x18EA);
     if (*(s16*)(sv + 0x18EC) != -1) c = *(s16*)(sv + 0x18EC);
@@ -108,33 +109,33 @@ extern "C" void fn_80260140(void) {
     lbl_804CC008->f68 = (lbl_804CC008->f60 - 0.3478261f) / 0.6521739f;
     lbl_804CC008->m4C = 1;
     lbl_804CC008->m4E = 0;
-    lbl_804CC004->lines = (FE10_LINES_T)fn_80078CCC(0x3C, lbl_80372C90 + 0x26, 0);
+    lbl_804CC004->lines = (FE10_LINES_T)heapAllocActive(0x3C, lbl_80372C90 + 0x26, 0);
     for (i = 0, off = 0; i < 0xF; i++, off += 4) {
 #if TARGET_PC
-        *(u32*)((u8*)lbl_804CC004->lines + off) = fe10_c32((const void*)(fn_80078CCC(0x50, lbl_80372C90 + 0x26, 0)));
+        *(u32*)((u8*)lbl_804CC004->lines + off) = fe10_c32((const void*)(heapAllocActive(0x50, lbl_80372C90 + 0x26, 0)));
 #else
-        *(void**)((u8*)lbl_804CC004->lines + off) = fn_80078CCC(0x50, lbl_80372C90 + 0x26, 0);
+        *(void**)((u8*)lbl_804CC004->lines + off) = heapAllocActive(0x50, lbl_80372C90 + 0x26, 0);
 #endif
     }
-    lbl_804CC008->lines = (FE10_LINES_T)fn_80078CCC(0x10, lbl_80372C90 + 0x26, 0);
+    lbl_804CC008->lines = (FE10_LINES_T)heapAllocActive(0x10, lbl_80372C90 + 0x26, 0);
     for (i0 = 0, off0 = 0; i0 < 4; i0++, off0 += 4) {
 #if TARGET_PC
-        *(u32*)((u8*)lbl_804CC008->lines + off0) = fe10_c32((const void*)(fn_80078CCC(0x1E, lbl_80372C90 + 0x26, 0)));
+        *(u32*)((u8*)lbl_804CC008->lines + off0) = fe10_c32((const void*)(heapAllocActive(0x1E, lbl_80372C90 + 0x26, 0)));
 #else
-        *(void**)((u8*)lbl_804CC008->lines + off0) = fn_80078CCC(0x1E, lbl_80372C90 + 0x26, 0);
+        *(void**)((u8*)lbl_804CC008->lines + off0) = heapAllocActive(0x1E, lbl_80372C90 + 0x26, 0);
 #endif
     }
-    fn_801C6EAC(lbl_80372C90 + 0x27, lbl_80372C90 + 0x40, name);
-    fn_800068EC(lbl_804CC004, name, 0x2080);
-    fn_801C6EAC(lbl_80372C90 + 0x45, lbl_80372C90 + 0x40, name);
-    fn_800068EC(lbl_804CC008->m20, name, 0x2080);
-    fn_80075D78(lbl_80372C90 + 0x58);
+    pathBuildLanguage(lbl_80372C90 + 0x27, lbl_80372C90 + 0x40, name);
+    tplLoadAndBindFlags(lbl_804CC004, name, 0x2080);
+    pathBuildLanguage(lbl_80372C90 + 0x45, lbl_80372C90 + 0x40, name);
+    tplLoadAndBindFlags(lbl_804CC008->m20, name, 0x2080);
+    residentFileLoadLinked(lbl_80372C90 + 0x58);
     z = 0;
     lbl_804CC004->list = (FE10_LIST_T)z;
-    fn_802639D0();
-    fn_80263E5C();
+    glossaryLoadDictionary();
+    glossaryEntriesFilterLoad();
     lbl_804CC004->page = z;
-    fn_80263E5C();
+    glossaryEntriesFilterLoad();
     if (b != 0) {
         st1 = lbl_804CC004;
         pg1 = (DPg*)((u8*)st1 + 0x28);
@@ -162,14 +163,14 @@ extern "C" void fn_80260140(void) {
             pg1->x18 = f1;
             pg1->x20 = 1;
             pg1->x1C = 1;
-            fn_80264204(0, found, 1);
+            glossaryListMoveCursor(0, found, 1);
         }
     } else {
-        fn_80264204(0, 0, 1);
+        glossaryListMoveCursor(0, 0, 1);
     }
 second:
     lbl_804CC004->page = 1;
-    fn_80263E5C();
+    glossaryEntriesFilterLoad();
     if (c != 0) {
         st2 = lbl_804CC004;
         e2 = &lbl_804306E8.t4[c];
@@ -196,20 +197,20 @@ second:
             *(f32*)((u8*)q2 + 0x40) = f2;
             *(int*)((u8*)q2 + 0x48) = 1;
             *(int*)((u8*)q2 + 0x44) = 1;
-            fn_80264204(1, found, 1);
+            glossaryListMoveCursor(1, found, 1);
         }
     } else {
-        fn_80264204(1, 0, 1);
+        glossaryListMoveCursor(1, 0, 1);
     }
 third:
     switch (lbl_804CC000->state) {
     case 0:
         lbl_804CC004->page = a;
-        fn_80263E5C();
+        glossaryEntriesFilterLoad();
         break;
     case 1:
         lbl_804CC004->page = 0;
-        fn_80263E5C();
+        glossaryEntriesFilterLoad();
         break;
     }
     {
@@ -222,60 +223,60 @@ third:
         st->t26 = 0;
         st->page = a;
     }
-    lbl_804CC008->m6C = (u8*)fn_80078CCC(*lbl_80430710.cnt1, lbl_80372C90 + 0x26, 0);
+    lbl_804CC008->m6C = (u8*)heapAllocActive(*lbl_80430710.cnt1, lbl_80372C90 + 0x26, 0);
     fl = &lbl_80430710;
-    lbl_804CC008->m70 = (u8*)fn_80078CCC(*fl->cnt2, lbl_80372C90 + 0x26, 0);
-    lbl_804CC008->m74 = (u8*)fn_80078CCC(*fl->cnt3, lbl_80372C90 + 0x26, 0);
+    lbl_804CC008->m70 = (u8*)heapAllocActive(*fl->cnt2, lbl_80372C90 + 0x26, 0);
+    lbl_804CC008->m74 = (u8*)heapAllocActive(*fl->cnt3, lbl_80372C90 + 0x26, 0);
     one = 1;
     for (i2 = 0, off2 = 0; i2 < *lbl_80430710.cnt1; off2 += 8, i2++) {
-        if (fn_8025F6B8(((DictF8*)((u8*)fl->tbl1 + off2))->name, 0)) {
+        if (dictionaryFlagOpByName(((DictF8*)((u8*)fl->tbl1 + off2))->name, 0)) {
             lbl_804CC008->m6C[i2] = one;
         } else {
             lbl_804CC008->m6C[i2] = 0;
         }
     }
     for (i3 = 0, off3 = 0; i3 < *lbl_80430710.cnt2; off3 += 8, i3++) {
-        if (fn_8025F6B8(((DictF8*)((u8*)lbl_80430710.tbl2 + off3))->name, 0)) {
+        if (dictionaryFlagOpByName(((DictF8*)((u8*)lbl_80430710.tbl2 + off3))->name, 0)) {
             lbl_804CC008->m70[i3] = 1;
         } else {
             lbl_804CC008->m70[i3] = 0;
         }
     }
     for (i4 = 0, off4 = 0; i4 < *lbl_80430710.cnt3; off4 += 8, i4++) {
-        if (fn_8025F6B8(((DictF8*)((u8*)lbl_80430710.tbl3 + off4))->name, 0)) {
+        if (dictionaryFlagOpByName(((DictF8*)((u8*)lbl_80430710.tbl3 + off4))->name, 0)) {
             lbl_804CC008->m74[i4] = 1;
         } else {
             lbl_804CC008->m74[i4] = 0;
         }
     }
-    fn_801C6EAC(lbl_80372C90 + 0x65, lbl_80372C90 + 0x8A, name);
-    fn_80075D78(name);
-    fn_801C6EAC(lbl_80372C90 + 0x8F, lbl_80372C90 + 0x8A, name);
-    fn_80075D78(name);
-    fn_80075D78(lbl_80372C90 + 0xBC);
-    fn_80075D78(lbl_80372C90 + 0xDC);
-    fn_80075D78(lbl_80372C90 + 0xFD);
-    fn_800C4A58(lbl_804CC008->m24);
+    pathBuildLanguage(lbl_80372C90 + 0x65, lbl_80372C90 + 0x8A, name);
+    residentFileLoadLinked(name);
+    pathBuildLanguage(lbl_80372C90 + 0x8F, lbl_80372C90 + 0x8A, name);
+    residentFileLoadLinked(name);
+    residentFileLoadLinked(lbl_80372C90 + 0xBC);
+    residentFileLoadLinked(lbl_80372C90 + 0xDC);
+    residentFileLoadLinked(lbl_80372C90 + 0xFD);
+    faceTplLoadForAspect(lbl_804CC008->m24);
     z2 = 0;
     lbl_804CC004->m74 = (void*)z2;
     {
         DictState* pg = DICT_PAGE(lbl_804CC004, lbl_804CC004->page);
         if (lbl_804CC004->m74) {
-            fn_800C4240(lbl_804CC004->m74);
+            faceRelease(lbl_804CC004->m74);
             lbl_804CC004->m74 = (void*)z2;
         }
         if (lbl_804CC004->page == 0 && lbl_804CC004->mode == 1) {
-            u = fn_80076F54(*(const char**)lbl_804CC004->list[pg->cur]);
+            u = residentSymbolFind(*(const char**)lbl_804CC004->list[pg->cur]);
             if (u) {
 #if TARGET_PC
-                fn_800C3FD0(((void*)fe10_p32(*(u32*)(u + 0x10))));
+                faceIdDummy(((void*)fe10_p32(*(u32*)(u + 0x10))));
 #else
-                fn_800C3FD0(*(void**)(u + 0x10));
+                faceIdDummy(*(void**)(u + 0x10));
 #endif
 #if TARGET_PC
-                lbl_804CC004->m74 = fn_800C6118(((void*)fe10_p32(*(u32*)(u + 0x10))), 0, 0, 0x640E, lbl_804CC000);
+                lbl_804CC004->m74 = faceCreateInFreeSlot(((void*)fe10_p32(*(u32*)(u + 0x10))), 0, 0, 0x640E, lbl_804CC000);
 #else
-                lbl_804CC004->m74 = fn_800C6118(*(void**)(u + 0x10), 0, 0, 0x640E, lbl_804CC000);
+                lbl_804CC004->m74 = faceCreateInFreeSlot(*(void**)(u + 0x10), 0, 0, 0x640E, lbl_804CC000);
 #endif
             }
         }
@@ -283,7 +284,7 @@ third:
     {
         DictState* pg = DICT_PAGE(lbl_804CC004, lbl_804CC004->page);
         if (lbl_804CC004->m7C) {
-            fn_80081A90(lbl_804CC004->m7C);
+            nodeDestroy(lbl_804CC004->m7C);
             lbl_804CC004->m7C = 0;
         }
         if (lbl_804CC004->page == 1 && lbl_804CC004->mode == 1) {
@@ -294,7 +295,7 @@ third:
 #endif
             if (s) {
                 fn_80290DDC(rid, lbl_80372C90 + 0x11C, s);
-                lbl_804CC004->m7C = fn_800D4188(rid, lbl_804CC000);
+                lbl_804CC004->m7C = menuObjectSpawn(rid, lbl_804CC000);
                 {
                     u8* q = (u8*)lbl_804CC004->m7C;
                     *(f32*)(q + 0x40) = 230.0f;
@@ -305,13 +306,13 @@ third:
         }
     }
     {
-        void* p = fn_80078CCC(0x2C, lbl_804CA798, 0);
-        if (p) p = fn_80179660(p);
+        void* p = heapAllocActive(0x2C, lbl_804CA798, 0);
+        if (p) p = scrollbarCtor(p);
         lbl_804CC004->m78 = p;
     }
-    fn_80179854(lbl_804CC004->m78, 97.0f);
-    fn_8017980C(lbl_804CC004->m78, 0xCA, 0x84, 0x104);
-    fn_80179A58(lbl_804CC004->m78, *(C4*)fn_800CD204(4));
-    fn_801798A8(lbl_804CC004->m78, 1);
-    fn_80068C58();
+    scrollbarSetDepth(lbl_804CC004->m78, 97.0f);
+    scrollbarSetRect(lbl_804CC004->m78, 0xCA, 0x84, 0x104);
+    scrollbarSetColour(lbl_804CC004->m78, *(C4*)textColourGet(4));
+    scrollbarArrowsReplace(lbl_804CC004->m78, 1);
+    mapVisualizeHoldRaise();
 }

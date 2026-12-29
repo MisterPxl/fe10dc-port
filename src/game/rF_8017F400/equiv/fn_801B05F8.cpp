@@ -1,5 +1,6 @@
+#include "game/names.h"
 /* r19: copied from wip/fn_801B05F8.cpp; `sched` level (same instructions per basic block, order differs). */
-/* near miss: fn_801B05F8, 3 words: scheduling of the list store vs lis/addi of __files before the loop. fn_801B0850 in this file is matched in ../fn_801B0850.cpp. */
+/* near miss: tutorialMenuInit, 3 words: scheduling of the list store vs lis/addi of __files before the loop. tutorialMenuTearDown in this file is matched in ../fn_801B0850.cpp. */
 #include "game/rF_8017F400/types.h"
 #pragma auto_inline off
 extern "C" {
@@ -11,7 +12,7 @@ struct PList { int size; FE10_P32(LNode) last; FE10_P32(LNode) first; };
 struct LNode { LNode* prev; LNode* next; void* val; };
 struct PList { int size; LNode* last; LNode* first; };
 #endif
-#if TARGET_PC   /* the sorts (fn_801B3B3C..) take Cmp, which has a copy ctor: passed by address on arm64 */
+#if TARGET_PC   /* the sorts (listSortBySignedId..) take Cmp, which has a copy ctor: passed by address on arm64 */
 struct E { E() {} E(const E& o) : c(o.c) {} char c; };
 #else
 struct E { E() {} char c; };
@@ -64,25 +65,25 @@ extern char lbl_8036DCE0[];
 extern char lbl_80389464[];
 extern char lbl_804CA798[8];
 extern char __files[];
-extern void* fn_80077064(const char*);
+extern void* residentDataFindByName(const char*);
 extern void* fn_80079150(int);
 extern void fn_80079210(void*);
 extern int fn_80290B48(void*, const char*, ...);
 extern void fn_80291BD0(void);
-extern void fn_801B3B3C(void* p, E e);
-extern void fn_801B3E68(void* p, E e);
-extern void fn_801B4280(void* p, E e);
-extern void* fn_80078CCC(u32, const char*, int);
-extern void* fn_80179660(void*);
-extern void fn_8017980C(VWin*, int, int, int);
-extern void fn_801798A8(VWin*, int);
-extern void fn_8017985C(VWin*, int);
-extern void fn_80179864(VWin*, int);
-extern void fn_80179854(VWin*, f32);
-extern void fn_80177284(void*, void*);
-extern void fn_801B378C(void);
-extern void fn_800761F0(void*);
-extern void fn_80006A2C(void*);
+extern void listSortBySignedId(void* p, E e);
+extern void listSortBySlotThenByte3(void* p, E e);
+extern void listSortByByteAt3(void* p, E e);
+extern void* heapAllocActive(u32, const char*, int);
+extern void* scrollbarCtor(void*);
+extern void scrollbarSetRect(VWin*, int, int, int);
+extern void scrollbarArrowsReplace(VWin*, int);
+extern void scrollbarSetTotalRows(VWin*, int);
+extern void scrollbarSetPageRows(VWin*, int);
+extern void scrollbarSetDepth(VWin*, f32);
+extern void procAutoSpawn(void*, void*);
+extern void tutorialMenuDraw(void);
+extern void residentFileReleaseRef(void*);
+extern void tplRelease(void*);
 
 static inline LNode* NewNode(void) {
     LNode* n = (LNode*)fn_80079150(0xC);
@@ -117,9 +118,9 @@ static inline void Push(PList* l, LNode* const& e, void* const& v, LNode*& n) {
     l->size++;
 }
 
-static inline void S0(PList* l) { E t; fn_801B3B3C(l, t); }
-static inline void S1(PList* l) { E t; fn_801B3E68(l, t); }
-static inline void S2(PList* l) { E t; fn_801B4280(l, t); }
+static inline void S0(PList* l) { E t; listSortBySignedId(l, t); }
+static inline void S1(PList* l) { E t; listSortBySlotThenByte3(l, t); }
+static inline void S2(PList* l) { E t; listSortByByteAt3(l, t); }
 static inline void D1(PList* l) { S1(l); }
 static inline void D0(PList* l) { S0(l); }
 static inline void D00(PList* l) { D0(l); }
@@ -130,7 +131,7 @@ static inline void Sort(void) {
     case 2: S2(lbl_804CB9BC->list); break;
     }
 }
-void fn_801B05F8(void) {
+void tutorialMenuInit(void) {
 /*P*/
     PList* l;
     LNode* nd;
@@ -139,11 +140,11 @@ void fn_801B05F8(void) {
     u32 n;
     u8* q;
 /*E*/
-    lbl_804CB9BC->x8 = fn_80077064(lbl_8036DCE0);
-    lbl_804CB9BC->xC = fn_80077064(lbl_8036DCE0 + 0xC);
-    lbl_804CB9BC->x10 = fn_80077064(lbl_8036DCE0 + 0x19);
+    lbl_804CB9BC->x8 = residentDataFindByName(lbl_8036DCE0);
+    lbl_804CB9BC->xC = residentDataFindByName(lbl_8036DCE0 + 0xC);
+    lbl_804CB9BC->x10 = residentDataFindByName(lbl_8036DCE0 + 0x19);
     {
-        u32* t = (u32*)fn_80077064(lbl_8036DCE0 + 0x25);
+        u32* t = (u32*)residentDataFindByName(lbl_8036DCE0 + 0x25);
 #if TARGET_PC
         n = fe10_ld32(t);   /* picture list file: big-endian count */
 #else
@@ -168,16 +169,16 @@ void fn_801B05F8(void) {
     }
     Sort();
     {
-        void* m = fn_80078CCC(0x2C, lbl_804CA798, 0);
-        if (m) m = fn_80179660(m);
+        void* m = heapAllocActive(0x2C, lbl_804CA798, 0);
+        if (m) m = scrollbarCtor(m);
         lbl_804CB9BC->x14 = (VWin*)m;
     }
-    fn_8017980C(lbl_804CB9BC->x14, lbl_804CB9BC->x1C + 0x21E, lbl_804CB9BC->x20 + 0x10, 0x11C);
-    fn_801798A8(lbl_804CB9BC->x14, 1);
-    fn_8017985C(lbl_804CB9BC->x14, lbl_804CB9BC->list->size << 5);
-    fn_80179864(lbl_804CB9BC->x14, 0x100);
-    fn_80179854(lbl_804CB9BC->x14, 145.0f);
-    fn_80177284((void*)fn_801B378C, lbl_804CB9B8);
+    scrollbarSetRect(lbl_804CB9BC->x14, lbl_804CB9BC->x1C + 0x21E, lbl_804CB9BC->x20 + 0x10, 0x11C);
+    scrollbarArrowsReplace(lbl_804CB9BC->x14, 1);
+    scrollbarSetTotalRows(lbl_804CB9BC->x14, lbl_804CB9BC->list->size << 5);
+    scrollbarSetPageRows(lbl_804CB9BC->x14, 0x100);
+    scrollbarSetDepth(lbl_804CB9BC->x14, 145.0f);
+    procAutoSpawn((void*)tutorialMenuDraw, lbl_804CB9B8);
 }
 
 }

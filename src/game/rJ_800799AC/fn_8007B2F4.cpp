@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Controller polling. */
 #include "game/rJ_800799AC/pad.h"
 
@@ -18,10 +19,10 @@ struct PadData {
 extern "C" {
 
 extern PadData lbl_803D7918;
-void fn_8007A868(void);
+void inputPadUpdate(void);
 
 /* Update key repeat */
-void fn_8007B6A4(Pad* p) {
+void controllerUpdateRepeat(Pad* p) {
     p->press = p->repeat = p->v48();
     if (p->v34() != 0 && p->prev == p->v34()) {
         if (--p->repDelay == 0) {
@@ -41,7 +42,7 @@ void fn_8007B6A4(Pad* p) {
 }
 
 /* Latch the raw state into held, applying the disable mask */
-void fn_8007B830(Pad* p) {
+void controllerUpdateButtons(Pad* p) {
     int hi;
     int lo;
     p->prev = p->held;
@@ -114,7 +115,7 @@ void fn_8007B830(Pad* p) {
 }
 
 /* Accumulate one PADStatus sample into the raw state */
-int fn_8007BCA4(Pad* p, PadStatus* s) {
+int controllerAddPad(Pad* p, PadStatus* s) {
     u32 old = p->raw;
     if (s->err != 0) {
         return 0;
@@ -169,13 +170,13 @@ extern int lbl_804CB5BC;
 void fn_803234A0(int chan, int cmd);
 void fn_80337248(int chan, int cmd);
 int fn_80337348(void);
-void fn_80079978(void* p);
+void heapFreeAligned(void* p);
 extern void* lbl_80380978[];
 extern void* lbl_80380A64[];
 extern void* lbl_80380B50[];
 
 /* Pad::Rumble, base version */
-void fn_8007C06C(Pad* p, int t) {
+void gamecubeControllerStartRumble(Pad* p, int t) {
     if (p->vA4() != 0 && (lbl_804CB5BC & 2) && t > 0) {
         fn_803234A0(p->chan, 1);
         p->rumble = t;
@@ -183,7 +184,7 @@ void fn_8007C06C(Pad* p, int t) {
 }
 
 /* Read a GameCube pad sample */
-void fn_8007C0E4(Pad* p, u8* wii, PadStatus* s) {
+void gamecubeControllerRead(Pad* p, u8* wii, PadStatus* s) {
     p->rawPrev = p->raw;
     p->vBC();
     if (s->button & 0x1) {
@@ -240,7 +241,7 @@ void fn_8007C0E4(Pad* p, u8* wii, PadStatus* s) {
 }
 
 /* Destructor of the Wii Remote pad */
-Pad* fn_8007C30C(Pad* p, int del) {
+Pad* gamecubeControllerDtor(Pad* p, int del) {
     if (p != 0) {
 #if TARGET_PC
         FE10_SETVT(p, lbl_80380978);
@@ -249,19 +250,19 @@ Pad* fn_8007C30C(Pad* p, int del) {
 #endif
         p->vAC();
         if (del > 0) {
-            fn_80079978(p);
+            heapFreeAligned(p);
         }
     }
     return p;
 }
 
-void fn_8007C374(Pad* p) {
+void classicControllerStopRumble(Pad* p) {
     fn_803234A0(p->chan, 0);
     fn_80337248(p->chan, 0);
     p->rumble = 0;
 }
 
-void fn_8007C3BC(Pad* p, int t) {
+void classicControllerStartRumble(Pad* p, int t) {
     if (p->vA4() != 0 && (lbl_804CB5BC & 2) && t > 0) {
         switch (p->v18()) {
         case 3:
@@ -277,7 +278,7 @@ void fn_8007C3BC(Pad* p, int t) {
     }
 }
 
-int fn_8007C468(Pad* p) {
+int classicControllerCanRumble(Pad* p) {
     switch (p->v18()) {
     case 3:
         return 1;
@@ -286,15 +287,15 @@ int fn_8007C468(Pad* p) {
     }
 }
 
-int fn_8007C304(void) {
+int gamecubeControllerResetButtons(void) {
     return 0x4140;
 }
 
-int fn_8007CA68(void) {
+int classicControllerResetButtons(void) {
     return 0x30140;
 }
 
-Pad* fn_8007CA74(Pad* p, int del) {
+Pad* classicControllerDtor(Pad* p, int del) {
     if (p != 0) {
 #if TARGET_PC
         FE10_SETVT(p, lbl_80380A64);
@@ -303,23 +304,23 @@ Pad* fn_8007CA74(Pad* p, int del) {
 #endif
         p->vAC();
         if (del > 0) {
-            fn_80079978(p);
+            heapFreeAligned(p);
         }
     }
     return p;
 }
 
-int fn_8007CADC(void) {
+int controllerNoResetButtons(void) {
     return -1;
 }
 
-void fn_8007CAE4(Pad* p) {
+void nunchukControllerStopRumble(Pad* p) {
     fn_803234A0(p->chan, 0);
     fn_80337248(p->chan, 0);
     p->rumble = 0;
 }
 
-void fn_8007CB2C(Pad* p, int t) {
+void nunchukControllerStartRumble(Pad* p, int t) {
     if (p->vA4() != 0 && (lbl_804CB5BC & 2) && t > 0) {
         switch (p->v18()) {
         case 3:
@@ -333,7 +334,7 @@ void fn_8007CB2C(Pad* p, int t) {
     }
 }
 
-int fn_8007CBCC(Pad* p) {
+int nunchukControllerCanRumble(Pad* p) {
     switch (p->v18()) {
     case 3:
         return 1;
@@ -343,7 +344,7 @@ int fn_8007CBCC(Pad* p) {
 }
 
 
-Pad* fn_8007D418(Pad* p, int del) {
+Pad* nunchukControllerDtor(Pad* p, int del) {
     if (p != 0) {
 #if TARGET_PC
         FE10_SETVT(p, lbl_80380B50);
@@ -352,19 +353,19 @@ Pad* fn_8007D418(Pad* p, int del) {
 #endif
         p->vAC();
         if (del > 0) {
-            fn_80079978(p);
+            heapFreeAligned(p);
         }
     }
     return p;
 }
 
-void fn_8007D480(Pad* p) {
+void remoteControllerStopRumble(Pad* p) {
     fn_803234A0(p->chan, 0);
     fn_80337248(p->chan, 0);
     p->rumble = 0;
 }
 
-void fn_8007D4C8(Pad* p, int t) {
+void remoteControllerStartRumble(Pad* p, int t) {
     if (p->vA4() != 0 && (lbl_804CB5BC & 2) && t > 0) {
         switch (p->v18()) {
         case 3:
@@ -378,7 +379,7 @@ void fn_8007D4C8(Pad* p, int t) {
     }
 }
 
-int fn_8007D568(Pad* p) {
+int remoteControllerCanRumble(Pad* p) {
     switch (p->v18()) {
     case 3:
         return 1;
@@ -389,7 +390,7 @@ int fn_8007D568(Pad* p) {
 
 extern void* lbl_80380C3C[];
 
-Pad* fn_8007DDB4(Pad* p, int del) {
+Pad* remoteControllerDtor(Pad* p, int del) {
     if (p != 0) {
 #if TARGET_PC
         FE10_SETVT(p, lbl_80380C3C);
@@ -398,40 +399,40 @@ Pad* fn_8007DDB4(Pad* p, int del) {
 #endif
         p->vAC();
         if (del > 0) {
-            fn_80079978(p);
+            heapFreeAligned(p);
         }
     }
     return p;
 }
 
-void fn_8007DE1C(Pad* p) {
+void emptyControllerStartRumble(Pad* p) {
 }
 
-int fn_8007DE20(Pad* p) {
+int emptyControllerCanRumble(Pad* p) {
     return 0;
 }
 
-void fn_8007DE28(Pad* p) {
+void emptyControllerRead(Pad* p) {
     p->vB8();
     p->v10();
 }
 
-Pad* fn_8007DE74(Pad* p, int del) {
+Pad* emptyControllerDtor(Pad* p, int del) {
     if (p != 0 && del > 0) {
-        fn_80079978(p);
+        heapFreeAligned(p);
     }
     return p;
 }
 
-int fn_8007DEB4(Pad* p) {
+int controllerZoomR(Pad* p) {
     return p->v68();
 }
 
-int fn_8007DEC4(Pad* p) {
+int controllerZoomL(Pad* p) {
     return p->v60();
 }
 
-int fn_8007DED4(Pad* p) {
+int controllerScrollButtons(Pad* p) {
     return p->v40();
 }
 

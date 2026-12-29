@@ -1,7 +1,8 @@
-/* EQUIVALENT (register-only, round 19): fn_8024CCF8, sound thread main loop, at regs level.
+#include "game/names.h"
+/* EQUIVALENT (register-only, round 19): soundWorkerThreadMain, sound thread main loop, at regs level.
    The manager block lbl_8042E798 is written as the separate pooled statics the original file has
    (the command mutex address is rematerialised per use, which a single struct never gives);
-   ...bss.0 = lbl_8042E798 (fn_8024CCF8.symbols.json). */
+   ...bss.0 = lbl_8042E798 (soundWorkerThreadMain.symbols.json). */
 #include "game/rS_8023FD30/types.h"
 /* The sound thread's main loop: takes a command from the queue and runs it. */
 class CmdLock {
@@ -84,7 +85,7 @@ static inline int alloc(Ldr* l) {
     } \
     fn_802B17BC(&sLdr);
 #pragma use_lmw_stmw on
-extern "C" void fn_8024CCF8(void) {
+extern "C" void soundWorkerThreadMain(void) {
     /*P*/
     int one;
     CmdLock* lk;

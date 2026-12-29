@@ -1,8 +1,9 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 #pragma use_lmw_stmw on
 extern f32 lbl_804CF6F4;
 
-void fn_801CA9C4(s8 *arg0) {
+void procBuildAnimDtor(s8 *arg0) {
     s8 *p;
     s8 *temp_r5;
 

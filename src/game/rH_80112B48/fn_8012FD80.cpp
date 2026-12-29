@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Is the map camera still moving, 8012FD80. */
 #include "game/rH_80112B48/types.h"
 #pragma auto_inline off
@@ -93,7 +94,7 @@ static inline bool M2(Cam* c, int b) {
 }
 static inline int F2(Cam* c, int b) { if (M2(c, b) == true) return 1; return 0; }
 static inline int F3(Cam* c, int b) { if ((u32)M2(c, b) == 1) { return 1; } return 0; }
-int fn_8012FD80(int b) {
+int cameraIsStillMoving(int b) {
     Cam* c;
     if (M1(c, b) == 1) return 1; if (F3(c, b)) return 1; return 0;
 }

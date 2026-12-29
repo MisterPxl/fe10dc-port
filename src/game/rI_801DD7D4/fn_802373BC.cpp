@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* THP player control, from the DolphinSDK THPPlayer sample shape. Names in comments are guesses. */
 #include "game/rI_801DD7D4/fn_thp.h"
 #pragma auto_inline off
@@ -6,9 +7,9 @@ extern "C" {
 
 void fn_80303CB4(void);
 #if TARGET_PC
-FE10_PROTO void fn_80238170(ptr32<const void>);
+FE10_PROTO void moviePushFreePictureSet(ptr32<const void>);
 #else
-void fn_80238170(void*);
+void moviePushFreePictureSet(void*);
 #endif
 extern int lbl_804CBF50;
 extern u8 lbl_80420680[];
@@ -21,30 +22,30 @@ static inline void* popUsed(void) {
     return NULL;
 }
 /* THPPlayerDrawDone */
-void fn_802373BC(void) {
+void moviePlayerDrawDoneCallback(void) {
     fn_80303CB4();
     if (lbl_804CBF50 != 0) {
         for (;;) {
             void* t = popUsed();
             if (t == NULL) break;
-            fn_80238170(t);
+            moviePushFreePictureSet(t);
         }
     }
 }
 
 #if TARGET_PC
-FE10_PROTO ptr32<THPAudioBuf> fn_802359BC(int);
+FE10_PROTO ptr32<THPAudioBuf> moviePopDecodedAudioBuffer(int);
 #else
-THPAudioBuf* fn_802359BC(int);
+THPAudioBuf* moviePopDecodedAudioBuffer(int);
 #endif
-void fn_802359A8(THPAudioBuf*);
+void movieAudioBufferFree(THPAudioBuf*);
 #if TARGET_PC   /* volume table: game data, big-endian */
 extern FE10_BE16 lbl_80390B58[];
 #else
 extern u16 lbl_80390B58[];
 #endif
 /* MixAudio */
-void fn_80237590(s16* dst, s16* src, u32 n) {
+void movieAudioMixSamples(s16* dst, s16* src, u32 n) {
     u32 req2;
     s16* d2;
     u32 req;
@@ -62,7 +63,7 @@ void fn_80237590(s16* dst, s16* src, u32 n) {
             s = src;
             for (;;) {
                 if (lbl_80420420.buf == NULL) {
-                    if ((lbl_80420420.buf = fn_802359BC(0)) == NULL) {
+                    if ((lbl_80420420.buf = moviePopDecodedAudioBuffer(0)) == NULL) {
                         memcpy(d, s, req << 2);
                         break;
                     }
@@ -109,7 +110,7 @@ void fn_80237590(s16* dst, s16* src, u32 n) {
                     lbl_80420420.buf->valid -= num;
                     lbl_80420420.buf->cur = cur;
                     if (lbl_80420420.buf->valid == 0) {
-                        fn_802359A8(lbl_80420420.buf);
+                        movieAudioBufferFree(lbl_80420420.buf);
                         lbl_80420420.buf = NULL;
                     }
                     if (req != 0) continue;
@@ -124,7 +125,7 @@ void fn_80237590(s16* dst, s16* src, u32 n) {
             d2 = dst;
             for (;;) {
                 if (lbl_80420420.buf == NULL) {
-                    if ((lbl_80420420.buf = fn_802359BC(0)) == NULL) {
+                    if ((lbl_80420420.buf = moviePopDecodedAudioBuffer(0)) == NULL) {
                         memset(d2, 0, req2 << 2);
                         break;
                     }
@@ -157,7 +158,7 @@ void fn_80237590(s16* dst, s16* src, u32 n) {
                     lbl_80420420.buf->valid -= num;
                     lbl_80420420.buf->cur = cur;
                     if (lbl_80420420.buf->valid == 0) {
-                        fn_802359A8(lbl_80420420.buf);
+                        movieAudioBufferFree(lbl_80420420.buf);
                         lbl_80420420.buf = NULL;
                     }
                     if (req2 != 0) continue;
@@ -171,7 +172,7 @@ void fn_80237590(s16* dst, s16* src, u32 n) {
 
 int fn_802BCE64(void);
 /* THPPlayerSetVolume */
-int fn_80237958(int vol, int time) {
+int moviePlayerSetVolume(int vol, int time) {
     int s;
     int old;
     if (lbl_80420420.a0 != 0 && lbl_80420420.a7 != 0) {
@@ -198,7 +199,7 @@ int fn_80237958(int vol, int time) {
     }
     return 0;
 }
-int fn_80236CDC(void) {
+int moviePlayerPlay(void) {
     if (lbl_80420420.a0 != 0 && (lbl_80420420.a4 == 1 || lbl_80420420.a4 == 4)) {
         lbl_80420420.a4 = 2;
         lbl_80420420.d0 = 0;
@@ -209,7 +210,7 @@ int fn_80236CDC(void) {
     return 0;
 }
 #define AL(x) (((x) + 0x1f) & ~0x1f)
-u32 fn_80236680(void) {
+u32 moviePlayerGetBufferSize(void) {
     u32 sz;
     u32 y;
     if (lbl_80420420.a0 != 0) {
@@ -232,7 +233,7 @@ u32 fn_80236680(void) {
 u32 fn_8033119C(void);
 u32 VIGetTvFormat(void);
 s64 fn_8028C418(s64, s64);
-int fn_802370F4(void) {
+int movieFrameDueCheck(void) {
     if (lbl_80420420.a88 & 1) {
         if (fn_8033119C() == 0) return 1;
     } else if (lbl_80420420.a88 & 2) {

@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Named data files: tag check, symbol table, global name hash, 80075AC0..800772EC. */
 #include "game/rO_80065D64/types.h"
 #pragma auto_inline off
@@ -68,12 +69,12 @@ extern NameTab lbl_803CB870;
 extern u8 lbl_803CD828[];
 #define LOCK ((Lock*)lbl_803CD828)
 extern u32 fn_8030EC9C(int, int, int);
-extern void* fn_80079940(u32, int);
-extern void fn_8017F44C(void*, int, u32);
+extern void* heapAllocAligned(u32, int);
+extern void wordFill(void*, int, u32);
 extern void* fn_8030EA0C(void*, u32, int, int, int);
 extern Node* fn_8030EB98(void*);
 extern void fn_8030EC2C(void*, Node*);
-extern int fn_80077174(const char*);
+extern int residentSymbolRemove(const char*);
 
 static inline BOOL TagOk(Hdr* h, const s8* m) {
     int i;
@@ -113,29 +114,29 @@ static inline void SymFind(Hdr* h, u32* k, u32 key) {
 }
 
 #if TARGET_PC
-extern FE10_PROTO ptr32<Hdr> fn_8023F8EC(void*);
+extern FE10_PROTO ptr32<Hdr> fileTableDataOfName(void*);
 #else
-extern Hdr* fn_8023F8EC(void*);
+extern Hdr* fileTableDataOfName(void*);
 #endif
-extern Hdr* fn_8023F1A4(void*, int);
-extern void fn_8023F7EC(void*, int);
+extern Hdr* fileLoadByName(void*, int);
+extern void fileTableSetFlags(void*, int);
 #if TARGET_PC
-extern FE10_PROTO void fn_8023F1A8(ptr32<const void>);
+extern FE10_PROTO void fileTableReleaseByHandle(ptr32<const void>);
 #else
-extern void fn_8023F1A8(Hdr*);
+extern void fileTableReleaseByHandle(Hdr*);
 #endif
-extern void fn_80076D48(const char*, void*);
+extern void residentSymbolAdd(const char*, void*);
 
 #pragma push
 #pragma use_lmw_stmw on
 #if TARGET_PC
-extern "C" int fe10_reloc_native;   /* see fn_80075874 */
+extern "C" int fe10_reloc_native;   /* see residentDataLink */
 int fe10_reloc_native;
 #endif
 #if TARGET_PC
 extern "C" void fe10_verify_note_file(const void* p, u32 n);
 #endif
-void fn_80075874(Hdr* h) {
+void residentDataLink(Hdr* h) {
 #if TARGET_PC
     /* convert the container header/tables to host order once (data stays big-endian) */
     if (!TagOk(h, lbl_804CA3A8)) {
@@ -186,7 +187,7 @@ void fn_80075874(Hdr* h) {
                 const char* name = strs + s->off;
                 void* data = base + (key & ~3);
                 SymFind(h, keys, key);
-                fn_80076D48(name, data);
+                residentSymbolAdd(name, data);
                 s++;
             }
         }
@@ -196,10 +197,10 @@ void fn_80075874(Hdr* h) {
 
 #pragma push
 #pragma use_lmw_stmw on
-void fn_80075AC0(Hdr* h);
+void residentDataUnlink(Hdr* h);
 #pragma pop
 
-Hdr* fn_80075B90(Hdr* h) {
+Hdr* residentHeaderFind(Hdr* h) {
     const s8* m = lbl_804CA3A8;
     if (TagOk(h, m)) {
         return h;
@@ -211,35 +212,35 @@ Hdr* fn_80075B90(Hdr* h) {
     return 0;
 }
 
-void* fn_80075D78(void* a) {
-    Hdr* h = fn_8023F1A4(a, 1);
-    fn_80075874(h);
-    fn_8023F7EC(a, 0x400000);
+void* residentFileLoadLinked(void* a) {
+    Hdr* h = fileLoadByName(a, 1);
+    residentDataLink(h);
+    fileTableSetFlags(a, 0x400000);
     return (u8*)GetHdr(h) + 0x20;
 }
 
-void* fn_80075FB4(void* a, int f) {
-    Hdr* h = fn_8023F1A4(a, f | 1);
-    fn_80075874(h);
-    fn_8023F7EC(a, 0x400000);
+void* residentFileLoadLinkedFlags(void* a, int f) {
+    Hdr* h = fileLoadByName(a, f | 1);
+    residentDataLink(h);
+    fileTableSetFlags(a, 0x400000);
     return (u8*)GetHdr(h) + 0x20;
 }
 
-void fn_800761F0(Hdr* h) {
-    fn_8023F1A8(GetHdr(h));
+void residentFileReleaseRef(Hdr* h) {
+    fileTableReleaseByHandle(GetHdr(h));
 }
 
-void fn_800763E0(void* a) {
-    fn_8023F1A8(GetHdr((Hdr*)((u8*)GetHdr(fn_8023F8EC(a)) + 0x20)));
+void fileEntryReleaseInternal(void* a) {
+    fileTableReleaseByHandle(GetHdr((Hdr*)((u8*)GetHdr(fileTableDataOfName(a)) + 0x20)));
 }
 
-u32 fn_800767DC(Hdr* h) {
+u32 residentSymbolCount(Hdr* h) {
     return GetHdr(h)->nSym;
 }
 
-const char* fn_800769D0(Hdr* h, int idx);
+const char* residentSymbolName(Hdr* h, int idx);
 
-void fn_80076C28(void) {
+void residentSymbolTableInit(void) {
     lbl_803CB870.n = 0;
     int i;
     for (i = 0; i < 0x7EB; i++) {
@@ -248,20 +249,20 @@ void fn_80076C28(void) {
 #if TARGET_PC
     /* the unit size is sizeof(Node): 0x10 on the Wii, 0x20 with 64-bit pointers */
     u32 sz = fn_8030EC9C(sizeof(Node), 0x4000, 4);
-    void* m = fn_80079940(sz, 0x40);
-    fn_8017F44C(m, 0, sz);
+    void* m = heapAllocAligned(sz, 0x40);
+    wordFill(m, 0, sz);
     lbl_803CB870.mem = (u8*)m + (sz - 0x40000);
     lbl_803CB870.heap = fn_8030EA0C(m, sz, sizeof(Node), 4, 4);
 #else
     u32 sz = fn_8030EC9C(0x10, 0x4000, 4);
-    void* m = fn_80079940(sz, 0x40);
-    fn_8017F44C(m, 0, sz);
+    void* m = heapAllocAligned(sz, 0x40);
+    wordFill(m, 0, sz);
     lbl_803CB870.mem = (u8*)m + (sz - 0x40000);
     lbl_803CB870.heap = fn_8030EA0C(m, sz, 0x10, 4, 4);
 #endif
 }
 
-u32 fn_80076D18(const char* s) {
+u32 stringHash(const char* s) {
     u32 h = 0;
     while (*s) {
         h = *s++ + h * 37;
@@ -295,10 +296,10 @@ static inline Node* NewNode(const char* name, void* data) {
 
 struct HK { u32 h; u32 g; };
 
-void fn_80076D48(const char* name, void* data);
+void residentSymbolAdd(const char* name, void* data);
 #pragma pop
 
-void* fn_80076F54(const char* s) {
+void* residentSymbolFind(const char* s) {
     u32 g;
     void* r;
     Lock* l;
@@ -329,7 +330,7 @@ void* fn_80076F54(const char* s) {
     return r;
 }
 
-void* fn_80077064(const char* s) {
+void* residentDataFindByName(const char* s) {
 #if TARGET_PC   /* raw Wii string address from a 32-bit slot */
     if ((uintptr_t)s - 0x80000000ull < 0x80000000ull || ((uintptr_t)s >> 32) == 0xFFFFFFFFu) s = (const char*)fe10_p32((u32)(uintptr_t)s);
 #endif
@@ -363,7 +364,7 @@ void* fn_80077064(const char* s) {
 
 #pragma push
 #pragma use_lmw_stmw on
-int fn_80077174(const char* s) {
+int residentSymbolRemove(const char* s) {
     u32 g;
     int r;
     Lock* l;

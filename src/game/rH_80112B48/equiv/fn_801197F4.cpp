@@ -1,5 +1,6 @@
-/* EQUIVALENT (sched, round 19b): fn_801197F4. Moved instruction (checked with dd.py): the lbz 0xd(r4) load sits two slots later in the prologue (and goes straight to r30). From wip/r16_fn_801197F4.cpp. */
-/* NOT MATCHING, not compiled. fn_801197F4: 4 of 53 words: wants lbz r0 then extsb r30,r0 before the stw r29 save (ours loads straight into r30). The rest matches. */
+#include "game/names.h"
+/* EQUIVALENT (sched, round 19b): supportBonusIndexForPartner. Moved instruction (checked with dd.py): the lbz 0xd(r4) load sits two slots later in the prologue (and goes straight to r30). From wip/r16_fn_801197F4.cpp. */
+/* NOT MATCHING, not compiled. supportBonusIndexForPartner: 4 of 53 words: wants lbz r0 then extsb r30,r0 before the stw r29 save (ours loads straight into r30). The rest matches. */
 #include "game/rH_80112B48/types.h"
 extern "C" {
 #if TARGET_PC
@@ -19,7 +20,7 @@ struct SData { FE10_BP32(void) pid; FE10_BE32 n; SEnt e[1]; };
 #else
 struct SData { void* pid; u32 n; SEnt e[1]; };
 #endif
-extern void* fn_8010B1D8(void*);
+extern void* personRecordByName(void*);
 static inline u8 PairGet(void* a, void* b) {
     int i;
     void* t;
@@ -40,9 +41,9 @@ static inline u8 PairGet(void* a, void* b) {
 static inline int Clamp(int v) { if ((s8)v > 4) v = 4; if ((s8)v < 0) v = 0; return v; }
 static inline int SV(SData* p, int i) { return (s8)p->e[i].val; }
 static inline s8 SV2(SData* p, int i) { return p->e[i].val; }
-int fn_801197F4(SData* p, int i) {
+int supportBonusIndexForPartner(SData* p, int i) {
     int v = *(s8*)&p->e[i].val;
-    void* a = fn_8010B1D8(p->pid);
+    void* a = personRecordByName(p->pid);
     v -= PairGet(a, p->e[i].pid);
     if ((s8)v > 4) v = 4;
     if ((s8)v < 0) v = 0;

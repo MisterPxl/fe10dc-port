@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rG_800A3D88/battle.h"
 
 #pragma auto_inline off
@@ -23,57 +24,57 @@ struct UnitH { u8 pad[0x3F0]; struct UnitD* m3f0; };
 #endif
 struct UnitD { u16 flags; };
 
-UnitH* fn_8002C738(SceneGlobal*);
-void fn_80186AF0(UnitD*, void*);
-BOOL fn_800ACE88(void*);
-int fn_800BD280(Chan*);
-u8 fn_8024F7EC(const char*);
-void fn_80252850(int, f32);
-int fn_80251838(int, const char*, f32);
-void fn_80252738(int, f32);
-void fn_800C835C(int, u16);
-void* fn_80081194(void*, void*);
-void* fn_80081050(void*, void*);
-void* fn_80083B84(void*);
-void fn_80134DB0();
-void fn_80062598(void*, void*);
-void fn_8012D78C();
-void fn_80062380(void*, void*);
-void fn_80134E30();
-void fn_80062454(void*);
-void fn_801314E0();
-void fn_8012D620();
-void fn_8012D908();
-void fn_80068AFC(int);
-void fn_80068A6C(int);
-void fn_80068AB4(int);
-void fn_8002BCC4(SceneGlobal*);
-UnitH* fn_8002C590(SceneGlobal*);
-int fn_8011F428(UnitD*);
+UnitH* battleUnitForFlaggedSide(SceneGlobal*);
+void classChangeFinishEffectStart(UnitD*, void*);
+BOOL battleSceneAnyCombatantBusy(void*);
+int fxEntityHasModel(Chan*);
+u8 soundBgmFindByName(const char*);
+void soundBgmSlotUnmute(int, f32);
+int soundBgmStartInSlot(int, const char*, f32);
+void soundBgmSlotMute(int, f32);
+void fadeOverlayStartMapped(int, u16);
+void* spriteCreateActive(void*, void*);
+void* procCreate(void*, void*);
+void* procFindByScript(void*);
+void mapViewSettingsSaveToBuffer();
+void sceneryRootReleaseOrSpawn(void*, void*);
+void unitsStopModelsAllArmies();
+void mapLoadChapterData(void*, void*);
+void mapViewSettingsLoadFromBuffer();
+void hudPresetPlain(void*);
+void eventCameraSeekToEnd();
+void unitsStartModelsActiveArmies();
+void unitsRefreshMapPositionsActiveArmies();
+void scenerySoundsStopAllIfLoaded(int);
+void bgmSlot0MuteFrames(int);
+void bgmSlot0UnmuteFrames(int);
+void battleResultsWriteBack(SceneGlobal*);
+UnitH* battleDownedCombatant(SceneGlobal*);
+int unitCanJoinParty(UnitD*);
 #if TARGET_PC
-FE10_PROTO void fn_8010301C(void*, void*, int, int, p32arg);
+FE10_PROTO void unitTurnTowardUnit(void*, void*, int, int, p32arg);
 #else
-void fn_8010301C(void*, void*, int, int, int);
+void unitTurnTowardUnit(void*, void*, int, int, int);
 #endif
-void fn_801868E8(UnitD*, void*);
-void fn_80081A90(void*);
-void fn_8009E554(const char*, void*);
-int fn_800A7C28(const char*);
-int fn_800AE940(void*, int);
-void fn_80006EE0(void*);
-void fn_8023F1A8(void*);
-void fn_80011CBC(void (*)(void*), void*);
+void procCcActorSpawn(UnitD*, void*);
+void nodeDestroy(void*);
+void eventStartFromResident(const char*, void*);
+int battleSkyIndexByName(const char*);
+int battleSkyLoadByIndex(void*, int);
+void gActorDestroy(void*);
+void fileTableReleaseByHandle(void*);
+void gSceneDeferredCallAdd(void (*)(void*), void*);
 
-BOOL fn_800AE4FC(void* p) {
-    return fn_800ACE88(p);
+BOOL battleSeqBusyCheckThunk(void* p) {
+    return battleSceneAnyCombatantBusy(p);
 }
 
-void fn_800AE4AC(void* p) {
-    UnitH* u = fn_8002C738(&lbl_803C8E80);
+void battleSeqClassChangeFinishEffectStart(void* p) {
+    UnitH* u = battleUnitForFlaggedSide(&lbl_803C8E80);
     if (u != NULL) {
         UnitD* d = u->m3f0;
         if (d != NULL) {
-            fn_80186AF0(d, p);
+            classChangeFinishEffectStart(d, p);
         }
     }
 }
@@ -86,87 +87,87 @@ static inline Chan* ChGet(Battle* p, int i) {
 }
 
 
-void fn_800AE58C(Battle* p) {
+void battleSeqBgmStart(Battle* p) {
     const char* s = lbl_803C8E80.m1600;
     if (s != NULL && *s != 0) {
-        p->m7a = fn_8024F7EC(s);
+        p->m7a = soundBgmFindByName(s);
         if ((s8)p->m7a == 3) {
-            fn_80252850(3, lbl_804CD380);
+            soundBgmSlotUnmute(3, lbl_804CD380);
         } else {
-            p->m7a = fn_80251838(3, s, lbl_804CD380);
+            p->m7a = soundBgmStartInSlot(3, s, lbl_804CD380);
         }
     }
 }
 
-void fn_800AE61C(Battle* p) {
+void battleSeqBgmMute(Battle* p) {
     int v = (s8)p->m7a;
     if (v >= 0) {
-        fn_80252738(v, lbl_804CD384);
+        soundBgmSlotMute(v, lbl_804CD384);
     }
 }
 
-void fn_800AE634(Battle* p) {
-    fn_800C835C(3, p->m7c);
+void battleSeqFadeOverlayStart(Battle* p) {
+    fadeOverlayStartMapped(3, p->m7c);
 }
 
-void* fn_800AE644(void* parent) {
-    return fn_80081194(lbl_8038224C, parent);
+void* procBMainSeq2Spawn(void* parent) {
+    return spriteCreateActive(lbl_8038224C, parent);
 }
 
-BOOL fn_800AE654() {
-    return fn_80083B84(lbl_8038224C) != NULL;
+BOOL battleSeqProcExists() {
+    return procFindByScript(lbl_8038224C) != NULL;
 }
 
-void fn_800AE688(void* p) {
-    fn_80134DB0();
-    fn_80062598(lbl_803CAB38, p);
-    fn_8012D78C();
+void mapBattleExitStep(void* p) {
+    mapViewSettingsSaveToBuffer();
+    sceneryRootReleaseOrSpawn(lbl_803CAB38, p);
+    unitsStopModelsAllArmies();
 }
 
-void fn_800AE6C8() {
-    fn_80062380(lbl_803CAB38, lbl_803CAB38 + 0x914);
-    fn_80134E30();
-    fn_80062454(lbl_803CAB38);
-    fn_801314E0();
-    fn_8012D620();
-    fn_8012D908();
+void mapBattleExitRestore() {
+    mapLoadChapterData(lbl_803CAB38, lbl_803CAB38 + 0x914);
+    mapViewSettingsLoadFromBuffer();
+    hudPresetPlain(lbl_803CAB38);
+    eventCameraSeekToEnd();
+    unitsStartModelsActiveArmies();
+    unitsRefreshMapPositionsActiveArmies();
 }
 
-void fn_800AE714() {
-    fn_80068AFC(1000);
+void mapBattleScenerySoundsStopBgmMute() {
+    scenerySoundsStopAllIfLoaded(1000);
     if (lbl_803C8E80.m1600 != NULL) {
-        fn_80068A6C(1000);
+        bgmSlot0MuteFrames(1000);
     }
 }
 
-void fn_800AE754() {
+void mapBattleExitBgmVolumeFade() {
     if (lbl_803C8E80.m1600 != NULL) {
-        fn_80068AB4(1000);
+        bgmSlot0UnmuteFrames(1000);
     }
 }
 
 
-void fn_800AE88C(void* p) {
+void battleLastBattlePreMovieEventRun(void* p) {
     if (lbl_803C8E80.flags & 0x00200000) {
-        fn_8009E554(lbl_80365488 + 0x236, p);
+        eventStartFromResident(lbl_80365488 + 0x236, p);
     }
 }
 
-void fn_800AE8B8(void* p) {
+void battleLastBattlePostMovieEventRun(void* p) {
     if (lbl_803C8E80.flags & 0x00200000) {
-        fn_8009E554(lbl_80365488 + 0x249, p);
+        eventStartFromResident(lbl_80365488 + 0x249, p);
     }
 }
 
-void* fn_800AE8E4(void* parent) {
-    return fn_80081194(lbl_80382440, parent);
+void* procBMapBattleSpawn(void* parent) {
+    return spriteCreateActive(lbl_80382440, parent);
 }
 
-int fn_800AE8F4(void* p, const char* name) {
+int battleSkyLoadByKey(void* p, const char* name) {
     if (name == NULL) {
         return 0;
     }
-    return fn_800AE940(p, fn_800A7C28(name));
+    return battleSkyLoadByIndex(p, battleSkyIndexByName(name));
 }
 
 struct Vec {
@@ -204,22 +205,22 @@ struct PicP {
 };
 #endif
 
-void fn_800AEBD4(PicP* p) {
+void battleSkyRelease(PicP* p) {
     if (p->m3c != NULL) {
-        fn_80011CBC(fn_80006EE0, p->m3c);
+        gSceneDeferredCallAdd(gActorDestroy, p->m3c);
         if (p->m38 != NULL) {
-            fn_80011CBC(fn_8023F1A8, p->m38);
+            gSceneDeferredCallAdd(fileTableReleaseByHandle, p->m38);
         }
         p->m3c = NULL;
         p->m38 = NULL;
         if (p->m40 != NULL) {
-            fn_80081A90(p->m40);
+            nodeDestroy(p->m40);
             p->m40 = NULL;
         }
     }
 }
 
-void fn_800AEC54(PicP* p) {
+void battleSkyShow(PicP* p) {
     Sub40* s = p->m40;
     p->m30 = 1;
     if (s != NULL) {
@@ -227,7 +228,7 @@ void fn_800AEC54(PicP* p) {
     }
 }
 
-void fn_800AEC70(PicP* p) {
+void battleSkyHide(PicP* p) {
     Sub40* s = p->m40;
     p->m30 = 0;
     if (s != NULL) {
@@ -235,7 +236,7 @@ void fn_800AEC70(PicP* p) {
     }
 }
 
-void fn_800AF054(PicP* p) {
+void procBSkyActorInit(PicP* p) {
     p->m30 = 1;
     p->m38 = NULL;
     p->m3c = NULL;
@@ -243,37 +244,37 @@ void fn_800AF054(PicP* p) {
     p->m34 = lbl_804CD3AC;
 }
 
-void fn_800AEEFC(PicP* p);
+void battleSkyUpdate(PicP* p);
 
-void fn_800AF078(PicP* p) {
-    fn_800AEEFC(p);
+void procBSkyActorUpdate(PicP* p) {
+    battleSkyUpdate(p);
 }
 
-void fn_800AF07C(PicP* p) {
+void procBSkyActorEnd(PicP* p) {
     p->m30 = 0;
     if (p->m3c != NULL) {
-        fn_80011CBC(fn_80006EE0, p->m3c);
+        gSceneDeferredCallAdd(gActorDestroy, p->m3c);
         if (p->m38 != NULL) {
-            fn_80011CBC(fn_8023F1A8, p->m38);
+            gSceneDeferredCallAdd(fileTableReleaseByHandle, p->m38);
         }
         p->m3c = NULL;
         p->m38 = NULL;
         if (p->m40 != NULL) {
-            fn_80081A90(p->m40);
+            nodeDestroy(p->m40);
             p->m40 = NULL;
         }
     }
 }
 
-void* fn_800AF104(void* parent) {
-    return fn_80081050(lbl_803824E0, parent);
+void* procBSkyActorSpawn(void* parent) {
+    return procCreate(lbl_803824E0, parent);
 }
 
-void* fn_800AF114() {
-    return fn_80083B84(lbl_803824E0);
+void* procBSkyActorFind() {
+    return procFindByScript(lbl_803824E0);
 }
 
-void fn_800AF120(PicP* p) {
+void procBFadeActorInit(PicP* p) {
     p->m44 = NULL;
 }
 

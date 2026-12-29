@@ -1,4 +1,5 @@
-/* fn_801813D0: world map x to widescreen x; fn_80183944: map country label. */
+#include "game/names.h"
+/* faceCoordAspectAdjust: world map x to widescreen x; worldMapPointEffectCreate: map country label. */
 #include "game/rF_8017F400/types.h"
 extern "C" {
 #if TARGET_PC   /* Wii layout: 32-bit pointer slots */
@@ -12,14 +13,14 @@ typedef struct Spr { u8 pad[0x30]; FE10_P32(Gfx) g; } Spr;
 #else
 typedef struct Spr { u8 pad[0x30]; Gfx* g; } Spr;
 #endif
-extern int fn_801D09F0(void);
-extern Spr* fn_800E3C04(const char*, void*);
-extern void fn_800E48AC(Spr*, f32, f32, f32);
-extern void fn_800E4AD4(Spr*, f32);
+extern int widescreenFlagGet(void);
+extern Spr* effectNodeCreateByNameOnScreen(const char*, void*);
+extern void effectSetPosition(Spr*, f32, f32, f32);
+extern void effectSetUniformSize(Spr*, f32);
 extern char lbl_8036BA4C[];
 static inline f32 Wide(GMap* m, f32 x) {
     f32 lo, w, c, hi, off;
-    if (fn_801D09F0() == 0) return x;
+    if (widescreenFlagGet() == 0) return x;
     c = (304.0f - m->x10) / m->x18;
     w = 608.0 / m->x18;
     lo = c - 0.5f * w;
@@ -27,9 +28,9 @@ static inline f32 Wide(GMap* m, f32 x) {
     off = 608.0f * ((0.5f * m->x20 - lo) / (hi - lo));
     return 0.7638191f * (x - off) + off;
 }
-f32 fn_801813D0(GMap* m, f32 x) {
+f32 faceCoordAspectAdjust(GMap* m, f32 x) {
     f32 w, lo, c, hi, off;
-    if (fn_801D09F0() == 0) return x;
+    if (widescreenFlagGet() == 0) return x;
     c = (304.0f - m->x10) / m->x18;
     w = 608.0 / m->x18;
     lo = c - 0.5f * w;

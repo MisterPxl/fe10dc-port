@@ -1,4 +1,5 @@
-/* Round 23 (r23b), exact: fn_800A1848. From equiv/fn_800A1848.cpp with evSet13's stores in the order e, a, b
+#include "game/names.h"
+/* Round 23 (r23b), exact: kind19NodeSpawn. From equiv/fn_800A1848.cpp with evSet13's stores in the order e, a, b
    (this file's copy only; fn_800A04C8.cpp keeps a, e, b for its own functions). */
 /* Event lookups: 0x800A04C8.. */
 #include "game/rD_8008E3B4/evflags.h"
@@ -34,35 +35,35 @@ typedef struct BattleCur {
 #endif
 extern BattleCur lbl_803CA870;
 #if TARGET_PC
-FE10_PROTO void * fn_800C357C(void);
+FE10_PROTO void * scriptVmStatus(void);
 #else
-int fn_800C357C(void);
+int scriptVmStatus(void);
 #endif
-void fn_80081A90(void* p);
-int fn_800A0B1C(u8* p);
-void* fn_801190C8(void* a, void* b, int c);
-void* fn_80076F54(void* p);
-void fn_8014BED4(void* ctx, void* p);
-void* fn_8010B1D8(void* x);
+void nodeDestroy(void* p);
+int talkNodePersonPairMatch(u8* p);
+void* supportConvoKeyBuild(void* a, void* b, int c);
+void* residentSymbolFind(void* p);
+void talkOpenById(void* ctx, void* p);
+void* personRecordByName(void* x);
 #if TARGET_PC
 struct RunBits { u32 b1 : 1; u32 b2 : 1; u32 b4 : 1; u32 pad : 29; };  /* host: Wii bit-field order (tools/port/bitfix.py) */
 #else
 struct RunBits { u32 pad : 29; u32 b4 : 1; u32 b2 : 1; u32 b1 : 1; };
 #endif
-u8* fn_800C3558(void);
-u8* fn_800C3BC8(void* p);
-void* fn_80081194(void* cls, void* parent);
-char* fn_8009D948(void* p, int ofs);
-int fn_800A0330(u8* p);
-void fn_801D0D58(void* ctx, void* p);
-int fn_801D0E18(void* ctx);
+u8* scriptVmGetCurrent(void);
+u8* scriptNodeNext(void* p);
+void* spriteCreateActive(void* cls, void* parent);
+char* scriptNodeStringAt(void* p, int ofs);
+int eventNodeCriteriaMatch(u8* p);
+void scriptVmPushFrame(void* ctx, void* p);
+int scriptVmRunAndPop(void* ctx);
 #if TARGET_PC
-FE10_PROTO void fn_801D0C48(void* ctx, p32arg);
+FE10_PROTO void scriptVmPushWord(void* ctx, p32arg);
 #else
-void fn_801D0C48(void* ctx, int v);
+void scriptVmPushWord(void* ctx, int v);
 #endif
-int fn_801D0C88(void* ctx, void* v);
-void* fn_8010B1B4(int v);
+int scriptVmLoadByName(void* ctx, void* v);
+void* personRecordById(int v);
 
 typedef int (*EvCond)(u8*);
 #if TARGET_PC
@@ -83,25 +84,25 @@ typedef struct EvProc {
 
 static inline BOOL evAny5(void)
 {
-    u8* p = fn_800C3BC8(NULL);
+    u8* p = scriptNodeNext(NULL);
     while (p != NULL) {
-        if ((int)p[0xc] == 5 && fn_800A0330(p)) {
+        if ((int)p[0xc] == 5 && eventNodeCriteriaMatch(p)) {
             return 1;
         }
-        p = fn_800C3BC8(p);
+        p = scriptNodeNext(p);
     }
     return 0;
 }
-int fn_800A04C8(void* parent, int c, int a, int b);
+int kind5NodeSpawn(void* parent, int c, int a, int b);
 
-BOOL fn_800A05B0(int c, int a, int b);
+BOOL kind5NodeExists(int c, int a, int b);
 
-int fn_800A0644(int a, int b);
+int kind5NodeCodeLookup(int a, int b);
 
 
 static inline u8* evNth(int n)
 {
-    u8* p = fn_800C3BC8(NULL);
+    u8* p = scriptNodeNext(NULL);
     int i = 0;
     while (p != NULL) {
         if ((int)p[0xc] == 0xe) {
@@ -109,54 +110,54 @@ static inline u8* evNth(int n)
                 break;
             }
         }
-        p = fn_800C3BC8(p);
+        p = scriptNodeNext(p);
     }
     return p;
 }
-char* fn_800A074C(int n);
+char* conversationNodeNameAt(int n);
 
-BOOL fn_800A07B8(int n);
+BOOL conversationNodeFlagIsSet(int n);
 
-BOOL fn_800A08F0(int n);
-
-
-#pragma push
-#pragma use_lmw_stmw on
-
-int fn_800A0BE8(u8* a, u8* b, int c, void* parent);
-
-int fn_800A0D20(u8* p);
-
-#pragma pop
-
-BOOL fn_800A0ED4(int c, int a, int b);
+BOOL conversationNodeRun(int n);
 
 
 #pragma push
 #pragma use_lmw_stmw on
 
-int fn_800A0F68(u8* p);
+int talkNodePairOpen(u8* a, u8* b, int c, void* parent);
+
+int kind5NodeCriteriaRun(u8* p);
+
+#pragma pop
+
+BOOL kind5NodeCriteriaRunFirst(int c, int a, int b);
+
+
+#pragma push
+#pragma use_lmw_stmw on
+
+int kind17NodeMatchTest(u8* p);
 
 #pragma pop
 
 #pragma push
 #pragma use_lmw_stmw on
 
-int fn_800A1274(u8* p);
+int kind18NodeMatchTest(u8* p);
 
 
 #pragma pop
 
-int fn_800A15F4(u8* p);
+int kind19NodeMatchTest(u8* p);
 
 static inline BOOL evAny13(void)
 {
-    u8* p = fn_800C3BC8(NULL);
+    u8* p = scriptNodeNext(NULL);
     while (p != NULL) {
-        if ((int)p[0xc] == 0x13 && fn_800A15F4(p)) {
+        if ((int)p[0xc] == 0x13 && kind19NodeMatchTest(p)) {
             return 1;
         }
-        p = fn_800C3BC8(p);
+        p = scriptNodeNext(p);
     }
     return 0;
 }
@@ -174,26 +175,26 @@ static inline void evSet13x(s8 a, s8 b)
     lbl_803E50B0.a = a;
     lbl_803E50B0.b = b;
 }
-BOOL fn_800A1954(int a, int b);
+BOOL kind19NodeExists(int a, int b);
 
 
 #pragma push
 #pragma use_lmw_stmw on
 #pragma auto_inline off
 
-int fn_800A19E4(u8* p);
+int epilogueNodeMatchTest(u8* p);
 
 #pragma pop
 
-int fn_800A1BC8(u8* u, void* parent);
+int epilogueNodeSpawn(u8* u, void* parent);
 
 
 }
 
 /* ---- from build/tmp/r19hpbs/frag_da1848.cpp ---- */
 extern "C" {
-/* fn_800A1848 (from ../fn_800A04C8.cpp): 6 of 67 words: volatile registers for the first three stores (want s8 value r6, base r7, zero r9). */
-int fn_800A1848(void* parent, int a, int b)
+/* kind19NodeSpawn (from ../fn_800A04C8.cpp): 6 of 67 words: volatile registers for the first three stores (want s8 value r6, base r7, zero r9). */
+int kind19NodeSpawn(void* parent, int a, int b)
 {
     EvProc* q;
     evSet13(a, b);
@@ -201,9 +202,9 @@ int fn_800A1848(void* parent, int a, int b)
         return 0;
     }
     evSet13x(a, b);
-    q = (EvProc*)fn_80081194(lbl_80381BD4, parent);
+    q = (EvProc*)spriteCreateActive(lbl_80381BD4, parent);
     q->kind = 0x13;
-    q->cond = fn_800A15F4;
+    q->cond = kind19NodeMatchTest;
     return 1;
 }
 }

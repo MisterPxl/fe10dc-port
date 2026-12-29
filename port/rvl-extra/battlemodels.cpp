@@ -2,7 +2,7 @@
  *
  * The map draws every unit with its small map model from ymu/<model>/ (pack.cmp with
  * body.gs, skeleton.g, <model>.tpl, wait/move/twait motions, plus loose <motion>_<n>.ga,
- * paths built by rE fn_800F0B08..fn_800F0CBC). The battle scene uses the detailed model
+ * paths built by rE unitModelFilePathBuild..unitAnimFilePathResolve). The battle scene uses the detailed model
  * from zu/<bmodel>/ (pack.cmp with body.gs + skeleton.g, <bmodel>.tpl, motions in
  * <weapon>.pak as <motion>_<weapon>.ga).
  *
@@ -14,7 +14,7 @@
  * to battle motions (wait -> pois, move -> move or pois, atk -> att1, ...).
  *
  * Takes effect at the next start (like the other file mods). Battle models are about half
- * as tall as the big-headed map models: the map unit's world matrix (rE fn_800F7A98) is
+ * as tall as the big-headed map models: the map unit's world matrix (rE unitFigureMatrixUpdate) is
  * scaled by map.battle_models_scale (default 1.8) for the replaced models. (A scale on the
  * skeleton's root node has no effect: the model instance rebuilds the root.)
  */
@@ -332,7 +332,7 @@ std::map<std::string, float> gWScaled;  /* replaced map model -> weapon scale (u
 /* what to put into one map model folder: battle model, weapon pak (fallback motions), textures */
 /* only (key "<model>~"): the folder is shared with units of another battle model (generic
    generals in Tauroneo's folder): units wearing a texture of `tex` get this battle model through
-   the virtual folder ymu/<model>~/ (path builders rE fn_800F0B08.. call fe10_bm_path); the
+   the virtual folder ymu/<model>~/ (path builders rE unitModelFilePathBuild.. call fe10_bm_path); the
    folder's other units take the plan "<model>" (their own class's battle model) if there is one */
 struct Plan { std::string zu, weapon; std::map<std::string, std::string> tex; float scale = 0, wscale = 1; bool only = false; bool built = false; };
 std::map<std::string, Plan> gPlans;
@@ -475,10 +475,10 @@ void fe10_battle_models_apply() {
             gMotionDir.empty() ? "(battle)" : gMotionDir.c_str());
 }
 
-/* rE fn_800F7A98 (map unit world matrix): size factor for this unit's model. charData =
-   fn_800F43F0(unit): +0x10 big-endian pointer to the record whose first word is the map
-   model name ("mikaya1"), as fn_800F0B08..fn_800F0CBC read it. */
-/* charData = FE10AnimData record of the unit (fn_800F43F0): +0xC texture name, +0x10 model
+/* rE unitFigureMatrixUpdate (map unit world matrix): size factor for this unit's model. charData =
+   unitAnimRecordForUnit(unit): +0x10 big-endian pointer to the record whose first word is the map
+   model name ("mikaya1"), as unitModelFilePathBuild..unitAnimFilePathResolve read it. */
+/* charData = FE10AnimData record of the unit (unitAnimRecordForUnit): +0xC texture name, +0x10 model
    record (first word = map model folder name). The folder name if this unit is drawn with a
    battle model, else NULL (also for the other units of a shared "only" folder). */
 std::string fe10_dvd_host_name(const std::string& sjis);   /* dvd_rvl.cpp */
@@ -507,7 +507,7 @@ static const char* mapModelName(const void* charData) {
     return it->first.c_str();
 }
 
-/* rE fn_800F0B08 / fn_800F0BC8 / fn_800F0C18 / fn_800F0C68 / fn_800F0CBC: after a path into
+/* rE unitModelFilePathBuild / unitModelBodyPathBuild / unitModelSkeletonPathBuild / unitModelTexturePathBuild / unitAnimFilePathResolve: after a path into
    ymu/<model>/ is built for this unit, units that alone get a battle model out of a shared
    folder read ymu/<model>~/ (virtual files, dvd_rvl.cpp) */
 extern "C" void fe10_bm_path(char* path, const void* charData) {
@@ -615,7 +615,7 @@ extern "C" int fe10_battle_weapon_of(const char* iid, char* model, int mn, int* 
     return 1;
 }
 
-/* rE fn_800F629C: 1 if this unit is drawn with a battle model */
+/* rE unitModelHideListedParts: 1 if this unit is drawn with a battle model */
 extern "C" int fe10_battle_model_active(const void* charData) {
     std::lock_guard<std::mutex> g(gPlanMutex);
     return mapModelName(charData) != nullptr;

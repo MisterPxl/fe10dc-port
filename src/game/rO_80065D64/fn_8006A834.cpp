@@ -1,4 +1,5 @@
-/* fn_8006A834 (0x11C): exact (round m12). Lays the menu's items out in one row: finds the widest label, then
+#include "game/names.h"
+/* dialogRowsLayout (0x11C): exact (round m12). Lays the menu's items out in one row: finds the widest label, then
    spaces the items evenly. From equiv/fn_8006A834.cpp. Levers:
    - no named locals for the item or its id byte: the label call is written as nested calls,
      `Item(i)->obj->v18(Item(i))`, so the first lookup result is an argument temporary (r30) and the
@@ -8,10 +9,10 @@
 #include "game/rO_80065D64/menu.h"
 #pragma auto_inline off
 extern "C" {
-extern u8* fn_80085EF8(int);
-extern int fn_800CA3DC(char*, int, f32);
+extern u8* nodeTableAt(int);
+extern int textWidthEscaped(char*, int, f32);
 static inline void setY(Widget* w, int y) { w->y = y; }
-void fn_8006A834(MenuBase* m, Widget* w) {
+void dialogRowsLayout(MenuBase* m, Widget* w) {
     int n;
     int h;
     int i;
@@ -21,7 +22,7 @@ void fn_8006A834(MenuBase* m, Widget* w) {
     int k;
     m->cols = 0;
     for (i = 0; n = (s8)*(u8*)&w->n, i < n; i++) {
-        tw = fn_800CA3DC(((Widget*)fn_80085EF8(w->ids[i]))->obj->v18((Widget*)fn_80085EF8(w->ids[i])), -1, 1.0f);
+        tw = textWidthEscaped(((Widget*)nodeTableAt(w->ids[i]))->obj->v18((Widget*)nodeTableAt(w->ids[i])), -1, 1.0f);
         if (tw >= m->cols) {
             m->cols = tw;
         }
@@ -30,8 +31,8 @@ void fn_8006A834(MenuBase* m, Widget* w) {
     px = sp;
     h = m->v4C();
     for (k = 0; k < n; k++) {
-        ((Widget*)fn_80085EF8(w->ids[k]))->x = px;
-        setY((Widget*)fn_80085EF8(w->ids[k]), h);
+        ((Widget*)nodeTableAt(w->ids[k]))->x = px;
+        setY((Widget*)nodeTableAt(w->ids[k]), h);
         px += sp;
     }
 }

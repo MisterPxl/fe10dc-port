@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* The event script bytecode interpreter. */
 #include "game/rR_80175E5C/types.h"
 
@@ -66,18 +67,18 @@ static inline int Fetch32_(VM* vm) {
 extern "C" {
 extern int* lbl_804CB6A8;
 #if TARGET_PC
-FE10_PROTO void fn_800C3584(p32arg);
+FE10_PROTO void scriptVmSetStatus(p32arg);
 #else
-void fn_800C3584(int);
+void scriptVmSetStatus(int);
 #endif
 #if TARGET_PC
-FE10_PROTO u8* fn_80076F54(p32arg);
+FE10_PROTO u8* residentSymbolFind(p32arg);
 #else
-u8* fn_80076F54(int);
+u8* residentSymbolFind(int);
 #endif
-void fn_801D20D4(VM*, u8*);
-void fn_801D2378(VM*);
-void fn_801D0D58(VM*, u8*);
+void scriptVmCallNative(VM*, u8*);
+void scriptVmNopHandler(VM*);
+void scriptVmPushFrame(VM*, u8*);
 
 static inline int StrEq(const char* a, const char* b) {
     while (*a || *b) {
@@ -89,9 +90,9 @@ static inline int StrEq(const char* a, const char* b) {
 
 
 #define BIN(expr) { int b = Pop(); int a = Pop(); Push(expr); continue; }
-void fn_801D0EC0(VM* vm) {
+void scriptVmRun(VM* vm) {
     vm->halt = 0;
-    fn_800C3584(0);
+    scriptVmSetStatus(0);
     while (vm->halt == 0) {
         int ret;
         switch (*vm->pc++) {
@@ -311,20 +312,20 @@ void fn_801D0EC0(VM* vm) {
         case 0x37: {
             int i = Fetch8();
             if (i < 0) i = ((i & 0x7F) << 8) + *vm->pc++;
-            fn_801D0D58(vm, IP(u8*, ((u32*)IP(u8*, F(FPTR(vm->fn, 8), u32, 0x28)))[i]));
+            scriptVmPushFrame(vm, IP(u8*, ((u32*)IP(u8*, F(FPTR(vm->fn, 8), u32, 0x28)))[i]));
             continue;
         }
         case 0x38: {
-            u8* e = fn_80076F54(STRBASE + Fetch16());
+            u8* e = residentSymbolFind(STRBASE + Fetch16());
             int n = (s8)*vm->pc++;
             if (e == NULL) {
                 vm->sp -= n;
                 Push(0);
-                fn_800C3584(0);
+                scriptVmSetStatus(0);
             } else if (F(e, int, 8) == 0) {
-                fn_801D20D4(vm, e);
+                scriptVmCallNative(vm, e);
             } else {
-                fn_801D0D58(vm, e);
+                scriptVmPushFrame(vm, e);
             }
             continue;
         }
@@ -399,25 +400,25 @@ void fn_801D0EC0(VM* vm) {
             continue;
         }
         default:
-            fn_801D2378(vm);
+            scriptVmNopHandler(vm);
             continue;
         }
     }
     if (vm->halt) {
         Push(0);
-        fn_800C3584(6);
+        scriptVmSetStatus(6);
     }
 }
 
 #if TARGET_PC
-FE10_PROTO p32ret fn_800C3558(void);
+FE10_PROTO p32ret scriptVmGetCurrent(void);
 #else
-int fn_800C3558();
+int scriptVmGetCurrent();
 #endif
 #if TARGET_PC
-FE10_PROTO void fn_800C3560(p32arg);
+FE10_PROTO void scriptVmSetCurrent(p32arg);
 #else
-void fn_800C3560(int);
+void scriptVmSetCurrent(int);
 #endif
 
 static inline long NARG(int a) { return a ? (long)fe10_p32((u32)a) : 0; }  /* low 32 bits = the int */
@@ -425,9 +426,9 @@ void fe10_trace_vm(void* f, int argc, const int* a);
 extern "C" int fe10_watch_on;
 extern "C" void fe10_watch_check(const void* script, const void* fn);
 #define CALLN(T, args) { int r = (int)((long (*) T)fe10_p32(F(fn, u32, 4))) args; if (fe10_watch_on) fe10_watch_check(0, fe10_p32(F(fn, u32, 4))); int* s = vm->sp; *s = r; vm->sp = s + 1; break; }
-void fn_801D20D4(VM* vm, u8* fn) {
-    int saved = fn_800C3558();
-    fn_800C3560(PI(vm));
+void scriptVmCallNative(VM* vm, u8* fn) {
+    int saved = scriptVmGetCurrent();
+    scriptVmSetCurrent(PI(vm));
     vm->s1E = 1;
     vm->s1F = 0;
     vm->sp -= (s8)F(fn, u8, 0xD);
@@ -445,10 +446,10 @@ void fn_801D20D4(VM* vm, u8* fn) {
     case 8: CALLN((long, long, long, long, long, long, long, long), (NARG(a[0]), NARG(a[1]), NARG(a[2]), NARG(a[3]), NARG(a[4]), NARG(a[5]), NARG(a[6]), NARG(a[7])))
     case 9: CALLN((long, long, long, long, long, long, long, long, long), (NARG(a[0]), NARG(a[1]), NARG(a[2]), NARG(a[3]), NARG(a[4]), NARG(a[5]), NARG(a[6]), NARG(a[7]), NARG(a[8])))
     }
-    if (vm->s1F == 0) fn_800C3560(saved);
+    if (vm->s1F == 0) scriptVmSetCurrent(saved);
 }
 
-void fn_801D0C20(VM* vm) {
+void scriptVmFrameInit(VM* vm) {
     vm->sp = vm->stackBase;
     vm->globalsTop = 0;
     vm->locals = 0;
@@ -458,11 +459,11 @@ void fn_801D0C20(VM* vm) {
     vm->argc = 0;
 }
 
-int fn_801D0C88(VM* vm, const char* name) {
-    fn_800C3584(0);
-    u8* e = fn_80076F54(PI(name));
+int scriptVmLoadByName(VM* vm, const char* name) {
+    scriptVmSetStatus(0);
+    u8* e = residentSymbolFind(PI(name));
     if (e == NULL) {
-        fn_800C3584(5);
+        scriptVmSetStatus(5);
         int n = vm->argc;
         int* s = vm->sp;
         vm->argc = 0;
@@ -471,11 +472,11 @@ int fn_801D0C88(VM* vm, const char* name) {
     }
     vm->argc = 0;
     if (F(e, int, 8) == 0) {
-        fn_801D20D4(vm, e);
+        scriptVmCallNative(vm, e);
         return *--vm->sp;
     }
-    fn_801D0D58(vm, e);
-    fn_801D0EC0(vm);
+    scriptVmPushFrame(vm, e);
+    scriptVmRun(vm);
     return *--vm->sp;
 }
 
@@ -503,18 +504,18 @@ static inline int Fetch32_(VM* vm) {
 extern "C" {
 extern int* lbl_804CB6A8;
 #if TARGET_PC
-FE10_PROTO void fn_800C3584(p32arg);
+FE10_PROTO void scriptVmSetStatus(p32arg);
 #else
-void fn_800C3584(int);
+void scriptVmSetStatus(int);
 #endif
 #if TARGET_PC
-FE10_PROTO u8* fn_80076F54(p32arg);
+FE10_PROTO u8* residentSymbolFind(p32arg);
 #else
-u8* fn_80076F54(int);
+u8* residentSymbolFind(int);
 #endif
-void fn_801D20D4(VM*, u8*);
-void fn_801D2378(VM*);
-void fn_801D0D58(VM*, u8*);
+void scriptVmCallNative(VM*, u8*);
+void scriptVmNopHandler(VM*);
+void scriptVmPushFrame(VM*, u8*);
 
 static inline int StrEq(const char* a, const char* b) {
     while (*a || *b) {
@@ -526,9 +527,9 @@ static inline int StrEq(const char* a, const char* b) {
 
 
 #define BIN(expr) { int b = Pop(); int a = Pop(); Push(expr); continue; }
-void fn_801D0EC0(VM* vm) {
+void scriptVmRun(VM* vm) {
     vm->halt = 0;
-    fn_800C3584(0);
+    scriptVmSetStatus(0);
     while (vm->halt == 0) {
         int ret;
         switch (*vm->pc++) {
@@ -748,20 +749,20 @@ void fn_801D0EC0(VM* vm) {
         case 0x37: {
             int i = Fetch8();
             if (i < 0) i = ((i & 0x7F) << 8) + *vm->pc++;
-            fn_801D0D58(vm, ((u8**)F(F(vm->fn, u8*, 8), int, 0x28))[i]);
+            scriptVmPushFrame(vm, ((u8**)F(F(vm->fn, u8*, 8), int, 0x28))[i]);
             continue;
         }
         case 0x38: {
-            u8* e = fn_80076F54(STRBASE + Fetch16());
+            u8* e = residentSymbolFind(STRBASE + Fetch16());
             int n = (s8)*vm->pc++;
             if (e == NULL) {
                 vm->sp -= n;
                 Push(0);
-                fn_800C3584(0);
+                scriptVmSetStatus(0);
             } else if (F(e, int, 8) == 0) {
-                fn_801D20D4(vm, e);
+                scriptVmCallNative(vm, e);
             } else {
-                fn_801D0D58(vm, e);
+                scriptVmPushFrame(vm, e);
             }
             continue;
         }
@@ -836,31 +837,31 @@ void fn_801D0EC0(VM* vm) {
             continue;
         }
         default:
-            fn_801D2378(vm);
+            scriptVmNopHandler(vm);
             continue;
         }
     }
     if (vm->halt) {
         Push(0);
-        fn_800C3584(6);
+        scriptVmSetStatus(6);
     }
 }
 
 #if TARGET_PC
-FE10_PROTO p32ret fn_800C3558(void);
+FE10_PROTO p32ret scriptVmGetCurrent(void);
 #else
-int fn_800C3558();
+int scriptVmGetCurrent();
 #endif
 #if TARGET_PC
-FE10_PROTO void fn_800C3560(p32arg);
+FE10_PROTO void scriptVmSetCurrent(p32arg);
 #else
-void fn_800C3560(int);
+void scriptVmSetCurrent(int);
 #endif
 
 #define CALLN(T, args) { int r = ((int (*) T)F(fn, void*, 4)) args; int* s = vm->sp; *s = r; vm->sp = s + 1; break; }
-void fn_801D20D4(VM* vm, u8* fn) {
-    int saved = fn_800C3558();
-    fn_800C3560((int)vm);
+void scriptVmCallNative(VM* vm, u8* fn) {
+    int saved = scriptVmGetCurrent();
+    scriptVmSetCurrent((int)vm);
     vm->s1E = 1;
     vm->s1F = 0;
     vm->sp -= (s8)F(fn, u8, 0xD);
@@ -877,10 +878,10 @@ void fn_801D20D4(VM* vm, u8* fn) {
     case 8: CALLN((int, int, int, int, int, int, int, int), (a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7]))
     case 9: CALLN((int, int, int, int, int, int, int, int, int), (a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], a[8]))
     }
-    if (vm->s1F == 0) fn_800C3560(saved);
+    if (vm->s1F == 0) scriptVmSetCurrent(saved);
 }
 
-void fn_801D0C20(VM* vm) {
+void scriptVmFrameInit(VM* vm) {
     vm->sp = vm->stackBase;
     vm->globalsTop = 0;
     vm->locals = 0;
@@ -890,11 +891,11 @@ void fn_801D0C20(VM* vm) {
     vm->argc = 0;
 }
 
-int fn_801D0C88(VM* vm, const char* name) {
-    fn_800C3584(0);
-    u8* e = fn_80076F54((int)name);
+int scriptVmLoadByName(VM* vm, const char* name) {
+    scriptVmSetStatus(0);
+    u8* e = residentSymbolFind((int)name);
     if (e == NULL) {
-        fn_800C3584(5);
+        scriptVmSetStatus(5);
         int n = vm->argc;
         int* s = vm->sp;
         vm->argc = 0;
@@ -903,11 +904,11 @@ int fn_801D0C88(VM* vm, const char* name) {
     }
     vm->argc = 0;
     if (F(e, int, 8) == 0) {
-        fn_801D20D4(vm, e);
+        scriptVmCallNative(vm, e);
         return *--vm->sp;
     }
-    fn_801D0D58(vm, e);
-    fn_801D0EC0(vm);
+    scriptVmPushFrame(vm, e);
+    scriptVmRun(vm);
     return *--vm->sp;
 }
 

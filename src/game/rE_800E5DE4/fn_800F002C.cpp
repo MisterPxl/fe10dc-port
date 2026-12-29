@@ -1,4 +1,5 @@
-/* fn_800F002C: looks up the weapon-type index of a unit's animation class in the name table at
+#include "game/names.h"
+/* unitWeaponAnimKindId: looks up the weapon-type index of a unit's animation class in the name table at
    lbl_804CB7C4, with special cases. pool_74b4 is the StringPool dump of this TU's original strings
    (not real code). Lookup2 is Lookup with u16 n and a different declaration order, which is what
    gives the first lookup its own register ranks; the original probably had one inline. */
@@ -20,10 +21,10 @@ typedef struct UF { u32 f0; u32 f4; } UF;
 
 extern "C" {
 extern void* lbl_804CB7C4;
-extern u32 fn_80109A2C(void**);
+extern u32 bufReadBE16(void**);
 extern int fn_80291188(const char*, const char*);
-extern u8 fn_801108D8(UData*);
-extern UF* fn_801116B8(Unit*);
+extern u8 itemMaxRangeBase(UData*);
+extern UF* itemSlotAttrsPtr(Unit*);
 
 #pragma pool_strings on
 void pool_74b4() {
@@ -172,10 +173,10 @@ static inline int Spec(const char* s) {
 }
 static inline int Lookup(const char* s) {
     void* b = lbl_804CB7C4;
-    int n = (u16)fn_80109A2C(&b);
+    int n = (u16)bufReadBE16(&b);
     Pair* t;
     int i;
-    fn_80109A2C(&b);
+    bufReadBE16(&b);
     t = (Pair*)b;
     for (i = 0; i < n; i++, t++) {
         if (fn_80291188(t->name, s) == 0) return i;
@@ -188,8 +189,8 @@ static inline int Lookup2(const char* s) {
     Pair* t;
     int i;
     b = lbl_804CB7C4;
-    n = (u16)fn_80109A2C(&b);
-    fn_80109A2C(&b);
+    n = (u16)bufReadBE16(&b);
+    bufReadBE16(&b);
     t = (Pair*)b;
     for (i = 0; i < n; i++, t++) {
         if (fn_80291188(t->name, s) == 0) return i;
@@ -199,10 +200,10 @@ static inline int Lookup2(const char* s) {
 static inline int Kind(Unit* u) {
     return u->d ? u->d->kind : 0x13;
 }
-int fn_800F002C(Unit* u, int a) {
+int unitWeaponAnimKindId(Unit* u, int a) {
     if (u == 0) goto def;
     if (u->d == 0) goto def;
-    if (a == 0 && fn_801108D8(u->d) > 1 && !(fn_801116B8(u)->f4 & 0x200)) {
+    if (a == 0 && itemMaxRangeBase(u->d) > 1 && !(itemSlotAttrsPtr(u)->f4 & 0x200)) {
         switch (Kind(u)) {
         case 1:
             return Lookup2("\x8e""\xe8""\x91""\x84""");
@@ -210,7 +211,7 @@ int fn_800F002C(Unit* u, int a) {
             return Lookup("\x8e""\xe8""\x95""\x80""");
         }
     }
-    if (fn_801116B8(u)->f0 & 0x4000000) {
+    if (itemSlotAttrsPtr(u)->f0 & 0x4000000) {
         return Lookup("\x8f""\xf1""");
     }
     switch (Kind(u)) {

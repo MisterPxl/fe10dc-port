@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rA_800068A0/types.h"
 #include "game/rA_800068A0/gmtab.h"
 
@@ -8,7 +9,7 @@
 extern "C" {
 
 extern char lbl_80360D24[];
-extern void fn_8001E008(const char* file, int line, const char* msg);
+extern void gAssertStub(const char* file, int line, const char* msg);
 
 extern u8 lbl_804CB098;
 extern u8 lbl_804CB099;
@@ -19,35 +20,35 @@ extern u8 lbl_804CB09D;
 extern u8 lbl_804CB09E;
 
 /* GMaterial_AllocTevStage */
-u32 fn_80011E28(void) {
+u32 gMaterialTevStageAlloc(void) {
     if (lbl_804CB098 >= 0x10) {
-        fn_8001E008(lbl_80360D24, 0x31, lbl_80360D24 + 0xC);
+        gAssertStub(lbl_80360D24, 0x31, lbl_80360D24 + 0xC);
     }
     return sTev[lbl_804CB098++];
 }
 
 /* GMaterial_LastTevStage */
-u32 fn_80011E80(void) {
+u32 gMaterialTevStageLastTaken(void) {
     if (lbl_804CB098 == 0) {
         return 0x10;
     }
     return sTev[lbl_804CB098 - 1];
 }
 
-u32 fn_80011EAC(void) {
+u32 gMaterialTevStageCount(void) {
     return lbl_804CB098;
 }
 
 /* GMaterial_AllocTexMap */
-u32 fn_80011EB4(void) {
+u32 gMaterialTexMapAlloc(void) {
     if (lbl_804CB099 >= 8) {
-        fn_8001E008(lbl_80360D24, 0x55, lbl_80360D24 + 0x28);
+        gAssertStub(lbl_80360D24, 0x55, lbl_80360D24 + 0x28);
     }
     return sTexMap[lbl_804CB099++];
 }
 
 /* GMaterial_LastTexMap */
-u32 fn_80011F0C(void) {
+u32 gMaterialTexMapLastTaken(void) {
     if (lbl_804CB099 == 0) {
         return 0xFF;
     }
@@ -55,67 +56,67 @@ u32 fn_80011F0C(void) {
 }
 
 /* GMaterial_AllocTexCoord */
-u32 fn_80011F38(void) {
+u32 gMaterialTexCoordAlloc(void) {
     if (lbl_804CB09A >= 8) {
-        fn_8001E008(lbl_80360D24, 0x76, lbl_80360D24 + 0x40);
+        gAssertStub(lbl_80360D24, 0x76, lbl_80360D24 + 0x40);
     }
     return sTexCoord[lbl_804CB09A++];
 }
 
 /* GMaterial_LastTexCoord */
-u32 fn_80011F90(void) {
+u32 gMaterialTexCoordLastTaken(void) {
     if (lbl_804CB09A == 0) {
         return 0xFF;
     }
     return sTexCoord[lbl_804CB09A - 1];
 }
 
-u32 fn_80011FBC(void) {
+u32 gMaterialTexCoordCount(void) {
     return lbl_804CB09A;
 }
 
 /* GMaterial_AllocTexMtx */
-u32 fn_80011FC4(void) {
+u32 gMaterialTexMatrixAlloc(void) {
     if (lbl_804CB09B >= 0x3C) {
-        fn_8001E008(lbl_80360D24, 0x9C, lbl_80360D24 + 0x5A);
+        gAssertStub(lbl_80360D24, 0x9C, lbl_80360D24 + 0x5A);
     }
     return sTexMtx[lbl_804CB09B++];
 }
 
 /* GMaterial_LastTexMtx */
-u32 fn_8001201C(void) {
+u32 gMaterialTexMatrixLastTaken(void) {
     if (lbl_804CB09B == 0) {
         return 0x3C;
     }
     return sTexMtx[lbl_804CB09B - 1];
 }
 
-u32 fn_80012048(void) {
+u32 gMaterialIndStageAlloc(void) {
     if (lbl_804CB09C >= 4) {
-        fn_8001E008(lbl_80360D24, 0xBB, lbl_80360D24 + 0x73);
+        gAssertStub(lbl_80360D24, 0xBB, lbl_80360D24 + 0x73);
     }
     return sInd[lbl_804CB09C++];
 }
 
-u32 fn_800120A0(void) {
+u32 gMaterialIndStageLastTaken(void) {
     if (lbl_804CB09C == 0) {
         return 4;
     }
     return sInd[lbl_804CB09C - 1];
 }
 
-u32 fn_800120CC(void) {
+u32 gMaterialIndStageCount(void) {
     return lbl_804CB09C;
 }
 
-u32 fn_800120D4(void) {
+u32 gMaterialTevRegisterAlloc(void) {
     if (lbl_804CB09D >= 3) {
-        fn_8001E008(lbl_80360D24, 0xDD, lbl_80360D24 + 0x88);
+        gAssertStub(lbl_80360D24, 0xDD, lbl_80360D24 + 0x88);
     }
     return sD[lbl_804CB09D++];
 }
 
-u32 fn_8001212C(s32 i) {
+u32 gMaterialTevRegisterInput(s32 i) {
     switch (i) {
     case 1:
         return 2;
@@ -128,14 +129,14 @@ u32 fn_8001212C(s32 i) {
     }
 }
 
-u32 fn_80012170(void) {
+u32 gMaterialKonstRegisterAlloc(void) {
     if (lbl_804CB09E >= 4) {
-        fn_8001E008(lbl_80360D24, 0x11B, lbl_80360D24 + 0xA0);
+        gAssertStub(lbl_80360D24, 0x11B, lbl_80360D24 + 0xA0);
     }
     return sE[lbl_804CB09E++];
 }
 
-u32 fn_800121C8(s32 i) {
+u32 gMaterialKonstColourSelect(s32 i) {
     switch (i) {
     case 0:
         return 0xC;
@@ -150,7 +151,7 @@ u32 fn_800121C8(s32 i) {
     }
 }
 
-u32 fn_80012218(s32 i) {
+u32 gMaterialKonstAlphaSelect(s32 i) {
     switch (i) {
     case 0:
         return 0x1C;
@@ -166,10 +167,10 @@ u32 fn_80012218(s32 i) {
 }
 
 extern void fn_80306B24(u32 stage);
-extern void fn_80021C74(u32 n);
+extern void gfxSetIndirectStageCountCached(u32 n);
 
 /* GMaterial_Reset */
-void fn_80012268(void) {
+void gMaterialResourcesReset(void) {
     u32* p;
     int i;
     lbl_804CB098 = 0;
@@ -184,7 +185,7 @@ void fn_80012268(void) {
             fn_80306B24(*p);
             p++;
         }
-        fn_80021C74(0);
+        gfxSetIndirectStageCountCached(0);
         lbl_804CB09C = 0;
     }
 }
@@ -246,13 +247,13 @@ typedef struct GTexCache {
 extern GTexCache lbl_803B7850;
 
 /* GMaterial_ClearTexCache */
-void fn_800122F0(void) {
+void gMaterialTextureCacheReset(void) {
     lbl_803B7850.res = NULL;
     lbl_803B7850.desc = NULL;
 }
 
-extern void fn_80006A64(GTexRes* res, GXTexObj* obj, u16 index);
-extern void fn_80006B84(GTexRes* res, GXTexObj* obj, GXTlutObj* tlut, u32 name, u32 index);
+extern void tplGetTextureObject(GTexRes* res, GXTexObj* obj, u16 index);
+extern void tplGetCiTextureAndPalette(GTexRes* res, GXTexObj* obj, GXTlutObj* tlut, u32 name, u32 index);
 extern u8 fn_80305E40(GXTexObj* obj);   /* GXGetTexObjMipMap */
 extern u32 fn_80305E20(GXTexObj* obj);   /* GXGetTexObjFmt */
 extern u16 fn_80305E0C(GXTexObj* obj);   /* GXGetTexObjHeight */
@@ -263,7 +264,7 @@ extern void fn_80306054(GXTlutObj* tlut, u32 name); /* GXLoadTlut */
 
 #pragma use_lmw_stmw on
 /* GMaterial_GetTexObj: caches the last res/desc pair */
-GXTexObj* fn_80012308(GTexRes* res, GTexDesc* desc) {
+GXTexObj* gMaterialTextureObjectLoad(GTexRes* res, GTexDesc* desc) {
     GXTlutObj tlut;
     GXTexObj* obj;
     if (lbl_803B7850.res == res && lbl_803B7850.desc == desc) {
@@ -273,12 +274,12 @@ GXTexObj* fn_80012308(GTexRes* res, GTexDesc* desc) {
     obj = &lbl_803B7850.obj;
     lbl_803B7850.desc = desc;
     if (res != NULL) {
-        fn_80006A64(res, obj, desc->index);
+        tplGetTextureObject(res, obj, desc->index);
         if (desc->flags & 0x20) {
             fn_80305A40(obj, fn_80305DEC(obj), fn_80305DF8(obj), fn_80305E0C(obj), fn_80305E20(obj), 1, 1, fn_80305E40(obj));
         }
         if (res->table[desc->index].tlut != NULL) {
-            fn_80006B84(res, obj, &tlut, 0, desc->index);
+            tplGetCiTextureAndPalette(res, obj, &tlut, 0, desc->index);
             fn_80306054(&tlut, 0);
         }
     }
@@ -337,7 +338,7 @@ typedef struct GMaterial {
 #endif
 
 /* GMaterial_Fixup */
-void fn_80012430(GMaterial* m) {
+void materialNodeFinalize(GMaterial* m) {
     int r = 1.25f * m->r;
     int g = 1.25f * m->g;
     int b = 1.25f * m->b;
@@ -381,18 +382,18 @@ void fn_80012430(GMaterial* m) {
     m->x13 = 0;
 }
 
-extern BOOL fn_80012F00(void* a, void* b, void* c, GMatLayer* l, void* e);
-extern void fn_8001393C(void* a, void* b, void* c, GMaterial* m, void* e);
+extern BOOL gMaterialTexEntryStageEmit(void* a, void* b, void* c, GMatLayer* l, void* e);
+extern void drawTevStagesSetup(void* a, void* b, void* c, GMaterial* m, void* e);
 
 #pragma use_lmw_stmw on
 /* GMaterial_SetupLayers */
-void fn_800138B8(void* a, void* b, void* c, GMaterial* m, void* e) {
+void gMaterialTexEntriesEmit(void* a, void* b, void* c, GMaterial* m, void* e) {
     GMatLayer* l;
     int i;
     i = 0;
     for (l = m->layers; i < m->nLayers; i++, l++) {
         if (l->type != 6) {
-            if (!fn_80012F00(a, b, c, l, e)) {
+            if (!gMaterialTexEntryStageEmit(a, b, c, l, e)) {
                 return;
             }
         }
@@ -400,25 +401,25 @@ void fn_800138B8(void* a, void* b, void* c, GMaterial* m, void* e) {
 }
 
 /* GMaterial_SetupAll */
-void fn_80013C54(void* a, void* b, void* c, GMaterial* m, void* e) {
+void gMaterialTexEntriesEmitAndSetup(void* a, void* b, void* c, GMaterial* m, void* e) {
     int i;
     GMatLayer* l;
     i = 0;
     for (l = m->layers; i < m->nLayers; i++, l++) {
         if (l->type != 6) {
-            if (!fn_80012F00(a, b, c, l, e)) {
+            if (!gMaterialTexEntryStageEmit(a, b, c, l, e)) {
                 break;
             }
         }
     }
-    fn_8001393C(a, b, c, m, e);
+    drawTevStagesSetup(a, b, c, m, e);
 }
 #pragma use_lmw_stmw off
 
-extern void fn_80021B68(int mode);
+extern void gfxSetCullModeCached(int mode);
 
 /* GMaterial_SetCull: chooses the cull mode from the object and draw flags */
-void fn_800140A0(u32* obj, GMaterial* m) {
+void gMaterialCullModeSet(u32* obj, GMaterial* m) {
     int t[3] = {1, 2, 0};
     switch ((int)(*obj & 0x18000000)) {
     case 0x08000000:
@@ -438,23 +439,23 @@ void fn_800140A0(u32* obj, GMaterial* m) {
     }
     switch (*(u16*)((u8*)m + 8) & 0x1800) {
     case 0x800:
-        fn_80021B68(t[0]);
+        gfxSetCullModeCached(t[0]);
         return;
     case 0x1000:
-        fn_80021B68(t[1]);
+        gfxSetCullModeCached(t[1]);
         return;
     case 0x1800:
-        fn_80021B68(t[2]);
+        gfxSetCullModeCached(t[2]);
         return;
     default:
-        fn_80021B68(t[1]);
+        gfxSetCullModeCached(t[1]);
         return;
     }
 }
 
 #pragma use_lmw_stmw on
 /* GMaterial_RunHooks1 */
-BOOL fn_800146A8(u32* a, void* b, GMaterial* m, void* d) {
+BOOL gMaterialOverrideHooksRun(u32* a, void* b, GMaterial* m, void* d) {
     int i;
     GMatHook* h;
     if (!(m->flags & 1)) {
@@ -480,7 +481,7 @@ BOOL fn_800146A8(u32* a, void* b, GMaterial* m, void* d) {
 }
 
 /* GMaterial_RunHooks2 */
-BOOL fn_80014760(u32* a, void* b, GMaterial* m, void* d) {
+BOOL gMaterialStageHooksRun(u32* a, void* b, GMaterial* m, void* d) {
     int i;
     GMatHook* h;
     if (!(m->flags & 2)) {
@@ -506,7 +507,7 @@ BOOL fn_80014760(u32* a, void* b, GMaterial* m, void* d) {
 }
 
 /* GMaterial_RunHooks4 */
-BOOL fn_80014818(u32* a, void* b, GMaterial* m, void* d) {
+BOOL gMaterialPostHooksRun(u32* a, void* b, GMaterial* m, void* d) {
     int i;
     GMatHook* h;
     if (!(m->flags & 4)) {
@@ -574,7 +575,7 @@ static inline BOOL NameStartsWith(const char* a, const char* b) {
 }
 
 /* GMatSet_Find: index of the first entry with the name and any mask bit */
-int fn_80014D40(GMatSet* s, const char* name, u32 mask) {
+int gModelMaterialIndexByName(GMatSet* s, const char* name, u32 mask) {
     if (s != NULL) {
         GMatEntry* e = s->entries;
         int i;
@@ -590,7 +591,7 @@ int fn_80014D40(GMatSet* s, const char* name, u32 mask) {
 }
 
 /* GMatSet_Count: entries with any mask bit */
-int fn_80014DE4(GMatSet* s, u32 mask) {
+int gModelMaterialCountWithFlags(GMatSet* s, u32 mask) {
     int n = 0;
     if (s != NULL) {
         GMatEntry* e = s->entries;
@@ -606,35 +607,35 @@ int fn_80014DE4(GMatSet* s, u32 mask) {
 }
 
 #if TARGET_PC
-extern FE10_PROTO void fn_800148C0(GMatEntry* e, void* a, ptr32<const void>);
+extern FE10_PROTO void gMaterialHookAdd(GMatEntry* e, void* a, ptr32<const void>);
 #else
-extern void fn_800148C0(GMatEntry* e, void* a, void* b);
+extern void gMaterialHookAdd(GMatEntry* e, void* a, void* b);
 #endif
-extern void fn_800149F4(GMatEntry* e, void* a);
-extern GMatEntry* fn_80076F54(const char* name);
+extern void gMaterialHookRemove(GMatEntry* e, void* a);
+extern GMatEntry* residentSymbolFind(const char* name);
 
 #pragma use_lmw_stmw on
 /* GMatSet_ForEachName3: name NULL = all, set NULL = global lookup */
-BOOL fn_80014E24(GMatSet* s, const char* name, void* a, void* b) {
+BOOL gModelMaterialHookAddByName(GMatSet* s, const char* name, void* a, void* b) {
     int i;
     GMatEntry* found = NULL;
     if (s != NULL && name == NULL) {
         for (i = 0; i < s->count; i++) {
-            fn_800148C0(&s->entries[i], a, b);
+            gMaterialHookAdd(&s->entries[i], a, b);
         }
         return TRUE;
     }
     if (s == NULL) {
-        found = fn_80076F54(name);
+        found = residentSymbolFind(name);
         if (found != NULL) {
-            fn_800148C0(found, a, b);
+            gMaterialHookAdd(found, a, b);
         }
     } else {
         for (i = 0; i < s->count; i++) {
             GMatEntry* e = &s->entries[i];
             if (NameStartsWith(e->name, name)) {
                 found = e;
-                fn_800148C0(e, a, b);
+                gMaterialHookAdd(e, a, b);
             }
         }
     }
@@ -642,21 +643,21 @@ BOOL fn_80014E24(GMatSet* s, const char* name, void* a, void* b) {
 }
 
 /* GMatSet_ForEachName2 */
-void fn_80014F64(GMatSet* s, const char* name, void* a) {
+void gModelMaterialHookRemoveByName(GMatSet* s, const char* name, void* a) {
     int i;
     if (s != NULL && name == NULL) {
         for (i = 0; i < s->count; i++) {
-            fn_800149F4(&s->entries[i], a);
+            gMaterialHookRemove(&s->entries[i], a);
         }
         return;
     }
     if (s == NULL) {
-        fn_800149F4(fn_80076F54(name), a);
+        gMaterialHookRemove(residentSymbolFind(name), a);
     } else {
         for (i = 0; i < s->count; i++) {
             GMatEntry* e = &s->entries[i];
             if (NameStartsWith(e->name, name)) {
-                fn_800149F4(e, a);
+                gMaterialHookRemove(e, a);
             }
         }
     }
@@ -664,7 +665,7 @@ void fn_80014F64(GMatSet* s, const char* name, void* a) {
 #pragma use_lmw_stmw off
 
 /* GMatSet_Filter: hides entries failing the masks, returns the visible count */
-int fn_80015070(GMatSet* s, u32 need, u32 reject) {
+int gModelMaterialsSelect(GMatSet* s, u32 need, u32 reject) {
     int n = 0;
     GMatEntry* e = s->entries;
     int i;
@@ -682,44 +683,44 @@ int fn_80015070(GMatSet* s, u32 need, u32 reject) {
 }
 
 #if TARGET_PC
-extern FE10_PROTO ptr32<void> fn_8001AAB4(void);
+extern FE10_PROTO ptr32<void> gSceneCaptureTexturesSize(void);
 #else
-extern void* fn_8001AAB4(void);
+extern void* gSceneCaptureTexturesSize(void);
 #endif
 #if TARGET_PC
-extern FE10_PROTO ptr32<void> fn_8001C8EC(void);
+extern FE10_PROTO ptr32<void> gSceneWarpTextureSize(void);
 #else
-extern void* fn_8001C8EC(void);
+extern void* gSceneWarpTextureSize(void);
 #endif
 #if TARGET_PC
-extern FE10_PROTO void fn_80020E7C(i32arg);
+extern FE10_PROTO void gSceneCaptureBufferReserve(i32arg);
 #else
-extern void fn_80020E7C(void* p);
+extern void gSceneCaptureBufferReserve(void* p);
 #endif
-extern void fn_80020EEC(void);
+extern void gSceneCaptureBufferReleaseDeferred(void);
 
-void fn_800150F4(GMatSet* s) {
+void gModelMaterialCaptureBuffersReserve(GMatSet* s) {
     GMatEntry* e = s->entries;
     int i = 0;
     for (; i < s->count; i++, e++) {
         if (e->flags & 0x400) {
-            fn_80020E7C(fn_8001AAB4());
+            gSceneCaptureBufferReserve(gSceneCaptureTexturesSize());
         }
         if (e->flags & 0x40) {
-            fn_80020E7C(fn_8001C8EC());
+            gSceneCaptureBufferReserve(gSceneWarpTextureSize());
         }
     }
 }
 
-void fn_80015174(GMatSet* s) {
+void gModelMaterialCaptureBuffersRelease(GMatSet* s) {
     GMatEntry* e = s->entries;
     int i = 0;
     for (; i < s->count; i++, e++) {
         if (e->flags & 0x400) {
-            fn_80020EEC();
+            gSceneCaptureBufferReleaseDeferred();
         }
         if (e->flags & 0x40) {
-            fn_80020EEC();
+            gSceneCaptureBufferReleaseDeferred();
         }
     }
 }
@@ -739,7 +740,7 @@ typedef struct GRelocHdr {
 } GRelocHdr;
 
 /* GReloc_Apply */
-void fn_800151EC(u32 base, GRelocHdr* h) {
+void gParticleResourceRelocate(u32 base, GRelocHdr* h) {
     GRelocEntry* e;
     int i;
     if (h->flags & 0x8000) {
@@ -766,7 +767,7 @@ void fn_800151EC(u32 base, GRelocHdr* h) {
     h->flags |= 0x8000;
 }
 
-extern void fn_80078E24(void* p); /* free */
+extern void gameHeapFree(void* p); /* free */
 
 #if TARGET_PC
 typedef struct GBufEntry {
@@ -814,7 +815,7 @@ typedef struct GBufOwner {
 
 #pragma use_lmw_stmw on
 /* GBufOwner_Free */
-void fn_8001561C(GBufOwner* o) {
+void gParticleStateFree(GBufOwner* o) {
     GBufSet* set = o->set;
     if (set != NULL) {
         int i;
@@ -825,18 +826,18 @@ void fn_8001561C(GBufOwner* o) {
         if (e != NULL) {
             for (i = 0; i < h->count; i++, e++) {
                 if (e->xC != NULL) {
-                    fn_80078E24(e->xC);
+                    gameHeapFree(e->xC);
                     e->xC = NULL;
                 }
                 if (e->x10 != NULL) {
-                    fn_80078E24(e->x10);
+                    gameHeapFree(e->x10);
                     e->x10 = NULL;
                 }
             }
-            fn_80078E24(set->entries);
+            gameHeapFree(set->entries);
             set->entries = NULL;
         }
-        fn_80078E24(o->set);
+        gameHeapFree(o->set);
         o->set = NULL;
     }
 }

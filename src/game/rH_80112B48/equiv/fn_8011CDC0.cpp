@@ -1,4 +1,5 @@
-/* EQUIVALENT (regs, round 19b): fn_8011CDC0, selection sort of skill slots (MSL __selection_sort, used for ranges of 20 or fewer), with the ordering predicate fn_8011A804 inlined (local copy below).
+#include "game/names.h"
+/* EQUIVALENT (regs, round 19b): skillEntrySelectionSort, selection sort of skill slots (MSL __selection_sort, used for ranges of 20 or fewer), with the ordering predicate skillEntryLess inlined (local copy below).
  * Caveat: the swap goes through a plain three-member view `Raw` of the slot so the copy is member-wise (lwz, lbz, lbz); a port should use one SkillSlot type and std::swap. */
 #include "game/rH_80112B48/types.h"
 #pragma auto_inline off
@@ -24,7 +25,7 @@ static inline BOOL SlotCmpP(SkillSlot* a, SkillSlot* b, u8* ia, u8* ib) {
     BOOL hb;BOOL ha;u8 kb;u8 ka;hb = b->f.hide; kb = KB(hb, ib); ha = a->f.hide; ka = KB(ha, ia); if (ka != kb) {u8 k2 = KB(hb, ib); u8 k3 = KB(ha, ia); return k3 < k2;}
     return ia[0x1c] < ib[0x1c];
 }
-/* Local inline copy of fn_8011A804: the original inlines it here. */
+/* Local inline copy of skillEntryLess: the original inlines it here. */
 static inline BOOL SlotLessCall(SkillSlot* a, SkillSlot* b) {
     u8* ib = b->item; u8* ia;
     if (ib == 0) { return 1; }
@@ -74,7 +75,7 @@ static inline void SwapSlot(SkillSlot* a, SkillSlot* b) {
     *(Raw*)a = *(Raw*)b;
     *(Raw*)b = t;
 }
-void fn_8011CDC0(SkillSlot* first, SkillSlot* last, SlotLess* c) {
+void skillEntrySelectionSort(SkillSlot* first, SkillSlot* last, SlotLess* c) {
     if (first != last) {
         SkillSlot* lm1 = last;
         for (--lm1; first != lm1; ++first) {

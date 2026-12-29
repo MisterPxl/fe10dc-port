@@ -1,4 +1,5 @@
-/* fn_802732FC: exact (round m7). Case 5 writes the row term as `(rows - j) * 0x1C + 0x1C` instead of
+#include "game/names.h"
+/* conversationRoomCursorSet: exact (round m7). Case 5 writes the row term as `(rows - j) * 0x1C + 0x1C` instead of
  * `(rows - j + 1) * 0x1C`; that puts the row term in r6 and m42 in r5. */
 /* Conversation room: cursor position */
 #include "game/rN_8025EEF0/room.h"
@@ -7,7 +8,7 @@
 
 extern "C" {
 
-/* inline copy of fn_80272FAC (exact in fn_80272FAC.cpp); the original inlines it here */
+/* inline copy of conversationRoomCursorSlideStart (exact in fn_80272FAC.cpp); the original inlines it here */
 static inline void fn_80272FAC_inl(int x, int y, int z) {
     Room* r;
     r = roomData();
@@ -23,7 +24,7 @@ static inline void fn_80272FAC_inl(int x, int y, int z) {
     }
 }
 
-void fn_802732FC(int i, int j, int z) {
+void conversationRoomCursorSet(int i, int j, int z) {
     switch (roomData()->m30) {
     case 0:
         fn_80272FAC_inl(roomData()->m40 + 0x10, roomData()->m42 + i * 0x1C + 0xC, z);

@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rG_800A3D88/types.h"
 
 extern "C" {
@@ -5,24 +6,24 @@ extern "C" {
 extern const f32 lbl_804CD298;
 extern u8 lbl_80382138[];
 
-void* fn_80081050(void*, void*);
-void* fn_80083B84(void*);
-void fn_80081A90(void*);
-void fn_80006EE0(void*);
-u32 fn_80089ED0();
-void fn_8027E4B8(void*);
+void* procCreate(void*, void*);
+void* procFindByScript(void*);
+void nodeDestroy(void*);
+void gActorDestroy(void*);
+u32 randStir();
+void cameraAnglesFromDirection(void*);
 #if TARGET_PC
-FE10_PROTO ptr32<void> fn_800A8208(void*);
+FE10_PROTO ptr32<void> battleMotionIndexByName(void*);
 #else
-void* fn_800A8208(void*);
+void* battleMotionIndexByName(void*);
 #endif
 #if TARGET_PC
-FE10_PROTO void fn_800A5F08(void*, void*, i32arg);
+FE10_PROTO void fxSeqReplaceEntry(void*, void*, i32arg);
 #else
-void fn_800A5F08(void*, void*, void*);
+void fxSeqReplaceEntry(void*, void*, void*);
 #endif
-void fn_800A5B84(void*, void*, void*);
-void fn_802573EC(void*);
+void fxSeqActorCreate(void*, void*, void*);
+void soundRequestsFlushOne(void*);
 
 struct Vec3 {
     f32 x, y, z;
@@ -106,7 +107,7 @@ struct Body {
 };
 #endif
 
-void* fn_800A471C(Body* b) {
+void* fxSeqPickTarget(Body* b) {
     Next* n = b->m98;
     if (n == NULL) {
         return NULL;
@@ -125,11 +126,11 @@ void* fn_800A471C(Body* b) {
     return NULL;
 }
 
-void fn_800A4AE4(Body* b, const Vec3* v) {
+void bcamSetExtraOffset(Body* b, const Vec3* v) {
     b->pos = *v;
 }
 
-void fn_800A4B00(Body* b, Next* n) {
+void fxSeqSetOwner(Body* b, Next* n) {
     void* o = b->m94;
     b->m98 = n;
     if (o == NULL) {
@@ -137,28 +138,28 @@ void fn_800A4B00(Body* b, Next* n) {
     }
 }
 
-void fn_800A4B18(Body* b) {
+void fxSeqOwnerPop(Body* b) {
     Next* n = b->m98;
     if (n != NULL) {
         b->m98 = (Next*)n->next;
     }
 }
 
-void fn_800A4B30(Body* b, s32 i, void* v) {
+void fxSeqSetSlot(Body* b, s32 i, void* v) {
     b->mA0[i] = v;
 }
 
-void fn_800A4B40(Body* b, s16 a, s16 c, f32 f) {
+void fxSeqJitterStart(Body* b, s16 a, s16 c, f32 f) {
     if (b->m88 >= 0 || c <= 0) {
         b->m88 = c;
         b->m8a = a;
         b->m8c = 0;
         b->m90 = f;
-        b->m8e = fn_80089ED0() % 360;
+        b->m8e = randStir() % 360;
     }
 }
 
-void fn_800A4BBC(Body* b) {
+void fxSeqJitterClear(Body* b) {
     b->m88 = 0;
     b->m8a = 0;
     b->m8c = 0;
@@ -166,7 +167,7 @@ void fn_800A4BBC(Body* b) {
     b->m8e = 0;
 }
 
-void fn_800A5D34(Body* b, s32 on) {
+void fxSeqActorSetFlag8(Body* b, s32 on) {
     Sub78* m = b->m78;
     if (m != NULL) {
         if (on) {
@@ -177,11 +178,11 @@ void fn_800A5D34(Body* b, s32 on) {
     }
 }
 
-void fn_800A5D68(Body* b, u32 v, s32 c) {
+void fxSeqRetargetCamera(Body* b, u32 v, s32 c) {
     Sub80* m = b->m80;
     if (m != NULL && v != m->m30) {
         if (c) {
-            fn_8027E4B8(m);
+            cameraAnglesFromDirection(m);
         }
         if (v) {
             b->m80->m30 = 1;
@@ -191,28 +192,28 @@ void fn_800A5D68(Body* b, u32 v, s32 c) {
     }
 }
 
-void fn_800A6100(void* a, void* b, void* c) {
-    fn_800A5F08(a, b, fn_800A8208(c));
+void fxSeqReplaceEntryById(void* a, void* b, void* c) {
+    fxSeqReplaceEntry(a, b, battleMotionIndexByName(c));
 }
 
-void fn_800A633C(void* a, void* b, void* c) {
-    fn_800A5B84(a, b, c);
+void procBCamActorInit(void* a, void* b, void* c) {
+    fxSeqActorCreate(a, b, c);
 }
 
-void fn_800A6440(Body* b) {
-    fn_80081A90(b->m80);
+void procBCamActorEnd(Body* b) {
+    nodeDestroy(b->m80);
     b->m80 = NULL;
-    fn_80006EE0(b->m78);
+    gActorDestroy(b->m78);
     b->m78 = NULL;
     b->m7c = NULL;
 }
 
-void* fn_800A6490(void* parent) {
-    return fn_80081050(lbl_80382138, parent);
+void* procBCamActorSpawn(void* parent) {
+    return procCreate(lbl_80382138, parent);
 }
 
-void* fn_800A64A0() {
-    return fn_80083B84(lbl_80382138);
+void* procBCamActorFind() {
+    return procFindByScript(lbl_80382138);
 }
 
 #if TARGET_PC
@@ -227,13 +228,13 @@ struct Arr4 {
 };
 #endif
 
-void* fn_800A6578(Arr4* a, s32 i) {
+void* fxEntryPtrAt(Arr4* a, s32 i) {
     return a->m4[i];
 }
 
-void fn_800A66B0(Arr4* a) {
+void fxSoundCancelLoad(Arr4* a) {
     if (a->m4[0] != NULL) {
-        fn_802573EC(a);
+        soundRequestsFlushOne(a);
     }
 }
 

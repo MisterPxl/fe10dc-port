@@ -1,4 +1,5 @@
-/* Round 18, functionally equal (check_regs.py: renamed/regs): fn_800679EC. Self-contained: fn_800677E4.cpp with its exported fn_ bodies removed (originals the function inlines kept as static inline *_inl copies) plus the function. From wip/near.cpp. */
+#include "game/names.h"
+/* Round 18, functionally equal (check_regs.py: renamed/regs): activeUnitMoveRangeShow. Self-contained: fn_800677E4.cpp with its exported fn_ bodies removed (originals the function inlines kept as static inline *_inl copies) plus the function. From wip/near.cpp. */
 /* Cursor unit, turn helpers, BGM tables, music fade process, 800677E4..80068EC4. */
 #include "game/rO_80065D64/trap.h"
 #pragma auto_inline off
@@ -89,111 +90,111 @@ struct MoveState { Unit* unit; u8 pad4[0x11]; u8 f15; s8 f16; };
 extern "C" {
 extern u8 lbl_803CAB38[];
 extern SideList* lbl_804CB814;
-extern int fn_80109384(void*);
-extern void fn_80114888(Map*, int);
-extern void fn_801151BC(Map*, Unit*);
-extern void fn_8011567C(Map*, u8*);
-extern s8 fn_8012408C(Unit*);
-extern void fn_80115764(Map*, s8, s8, u16);
-extern void fn_80114B44(Map*, int, int);
-extern void fn_800676C4(Unit*);
-extern void fn_8006758C(Unit*);
+extern int unitStatusBlocksAttackAlt(void*);
+extern void mapPlaneSelect(Map*, int);
+extern void mapMoveCostGridBuildForUnit(Map*, Unit*);
+extern void mapMoveCostArmyFlagsSet(Map*, u8*);
+extern s8 unitEffectiveMovement(Unit*);
+extern void mapMoveRangeFloodFill(Map*, s8, s8, u16);
+extern void mapPlaneFill(Map*, int, int);
+extern void unitBallistaRangeMark(Unit*);
+extern void unitSlotsRangeMark(Unit*);
 extern MoveState lbl_803CA870;
-extern void fn_800453FC(MoveState*);
-extern void fn_80045120(MoveState*, Unit*);
-extern void* fn_800D0864(const char*);
-extern void fn_800310E4(void*, int, int, int);
-extern void fn_8013F1C4(void);
-extern void fn_8013F204(void);
+extern void moveSessionResetFromUnit(MoveState*);
+extern void moveSessionStartForUnit(MoveState*, Unit*);
+extern void* messageTextResolve(const char*);
+extern void noticePopupAdd(void*, int, int, int);
+extern void moveLimitViewStart(void);
+extern void moveLimitViewStop(void);
 extern char lbl_803621D0[];
 extern Unit* lbl_804CB568;
 extern Input* lbl_804CB5B8;
-extern Mode* fn_80060728(void*);
-extern void* fn_8010DD58(void*, int);
-extern int fn_800767DC(void*);
-extern void* fn_800769D0(void*, int);
-extern int fn_8010DAC4(void*, void*);
-extern u8* fn_8010B0CC(int);
-extern int fn_80092C28(u8*, u8);
-extern void fn_80061584(void*, u8);
-extern u32* fn_80077064(const char*);
+extern Mode* gameDataSettingsPtr(void*);
+extern void* disposFilePathForKind(void*, int);
+extern int residentSymbolCount(void*);
+extern void* residentSymbolName(void*, int);
+extern int disposIsReinforcementWave(void*, void*);
+extern u8* chapterRecordAt(int);
+extern int chapterFlagBitByKind(u8*, u8);
+extern void gameDataChapterSet(void*, u8);
+extern u32* residentDataFindByName(const char*);
 extern int fn_80291188(const char*, const char*);
-extern u32 fn_80076D18(const char*);
-extern int fn_80060914(void*);
-extern int fn_80060960(void*);
-extern int fn_80060988(void*);
-extern int fn_800609B0(void*);
-extern char** fn_8006074C(void*);
+extern u32 stringHash(const char*);
+extern int gameDataAnyFlagBit3To5(void*);
+extern int gameDataFlagBit3Get(void*);
+extern int gameDataFlagBit4Get(void*);
+extern int gameDataFlagBit5Get(void*);
+extern char** gameDataCurrentChapterRecord(void*);
 extern char lbl_804CB56C[1];
-extern void fn_80252738(int, f32);
-extern void fn_80252850(int, f32);
-extern void* fn_8013B9A8(void);
-extern void fn_8013AAB4(void*, int);
-extern void fn_80250E38(int, f32, f32);
-extern void fn_80010AE4(void*);
+extern void soundBgmSlotMute(int, f32);
+extern void soundBgmSlotUnmute(int, f32);
+extern void* sceneryRootGet(void);
+extern void scenerySoundsStopAll(void*, int);
+extern void soundEnvVolumeRamp(int, f32, f32);
+extern void gFogApplyBackgroundColour(void*);
 #if TARGET_PC
-extern FE10_PROTO void fn_80021754(fe10_rgba);  /* FE10_PROTO: argument convention of the definition (tools/port/byvalfix.py) */
-#define fn_80021754(a0) fn_80021754(*(const fe10_rgba*)(a0))  /* FE10_PROTO */
+extern FE10_PROTO void gfxClearColourSet(fe10_rgba);  /* FE10_PROTO: argument convention of the definition (tools/port/byvalfix.py) */
+#define fn_80021754(a0) gfxClearColourSet(*(const fe10_rgba*)(a0))  /* FE10_PROTO */
 #else
-extern void fn_80021754(int*);
+extern void gfxClearColourSet(int*);
 #endif
-extern void fn_80131D38(void);
-extern void fn_80140B58(void);
+extern void mapCursorSpritesUnload(void);
+extern void markingEffectsDestroy(void);
 extern u8 lbl_8037F9D8[];
 extern u8 lbl_8037A1E8[];
-extern u8* fn_80083B84(void*);
-extern void fn_80081050(void*, int);
-extern void fn_800846BC(void*);
-extern void fn_80193054(u8*);
-extern void fn_80192FD4(u8*);
+extern u8* procFindByScript(void*);
+extern void procCreate(void*, int);
+extern void nodeTableDestroyByScript(void*);
+extern void ctrlInfoStripStartHideNow(u8*);
+extern void ctrlInfoStripStartShow(u8*);
 
 static inline Unit* UnitAt(s8 x, s8 y) {
     u8 id = lbl_803EC898.ter[0][x + (y << 6)];
     return UnitGet(id);
 }
 
-Unit* fn_800677E4(void);
+Unit* unitAtCursor(void);
 
-int fn_80067858(int a, int b, int c);
+int clampStepWithin(int a, int b, int c);
 
 static inline BOOL Usable(Unit* u) {
     if (u->flags10C & 5) {
         return 0;
     }
-    return fn_80109384(u->skills110) == 0;
+    return unitStatusBlocksAttackAlt(u->skills110) == 0;
 }
 
-Unit* fn_80067880(Unit* cur);
+Unit* armyNextActionableUnit(Unit* cur);
 
 static inline void ShowMove2(Unit* u) {
     s8 x;
     s8 y;
     y = u->y;
     x = u->x;
-    fn_80115764(&lbl_803EC898, x, y, (s8)fn_8012408C(u));
+    mapMoveRangeFloodFill(&lbl_803EC898, x, y, (s8)unitEffectiveMovement(u));
 }
 
 static inline void ShowMove(Unit* u) {
-    fn_80114888(&lbl_803EC898, 6);
-    fn_801151BC(&lbl_803EC898, u);
-    fn_8011567C(&lbl_803EC898, u->team);
+    mapPlaneSelect(&lbl_803EC898, 6);
+    mapMoveCostGridBuildForUnit(&lbl_803EC898, u);
+    mapMoveCostArmyFlagsSet(&lbl_803EC898, u->team);
     ShowMove2(u);
-    fn_80114888(&lbl_803EC898, 7);
-    fn_80114B44(&lbl_803EC898, 9, 0);
-    fn_800676C4(u);
-    fn_8006758C(u);
-    fn_80114888(&lbl_803EC898, 6);
+    mapPlaneSelect(&lbl_803EC898, 7);
+    mapPlaneFill(&lbl_803EC898, 9, 0);
+    unitBallistaRangeMark(u);
+    unitSlotsRangeMark(u);
+    mapPlaneSelect(&lbl_803EC898, 6);
 }
 
-void fn_800679EC(Unit* u);
+void activeUnitMoveRangeShow(Unit* u);
 
-void fn_80067B78(void);
+void playerPhaseThreatRangeStep(void);
 
-int fn_80067D74(s8 x, s8 y);
+int mapCellSelectableCheck(s8 x, s8 y);
 
 #pragma push
 #pragma use_lmw_stmw on
-void* fn_80067E20(void* key);
+void* disposResidentFind(void* key);
 #pragma pop
 
 static inline BOOL ChapterHas(u8* p) {
@@ -205,29 +206,29 @@ static inline BOOL ChapterHas(u8* p) {
 }
 
 static inline int ChapterExists(int id) {
-    return ChapterHas(fn_8010B0CC(id));
+    return ChapterHas(chapterRecordAt(id));
 }
 
-int fn_80067EA8(int id);
+int chapterHasBonusFlag(int id);
 
 static inline BOOL ChapterOk(int id) {
     int r = 0;
-    u8* p = fn_8010B0CC(id);
+    u8* p = chapterRecordAt(id);
     if (ChapterHas(p)) {
-        if (fn_80092C28(p, fn_80060728(lbl_803CAB38)->f11)) {
+        if (chapterFlagBitByKind(p, gameDataSettingsPtr(lbl_803CAB38)->f11)) {
             r = 1;
         }
     }
     return r;
 }
 
-int fn_80067EE8(void);
+int chapterAdvanceToNext(void);
 
-u8 fn_80067FE8(int a);
+u8 chapterPreviousPlayableFind(int a);
 
 /* Event flags, as in rC_8004BE18/decls.h */
 static inline int flagFind(FlagTable* t, const char* name) {
-    u32 h = fn_80076D18(name);
+    u32 h = stringHash(name);
     int i;
     for (i = 0; i < 0x80; i++) {
         if (h == t->hashes[i] && fn_80291188(t->names[i], name) == 0) {
@@ -298,7 +299,7 @@ static inline BOOL GroupMatch(GroupEnt* e, char** chap) {
 
 #pragma push
 #pragma use_lmw_stmw on
-u32 fn_800680D0(char** chap);
+u32 soundChapterGroupDataFind(char** chap);
 #pragma pop
 
 #if TARGET_PC
@@ -325,21 +326,21 @@ struct BgmEnt {
 };
 #endif
 
-BOOL fn_800682C4(const BgmEnt* e, char** chap);
+BOOL soundBgmNameMatch(const BgmEnt* e, char** chap);
 
 
 #pragma push
 #pragma use_lmw_stmw on
-u32 fn_80068398(char** chap, int k);
+u32 soundMapBgmLookup(char** chap, int k);
 
-u32 fn_80068424(char** chap, int k);
+u32 soundMapBgmSlotFind(char** chap, int k);
 #pragma pop
 
-u32 fn_800684A0(char** chap);
+u32 soundMapBgmWorldMapFind(char** chap);
 
-u32 fn_80068528(char** chap);
+u32 soundMapBgmBaseFind(char** chap);
 
-u32 fn_800685B0(char** chap);
+u32 soundMapBgmPrepFind(char** chap);
 
 #if TARGET_PC
 struct BattleBgmEnt {
@@ -369,56 +370,56 @@ struct BattleBgmEnt {
 
 #pragma push
 #pragma use_lmw_stmw on
-BOOL fn_80068638(const BattleBgmEnt* e, Unit* a, Unit* b);
+BOOL soundBattleBgmEntryMatches(const BattleBgmEnt* e, Unit* a, Unit* b);
 
-u32 fn_800689D4(Unit* a, Unit* b);
+u32 soundBattleBgmLookup(Unit* a, Unit* b);
 #pragma pop
 
-void fn_80068A4C(void);
+void bgmMuteFlagSet(void);
 
-void fn_80068A58(void);
+void bgmMuteFlagClear(void);
 
-u8 fn_80068A64(void);
+u8 bgmMuteFlagGet(void);
 
-void fn_80068A6C(int f);
+void bgmSlot0MuteFrames(int f);
 
-void fn_80068AB4(int f);
+void bgmSlot0UnmuteFrames(int f);
 
-void fn_80068AFC(int v);
+void scenerySoundsStopAllIfLoaded(int v);
 
 struct Fade { u8 pad[0x60]; int v60; int v64; };
 
-void fn_80068B38(Fade* p);
+void mapScreenAmbientVolumeReset(Fade* p);
 
-BOOL fn_80068B54(Fade* p);
+BOOL mapScreenBackdropStep(Fade* p);
 
-void fn_80068BC4(void);
+void mapScreenEndCleanup(void);
 
-void fn_80068C08(void);
+void mapVisualizeHoldDrop(void);
 
-void fn_80068C58(void);
+void mapVisualizeHoldRaise(void);
 
-void fn_80068CBC(void);
+void mapVisualizeHoldCountInc(void);
 
-int fn_80068CF8(void);
+int mapVisualizeHoldCountGet(void);
 
-void fn_80068D34(int v);
+void mapVisualizeHoldCountSet(int v);
 
 static inline int FadeCount(void) {
-    Fade* p = (Fade*)fn_80083B84(lbl_8037F9D8);
+    Fade* p = (Fade*)procFindByScript(lbl_8037F9D8);
     if (p != 0) {
         return p->v60;
     }
     return 0;
 }
 
-BOOL fn_80068D74(void);
+BOOL mapVisualizeIsUnheld(void);
 
-u8* fn_80068DE4(void);
+u8* procBMapVisualizeFind(void);
 
-void fn_80068DF0(void);
+void procBMapVisualizeSpawn(void);
 
-void fn_80068E00(void);
+void procBMapVisualizeKill(void);
 
 #if TARGET_PC
 struct MenuItem { u8 pad[0x18]; FE10_P32(u8) parent; u8 pad1C[0x32 - 0x1C]; s16 y; u8 pad34[2]; s16 h; };
@@ -426,31 +427,31 @@ struct MenuItem { u8 pad[0x18]; FE10_P32(u8) parent; u8 pad1C[0x32 - 0x1C]; s16 
 struct MenuItem { u8 pad[0x18]; u8* parent; u8 pad1C[0x32 - 0x1C]; s16 y; u8 pad34[2]; s16 h; };
 #endif
 
-void fn_80068E0C(void* x, MenuItem* m);
+void dialogueOpenHideCtrlInfo(void* x, MenuItem* m);
 
-void fn_80068E5C(void* x, MenuItem* m);
+void dialogueBoxClampY(void* x, MenuItem* m);
 
-void fn_80068E84(void* x, MenuItem* m);
+void dialogueCloseShowCtrlInfo(void* x, MenuItem* m);
 }
 
 extern "C" {
 /* from fn_800677E4.cpp: 2 of 99 words differ */
-void fn_800679EC(Unit* u) {
+void activeUnitMoveRangeShow(Unit* u) {
     if (lbl_803CA870.f16) {
-        fn_800453FC(&lbl_803CA870);
+        moveSessionResetFromUnit(&lbl_803CA870);
         u8 v = lbl_803CA870.f15;
-        fn_80114B44(&lbl_803EC898, 9, 0);
-        fn_80114888(&lbl_803EC898, 6);
-        fn_801151BC(&lbl_803EC898, u);
-        fn_8011567C(&lbl_803EC898, u->team);
-        fn_80115764(&lbl_803EC898, u->x, u->y, v);
-        fn_800310E4(fn_800D0864(lbl_803621D0), 0, 0x28, 0);
+        mapPlaneFill(&lbl_803EC898, 9, 0);
+        mapPlaneSelect(&lbl_803EC898, 6);
+        mapMoveCostGridBuildForUnit(&lbl_803EC898, u);
+        mapMoveCostArmyFlagsSet(&lbl_803EC898, u->team);
+        mapMoveRangeFloodFill(&lbl_803EC898, u->x, u->y, v);
+        noticePopupAdd(messageTextResolve(lbl_803621D0), 0, 0x28, 0);
     } else {
-        fn_80045120(&lbl_803CA870, u);
+        moveSessionStartForUnit(&lbl_803CA870, u);
         ShowMove(u);
-        fn_800310E4(fn_800D0864(lbl_803621D0 + 0xB), 0, 0x28, 0);
+        noticePopupAdd(messageTextResolve(lbl_803621D0 + 0xB), 0, 0x28, 0);
     }
-    fn_8013F1C4();
+    moveLimitViewStart();
 }
 
 

@@ -1,9 +1,10 @@
-/* Exact (round m13): fn_8024CF54 (sound manager init, 0x8BC). The channel-loop pointers a..d and k moved to the
+#include "game/names.h"
+/* Exact (round m13): soundSystemInit (sound manager init, 0x8BC). The channel-loop pointers a..d and k moved to the
    function's local list, whole list in hill-climbed order. Like the equiv draft, this file also emits an
    __sinit for sMutex (the original's lives with the manager statics).
    r16b wip with the four channel pointers declared a, b, c, d (original addi order).
    Own static layout split where the original addresses blocks off the pool base;
-   ...bss.0 = lbl_8042E798 (fn_8024CF54.symbols.json). */
+   ...bss.0 = lbl_8042E798 (soundSystemInit.symbols.json). */
 #include "game/rS_8023FD30/types.h"
 /* The manager statics as in sndmgr.h, split further where this function addresses a block
    directly from the pool base: the heap at +0x28, the two effect blocks at +0x38C and +0x524,
@@ -150,10 +151,10 @@ extern u8 lbl_804CBFF0;
 extern void* lbl_804CBFF4;
 extern s32 lbl_804CBFF8;
 extern u8 lbl_8041F080[];
-void fn_8024CCF8(void*);
+void soundWorkerThreadMain(void*);
 void fn_802BCE78(int);
 void fn_802BDC48(void);
-void* fn_80075FB4(void*, u32);
+void* residentFileLoadLinkedFlags(void*, u32);
 void fn_802B22CC(int, int);
 void* fn_8030ECD8(void*, u32);
 void* fn_8030E294(void*, u32, int);
@@ -209,7 +210,7 @@ static inline void* heapAlloc(u32 size) {
 #define EFF_A sEffA
 #define EFF_B sEffB
 #define MEM28 sHeap
-void fn_8024CF54(void* heap, void* arc) {
+void soundSystemInit(void* heap, void* arc) {
     u32 n2;
     SndFader* a;
     SndFader* b;
@@ -256,7 +257,7 @@ void fn_8024CF54(void* heap, void* arc) {
     CLEAR(sPoolD, 4, m4, i4)
     fn_802BCE78(0);
     fn_802BDC48();
-    lbl_804CBFD8 = fn_80075FB4(heap, 0x880);
+    lbl_804CBFD8 = residentFileLoadLinkedFlags(heap, 0x880);
     fn_802B22CC(4, 3);
     lbl_804CBFDC = fn_8030E294(fn_8030ECD8(lbl_8041F080, 0x180000), 0x180000, 4);
     fn_802A48C0(sGroups, arc);
@@ -330,7 +331,7 @@ void fn_8024CF54(void* heap, void* arc) {
     lbl_804CBFF8 = 0;
     memset(sCmds, 0, 0x180);
     fn_8031D224(sCmdQueue, sCmdMsgs, 0x18);
-    fn_8031FC48(sThread, fn_8024CCF8, 0, sStack + 0x1000, 0x1000, 0x12, 1);
+    fn_8031FC48(sThread, soundWorkerThreadMain, 0, sStack + 0x1000, 0x1000, 0x12, 1);
     fn_803202B0(sThread);
 }
 }

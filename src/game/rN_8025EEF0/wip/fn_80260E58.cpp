@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* NEAR MISS: 22 lines, registers only: the last two page moves want q r30 and the zero in r31. */
 /* Dictionary: input on the chapter list */
 #pragma inline_max_size(4000)
@@ -44,18 +45,18 @@ extern "C" {
 extern DS* lbl_804CC004;
 extern void* lbl_804CC000;
 extern char lbl_80372C90[];
-void fn_800C4240(void* p);
-void* fn_80076F54(void* s);
+void faceRelease(void* p);
+void* residentSymbolFind(void* s);
 #if TARGET_PC
-FE10_PROTO void * fn_800C3FD0(void* p);
+FE10_PROTO void * faceIdDummy(void* p);
 #else
-int fn_800C3FD0(void* p);
+int faceIdDummy(void* p);
 #endif
-void* fn_800C6118(void* a, int b, int c, int d, void* e);
-void* fn_800D4188(const char* s, void* p);
-void fn_80253EE4(const char* s, f32 v);
-void fn_80263E5C(void);
-int fn_800C7F90(void);
+void* faceCreateInFreeSlot(void* a, int b, int c, int d, void* e);
+void* menuObjectSpawn(const char* s, void* p);
+void soundSfxStart(const char* s, f32 v);
+void glossaryEntriesFilterLoad(void);
+int fadeOverlayIsRunning(void);
 
 #if TARGET_PC   /* list entries point into dictionary.bin (big-endian words) */
 static inline u8* dsEnt(int i) { return (u8*)fe10_p32(((u32*)lbl_804CC004->list)[i]); }
@@ -65,21 +66,21 @@ static inline void sync(void) {
     char buf[0x40];
     u8* q = (u8*)lbl_804CC004 + lbl_804CC004->page * 0x24;
     if (lbl_804CC004->m74 != 0) {
-        fn_800C4240(lbl_804CC004->m74);
+        faceRelease(lbl_804CC004->m74);
         lbl_804CC004->m74 = 0;
     }
     if (lbl_804CC004->page == 0 && lbl_804CC004->mode == 1) {
-        u8* u = (u8*)fn_80076F54(dsName(*(s16*)(q + 0x28)));
+        u8* u = (u8*)residentSymbolFind(dsName(*(s16*)(q + 0x28)));
         if (u != 0) {
 #if TARGET_PC
-            fn_800C3FD0(((void*)fe10_p32(*(u32*)(u + 0x10))));
+            faceIdDummy(((void*)fe10_p32(*(u32*)(u + 0x10))));
 #else
-            fn_800C3FD0(*(void**)(u + 0x10));
+            faceIdDummy(*(void**)(u + 0x10));
 #endif
 #if TARGET_PC
-            lbl_804CC004->m74 = fn_800C6118(((void*)fe10_p32(*(u32*)(u + 0x10))), 0, 0, 0x640E, lbl_804CC000);
+            lbl_804CC004->m74 = faceCreateInFreeSlot(((void*)fe10_p32(*(u32*)(u + 0x10))), 0, 0, 0x640E, lbl_804CC000);
 #else
-            lbl_804CC004->m74 = fn_800C6118(*(void**)(u + 0x10), 0, 0, 0x640E, lbl_804CC000);
+            lbl_804CC004->m74 = faceCreateInFreeSlot(*(void**)(u + 0x10), 0, 0, 0x640E, lbl_804CC000);
 #endif
         }
     }
@@ -87,13 +88,13 @@ static inline void sync(void) {
     {
         u8* v = lbl_804CC004->m7C;
         if (v != 0) {
-            fn_80081A90(v);
+            nodeDestroy(v);
             lbl_804CC004->m7C = 0;
         }
     }
     if (lbl_804CC004->page == 1 && lbl_804CC004->mode == 1 && dsWord(*(s16*)(q + 0x28), 3) != 0) {
         fn_80290DDC(buf, lbl_80372C90 + 0x11C, (const char*)fe10_p32(dsWord(*(s16*)(q + 0x28), 3)));
-        lbl_804CC004->m7C = (u8*)fn_800D4188(buf, lbl_804CC000);
+        lbl_804CC004->m7C = (u8*)menuObjectSpawn(buf, lbl_804CC000);
         {
             u8* m = lbl_804CC004->m7C;
             *(f32*)(m + 0x40) = 230.0f;
@@ -108,21 +109,21 @@ static inline void sync(void) {
     char buf[0x40];
     u8* q = (u8*)lbl_804CC004 + lbl_804CC004->page * 0x24;
     if (lbl_804CC004->m74 != 0) {
-        fn_800C4240(lbl_804CC004->m74);
+        faceRelease(lbl_804CC004->m74);
         lbl_804CC004->m74 = 0;
     }
     if (lbl_804CC004->page == 0 && lbl_804CC004->mode == 1) {
-        u8* u = (u8*)fn_80076F54(*lbl_804CC004->list[*(s16*)(q + 0x28)]);
+        u8* u = (u8*)residentSymbolFind(*lbl_804CC004->list[*(s16*)(q + 0x28)]);
         if (u != 0) {
 #if TARGET_PC
-            fn_800C3FD0(((void*)fe10_p32(*(u32*)(u + 0x10))));
+            faceIdDummy(((void*)fe10_p32(*(u32*)(u + 0x10))));
 #else
-            fn_800C3FD0(*(void**)(u + 0x10));
+            faceIdDummy(*(void**)(u + 0x10));
 #endif
 #if TARGET_PC
-            lbl_804CC004->m74 = fn_800C6118(((void*)fe10_p32(*(u32*)(u + 0x10))), 0, 0, 0x640E, lbl_804CC000);
+            lbl_804CC004->m74 = faceCreateInFreeSlot(((void*)fe10_p32(*(u32*)(u + 0x10))), 0, 0, 0x640E, lbl_804CC000);
 #else
-            lbl_804CC004->m74 = fn_800C6118(*(void**)(u + 0x10), 0, 0, 0x640E, lbl_804CC000);
+            lbl_804CC004->m74 = faceCreateInFreeSlot(*(void**)(u + 0x10), 0, 0, 0x640E, lbl_804CC000);
 #endif
         }
     }
@@ -130,13 +131,13 @@ static inline void sync(void) {
     {
         u8* v = lbl_804CC004->m7C;
         if (v != 0) {
-            fn_80081A90(v);
+            nodeDestroy(v);
             lbl_804CC004->m7C = 0;
         }
     }
     if (lbl_804CC004->page == 1 && lbl_804CC004->mode == 1 && lbl_804CC004->list[*(s16*)(q + 0x28)][3] != 0) {
         fn_80290DDC(buf, lbl_80372C90 + 0x11C, lbl_804CC004->list[*(s16*)(q + 0x28)][3]);
-        lbl_804CC004->m7C = (u8*)fn_800D4188(buf, lbl_804CC000);
+        lbl_804CC004->m7C = (u8*)menuObjectSpawn(buf, lbl_804CC000);
         {
             u8* m = lbl_804CC004->m7C;
             *(f32*)(m + 0x40) = 230.0f;
@@ -154,7 +155,7 @@ static inline void moveTo(DS* d, int ey, int page) {
     d->ey = ey;
     d->t = 4;
     d->page = page;
-    fn_80263E5C();
+    glossaryEntriesFilterLoad();
     sync();
 }
 
@@ -172,10 +173,10 @@ static inline void moves(u32 pr, u32 held, DS* d) {
         int k = d->page + 1;
         moveTo(lbl_804CC004, k * 0x18 + 0x42, k);
     }
-    if (old != d->page) fn_80253EE4(lbl_80372C90 + 0x143, 0.0f);
+    if (old != d->page) soundSfxStart(lbl_80372C90 + 0x143, 0.0f);
 }
 
-void fn_80260E58(void) {
+void glossaryTabInput(void) {
 /*P*/
     u32 pr;
     u32 held;
@@ -187,13 +188,13 @@ void fn_80260E58(void) {
     if ((pr & 0x400) && lbl_804CC004->count > 0) {
         lbl_804CC004->mode = 1;
         sync();
-        fn_80253EE4(lbl_80372C90 + 0x123, 0.0f);
+        soundSfxStart(lbl_80372C90 + 0x123, 0.0f);
         return;
     }
     if (pr & 0x800) {
-        if (fn_800C7F90() == 0) {
-            fn_80083DC4(lbl_804CC000, 3);
-            fn_80253EE4(lbl_80372C90 + 0x133, 0.0f);
+        if (fadeOverlayIsRunning() == 0) {
+            procScriptGotoState(lbl_804CC000, 3);
+            soundSfxStart(lbl_80372C90 + 0x133, 0.0f);
         }
         return;
     }

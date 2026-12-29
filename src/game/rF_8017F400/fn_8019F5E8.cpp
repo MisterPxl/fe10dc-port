@@ -1,4 +1,5 @@
-/* fn_8019F5E8: file menu sound fade; fn_8019FD1C: buffer holder destructor; fn_8019FF0C: help window scissor callback. */
+#include "game/names.h"
+/* procFileMenuStep: file menu sound fade; saveStreamDtor: buffer holder destructor; helpWindowSetScissorFromRect: help window scissor callback. */
 #include "game/rF_8017F400/types.h"
 extern "C" {
 #if TARGET_PC
@@ -15,23 +16,23 @@ typedef struct Buf { void* p; u8 pad4[0xc-4]; u8 own; u8 padd[3]; void* vt; } Bu
 #endif
 typedef struct HW { u8 pad[0xf4]; f32 xf4, xf8; u8 padfc[0x10c-0xfc]; f32 x10c, x110; } HW;
 extern Fm* lbl_804CB934;
-extern int fn_800CD4DC(void);
-extern Snd* fn_8024F3FC(int);
-extern void fn_80250D64(int, f32, f32);
+extern int gameControllerWord60(void);
+extern Snd* soundBgmSlotGet(int);
+extern void soundBgmVolumeRamp(int, f32, f32);
 extern char lbl_80380940[];
-extern void fn_80078E24(void*);
+extern void gameHeapFree(void*);
 extern void fn_80079210(void*);
 extern HW lbl_8041EB20;
 extern void fn_803080DC(u32, u32, u32, u32);
-void fn_8019F5E8(void) {
+void procFileMenuStep(void) {
     f32 v = 500.0f;
     switch (lbl_804CB934->x14) {
     case 5:
     case 0:
-        if (fn_800CD4DC() != 0x1e) {
-            Snd* s = fn_8024F3FC(3);
+        if (gameControllerWord60() != 0x1e) {
+            Snd* s = soundBgmSlotGet(3);
             if (s && s->v10()) {
-                int k = fn_800CD4DC();
+                int k = gameControllerWord60();
                 switch (k) {
                 case 0x1f: case 0x20: case 0x21:
                     v = 1500.0f;
@@ -45,15 +46,15 @@ void fn_8019F5E8(void) {
         }
         break;
     }
-    fn_80250D64(6, 1.0f, v);
+    soundBgmVolumeRamp(6, 1.0f, v);
 }
-Buf* fn_8019FD1C(Buf* b, int del) {
+Buf* saveStreamDtor(Buf* b, int del) {
     if (b) {
         if (b) {
             if (b) {
                 b->vt = lbl_80380940;
                 if (b->own) {
-                    fn_80078E24(b->p);
+                    gameHeapFree(b->p);
                     b->p = 0;
                     b->own = 0;
                 }
@@ -63,7 +64,7 @@ Buf* fn_8019FD1C(Buf* b, int del) {
     }
     return b;
 }
-void fn_8019FF0C(void) {
+void helpWindowSetScissorFromRect(void) {
     HW* w = &lbl_8041EB20;
     f32 c, b, a;
     c = w->x10c;

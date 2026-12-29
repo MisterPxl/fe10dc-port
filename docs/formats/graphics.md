@@ -21,17 +21,17 @@ Confidence tags: **[V]** verified (read in the code and/or checked against data 
 | `xcam/*.ga` | Camera animations, in the same .ga format |
 
 Loader format strings in the DOL: `%s%s/pack.cmp`, `%s%s/body.gs`, `%s%s/skeleton.g`,
-`%s%s/%s_%d.ga`, `%s%s/%s.tpl` (fn_800F0B08 .. fn_800F0C68, battle units), and `%s%s.gs`/`.g`/`.ga`/`.tpl`
-(fn_800E1FE0 and fn_800E2D8C, map objects). Generic loaders, each with a refcounted resource cache:
+`%s%s/%s_%d.ga`, `%s%s/%s.tpl` (unitModelFilePathBuild .. unitModelTexturePathBuild, battle units), and `%s%s.gs`/`.g`/`.ga`/`.tpl`
+(entryFilesLoad and effectSpawnForTask, map objects). Generic loaders, each with a refcounted resource cache:
 
 | Ext | Loader | Post-load fixup |
 |---|---|---|
-| .gs | fn_80017FD0 -> fn_80075FB4 | fn_80075874 (IS relocation), fn_80012430 per material, fn_800150F4 |
-| .g  | fn_8000EBCC / fn_8000EB68 | fn_8000E9DC |
-| .ga | fn_8000BDB0 | fn_8000BC20 |
-| .tpl| fn_8001D3EC -> fn_800068EC | TPLBind-style (texture objects built in fn_80006A64 / fn_80006B84) |
+| .gs | gModelResourceOpenMode -> residentFileLoadLinkedFlags | residentDataLink (IS relocation), materialNodeFinalize per material, gModelMaterialCaptureBuffersReserve |
+| .g  | gAnimSkeletonOpen / gAnimSkeletonOpenDefault | gAnimSkeletonRelocate |
+| .ga | gAnimClipOpen | gAnimClipRelocate |
+| .tpl| sheetLoadWithPalette -> tplLoadAndBindFlags | TPLBind-style (texture objects built in tplGetTextureObject / tplGetCiTextureAndPalette) |
 
-Object slots on the draw object: `+0x40` .g, `+0x44` .ga, `+0x48` .gs, `+0x4C` .tpl (fn_80009150..fn_800092D4).
+Object slots on the draw object: `+0x40` .g, `+0x44` .ga, `+0x48` .gs, `+0x4C` .tpl (gActorClipSwapMode..gActorSheetReplaceWithPaletteIndex).
 
 ---
 
@@ -88,7 +88,7 @@ Plain self-relative file (not the IS container). One per model: `skeleton.g` for
 ...  strings
 ```
 
-**Node (0xF4 bytes)**: fn_8000E9DC (relocation), fn_8000DD0C / fn_8000E510 (transform):
+**Node (0xF4 bytes)**: gAnimSkeletonRelocate (relocation), gAnimNodePoseSample / gAnimNodeMatrixBuild (transform):
 
 | Off | Type | Meaning | Conf |
 |---|---|---|---|
@@ -115,22 +115,22 @@ Node flags (0x0C): `0x8` scale, `0x10` rotate, `0x20` translate, `0x40` joint or
 `0x80` rotate pivot, `0x100` scale pivot, `0x200` rotate pivot translate, `0x400` scale pivot translate,
 `0x800` rotate axis, `0x2` has inverse bind matrix (skinning joint). Joints in unit skeletons are
 `0x67`, plain Maya transforms `0x180`. The loader forces `0x10` when `0x40` is set. `0x1` and `0x4`
-are unknown. Runtime-only: `0x80000000` (fn_8001E548 name match), `0x4000000`, and the
-`0x1F0000` billboard/special-matrix modes handled in fn_80018F74 (0x10000, 0x20000, 0x40000,
+are unknown. Runtime-only: `0x80000000` (nameHasTag name match), `0x4000000`, and the
+`0x1F0000` billboard/special-matrix modes handled in gModelSkinnedPartMatricesLoad (0x10000, 0x20000, 0x40000,
 0x80000, 0xC0000, 0x100000). These come from the file too (`0x10000`/`0x20000` set header
 bits 0x40000000/0x80000000) [D].
 
-**Local matrix** (fn_8000E510; Maya's transform stack) [V]:
+**Local matrix** (gAnimNodeMatrixBuild; Maya's transform stack) [V]:
 ```
 M = T(t) * [Rpt * Rp * JO * R * Ra * Rp^-1] * [Spt * Sp * S * Sp^-1]
 ```
-Every factor is gated by its flag. `R` = Euler(rotate, order), built by fn_8001D748 from
+Every factor is gated by its flag. `R` = Euler(rotate, order), built by matrixFromEulerDegrees from
 `PSMTXRotRad` with degree input. Rotation order (`+0xEC & 0xF`): 1 = xyz (X applied first,
 M = Rz*Ry*Rx), 2 = yzx, 3 = zxy are verified from code; 4..6 are assumed xzy, yxz, zyx
 (Maya enum); 7..12 share code with 1..6 [G]. Order 1 is the only one seen in the units checked.
 World = parent world * local.
 
-Matrix per drawn node (fn_80018F74): `world * inv_bind` if flag 0x2, else `world`.
+Matrix per drawn node (gModelSkinnedPartMatricesLoad): `world * inv_bind` if flag 0x2, else `world`.
 
 Units: one skeleton.g holds both the joint chain (`body`, `chest`, `shoulder_l`, ...) and
 helper/attachment nodes (`_l_hand_`, `_bw_`, `BWU`, `face1`, `hair1`, `_root_`, ...).
@@ -143,8 +143,8 @@ files have a single node.
 
 The `.gs` is an **IS relocatable container**: u32 file_size, u32 data_size, u32 pointer_count,
 u32 import_count, u32 export_count, 12 reserved bytes, data, u32 pointer offsets, then
-{u32 data_off, u32 name_off} for imports and exports, then names. fn_80075874 relocates it,
-resolves imports by name (fn_80076D48) and writes a 7-byte runtime magic into header bytes
+{u32 data_off, u32 name_off} for imports and exports, then names. residentDataLink relocates it,
+resolves imports by name (residentSymbolAdd) and writes a 7-byte runtime magic into header bytes
 0x18-0x1E. Almost all .gs files have no imports or exports. 56 particle "shape" models
 (`smok02.gs`, ...) export one label `shape` and have only a material (no geometry). That is why
 `gmodel.py` uses its own lenient container reader; older versions of `isbin.ISBin.check` rejected those files (fixed). Offsets below are relative to the data start
@@ -167,7 +167,7 @@ resolves imports by name (fn_80076D48) and writes a 7-byte runtime magic into he
 | 0x38 | ptr | groups[grp_count] (0x24 each) |
 | 0x3C | ptr | mesh list, pass 1 (linked list) |
 | 0x40 | ptr | mesh list, pass 2 |
-| 0x44 | ptr | mesh list, pass 3 (fn_80018888 picks the list by its pass argument: 1 -> +0x3C, 2 -> +0x40, 3 -> +0x44) |
+| 0x44 | ptr | mesh list, pass 3 (gModelLayerDraw picks the list by its pass argument: 1 -> +0x3C, 2 -> +0x40, 3 -> +0x44) |
 | 0x48 | ptr | optional **envelope block** (298 of 6,997 models: 266 `zu/` cutscene models incl. the cutscene dragons; battle-unit `ymu/` dragons are rigid, 26 `xwp/` weapons, 6 `yme/` effects): weighted CPU skinning, see 4.5 |
 | 0x4C | u16 | position count |
 | 0x4E | u16 | normal count |
@@ -190,9 +190,9 @@ Arrays and display lists follow; strings go at the end of the data.
 | Off | Type | Meaning |
 |---|---|---|
 | 0x00 | ptr | name (Maya shader name: `lambert2`, `blinn1`, `map_base`, ...) |
-| 0x04 | u16 | flags: 0x1 specular (blinn), 0x4 drawn only in queue 5, 0x8 fog off, 0x10/0x20/0x30 z mode (LEQUAL+write / off / GEQUAL), 0x40 screen-copy refraction (fn_80014158), 0x80 sphere env map (unused), 0x400 glow/bloom, 0x1800 lighting mode, 0x2000/0x4000/0x6000/0x8000 blend additive/subtract/multiply/2x multiply (any of these forces 0x8). Details: [materials.md](materials.md) [D/V] |
+| 0x04 | u16 | flags: 0x1 specular (blinn), 0x4 drawn only in queue 5, 0x8 fog off, 0x10/0x20/0x30 z mode (LEQUAL+write / off / GEQUAL), 0x40 screen-copy refraction (gMaterialIndirectWarpSetup), 0x80 sphere env map (unused), 0x400 glow/bloom, 0x1800 lighting mode, 0x2000/0x4000/0x6000/0x8000 blend additive/subtract/multiply/2x multiply (any of these forces 0x8). Details: [materials.md](materials.md) [D/V] |
 | 0x06 | u8 | layer count |
-| 0x07 | u8 | runtime flags set by fn_80012430: 0x1/0x2/0x4 callback type, 0x8 first batch, 0x10 hidden, 0x20 multi-layer (cleared by any mode-0 layer), 0x40 has blend 5, 0x80 has blend 6 |
+| 0x07 | u8 | runtime flags set by materialNodeFinalize: 0x1/0x2/0x4 callback type, 0x8 first batch, 0x10 hidden, 0x20 multi-layer (cleared by any mode-0 layer), 0x40 has blend 5, 0x80 has blend 6 |
 | 0x08 | u8[4] | colour 0 RGBA (material colour; RGB x1.25 at load, so Maya 0.8 grey becomes white; alpha 0 = not drawn until animated) |
 | 0x0C | u8[4] | colour 1 RGBA: RGB zeroed at load, only an animation target |
 | 0x10 | u8[4] | colour 2 RGBA: alpha zeroed at load, only an animation target |
@@ -200,7 +200,7 @@ Arrays and display lists follow; strings go at the end of the data.
 | 0x18 | u32 | 0 |
 | 0x1C | u32 | 0 |
 
-**Texture layer (0x1C)**, consumed by fn_80012F00 (one TEV stage per layer; full render state in [materials.md](materials.md)):
+**Texture layer (0x1C)**, consumed by gMaterialTexEntryStageEmit (one TEV stage per layer; full render state in [materials.md](materials.md)):
 
 | Off | Type | Meaning |
 |---|---|---|
@@ -216,7 +216,7 @@ Arrays and display lists follow; strings go at the end of the data.
 | 0x14 | f32 | UV scale V |
 | 0x18 | f32 | UV rotate (degrees) |
 
-The UV transform is built in fn_80012F00: rotate about (0.5, 0.5), scale about V=1, then translate
+The UV transform is built in gMaterialTexEntryStageEmit: rotate about (0.5, 0.5), scale about V=1, then translate
 (U, -V). The .ga material sub-blocks types 8-12 animate it (section 5.3).
 
 ### 4.3 Group (0x24): culling/bounds [V layout]
@@ -230,16 +230,16 @@ Every mesh points to one group. For rigid meshes `node` is the mesh's node.
 |---|---|---|
 | 0x00 | ptr | group |
 | 0x04 | ptr | next mesh (0 = end) |
-| 0x08 | u16 | flags: 0x2 skinned (matrix palette path, fn_80018F74); 0x1 envelope mesh (POS/NRM from the CPU-skinned buffer, section 4.5); 0x4 reuse the previous batch's material/TEV state; 0x8 skip lighting-channel setup; 0x10/0x20 hidden; 0x1800 cull (0x1000 back, 0x800 front, 0x1800 none); 0x6000 render list 1/2/3 = opaque / alpha-test / translucent (fn_80011838). Common values 0x580C, 0x780C, 0x7800, 0x300C, 0x3000 [V] |
+| 0x08 | u16 | flags: 0x2 skinned (matrix palette path, gModelSkinnedPartMatricesLoad); 0x1 envelope mesh (POS/NRM from the CPU-skinned buffer, section 4.5); 0x4 reuse the previous batch's material/TEV state; 0x8 skip lighting-channel setup; 0x10/0x20 hidden; 0x1800 cull (0x1000 back, 0x800 front, 0x1800 none); 0x6000 render list 1/2/3 = opaque / alpha-test / translucent (gSceneDrawPassSet). Common values 0x580C, 0x780C, 0x7800, 0x300C, 0x3000 [V] |
 | 0x0A | s16 | material index |
 | 0x0C | s16 | node index into the .g (rigid meshes and envelope meshes) |
 | 0x0E | s16 | runtime: matrix slot |
-| 0x10 | u32 | vertex descriptor bits (below); low 28 bits passed to fn_80019AB0 |
+| 0x10 | u32 | vertex descriptor bits (below); low 28 bits passed to gModelVertexFormatSet |
 | 0x14 | ptr | display list (32-byte aligned) |
 | 0x18 | u32 | display list size |
 | 0x1C | ptr | matrix palette or 0: `u8 0x10, u8 count (<=10), u8 node_index[count]` |
 
-**Vertex descriptor** (fn_80019AB0, all attributes `GX_INDEX16` except PNMTXIDX):
+**Vertex descriptor** (gModelVertexFormatSet, all attributes `GX_INDEX16` except PNMTXIDX):
 
 | Bit | GX attribute | Array / format |
 |---|---|---|
@@ -257,7 +257,7 @@ Display lists are plain GX FIFO streams: `0x98 | vat` tristrip, `0x90` triangles
 Descriptors seen (count of meshes): 0x5600 20,360; 0x4600 15,917; 0x4601 4,196; 0x5601 2,587;
 0x405600 2,300; 0x804600 315; 0x405601 145; 0xC600 98 (TEX0 + TEX1, map terrain); 0xD600 39;
 0x805600 11. NBT and CLR1 never occur. Bits 0x400000 and 0x800000 are **not** vertex
-attributes: fn_80019AB0 only tests TEX0..TEX7 (0x4000..0x200000). 0x400000 = the vertex colour
+attributes: gModelVertexFormatSet only tests TEX0..TEX7 (0x4000..0x200000). 0x400000 = the vertex colour
 carries alpha (lighting setup, e.g. `kage` shadow quads) [V]; 0x800000 is unknown (only on
 envelope meshes). (An earlier version of this document called them TEX4/TEX5, which was wrong.) Vertex
 colours (0x1000) are in 4,689 models, mostly map props (baked lighting).
@@ -269,13 +269,13 @@ dragons `ddra*`/`dra*`, laguz, Tibarn, ...), 26 `xwp/` weapons and 6 `yme/` effe
 models header 0x24 (positions) is 0, and the meshes with **mesh flag 0x1** take POS and NRM from
 the skinned buffer below. Their display-list POS index always equals their NRM index (sweep).
 
-Code: fn_8001CD78 is the driver. It double-buffers each batch's records through the locked L1 cache
+Code: gActorSkinVerticesCompute is the driver. It double-buffers each batch's records through the locked L1 cache
 (LCLoadBlocks to 0xE0000000) and sets GQR6 = `((frac << 8) | 7) << 16` (load s16 * 2^-frac,
-store f32) and GQR7 = 0x08040606 (load u8 * 2^-8, store s8 * 2^6). fn_8001D2FC builds the
-batch's blend matrix and fn_8001D024 / fn_8001D144 transform the records (paired-single asm;
+store f32) and GQR7 = 0x08040606 (load u8 * 2^-8, store s8 * 2^6). gModelBlendBoneMatrices builds the
+batch's blend matrix and positionsTransformByBlend / normalsTransformByBlend transform the records (paired-single asm;
 read from `build/RFEE01/asm`, because Ghidra's C for these is meaningless). The output buffer is
-object+0x68 (fn_80007FC0). The bone matrices are the object's array at +0x64
-(fn_800080E4), 0x30 bytes per **node index**.
+object+0x68 (gActorSkinVertexBuffer). The bone matrices are the object's array at +0x64
+(gActorInheritedBoneMatrices), 0x30 bytes per **node index**.
 
 Block header:
 
@@ -297,14 +297,14 @@ Batch (0x18 bytes). Every vertex in a batch shares the same bone set and weights
 | 0x10 | u16 | bytes to DMA (covers skip + records) |
 | 0x12 | u8 | skip: byte offset of the first record within the DMA |
 | 0x13 | u8 | bone count 1..4. With 1 the weight is ignored (the matrix is used as is) |
-| 0x14 | u16 | count A: plain vertices, 1 record each (fn_8001D024) |
-| 0x16 | u16 | count B: NBT vertices, in records (2 per vertex; fn_8001D144 gets B >> 1) |
+| 0x14 | u16 | count A: plain vertices, 1 record each (positionsTransformByBlend) |
+| 0x16 | u16 | count B: NBT vertices, in records (2 per vertex; normalsTransformByBlend gets B >> 1) |
 
 Record (12 bytes): `s16 x, y, z, nx, ny, nz`, all scaled by 2^-frac (normals too).
 An NBT vertex is two records: (pos, N) then (B, T). Count B is 0 everywhere on the disc, so the
 NBT path is [D] only. Both kernels get the same source and destination, so a batch uses A or B, never both.
 
-Skinning per batch (fn_8001D2FC): `M = sum_i w_i * Bone[node_i]` with no renormalisation
+Skinning per batch (gModelBlendBoneMatrices): `M = sum_i w_i * Bone[node_i]` with no renormalisation
 (only `Bone[node_0]` when count = 1), `Bone[n] = world(n) * inv_bind(n)` for every node,
 whatever its flag 0x2. Then for each record `pos' = M * pos`, `nrm' = M3x3 * nrm`.
 
@@ -346,14 +346,14 @@ same shader with one bone at weight 1.
 **Skinning** [V]: rigid per vertex (one matrix, no weights). For each palette slot i the game
 loads `PNMTX(3i) = view * world(node) * inv_bind(node)` (inv_bind only for flag-0x2 nodes).
 Vertices and normals are stored in bind-pose model space. Rigid meshes (no PNMTXIDX) use
-`world(mesh.node)` (fn_80019504, which batches up to 10 node matrices per draw).
+`world(mesh.node)` (gModelNodeSlotsAssign, which batches up to 10 node matrices per draw).
 
 ---
 
 ## 5. `.ga`: animation
 
-Plain self-relative file. Relocated by fn_8000BC20, sampled by fn_8000DD0C (node channels);
-material channels by fn_8000A838..fn_8000B958.
+Plain self-relative file. Relocated by gAnimClipRelocate, sampled by gAnimNodePoseSample (node channels);
+material channels by gAnimColourCurveSample..gAnimSampleTexScaleV.
 
 ### 5.1 Header (0x30) [V]
 
@@ -364,7 +364,7 @@ material channels by fn_8000A838..fn_8000B958.
 | 0x08 | u8 | non-zero = sub-block list present |
 | 0x0C | u32 | flags: 0x10 = s16 keys, 0x20 = packed 32-bit keys, neither = float keys; 0x8 asserts; 0x2 = use quaternion channel; 0x1 = ? (all files have 0x11) |
 | 0x10 | u32 | 0/1 [G loop?] |
-| 0x14 | s32 | start frame (the code uses +0x14 or +0x18 as the initial frame depending on play direction, fn_80009150) |
+| 0x14 | s32 | start frame (the code uses +0x14 or +0x18 as the initial frame depending on play direction, gActorClipSwapMode) |
 | 0x18 | s32 | end frame (60 fps) |
 | 0x1C | u32 | track count |
 | 0x20 | u32 | tracks offset (= 0x30) |
@@ -402,15 +402,15 @@ List node: `u32 type, u32 block_off, u32 next_off`. At load, for every type exce
 | Type | Reader | Meaning |
 |---|---|---|
 | 0 | ? | 3,566 files, e.g. unit `wait_1.ga`: frame-tagged entries [G: hit/sound timing] |
-| 1 | fn_8000BF68 | ? (196 files) |
+| 1 | gCameraAnimEvaluate | ? (196 files) |
 | 2, 3 | ? | one file each |
-| 5 | fn_8000A0A8 / A168 / A22C | event table: per entry `u16 id, u16 value` lists; 12,587 files (most unit motions) |
-| 6 | fn_8000AB6C | per-material byte value (alpha?) |
-| 7, 0xE, 0xF | fn_8000A838 | per-material colour component bytes (R, G, B?) |
-| 8, 9 | fn_8000AE38, fn_8000B100 | UV translate U, V |
-| 10 | fn_8000B3C8 | UV rotate |
-| 0xB, 0xC | fn_8000B690, fn_8000B958 | UV scale U, V |
-| 0xD | fn_8001528C / fn_800158FC | particle emitters (magic 0x12345678; relocated by fn_800151EC, flag 0x8000), 429 files; layout below |
+| 5 | gAnimEventIdCount / A168 / A22C | event table: per entry `u16 id, u16 value` lists; 12,587 files (most unit motions) |
+| 6 | gAnimByteTrackSample | per-material byte value (alpha?) |
+| 7, 0xE, 0xF | gAnimColourCurveSample | per-material colour component bytes (R, G, B?) |
+| 8, 9 | gAnimSampleTexTransU, gAnimSampleTexTransV | UV translate U, V |
+| 10 | gAnimSampleTexRotate | UV rotate |
+| 0xB, 0xC | gAnimSampleTexScaleU, gAnimSampleTexScaleV | UV scale U, V |
+| 0xD | gParticleSystemBuild / gParticleAnimStep | particle emitters (magic 0x12345678; relocated by gParticleResourceRelocate, flag 0x8000), 429 files; layout below |
 
 Material curve layout (types 6-12): `u16 ?; u16 ?; u32 table_ptr (runtime)`, then
 `u16 offset[material_count]` (0xFFFF = none, offset relative to the block). Each curve:

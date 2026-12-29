@@ -1,6 +1,7 @@
-/* Army checks (names guessed): fn_8008DF4C is true when no unit of teams 0
+#include "game/names.h"
+/* Army checks (names guessed): scriptPlayerEscapeCheck is true when no unit of teams 0
    and 5 lacks flag 0x4000 (e.g. everyone has moved or is gone);
-   fn_8008E07C counts the units of teams 0 and 5 that have it. */
+   scriptPlayerEscapeCount counts the units of teams 0 and 5 that have it. */
 #include "game/rJ_800799AC/types.h"
 
 extern "C" void* memset(void*, int, u32);
@@ -48,7 +49,7 @@ struct TeamMask {
 };
 
 extern "C" {
-int fn_8008DF4C(void) {
+int scriptPlayerEscapeCheck(void) {
     u8 list[3] = { 0, 5, 0xff };
     TeamMask mask(list);
     int i;
@@ -61,7 +62,7 @@ int fn_8008DF4C(void) {
     return 1;
 }
 
-int fn_8008E07C(void) {
+int scriptPlayerEscapeCount(void) {
     int n = 0;
     u8 list[3] = { 0, 5, 0xff };
     TeamMask mask(list);

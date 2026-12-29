@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Slide proc setup: allocates two sets of three drawers */
 #include "game/rN_8025EEF0/calls.h"
 
@@ -8,7 +9,7 @@ extern char lbl_8039275C[];
 extern char lbl_80392768[];
 extern char lbl_80392750[];
 
-#if TARGET_PC   /* Wii layout: 32-bit vptr, fn_80270348 reads i/p/x/y at +4/+8/+C/+E */
+#if TARGET_PC   /* Wii layout: 32-bit vptr, epilogueDraw reads i/p/x/y at +4/+8/+C/+E */
 struct ObjA { FE10_P32(void) vt; int i; int p; s16 x; s16 y; };
 struct ObjB { FE10_P32(void) vt; int i; int p; int mC; int m10; s16 x; s16 y; s16 m18; s16 m1A; f32 m1C; u8 pad[8]; };
 struct ObjC {
@@ -97,7 +98,7 @@ static inline ObjC* newC(int i, Own* o) {
     return p;
 }
 
-void fn_80271EF8(Own* o) {
+void epilogueObjectsCreate(Own* o) {
     Own* q = o;
     int i;
     for (i = 0; i < 2; i++, q = (Own*)((u8*)q + 4)) {

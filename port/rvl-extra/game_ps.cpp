@@ -2,6 +2,7 @@
    written in plain C++ for the host. Each follows its draft in src/game (named per function);
    data layouts are the host's: .ga files converted to native order on load (fmt_gs.cpp). */
 #include <cstdint>
+#include "fe10/names.h"
 
 extern "C" uintptr_t fe10_win;
 
@@ -72,7 +73,7 @@ extern "C" {
 /* rA wip/fn_8000D228.cpp: sample the curves of one track at frame t (integer frame k) into the
    31-float transform record `out` (graphics.md 5.2). On the Wii, psq_l with GQR5 = (shift,
    s16) scales the s16 keys by 2^-shift. */
-void fn_8000D228(float t, void* anim, void* track, uint32_t k, float* out) {
+void gAnimTrackSample(float t, void* anim, void* track, uint32_t k, float* out) {
     const GaHdr* o = (const GaHdr*)anim;
     const GaTrack* tr = (const GaTrack*)track;
     if (o->flags & 0x10) {
@@ -119,17 +120,17 @@ void fn_8000D228(float t, void* anim, void* track, uint32_t k, float* out) {
 }
 }
 
-/* rA wip/fn_8000DD0C.cpp: pose of one model node at frame t (effects, rE fn_800F1C30): the node's
-   rest transform, then the curves of the track that drives it (same sampling as fn_8000D228).
+/* rA wip/fn_8000DD0C.cpp: pose of one model node at frame t (effects, rE animEventPointLightSpawn): the node's
+   rest transform, then the curves of the track that drives it (same sampling as gAnimTrackSample).
    Node (model data, native): flags +0x0C, rest transform NXf +0x40 (31 floats + 0x30), id = top
    12 bits of the word at +0xEC (MWCC bit-field). */
 extern "C" {
-void* fn_80007F10(void* a);
-float fn_800081B4(void* a);
-void* fn_8000DD0C(float t, void* a, void* node, float* x) {
-    const GaHdr* o = (const GaHdr*)fn_80007F10(a);
+void* gActorOwnerClip(void* a);
+float gAnimGetTime(void* a);
+void* gAnimNodePoseSample(float t, void* a, void* node, float* x) {
+    const GaHdr* o = (const GaHdr*)gActorOwnerClip(a);
     if (!o) return nullptr;
-    if (t < 0.0f) t = fn_800081B4(a);
+    if (t < 0.0f) t = gAnimGetTime(a);
     const uint8_t* n = (const uint8_t*)node;
     const float* rest = (const float*)(n + 0x40);
     uint32_t nflags = *(const uint32_t*)(n + 0xC);
@@ -157,7 +158,7 @@ void* fn_8000DD0C(float t, void* a, void* node, float* x) {
     for (int c = o->ntr; c > 0; c--, tr++) {
         if (tr->node == id) {
             if (rest3(tr->flags | nflags) && (o->flags & 2)) cp(QUAT, 4);
-            fn_8000D228(t, (void*)o, (void*)tr, (uint32_t)k, x);
+            gAnimTrackSample(t, (void*)o, (void*)tr, (uint32_t)k, x);
             return (void*)tr;
         }
     }
@@ -166,7 +167,7 @@ void* fn_8000DD0C(float t, void* a, void* node, float* x) {
 }
 
 /* P4: the MTX44 part of the SDK matrix library (paired-single on the Wii, inert stubs before):
-   projection matrices of the 3D map and battle cameras (rA fn_800105AC). Mtx44 = float[4][4]. */
+   projection matrices of the 3D map and battle cameras (rA gCameraRenderCommandsSort). Mtx44 = float[4][4]. */
 extern "C" {
 typedef float fe10_mtx44[4][4];
 struct fe10_vec3f { float x, y, z; };
@@ -222,7 +223,7 @@ uint32_t fe10_C_MTX44Inverse(const fe10_mtx44 src, fe10_mtx44 inv) {
 }
 }
 
-/* Debugging (FE10_TRACE_POSE=NODES[:EVERY[:MAX]]): after rA fn_8000C920 (per-actor node
+/* Debugging (FE10_TRACE_POSE=NODES[:EVERY[:MAX]]): after rA gAnimModelUpdate (per-actor node
    animation), print the local node matrices of actors whose model has NODES nodes, every
    EVERY-th such call (default 600), at most MAX dumps (default 4). Compare with
    tools/formats/gmodel.py (GNode.local_matrix of GAnim.sample). */

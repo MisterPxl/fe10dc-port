@@ -1,4 +1,5 @@
-/* fn_80241BF0: talk list ("ask whom") window: adds its title strip and its
+#include "game/names.h"
+/* infoAskWhomOpen: talk list ("ask whom") window: adds its title strip and its
    help text box (names guessed). Widget constructors as inlines, see
    rI_801DD7D4/fn_wf.h. Level: sched. Moved lines (checked with dd.py): in the
    prologue `mr r31,r3` / `li r3,0x50` / `stw r30` are ordered differently
@@ -14,9 +15,9 @@
 extern "C" {
 extern u8 lbl_8038CA50[], lbl_8038CA18[], lbl_8038C1C0[];
 extern char lbl_803728A8[];   /* "MESS_INFO_ASK_WHOM", "", "MESS_INFO_HELP01", ... */
-void* fn_801E5640(void*, int, int);
-int fn_80058718(void);
-int fn_8002460C(void);
+void* uiTaskWindowFindById(void*, int, int);
+int sallyProcIsRunning(void);
+int reinforceProcIsRunning(void);
 }
 
 #if TARGET_PC
@@ -52,13 +53,13 @@ static inline void wbInit(WB* b, s16 x0, s16 y0, s16 x1, s16 y1, s16 ix1, s16 iy
 }
 
 static inline void setHelp(void* self, const char* msg) {
-    WB* p = (WB*)fn_801E5640(self, -0x1000, 0);
+    WB* p = (WB*)uiTaskWindowFindById(self, -0x1000, 0);
     if (p != 0) {
         p->a64 = msg;
     }
 }
 
-extern "C" void fn_80241BF0(void* self) {
+extern "C" void infoAskWhomOpen(void* self) {
     Title* t = (Title*)fn_80079150(0x50);
     if (t != 0) {
         titleInit(t, 0x10, 0x13, 0x250, 0x3b, 0x240, 0x28, 0x1fe, 0x10);
@@ -66,7 +67,7 @@ extern "C" void fn_80241BF0(void* self) {
     t->w.a28 = 8;
     t->w.id = 0x80;
     t->a40 = "MESS_INFO_ASK_WHOM";
-    fn_801E5448(self, t);
+    uiSlideTaskInsertEntry(self, t);
     WB* b = (WB*)fn_80079150(0x68);
     if (b != 0) {
         wbInit(b, 0, 0x190, 0x260, 0x1c0, 0x260, 0x30, 0x78, 0x10);
@@ -77,9 +78,9 @@ extern "C" void fn_80241BF0(void* self) {
     b->w.flags |= 0x10;
     b->a60 = 0;
     b->w.a28 = 8;
-    fn_801E5448(self, b);
-    if (fn_80058718() && fn_8002460C()) {
-        WB* p = (WB*)fn_801E5640(self, -0x1000, 0);
+    uiSlideTaskInsertEntry(self, b);
+    if (sallyProcIsRunning() && reinforceProcIsRunning()) {
+        WB* p = (WB*)uiTaskWindowFindById(self, -0x1000, 0);
         if (p != 0) {
             p->a60 = 1;
         }

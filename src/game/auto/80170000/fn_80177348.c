@@ -1,5 +1,6 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
-void fn_80177348(s8 *arg0) {
+void procLeafDtor(s8 *arg0) {
     s8 *temp_r4;
 
 #if TARGET_PC

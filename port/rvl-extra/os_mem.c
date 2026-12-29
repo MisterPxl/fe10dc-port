@@ -46,6 +46,7 @@
 #include <string.h>
 
 #include "fe10/host.h"
+#include "fe10/names.h"
 
 #define W(p) fe10_wptr(p)
 static uintptr_t rup(uintptr_t v, uintptr_t a) { return (v + a - 1) & ~(a - 1); }
@@ -366,7 +367,7 @@ void* MEMGetPrevListObject(MEMList* l_, void* o_) {
 }
 
 /* the game's own copy of MEMGetNextListObject (0x802BC2A4) */
-void* fn_802BC2A4(MEMList* l, void* o) { return MEMGetNextListObject(l, o); }
+void* sound_ut_list_get_next(MEMList* l, void* o) { return MEMGetNextListObject(l, o); }
 
 /* ---- unit heap ---- */
 typedef struct UnitBlock { struct UnitBlock* next; } UnitBlock;

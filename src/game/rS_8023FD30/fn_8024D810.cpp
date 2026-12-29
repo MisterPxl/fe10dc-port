@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rS_8023FD30/audio.h"
 
 extern "C" {
@@ -68,7 +69,7 @@ public:
         return self; \
     }
 
-void fn_8024D810(void) {
+void soundWorkerThreadShutdown(void) {
     SndLock l(lbl_8042E798);
     if (fn_8031F6BC(lbl_8042F1B0) == 0) {
         fn_8031FF98(lbl_8042F1B0);
@@ -76,45 +77,45 @@ void fn_8024D810(void) {
     fn_802B24A8();
 }
 
-void fn_8024D974(u8* p) {
+void soundHandleDetachKindA(u8* p) {
     SndLock l(lbl_8042E798);
     fn_802B15D8(p + 0x5c);
 }
 
 PLAYER_DTOR(8024D898, lbl_803916C0)
 PLAYER_DTOR(8024D9F0, lbl_80391540)
-void fn_8024DACC(u8* p) {
+void soundHandleDetachKindB(u8* p) {
     SndLock l(lbl_8042E798);
     fn_802B15D8(p + 0x5c);
 }
 PLAYER_DTOR(8024DB48, lbl_803913C0)
-void fn_8024DC24(u8* p) {
+void soundHandleDetachKindC(u8* p) {
     SndLock l(lbl_8042E798);
     fn_802B15D8(p + 0x5c);
 }
 PLAYER_DTOR(8024DCA0, lbl_80391240)
-void fn_8024DD7C(u8* p) {
+void soundHandleDetachKindD(u8* p) {
     SndLock l(lbl_8042E798);
     fn_802B15D8(p + 0x5c);
 }
 
-void fn_8024DDF8(s32 a) {
+void soundSetOutputMode(s32 a) {
     SndLock l(lbl_8042E798);
     fn_8029CF8C(fn_8029C7D8(), a);
 }
 
-int fn_8024DE78(void) {
+int soundOutputModeGetLocked(void) {
     SndLock l(lbl_8042E798);
     return fn_8029D084(fn_8029C7D8());
 }
 
-void fn_8024F2F4(void) {
+void soundPrepareResetLocked(void) {
     SndLock l(lbl_8042E798);
     fn_8029D870(fn_8029C7D8());
     lbl_804CBFF0 = 1;
 }
 
-void fn_8024F364(void) {
+void soundWaitResetReadyLocked(void) {
     SndLock l(lbl_8042E798);
     fn_802B2524();
 }

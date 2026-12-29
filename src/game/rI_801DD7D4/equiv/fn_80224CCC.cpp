@@ -1,14 +1,15 @@
-/* symcheck: r21 review, real but harmless. fn_80224CCC: (b) block 12: fields 0x14/0xC/0x10/0x18 of `o` are read on
+#include "game/names.h"
+/* symcheck: r21 review, real but harmless. eduSkillListLayout: (b) block 12: fields 0x14/0xC/0x10/0x18 of `o` are read on
    the other side of the stores to fields 0x62/0x8A of the same object (same base, disjoint offsets). See
    docs/SCHED_REVIEW.md. */
-/* fn_80224CCC: class `sched` (round 19): same instructions per basic block as the original, a few of them
+/* eduSkillListLayout: class `sched` (round 19): same instructions per basic block as the original, a few of them
    (independent loads, constants or stores) in another order; checked with tools/equiv/dd.py. */
 #include "game/rI_801DD7D4/fn_wf.h"
 #pragma auto_inline off
 #pragma inline_max_size(20000)
 #pragma inline_depth(16)
 extern "C" {
-f32 fn_80062850(void*);
+f32 gameDataBonusExpGet(void*);
 extern u8 lbl_803CAB38[];
 extern u8 lbl_8038FC08[], lbl_8038CD98[];
 struct Col { u8 r, g, b, a; Col() {} Col(u8 x, u8 y, u8 z, u8 w) { r = x; g = y; b = z; a = w; } Col& operator=(const Col& o) { if (this != &o) { r = o.r; g = o.g; b = o.b; a = o.a; } return *this; } };
@@ -59,7 +60,7 @@ static inline W114* newW114(void) {
         wfInit(&o->w, 0, 0x3b, 0x260, 0xb1, 0x260, 0x76, 0x1f4, 0x10);
         o->w.vt = lbl_8038FC08;
         o->a40 = 0;
-        o->a44 = fn_80062850(lbl_803CAB38);
+        o->a44 = gameDataBonusExpGet(lbl_803CAB38);
         o->a48 = 0;
         { Ea* m = &o->e[0]; eaArrow(m, 2, k0); }
         { Ea* m = &o->e[1]; eaArrow(m, 3, k1); }
@@ -70,10 +71,10 @@ static inline W114* newW114(void) {
     }
     return o;
 }
-void fn_8022052C(S17* s);
+void eduExpPanelBuild(S17* s);
 
-void* fn_801E5640(void*, int, int);
-void fn_80218A48(void*, void*);
+void* uiTaskWindowFindById(void*, int, int);
+void forgeOptionWindowSetItem(void*, void*);
 extern u8 lbl_8038F934[];
 #if TARGET_PC   /* WF-family window: Wii layout (32-bit vptr word and pointer slots) */
 struct WF2 { FE10_P32(void) vt; u8 p4[0x6c]; u8 a70[4]; s16 a74; u8 p76[2]; Ea e[8]; int a1b8, a1bc; };
@@ -85,12 +86,12 @@ struct S18 { u8 p[0x40]; u8 a40[0x30]; FE10_P32(WF2) a70; u8 p74[0x14]; struct S
 #else
 struct S18 { u8 p[0x40]; u8 a40[0x30]; WF2* a70; u8 p74[0x14]; struct { u8 p[0x8c]; const char* a8c; }* a88; };
 #endif
-void* fn_802167C8(void*, int, int, int, int, int, int);
+void* shopListWindowCtor(void*, int, int, int, int, int, int);
 static inline WF2* newF2(void) {
     WF2* o = (WF2*)fn_80079150(0x1c0);
     if (o != NULL) {
         Col k4, k5, k6, k7;
-        fn_802167C8(o, 0x134, 0x66, 0x160, 0xda, 0x46, 1);
+        shopListWindowCtor(o, 0x134, 0x66, 0x160, 0xda, 0x46, 1);
         o->vt = lbl_8038F934;
         *(int*)o->a70 = 0;
         o->a74 = 0;
@@ -113,7 +114,7 @@ struct HH { u8 p[0x64]; FE10_P32(const char) a64; };
 #else
 struct HH { u8 p[0x64]; const char* a64; };
 #endif
-static inline void setHelpR(void* s, const char* const& str) { HH* h = (HH*)fn_801E5640(s, -0x1000, 0); if (h != NULL) h->a64 = str; }
+static inline void setHelpR(void* s, const char* const& str) { HH* h = (HH*)uiTaskWindowFindById(s, -0x1000, 0); if (h != NULL) h->a64 = str; }
 #if TARGET_PC
 class FV { public: uint32_t fe10_vt; /* MWCC vptr (fe10/vcall.h, tools/port/vconv.py) */
  int v08() { return fe10_vcall_vt<int>(this, this->fe10_vt, 0x08); } int v0C() { return fe10_vcall_vt<int>(this, this->fe10_vt, 0x0C); } int v10() { return fe10_vcall_vt<int>(this, this->fe10_vt, 0x10); } int v14() { return fe10_vcall_vt<int>(this, this->fe10_vt, 0x14); } int v18() { return fe10_vcall_vt<int>(this, this->fe10_vt, 0x18); } int v1C() { return fe10_vcall_vt<int>(this, this->fe10_vt, 0x1C); }
@@ -122,10 +123,10 @@ class FV { public: uint32_t fe10_vt; /* MWCC vptr (fe10/vcall.h, tools/port/vcon
 class FV { public: virtual int v08(); virtual int v0C(); virtual int v10(); virtual int v14(); virtual int v18(); virtual int v1C();
     virtual int v20(); virtual int v24(); virtual int v28(); virtual int v2C(); virtual int v30(); virtual int v34(); virtual int v38(int); };
 #endif
-void fn_8022F67C(S18* s);
+void forgeShopParamEditBuild(S18* s);
 
 extern u8 lbl_8038CD64[], lbl_8038CA88[], lbl_80390468[];
-void fn_8022A5F8(void*, int, int, int, s16);
+void baseCharGridCtor(void*, int, int, int, s16);
 #if TARGET_PC
 class HO { public: uint32_t fe10_vt; /* MWCC vptr (fe10/vcall.h, tools/port/vconv.py) */
  int v08() { return fe10_vcall_vt<int>(this, this->fe10_vt, 0x08); } int v0C(void* a0, int a1) { return fe10_vcall_vt<int>(this, this->fe10_vt, 0x0C, a0, a1); } int v10() { return fe10_vcall_vt<int>(this, this->fe10_vt, 0x10); } int v14() { return fe10_vcall_vt<int>(this, this->fe10_vt, 0x14); } int v18() { return fe10_vcall_vt<int>(this, this->fe10_vt, 0x18); } int v1C() { return fe10_vcall_vt<int>(this, this->fe10_vt, 0x1C); }
@@ -191,7 +192,7 @@ struct HB { HS h; u8 p[0x4c - sizeof(HS)]; FE10_P32(SB) a4c; };
 #else
 struct HB { HS h; u8 p[0x4c - sizeof(HS)]; SB* a4c; };
 #endif
-void fn_80224CCC(HB* o) {
+void eduSkillListLayout(HB* o) {
     setI(&o->h, 3, 6, hW(&o->h) - 3, hH(&o->h) - 6);
     o->h.tx = 0x18;
     o->h.ty = 6;
@@ -200,7 +201,7 @@ void fn_80224CCC(HB* o) {
         SB* b = newSB(&o->h);
         o->a4c = b;
         b->a50 = 1;
-        fn_801E2F40(o, o->a4c);
+        uiWindowAddChild(o, o->a4c);
     }
 }
 }

@@ -1,14 +1,15 @@
-/* fn_8022333C: draw of a vertical menu's cursor (eased towards the selected row) and, when a second
+#include "game/names.h"
+/* eduUnitListDrawCursor: draw of a vertical menu's cursor (eased towards the selected row) and, when a second
    selection is pinned, a dimmed cursor on that row. */
 #include "game/rI_801DD7D4/types.h"
 #pragma auto_inline off
 extern "C" {
-void fn_8007E154(void);
-void fn_8007E164(void);
-void fn_8007E720(f32);
-void fn_8007E7E8(int);
-int fn_800CB0FC(f32, int);
-void fn_800712E8(int, int, int);
+void gfxStateBegin(void);
+void gfxStateEnd(void);
+void gfxDepthAdd(f32);
+void gfxSetRgbScale(int);
+int textLineHeightScaled(f32, int);
+void cursorArrowBounceDraw(int, int, int);
 int fn_8028DB44(int);
 }
 #if TARGET_PC
@@ -51,19 +52,19 @@ static inline BOOL active(Menu* o, Ctx* c) {
 }
 static inline int gx(Menu* o) { return o->tx; }
 #if TARGET_PC   /* mouse pointing (port/rvl-extra/mouse.cpp): the row under the mouse, set by the input step
-                   fn_80223580 (the only class with this draw: the skill list, rows = fn_8011AB30) */
-extern "C" int fn_8011AB30(void*);
+                   eduUnitListMoveCursor (the only class with this draw: the skill list, rows = skillTableCountRestricted) */
+extern "C" int skillTableCountRestricted(void*);
 extern "C" int fe10_mouse_rows(int x0, int y0, int w, int rh, int vis, const float* m60);
 extern "C" void fe10_mouse_grid_defer(const void* o, int t);
-extern "C" f32* fn_8007E4C4(f32*);
+extern "C" f32* drawStateMatrixGet(f32*);
 static void mouseRows(Menu* o) {
     u8* l = (u8*)fe10_p32(*(u32*)((u8*)o + 0x5c));
-    int n = l ? (u8)fn_8011AB30(l + 0x12c) : 0;
-    int t = fe10_mouse_rows(o->tx, o->ty, o->ix1 - o->ix0, o->rowH, n, fn_8007E4C4(0));
+    int n = l ? (u8)skillTableCountRestricted(l + 0x12c) : 0;
+    int t = fe10_mouse_rows(o->tx, o->ty, o->ix1 - o->ix0, o->rowH, n, drawStateMatrixGet(0));
     if (t >= 0 && t != o->sel) fe10_mouse_grid_defer(o, t);
 }
 #endif
-extern "C" void fn_8022333C(Menu* o, Ctx* c) {
+extern "C" void eduUnitListDrawCursor(Menu* o, Ctx* c) {
     s16 rowH;
     int x;
     s16 y;
@@ -87,14 +88,14 @@ extern "C" void fn_8022333C(Menu* o, Ctx* c) {
             if (act) mouseRows(o);
 #endif
             s16 h;
-            fn_8007E154();
-            fn_8007E720(-2.0f);
-            fn_8007E164();
+            gfxStateBegin();
+            gfxDepthAdd(-2.0f);
+            gfxStateEnd();
             h = o->rowH;
-            fn_800712E8(o->cx, o->cy + ((h - fn_800CB0FC(1.0f, -1)) >> 1), act);
-            fn_8007E154();
-            fn_8007E720(1.0f);
-            fn_8007E164();
+            cursorArrowBounceDraw(o->cx, o->cy + ((h - textLineHeightScaled(1.0f, -1)) >> 1), act);
+            gfxStateBegin();
+            gfxDepthAdd(1.0f);
+            gfxStateEnd();
             o->v40(0, y, (s16)(o->ix1 - o->ix0), rowH, act);
         }
     }
@@ -103,18 +104,18 @@ extern "C" void fn_8022333C(Menu* o, Ctx* c) {
         s16 h;
         int d;
         o->v18(c);
-        fn_8007E154();
-        fn_8007E720(-1.0f);
-        fn_8007E164();
+        gfxStateBegin();
+        gfxDepthAdd(-1.0f);
+        gfxStateEnd();
         y2 = o->pin * rowH + o->ty;
         h = o->rowH;
-        d = (h - fn_800CB0FC(1.0f, -1)) >> 1;
-        fn_8007E154();
-        fn_8007E7E8(0x40);
-        fn_8007E164();
-        fn_800712E8((s16)x, y2 + d, 0);
-        fn_8007E154();
-        fn_8007E7E8(0x80);
-        fn_8007E164();
+        d = (h - textLineHeightScaled(1.0f, -1)) >> 1;
+        gfxStateBegin();
+        gfxSetRgbScale(0x40);
+        gfxStateEnd();
+        cursorArrowBounceDraw((s16)x, y2 + d, 0);
+        gfxStateBegin();
+        gfxSetRgbScale(0x80);
+        gfxStateEnd();
     }
 }

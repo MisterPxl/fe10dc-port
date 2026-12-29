@@ -84,7 +84,7 @@ public:
         MenuItem* r = fe10_vcall_vt<MenuItem*>(this, this->fe10_vt, 0x44, a0);
         if (r && (uintptr_t)r < 0x10000) fe10_report_menu(this, a0, (uintptr_t)r);
         return r;
-    }   /* fn_80024E80 returns a u32 element: fe10_vcall_vt maps it */
+    }   /* menuNodeSlot44EntryAt returns a u32 element: fe10_vcall_vt maps it */
     int v48() { return fe10_vcall_vt<int>(this, this->fe10_vt, 0x48); }
     int v4C() { return fe10_vcall_vt<int>(this, this->fe10_vt, 0x4C); }
     int v50() { return fe10_vcall_vt<int>(this, this->fe10_vt, 0x50); }

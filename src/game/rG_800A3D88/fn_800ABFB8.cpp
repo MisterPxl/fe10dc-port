@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rG_800A3D88/chr.h"
 extern "C" {
 struct Sc { u8 m0; u8 m1; s16 m2; u8 p4[4]; u8 m8, m9; u8 pA; u8 mB; u8 mC; u8 pD; u16 mE[1]; };
@@ -86,43 +87,43 @@ FE10_PROTO extern char *lbl_804CA5A0, *lbl_804CA5AC;
 extern char lbl_804CA5A0[12], lbl_804CA5AC[12];
 #endif
 #define STR(n) (lbl_80365488 + (n))
-int fn_800BD280(Ch*);
-UP* fn_801D0784(Sc*, int);
-int fn_801D0674(Sc*, int);
-void* fn_800A75E8(Un*, int);
-void fn_800B1120(Ch*);
-void fn_800B1628(Ch*, Un*);
+int fxEntityHasModel(Ch*);
+UP* battleFighterSlotAddress(Sc*, int);
+int battleSlotIndexForSide(Sc*, int);
+void* battleUnitRecordForUnit(Un*, int);
+void fxEntityLoad(Ch*);
+void fxEntityPaletteApplyForUnit(Ch*, Un*);
 #if TARGET_PC
-FE10_PROTO char ** fn_801CE474(UP*);
-FE10_PROTO void fn_800B4574(Ch*, p32arg, int);
+FE10_PROTO char ** fighterWeaponSlot(UP*);
+FE10_PROTO void fxEntityHandEffectsSet(Ch*, p32arg, int);
 #else
-int fn_801CE474(UP*);
-void fn_800B4574(Ch*, int, int);
+int fighterWeaponSlot(UP*);
+void fxEntityHandEffectsSet(Ch*, int, int);
 #endif
-void fn_800B540C(Ch*, Un*);
-void fn_800B54DC(Ch*, int);
+void fxEntityFlagsFromUnit(Ch*, Un*);
+void fxEntityChildModelLoad(Ch*, int);
 #if TARGET_PC
-FE10_PROTO ptr32<void> fn_800A7460(void*, const char*);
+FE10_PROTO ptr32<void> fxEntryHasNamedFlag(void*, const char*);
 #else
-void* fn_800A7460(void*, const char*);
+void* fxEntryHasNamedFlag(void*, const char*);
 #endif
-int fn_8011B77C(void*, void*);
-void fn_800BEBD4(Ch*);
+int skillTableHasName(void*, void*);
+void fxEntityEffectReplace(Ch*);
 #if TARGET_PC
-FE10_PROTO struct Entry24 * fn_800A8008(const char*);
-FE10_PROTO int fn_800A67EC(p32arg);
+FE10_PROTO struct Entry24 * battleWeaponByName(const char*);
+FE10_PROTO int battleWeaponIndexOf(p32arg);
 #else
-int fn_800A8008(const char*);
-int fn_800A67EC(int);
+int battleWeaponByName(const char*);
+int battleWeaponIndexOf(int);
 #endif
-void fn_800B4744(Ch*, int, int);
-Ch* fn_800A93B8(Bat*, int);
-int fn_801D035C(Sc*);
-int fn_801D0374(Sc*);
+void handEffectsRebuild(Ch*, int, int);
+Ch* battleSceneCombatantById(Bat*, int);
+int battleSideIndexOrNone(Sc*);
+int battleOtherSideIndex(Sc*);
 #if TARGET_PC
-FE10_PROTO void * fn_800B196C(Ch*, const char*);
+FE10_PROTO void * fxEntityHasVariantKey(Ch*, const char*);
 #else
-int fn_800B196C(Ch*, const char*);
+int fxEntityHasVariantKey(Ch*, const char*);
 #endif
 static inline Ch* At(Bat* b, int i) { if (i < 0) return NULL; return b->e[i]; }
 #if TARGET_PC
@@ -133,121 +134,121 @@ static inline Un* UnitOf(UP* p) { return p->u != NULL ? *(Un**)((u8*)p->u + 0x3F
 static inline int IsR(Bat* b) { if (b->m78 < 4 && b->m78 >= 2) return 1; return 0; }
 #pragma use_lmw_stmw on
 
-int fn_801CFA90(Sc*);
-int fn_800B75FC(Ch*, Sc*);
-int fn_800B727C(Ch*, const char*);
-u32 fn_80089ED0();
-int fn_801CFCE0(Sc*);
-int fn_800B6E2C(Ch*, int, int);
-void fn_800BCC5C(Ch*, int);
-void fn_800ABFB8(Bat* b) {
+int battleEventListFirstSkill(Sc*);
+int fxEntityAttackAnimPick(Ch*, Sc*);
+int fxEntityKeyHasChildAnim(Ch*, const char*);
+u32 randStir();
+int battleEventHasCode6dWithoutExtra(Sc*);
+int fxEntityAnimKeyEventCount(Ch*, int, int);
+void fxEntityMotionLoadForKey(Ch*, int);
+void battleSceneAttackAnimSelect(Bat* b) {
     b->m68 = -1;
     b->m69 = -1;
     b->m84 = 0;
-    if (fn_801CFA90(b->m88)) {
+    if (battleEventListFirstSkill(b->m88)) {
         switch (b->m88->mB) {
-        case 1: b->m68 = fn_800B727C(b->m70, STR(0x84)); break;
-        case 2: b->m68 = fn_800B727C(b->m70, STR(0x8B)); break;
-        case 3: b->m68 = fn_800B727C(b->m70, STR(0x92)); break;
-        case 4: b->m68 = fn_800B727C(b->m70, STR(0x99)); break;
-        case 5: b->m68 = fn_800B727C(b->m70, STR(0xA0)); break;
+        case 1: b->m68 = fxEntityKeyHasChildAnim(b->m70, STR(0x84)); break;
+        case 2: b->m68 = fxEntityKeyHasChildAnim(b->m70, STR(0x8B)); break;
+        case 3: b->m68 = fxEntityKeyHasChildAnim(b->m70, STR(0x92)); break;
+        case 4: b->m68 = fxEntityKeyHasChildAnim(b->m70, STR(0x99)); break;
+        case 5: b->m68 = fxEntityKeyHasChildAnim(b->m70, STR(0xA0)); break;
         }
     } else {
-        b->m68 = fn_800B75FC(b->m70, b->m88);
+        b->m68 = fxEntityAttackAnimPick(b->m70, b->m88);
     }
     if ((lbl_803C8E80.flags & 0x200000) && b->m88->m8 != 0) {
-        b->m68 = fn_800B727C(b->m70, STR(0));
+        b->m68 = fxEntityKeyHasChildAnim(b->m70, STR(0));
     }
     switch (b->m88->m2) {
     case 0x6E: case 0x6F:
-        if (fn_801CFCE0(b->m88)) {
-            b->m69 = fn_800B727C(b->m74, STR(0xA7));
+        if (battleEventHasCode6dWithoutExtra(b->m88)) {
+            b->m69 = fxEntityKeyHasChildAnim(b->m74, STR(0xA7));
             b->m84 = 1;
         } else {
-            b->m69 = fn_800B727C(b->m74, STR(0xAE));
+            b->m69 = fxEntityKeyHasChildAnim(b->m74, STR(0xAE));
         }
         break;
     case 0x70:
-        if (fn_80089ED0() & 1) b->m69 = fn_800B727C(b->m74, STR(0xB7));
-        if (b->m69 < 0) b->m69 = fn_800B727C(b->m74, STR(0xBE));
-        if (fn_800A7460(b->m74->data, STR(0xC5))) b->m84 = 1;
+        if (randStir() & 1) b->m69 = fxEntityKeyHasChildAnim(b->m74, STR(0xB7));
+        if (b->m69 < 0) b->m69 = fxEntityKeyHasChildAnim(b->m74, STR(0xBE));
+        if (fxEntryHasNamedFlag(b->m74->data, STR(0xC5))) b->m84 = 1;
         break;
     }
     b->m80 = 0;
     b->m6b = 0;
     b->m6c = 0;
     b->m6a = 0;
-    b->m6a += fn_800B6E2C(b->m70, b->m68, 0);
+    b->m6a += fxEntityAnimKeyEventCount(b->m70, b->m68, 0);
     if (b->m6a == 0) {
-        b->m6a += fn_800B6E2C(b->m70, b->m68, 2);
-        b->m6a += fn_800B6E2C(b->m70, b->m68, 0x12);
+        b->m6a += fxEntityAnimKeyEventCount(b->m70, b->m68, 2);
+        b->m6a += fxEntityAnimKeyEventCount(b->m70, b->m68, 0x12);
     }
-    fn_800BCC5C(b->m70, b->m68);
-    fn_800BCC5C(b->m74, b->m69);
+    fxEntityMotionLoadForKey(b->m70, b->m68);
+    fxEntityMotionLoadForKey(b->m74, b->m69);
 }
-void fn_800BB074(Ch*, Sc*);
-void fn_800B5010(Ch*);
-void fn_800A4BDC(void*, int);
-int fn_800B79AC(Ch*);
-int fn_800B1B48(Ch*, int, int, u16, int);
-void fn_800BD024(Ch*, const char*);
-int fn_801CFE78(Sc*, u16);
-void fn_800AADBC(Bat*, u16);
+void fxEntityEffectSpawnForEntry(Ch*, Sc*);
+void fxEntityChildReset(Ch*);
+void bcamHitShake(void*, int);
+int fxEntityDeflectAnimKey(Ch*);
+int fxEntityMotionStart(Ch*, int, int, u16, int);
+void fxEntityFollowUpMotionSet(Ch*, const char*);
+int battleEventCodeInSetB(Sc*, u16);
+void battleSceneNameBannerStart(Bat*, u16);
 #if TARGET_PC
-Vec fn_800B38F0(Ch*, int);  /* by value on the host (tools/port/sretfix.py) */
-#define fn_800B38F0(o, ...) ((void)(*(o) = fn_800B38F0(__VA_ARGS__)))
+Vec fxEntityHitPoint(Ch*, int);  /* by value on the host (tools/port/sretfix.py) */
+#define fn_800B38F0(o, ...) ((void)(*(o) = fxEntityHitPoint(__VA_ARGS__)))
 #else
-void fn_800B38F0(Vec*, Ch*, int);
+void fxEntityHitPoint(Vec*, Ch*, int);
 #endif
 #if TARGET_PC
-Vec fn_800B377C(Ch*, int);  /* by value on the host (tools/port/sretfix.py) */
-#define fn_800B377C(o, ...) ((void)(*(o) = fn_800B377C(__VA_ARGS__)))
+Vec fxEntityJointPosFromName(Ch*, int);  /* by value on the host (tools/port/sretfix.py) */
+#define fn_800B377C(o, ...) ((void)(*(o) = fxEntityJointPosFromName(__VA_ARGS__)))
 #else
-void fn_800B377C(Vec*, Ch*, int);
+void fxEntityJointPosFromName(Vec*, Ch*, int);
 #endif
 #if TARGET_PC   /* the definition takes the Vec by value (arm64: s0-s2) */
-void fn_800EE1BC(fe10_vec3, Bat*);
-#define fn_800EE1BC(v, p) fn_800EE1BC(*(const fe10_vec3*)(v), p)
+void missIconSpawn(fe10_vec3, Bat*);
+#define fn_800EE1BC(v, p) missIconSpawn(*(const fe10_vec3*)(v), p)
 #else
-void fn_800EE1BC(Vec*, Bat*);
+void missIconSpawn(Vec*, Bat*);
 #endif
-void fn_800EDE14(Vec*, Bat*);
-void fn_800BCF10(Ch*);
-void fn_802549C4(const char*, Vec*, f32);
+void noDamageIconSpawn(Vec*, Bat*);
+void fxEntityHitFlashStart(Ch*);
+void soundSfxStartAt(const char*, Vec*, f32);
 extern const f32 lbl_804CD358;
 struct W3 { u32 a, b, c; };
-void fn_800AD740(Bat* b, Ch* a, Ch* d) {
+void battleSceneBlowFinish(Bat* b, Ch* a, Ch* d) {
     Vec v1; Vec t1; Vec v2; Vec t2; Vec v3; Vec t3;
     b->m6b++;
-    fn_800BB074(a, b->m88);
-    fn_800B5010(a);
-    fn_800A4BDC(b->m44, 0x6D);
-    if (fn_800B1B48(a, fn_800B79AC(a), -1, 0xFFFF, -1)) {
-        fn_800BD024(a, STR(0x49));
+    fxEntityEffectSpawnForEntry(a, b->m88);
+    fxEntityChildReset(a);
+    bcamHitShake(b->m44, 0x6D);
+    if (fxEntityMotionStart(a, fxEntityDeflectAnimKey(a), -1, 0xFFFF, -1)) {
+        fxEntityFollowUpMotionSet(a, STR(0x49));
         b->m6b = b->m6a;
     }
-    if (fn_800B1B48(d, b->m69, -1, 0xFFFF, -1)) fn_800BD024(d, STR(0x49));
+    if (fxEntityMotionStart(d, b->m69, -1, 0xFFFF, -1)) fxEntityFollowUpMotionSet(d, STR(0x49));
     if (b->m6b == b->m6a) {
         int i; u16 k; int off;
         for (i = 0, off = 0; i < b->m88->mC; off += 2, i++) {
             k = *(u16*)((u8*)b->m88 + off + 0xE);
-            if (fn_801CFE78(b->m88, k)) fn_800AADBC(b, k);
+            if (battleEventCodeInSetB(b->m88, k)) battleSceneNameBannerStart(b, k);
         }
         if (b->m83 != 0) {
             if (b->m88->m2 == 0x70) {
-                fn_800B38F0(&t1, d, -1);
+                fxEntityHitPoint(&t1, d, -1);
                 *(W3*)&v1 = *(W3*)&t1;
-                fn_800EE1BC(&v1, b);
+                missIconSpawn(&v1, b);
             } else {
-                fn_800B38F0(&t2, d, -1);
+                fxEntityHitPoint(&t2, d, -1);
                 *(W3*)&v2 = *(W3*)&t2;
-                fn_800EDE14(&v2, b);
+                noDamageIconSpawn(&v2, b);
             }
         }
     }
-    fn_800BCF10(d);
-    fn_800B377C(&t3, d, -1);
+    fxEntityHitFlashStart(d);
+    fxEntityJointPosFromName(&t3, d, -1);
     v3 = t3;
-    fn_802549C4(STR(0x21A), &v3, lbl_804CD358);
+    soundSfxStartAt(STR(0x21A), &v3, lbl_804CD358);
 }
 }

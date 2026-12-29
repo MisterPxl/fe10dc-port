@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rC2_8005259C/decls.h"
 #pragma use_lmw_stmw on
 
@@ -5,15 +6,15 @@ extern "C" void
 #if TARGET_PC
 *
 #endif
-fn_80062598(void* a, void* p) {
-    if (fn_8013B9A8()) {
+sceneryRootReleaseOrSpawn(void* a, void* p) {
+    if (sceneryRootGet()) {
         if (p == 0) {
-            fn_8013B974(fn_80068E00());
+            sceneryRootFree(procBMapVisualizeKill());
         } else {
 #if TARGET_PC
-            return fn_800811E4(lbl_8037F7B0, p);
+            return procChildSpawnByPriority(lbl_8037F7B0, p);
 #else
-            fn_800811E4(lbl_8037F7B0, p);
+            procChildSpawnByPriority(lbl_8037F7B0, p);
 #endif
         }
     }

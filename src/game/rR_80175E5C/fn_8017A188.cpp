@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Letterbox subtitle panel: gradient bars and centred text. */
 typedef signed char s8;
 typedef unsigned char u8;
@@ -57,41 +58,41 @@ struct Tag { Tag() {} char c; };
 extern "C" {
 extern u8 lbl_804CA7C4;
 int strlen(const char*);
-void fn_800250B0(Str*, int, u32, const char*, const char*, Tag);
+void stringReplaceRange(Str*, int, u32, const char*, const char*, Tag);
 extern u8 lbl_80387C38[];
-void* fn_80083B84(void*);
-void* fn_80081050(void*, void*);
+void* procFindByScript(void*);
+void* procCreate(void*, void*);
 #if TARGET_PC
-void* fn_80010960();
-C4 fn_80010B54(void*);
+void* gFogGetRecord();
+C4 gFogRecordColour(void*);
 #else
-void fn_80010960();
-C4 fn_80010B54();
+void gFogGetRecord();
+C4 gFogRecordColour();
 #endif
-void fn_80083DC4(void*, int);
-void fn_8007E7DC(int);
-void fn_8007E7F4();
-void fn_8007E154();
-void fn_8007E164();
-void fn_8007E174(void* tex, u16 flags);
-void fn_8007E4E4(f32, f32, f32, f32);
-void fn_800800D4(int mode);
-void fn_80080308();
-void fn_80080348(f32, f32, f32, f32);
-void fn_80080368(f32, f32, f32, f32);
-void fn_80080578(int);
-void fn_80080940(C4 a, C4 b, C4 c, C4 d);
-const char* fn_800D0864(const char*);
-int fn_800CA3DC(f32, const char*, int);
-int fn_800CA7A4(f32, const char*, int);
-void fn_800CB3A8(f32, f32, int, int, int, int, int, const char*, ...);
+void procScriptGotoState(void*, int);
+void gfxSetAlphaScale(int);
+void gfxResetState();
+void gfxStateBegin();
+void gfxStateEnd();
+void gfxStateLoadTexture(void* tex, u16 flags);
+void transformSetTranslateScale(f32, f32, f32, f32);
+void gfxDrawBegin(int mode);
+void gfxDrawEnd();
+void gfxSetQuadCorner0(f32, f32, f32, f32);
+void gfxSetQuadCorner1(f32, f32, f32, f32);
+void drawStateQuadFinish(int);
+void gfxSetVertexColours(C4 a, C4 b, C4 c, C4 d);
+const char* messageTextResolve(const char*);
+int textWidthEscaped(f32, const char*, int);
+int textHeightMeasureEscaped(f32, const char*, int);
+void textDrawFormattedSized(f32, f32, int, int, int, int, int, const char*, ...);
 
-void fn_8017A188(Panel* p) {
-    fn_8007E154();
-    fn_8007E7DC(p->x3);
-    fn_8007E4E4(0.0f, p->g, 1.0f + p->b, 1.0f);
-    fn_8007E174(0, 0x12);
-    fn_8007E164();
+void captionPanelDraw(Panel* p) {
+    gfxStateBegin();
+    gfxSetAlphaScale(p->x3);
+    transformSetTranslateScale(0.0f, p->g, 1.0f + p->b, 1.0f);
+    gfxStateLoadTexture(0, 0x12);
+    gfxStateEnd();
     s16 h3 = p->h / 3;
     C4 clr;
     clr.r = p->col.r;
@@ -100,52 +101,52 @@ void fn_8017A188(Panel* p) {
     clr.a = 0;
     switch (p->kind) {
     case 0:
-        fn_800800D4(3);
-        fn_80080348(0.0f, 0.0f, 0.0f, 0.0f);
-        fn_80080368(608.0f, h3, 0.0f, 0.0f);
-        fn_80080940(clr, clr, p->col, p->col);
-        fn_80080578(0);
-        fn_80080308();
-        fn_800800D4(3);
-        fn_80080348(0.0f, h3, 0.0f, 0.0f);
-        fn_80080368(608.0f, p->h - h3 * 2, 0.0f, 0.0f);
-        fn_80080940(p->col, p->col, p->col, p->col);
-        fn_80080578(0);
-        fn_80080308();
-        fn_800800D4(3);
-        fn_80080348(0.0f, p->h - h3, 0.0f, 0.0f);
-        fn_80080368(608.0f, p->h, 0.0f, 0.0f);
-        fn_80080940(p->col, p->col, clr, clr);
-        fn_80080578(0);
-        fn_80080308();
+        gfxDrawBegin(3);
+        gfxSetQuadCorner0(0.0f, 0.0f, 0.0f, 0.0f);
+        gfxSetQuadCorner1(608.0f, h3, 0.0f, 0.0f);
+        gfxSetVertexColours(clr, clr, p->col, p->col);
+        drawStateQuadFinish(0);
+        gfxDrawEnd();
+        gfxDrawBegin(3);
+        gfxSetQuadCorner0(0.0f, h3, 0.0f, 0.0f);
+        gfxSetQuadCorner1(608.0f, p->h - h3 * 2, 0.0f, 0.0f);
+        gfxSetVertexColours(p->col, p->col, p->col, p->col);
+        drawStateQuadFinish(0);
+        gfxDrawEnd();
+        gfxDrawBegin(3);
+        gfxSetQuadCorner0(0.0f, p->h - h3, 0.0f, 0.0f);
+        gfxSetQuadCorner1(608.0f, p->h, 0.0f, 0.0f);
+        gfxSetVertexColours(p->col, p->col, clr, clr);
+        drawStateQuadFinish(0);
+        gfxDrawEnd();
         break;
     case 1:
-        fn_800800D4(3);
-        fn_80080348(0.0f, 0.0f, 0.0f, 0.0f);
-        fn_80080368(608.0f, h3, 0.0f, 0.0f);
-        fn_80080940(clr, clr, p->col, p->col);
-        fn_80080578(0);
-        fn_80080308();
-        fn_800800D4(3);
-        fn_80080348(0.0f, h3, 0.0f, 0.0f);
-        fn_80080368(608.0f, p->h, 0.0f, 0.0f);
-        fn_80080940(p->col, p->col, p->col, p->col);
-        fn_80080578(0);
-        fn_80080308();
+        gfxDrawBegin(3);
+        gfxSetQuadCorner0(0.0f, 0.0f, 0.0f, 0.0f);
+        gfxSetQuadCorner1(608.0f, h3, 0.0f, 0.0f);
+        gfxSetVertexColours(clr, clr, p->col, p->col);
+        drawStateQuadFinish(0);
+        gfxDrawEnd();
+        gfxDrawBegin(3);
+        gfxSetQuadCorner0(0.0f, h3, 0.0f, 0.0f);
+        gfxSetQuadCorner1(608.0f, p->h, 0.0f, 0.0f);
+        gfxSetVertexColours(p->col, p->col, p->col, p->col);
+        drawStateQuadFinish(0);
+        gfxDrawEnd();
         break;
     case 2:
-        fn_800800D4(3);
-        fn_80080348(0.0f, 0.0f, 0.0f, 0.0f);
-        fn_80080368(608.0f, p->h - h3, 0.0f, 0.0f);
-        fn_80080940(p->col, p->col, p->col, p->col);
-        fn_80080578(0);
-        fn_80080308();
-        fn_800800D4(3);
-        fn_80080348(0.0f, p->h - h3, 0.0f, 0.0f);
-        fn_80080368(608.0f, p->h, 0.0f, 0.0f);
-        fn_80080940(p->col, p->col, clr, clr);
-        fn_80080578(0);
-        fn_80080308();
+        gfxDrawBegin(3);
+        gfxSetQuadCorner0(0.0f, 0.0f, 0.0f, 0.0f);
+        gfxSetQuadCorner1(608.0f, p->h - h3, 0.0f, 0.0f);
+        gfxSetVertexColours(p->col, p->col, p->col, p->col);
+        drawStateQuadFinish(0);
+        gfxDrawEnd();
+        gfxDrawBegin(3);
+        gfxSetQuadCorner0(0.0f, p->h - h3, 0.0f, 0.0f);
+        gfxSetQuadCorner1(608.0f, p->h, 0.0f, 0.0f);
+        gfxSetVertexColours(p->col, p->col, clr, clr);
+        drawStateQuadFinish(0);
+        gfxDrawEnd();
         break;
     }
     const char* txt = 0;
@@ -157,39 +158,39 @@ void fn_8017A188(Panel* p) {
     sm = !(p->s1.w >> 31);
     n = sm ? p->s1.s.l & 0x7F : p->s1.h.len;
     if (n != 0) {
-        txt = fn_800D0864(sm ? p->s1.s.d : p->s1.h.ptr);
+        txt = messageTextResolve(sm ? p->s1.s.d : p->s1.h.ptr);
     }
     if (txt != 0) {
-        fn_8007E154();
-        fn_8007E4E4(p->r, p->g, p->b, 1.0f);
-        fn_8007E174(0, 0x13);
-        fn_8007E164();
+        gfxStateBegin();
+        transformSetTranslateScale(p->r, p->g, p->b, 1.0f);
+        gfxStateLoadTexture(0, 0x13);
+        gfxStateEnd();
         f32 sc = 0.75f;
-        int tw = fn_800CA3DC(sc, txt, -1);
-        int th = fn_800CA7A4(sc, txt, -1);
+        int tw = textWidthEscaped(sc, txt, -1);
+        int th = textHeightMeasureEscaped(sc, txt, -1);
 #if TARGET_PC   /* the text is the format: a '%s' in it read a stray register on the Wii; print it as is */
-        fn_800CB3A8(sc, 0.0f, (0x260 - tw) / 2, (p->h - th) / 2, 1, 1, 0, "%s", txt);
+        textDrawFormattedSized(sc, 0.0f, (0x260 - tw) / 2, (p->h - th) / 2, 1, 1, 0, "%s", txt);
 #else
-        fn_800CB3A8(sc, 0.0f, (0x260 - tw) / 2, (p->h - th) / 2, 1, 1, 0, txt);
+        textDrawFormattedSized(sc, 0.0f, (0x260 - tw) / 2, (p->h - th) / 2, 1, 1, 0, txt);
 #endif
     }
-    fn_8007E7F4();
+    gfxResetState();
 }
 
 static inline bool Small(const Str* s) { return !(s->w >> 31); }
 static inline u32 Size(const Str* s) { if (Small(s)) return s->s.l & 0x7F; return s->h.len; }
 static inline void Assign(Str* s, const char* p) {
     u32 n = Size(s);
-    fn_800250B0(s, 0, n, p, p + strlen(p), Tag());
+    stringReplaceRange(s, 0, n, p, p + strlen(p), Tag());
 }
 
-void fn_8017A968(Panel* p, const char* name) {
+void captionPanelSetLabel(Panel* p, const char* name) {
     if (name != 0) {
         Assign(&p->s1, name);
     }
 }
 
-Panel* fn_8017AA08(Panel* p) {
+Panel* textEffectCtor(Panel* p) {
     p->s0.h.cap = 0;
     p->s0.h.len = 0;
     p->s0.h.ptr = 0;
@@ -250,18 +251,18 @@ static inline void Scale(Fade* o, int pct, int dur, s16 mode) {
 }
 
 #pragma use_lmw_stmw on
-Fade* fn_8017F194(int pct, int dur, s16 mode, void* parent) {
+Fade* fogChangeStart(int pct, int dur, s16 mode, void* parent) {
     /*P*/
-    Fade* o = (Fade*)fn_80083B84(lbl_80387C38);
+    Fade* o = (Fade*)procFindByScript(lbl_80387C38);
     /*E*/
     if (o == 0) {
         if (pct == 100) return 0;
-        o = (Fade*)fn_80081050(lbl_80387C38, parent);
+        o = (Fade*)procCreate(lbl_80387C38, parent);
 #if TARGET_PC
-        C4 v = fn_80010B54(fn_80010960());   /* the Wii leaves the first result in r3 for the second call */
+        C4 v = gFogRecordColour(gFogGetRecord());   /* the Wii leaves the first result in r3 for the second call */
 #else
-        fn_80010960();
-        C4 v = fn_80010B54();
+        gFogGetRecord();
+        C4 v = gFogRecordColour();
 #endif
         o->base = v;
         o->from = v;
@@ -269,7 +270,7 @@ Fade* fn_8017F194(int pct, int dur, s16 mode, void* parent) {
         o->max = v;
     }
     Scale(o, pct, dur, mode);
-    fn_80083DC4(o, 0);
+    procScriptGotoState(o, 0);
     return o;
 }
 #pragma use_lmw_stmw off

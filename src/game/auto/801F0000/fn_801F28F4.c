@@ -1,15 +1,16 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 #if TARGET_PC
-FE10_PROTO s32 fn_8012BCB0(void *);
+FE10_PROTO s32 unitInventoryIsEmpty(void *);
 #else
-s32 fn_8012BCB0(u32);
+s32 unitInventoryIsEmpty(u32);
 #endif
 
-/* Trade target filter of the base Items unit list (callback x7c of the list, set by fn_801F2954):
+/* Trade target filter of the base Items unit list (callback x7c of the list, set by itemTradeScreenBuild):
    arg0 = list entry, arg1 = the unit the menu was opened for. */
-s32 fn_801F28F4(
+s32 tradePairHasItems(
 #if TARGET_PC
-s32 arg0_, void *arg1   /* host: the list hands its entry over as a 32-bit Wii address in an int (fn_801E7BC0) */
+s32 arg0_, void *arg1   /* host: the list hands its entry over as a 32-bit Wii address in an int (unitListWindowRowSelectable) */
 #else
 u32 arg0, u32 arg1
 #endif
@@ -20,7 +21,7 @@ u32 arg0, u32 arg1
     if (arg0 == arg1) {
         return 0;
     }
-    if ((fn_8012BCB0(arg0) != 0) && (fn_8012BCB0(arg1) != 0)) {
+    if ((unitInventoryIsEmpty(arg0) != 0) && (unitInventoryIsEmpty(arg1) != 0)) {
         return 0;
     }
     return 1;

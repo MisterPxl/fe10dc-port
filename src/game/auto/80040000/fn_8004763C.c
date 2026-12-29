@@ -1,13 +1,14 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
-s8 ** fn_80030CF4();
+s8 ** battleUnitSecondSlotPtr();
 #if TARGET_PC
-FE10_PROTO void fn_80031D8C(char, void *, char, char, char);
-FE10_PROTO int fn_8011B77C(void *, void *);
-FE10_PROTO void fn_80128D70(void *);
+FE10_PROTO void weaponLevelUpNotice(char, void *, char, char, char);
+FE10_PROTO int skillTableHasName(void *, void *);
+FE10_PROTO void unitGrantClassWeapon(void *);
 #else
-M2C_UNK fn_80031D8C();
-s32 fn_8011B77C();
-M2C_UNK fn_80128D70();
+M2C_UNK weaponLevelUpNotice();
+s32 skillTableHasName();
+M2C_UNK unitGrantClassWeapon();
 #endif
 extern u8 lbl_803C8E80[0x1648];
 #if TARGET_PC
@@ -17,9 +18,9 @@ extern s32 lbl_804CA4E8;
 #endif
 
 #if TARGET_PC
-s32 fn_8004763C(s8 *arg0) /* host: the running Proc* (process-script callback) */
+s32 weaponRankUpNoticeShowForPlayerFighter(s8 *arg0) /* host: the running Proc* (process-script callback) */
 #else
-s32 fn_8004763C(s32 arg0)
+s32 weaponRankUpNoticeShowForPlayerFighter(s32 arg0)
 #endif
 {
     M2C_UNK *temp_r5;
@@ -51,23 +52,23 @@ s32 fn_8004763C(s32 arg0)
     if ((s8) M2C_FIELD(var_r30, u8 *, 0x114) == 0) {
         return 0;
     }
-    if (fn_8011B77C(FE10_I2P(M2C_FIELD(var_r30, s32 *, 0x3F0) + 0x12C), lbl_804CA4E8) != 0) {
+    if (skillTableHasName(FE10_I2P(M2C_FIELD(var_r30, s32 *, 0x3F0) + 0x12C), lbl_804CA4E8) != 0) {
 #if TARGET_PC
-        fn_80128D70(fe10_p32((u32)M2C_FIELD(var_r30, s32 *, 0x3F0)));
+        unitGrantClassWeapon(fe10_p32((u32)M2C_FIELD(var_r30, s32 *, 0x3F0)));
 #else
-        fn_80128D70(M2C_FIELD(var_r30, s32 *, 0x3F0));
+        unitGrantClassWeapon(M2C_FIELD(var_r30, s32 *, 0x3F0));
 #endif
     }
 #if TARGET_PC   /* the item slot's data pointer is a 32-bit word */
-    temp_r3 = fe10_p32(*(u32*)fn_80030CF4(var_r30));
+    temp_r3 = fe10_p32(*(u32*)battleUnitSecondSlotPtr(var_r30));
 #else
-    temp_r3 = *fn_80030CF4(var_r30);
+    temp_r3 = *battleUnitSecondSlotPtr(var_r30);
 #endif
     if (temp_r3 != NULL) {
         var_r0 = M2C_FIELD(temp_r3, u8 *, 0x12);
     } else {
         var_r0 = 0x13;
     }
-    fn_80031D8C((s8) var_r0, arg0, -1, -1, -1);
+    weaponLevelUpNotice((s8) var_r0, arg0, -1, -1, -1);
     return 1;
 }

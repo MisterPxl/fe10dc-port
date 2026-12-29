@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 #pragma use_lmw_stmw on
 #if TARGET_PC
@@ -7,7 +8,7 @@ class V { public: uint32_t fe10_vt; /* MWCC vptr (fe10/vcall.h, tools/port/vconv
 class V { public: virtual int s0(); virtual int s1(); virtual int s2(); virtual int s3(); virtual int s4(); virtual int s5(); virtual int s6(); virtual int s7(); virtual int s8(); virtual int s9(); virtual int s10(); virtual int s11(s32); };
 #endif
 extern "C" {
-void fn_80201C84(V *arg0, s32 arg1) {
+void shopTextPanelDraw(V *arg0, s32 arg1) {
     arg0->s10();
     arg0->s11(arg1);
 }

@@ -1,7 +1,8 @@
-/* fn_8010436C (round 18): NOT at regs level (class other). Same 79 instructions; the stores to 0x50..0x5C and the
+#include "game/names.h"
+/* procMuBumpReturnInit (round 18): NOT at regs level (class other). Same 79 instructions; the stores to 0x50..0x5C and the
    sth to 0x64 are scheduled in a different order (float register choice differs with it). All 30 statement orders tried.
    Functionally the same code. PA() is the inline of fn_800FD7F0.cpp with animation mode 8. */
-/* fn_8010436C: start of a straight-line unit move (when not already set up): remember the start position,
+/* procMuBumpReturnInit: start of a straight-line unit move (when not already set up): remember the start position,
    take the centre of the target tile as the goal, compute the step count from the speed and play the walk animation. */
 #include "game/rE_800E5DE4/mapunit.h"
 #pragma auto_inline off
@@ -44,16 +45,16 @@ typedef struct Mv2 {
 #endif
 extern "C" {
 extern u8 lbl_80367D50[];
-extern int fn_800F0994(char*);
+extern int animModeIndexByName(char*);
 #if TARGET_PC
-extern FE10_PROTO void fn_80102928(MapUnit*, int, int, int, p32arg);
+extern FE10_PROTO void unitAnimRecordStart(MapUnit*, int, int, int, p32arg);
 #else
-extern void fn_80102928(MapUnit*, int, int, int, int);
+extern void unitAnimRecordStart(MapUnit*, int, int, int, int);
 #endif
 static inline void PA(MapUnit* u, char* name) {
-    fn_80102928(u, fn_800F0994(name), 8, 0x20, 0);
+    unitAnimRecordStart(u, animModeIndexByName(name), 8, 0x20, 0);
 }
-void fn_8010436C(Mv2* p) {
+void procMuBumpReturnInit(Mv2* p) {
     if (p->ready == 0) {
         int n;
         MapUnit* u = p->unit;

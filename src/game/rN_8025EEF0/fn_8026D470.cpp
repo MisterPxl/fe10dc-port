@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Random-order list (lbl_804CC044): switch the shown model */
 #include "game/rN_8025EEF0/calls.h"
 
@@ -35,14 +36,14 @@ struct ListSt {
 extern "C" {
 
 extern ListSt* lbl_804CC044;
-u8* fn_800D4228(const char* s);
-u8* fn_800D4188(const char* s, void* p);
-void fn_800D3C90(u8* p, int a);
-void fn_800D3BCC(u8* p, int a);
-void fn_800D3990(u8* p);
-void fn_800D433C(const char* s);
+u8* rectNodeFindByName(const char* s);
+u8* menuObjectSpawn(const char* s, void* p);
+void rectFadeOut(u8* p, int a);
+void rectFadeProcSpawnIn(u8* p, int a);
+void menuObjectFenceRelease(u8* p);
+void scriptRectPreLoad(const char* s);
 
-void fn_8026D470(void) {
+void soundRoomPictureSwitch(void) {
     int off;
     f32 y;
     ListItem* e;
@@ -51,8 +52,8 @@ f32 sc;
     u8* o;
     int a;
     int b;
-    if (lbl_804CC044->m3C != 0 && fn_800D4228(lbl_804CC044->m3C) != 0) {
-        fn_80081A90(fn_800D4228(lbl_804CC044->m3C));
+    if (lbl_804CC044->m3C != 0 && rectNodeFindByName(lbl_804CC044->m3C) != 0) {
+        nodeDestroy(rectNodeFindByName(lbl_804CC044->m3C));
     }
     lbl_804CC044->m3C = lbl_804CC044->m38;
     off = lbl_804CC044->cur * 0xC;
@@ -61,20 +62,20 @@ f32 sc;
 #else
     lbl_804CC044->m38 = *(const char**)(lbl_804CC044->items + off);
 #endif
-    o = fn_800D4228(lbl_804CC044->m3C);
-    fn_800D3C90(o, 0x40);
+    o = rectNodeFindByName(lbl_804CC044->m3C);
+    rectFadeOut(o, 0x40);
     *(f32*)(o + 0x48) = 0.0f;
     e = (ListItem*)(lbl_804CC044->items + off);
-    fn_800D3BCC(fn_800D4188(lbl_804CC044->m38, 0), 0x40);
-    fn_800D3990(fn_800D4228(lbl_804CC044->m38));
+    rectFadeProcSpawnIn(menuObjectSpawn(lbl_804CC044->m38, 0), 0x40);
+    menuObjectFenceRelease(rectNodeFindByName(lbl_804CC044->m38));
     x = e->y;
     y = e->x;
-    o = fn_800D4228(lbl_804CC044->m38);
+    o = rectNodeFindByName(lbl_804CC044->m38);
     *(f32*)(o + 0x40) = y;
     *(f32*)(o + 0x44) = x;
     *(f32*)(o + 0x48) = -700.0f;
     sc = e->s / 100.0f;
-    o = fn_800D4228(lbl_804CC044->m38);
+    o = rectNodeFindByName(lbl_804CC044->m38);
     *(f32*)(o + 0x54) = sc;
     *(f32*)(o + 0x58) = sc;
     a = lbl_804CC044->cur - 1;
@@ -86,14 +87,14 @@ f32 sc;
         b = 0;
     }
 #if TARGET_PC
-    fn_800D433C(((const char*)fe10_p32(*(u32*)(lbl_804CC044->items + a * 0xC))));
+    scriptRectPreLoad(((const char*)fe10_p32(*(u32*)(lbl_804CC044->items + a * 0xC))));
 #else
-    fn_800D433C(*(const char**)(lbl_804CC044->items + a * 0xC));
+    scriptRectPreLoad(*(const char**)(lbl_804CC044->items + a * 0xC));
 #endif
 #if TARGET_PC
-    fn_800D433C(((const char*)fe10_p32(*(u32*)(lbl_804CC044->items + b * 0xC))));
+    scriptRectPreLoad(((const char*)fe10_p32(*(u32*)(lbl_804CC044->items + b * 0xC))));
 #else
-    fn_800D433C(*(const char**)(lbl_804CC044->items + b * 0xC));
+    scriptRectPreLoad(*(const char**)(lbl_804CC044->items + b * 0xC));
 #endif
 }
 

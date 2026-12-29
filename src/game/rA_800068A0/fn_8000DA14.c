@@ -1,8 +1,9 @@
+#include "game/names.h"
 #include "game/rA_800068A0/types.h"
 
 /* Blend channel idx of an animation value array towards src by weight t.
  * Channels 3..5 and 27..30 are not blended. */
-void fn_8000DA14(f32 t, s32 idx, f32* dst, f32* src) {
+void gAnimPoseChannelBlend(f32 t, s32 idx, f32* dst, f32* src) {
     switch (idx) {
     case 3:
     case 4:

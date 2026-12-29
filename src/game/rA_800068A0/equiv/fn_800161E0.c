@@ -1,10 +1,11 @@
-/* Round 20, functionally equal (check_regs.py: sched): fn_800161E0. Self-contained. fn_800148C0.c with exported bodies removed plus the draft from wip/fn_800161E0.c. Moved (harmless): in the unrolled u16 pair copy the two lhz of each pair are loaded in the other order (both before either sth). */
+#include "game/names.h"
+/* Round 20, functionally equal (check_regs.py: sched): gParticleGroupsCopy. Self-contained. fn_800148C0.c with exported bodies removed plus the draft from wip/fn_800161E0.c. Moved (harmless): in the unrolled u16 pair copy the two lhz of each pair are loaded in the other order (both before either sth). */
 #include "game/rA_800068A0/types.h"
 
 /* GMaterial hook slots and GActor particle copy. */
 
 extern char lbl_80360D24[];
-extern void* fn_80078CCC(u32, const char*, u32);
+extern void* heapAllocActive(u32, const char*, u32);
 
 #if TARGET_PC
 typedef struct MatHook { u8 type; u8 b1; u16 h2; FE10_P32(void) func; } MatHook;
@@ -16,7 +17,7 @@ typedef struct GMat { u8 pad[7]; u8 flags; u8 pad8[0x10]; FE10_P32(MatHook) hook
 #else
 typedef struct GMat { u8 pad[7]; u8 flags; u8 pad8[0x10]; MatHook* hooks; } GMat;
 #endif
-void fn_800148C0(GMat* m, void* func, u8 type);
+void gMaterialHookAdd(GMat* m, void* func, u8 type);
 
 
 typedef struct W3 { u32 a, b, c; } W3;
@@ -71,12 +72,12 @@ static inline void copyPart(PartC* r, PartC* q) {
     r->s4A = q->s4A;
 }
 
-void fn_800161E0(ActC* a, ActC* b);
+void gParticleGroupsCopy(ActC* a, ActC* b);
 
 #pragma use_lmw_stmw off
 /* ---- from rA_800068A0/wip/fn_800161E0.c ---- */
-/* fn_800161E0: near miss, 24 of 98 words differ. Depends on types and helpers from ../fn_800148C0.c; goes there in address order. */
-void fn_800161E0(ActC* a, ActC* b) {
+/* gParticleGroupsCopy: near miss, 24 of 98 words differ. Depends on types and helpers from ../fn_800148C0.c; goes there in address order. */
+void gParticleGroupsCopy(ActC* a, ActC* b) {
     StC* s = a->st;
     StC* d = b->st;
     InfoC* info;

@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rS_8023FD30/types.h"
 
 /* Window/menu condition handlers working on the global at lbl_803CA870. */
@@ -14,44 +15,44 @@ extern MenuState lbl_803CA870;
 extern s32 lbl_803E7320[];
 
 #if TARGET_PC
-FE10_PROTO int fn_801212C0(p32arg);
-FE10_PROTO int fn_801211B0(p32arg);
+FE10_PROTO int unitHeronSongIdAtClassMax(p32arg);
+FE10_PROTO int unitHeronSongIdAtLevel30(p32arg);
 #else
-int fn_801212C0(s32);
-int fn_801211B0(s32);
+int unitHeronSongIdAtClassMax(s32);
+int unitHeronSongIdAtLevel30(s32);
 #endif
-int fn_80121080(s32);
-int fn_80120F50(s32);
+int unitHeronSorrowEffectId(s32);
+int unitHeronBlissEffectId(s32);
 #if TARGET_PC
-FE10_PROTO int fn_80120E6C(p32arg);
-FE10_PROTO int fn_80120E0C(p32arg);
-FE10_PROTO int fn_80120DAC(p32arg);
-FE10_PROTO int fn_80120D2C(p32arg);
-FE10_PROTO int fn_80120CAC(p32arg);
-FE10_PROTO int fn_80120CA0(p32arg);
-FE10_PROTO void fn_8003B244(p32arg);
-FE10_PROTO void fn_8003B1F0(p32arg);
-FE10_PROTO void fn_8003B19C(p32arg);
-FE10_PROTO void fn_8003B148(p32arg);
-FE10_PROTO void fn_8003B0F4(p32arg);
+FE10_PROTO int unitHeronSongEffectId(p32arg);
+FE10_PROTO int unitHeronSingerAtMaxLevel(p32arg);
+FE10_PROTO int unitCanSingValiant(p32arg);
+FE10_PROTO int unitHeronSongAvailable(p32arg);
+FE10_PROTO int unitHeronSongUnlocked(p32arg);
+FE10_PROTO int unitHasHeronSongSkill(p32arg);
+FE10_PROTO void adjacentScanFriendlyHurtOrStatus(p32arg);
+FE10_PROTO void valiantTargetsScan(p32arg);
+FE10_PROTO void adjacentScanHostileNonBossAlt(p32arg);
+FE10_PROTO void adjacentDispatchFriendly(p32arg);
+FE10_PROTO void adjacentDispatchOwnTeamFlagged(p32arg);
 #else
-int fn_80120E6C(s32);
-int fn_80120E0C(s32);
-int fn_80120DAC(s32);
-int fn_80120D2C(s32);
-int fn_80120CAC(s32);
-int fn_80120CA0(s32);
-void fn_8003B244(s32);
-void fn_8003B1F0(s32);
-void fn_8003B19C(s32);
-void fn_8003B148(s32);
-void fn_8003B0F4(s32);
+int unitHeronSongEffectId(s32);
+int unitHeronSingerAtMaxLevel(s32);
+int unitCanSingValiant(s32);
+int unitHeronSongAvailable(s32);
+int unitHeronSongUnlocked(s32);
+int unitHasHeronSongSkill(s32);
+void adjacentScanFriendlyHurtOrStatus(s32);
+void valiantTargetsScan(s32);
+void adjacentScanHostileNonBossAlt(s32);
+void adjacentDispatchFriendly(s32);
+void adjacentDispatchOwnTeamFlagged(s32);
 #endif
-void fn_800453B4(MenuState*, u8);
+void actionStateSet(MenuState*, u8);
 
 #define OPEN(addr, query) \
     int fn_##addr(void) { \
-        fn_800453B4(&lbl_803CA870, query(lbl_803CA870.unit)); \
+        actionStateSet(&lbl_803CA870, query(lbl_803CA870.unit)); \
         return 6; \
     }
 
@@ -83,7 +84,7 @@ COND(8023FFE0, fn_80120CAC, fn_8003B148)
 OPEN(80240070, fn_80120E6C)
 COND(802400B0, fn_80120CA0, fn_8003B0F4)
 
-int fn_80240140(u8* p) {
+int conversationFirstEmptySpeakerSlot(u8* p) {
     s32* q = (s32*)(p + 0x10);
     int i = 0;
     while (*q != 0 && i < 7) {
@@ -99,7 +100,7 @@ FE10_PROTO int fn_80291188(p32arg, p32arg);
 int fn_80291188(s32, s32);
 #endif
 
-int fn_8024016C(u8* p, s32 name) {
+int conversationHasSpeakerNamed(u8* p, s32 name) {
     int found = 0;
     int i = 0;
     s32* q = (s32*)(p + 0x10);

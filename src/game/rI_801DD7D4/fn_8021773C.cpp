@@ -1,15 +1,16 @@
+#include "game/names.h"
 #include "game/rI_801DD7D4/fn_wf.h"
 #pragma auto_inline off
 extern "C" {
 #if TARGET_PC
-FE10_PROTO void * fn_8010B228(p32arg);
+FE10_PROTO void * itemRecordByName(p32arg);
 #else
-int fn_8010B228(int);
+int itemRecordByName(int);
 #endif
 #if TARGET_PC
-FE10_PROTO void fn_80110BB4(void*, p32arg);
+FE10_PROTO void itemSlotInit(void*, p32arg);
 #else
-void fn_80110BB4(void*, int);
+void itemSlotInit(void*, int);
 #endif
 #if TARGET_PC
 struct WK { WF w; FE10_P32(void) a40; };
@@ -53,7 +54,7 @@ static inline WK* newK(LV* p, s16 x0, s16 y0, s16 x1, s16 y1, s16 ix1, s16 iy1) 
 static inline s16 W(LV* o) { return o->x1 - o->x0; }
 static inline s16 H(LV* o) { return o->y1 - o->y0; }
 static inline void setI(LV* o, int a, int b, int c, int d) { o->ix0 = a; o->iy0 = b; o->ix1 = c; o->iy1 = d; }
-void fn_8021773C(LV* o) {
+void shopGridWindowLayout(LV* o) {
     Slot* s;
     setI(o, 4, 3, W(o) - 4, H(o) - 3);
     o->tx = 0x12;
@@ -71,9 +72,9 @@ void fn_8021773C(LV* o) {
         }
     }
 #if TARGET_PC   /* forge list: file data or DOL default (fe10_ld32_fd) */
-    fn_80110BB4(o->a70, fn_8010B228(fe10_ld32_fd(&s->a8)));
+    itemSlotInit(o->a70, itemRecordByName(fe10_ld32_fd(&s->a8)));
 #else
-    fn_80110BB4(o->a70, fn_8010B228(s->a8));
+    itemSlotInit(o->a70, itemRecordByName(s->a8));
 #endif
     ((LVV*)o)->v50(o->a70);
     rm((LVV*)o, o->a9c);
@@ -81,7 +82,7 @@ void fn_8021773C(LV* o) {
         WK* k = newK(o, 0x5d, -0x1c, 0x161, 4, 0x104, 0x20);
         o->a9c = k;
         k->a40 = o->a70;
-        fn_801E2F40(o, o->a9c);
+        uiWindowAddChild(o, o->a9c);
     }
 }
 
@@ -91,7 +92,7 @@ struct LX { LV v; u8 pa0[0x118]; FE10_P32(void) a1b8; FE10_P32(WF) a1bc; };
 #else
 struct LX { LV v; u8 pa0[0x118]; void* a1b8; WF* a1bc; };
 #endif
-void fn_8021876C(LX* o) {
+void forgeOptionWindowLayout(LX* o) {
     setI(&o->v, 4, 4, W(&o->v) - 4, H(&o->v) - 4);
     o->v.tx = 8;
     o->v.ty = 0x14;
@@ -101,7 +102,7 @@ void fn_8021876C(LX* o) {
         WK* k = newK(&o->v, 0, -0x1c, 0x104, 4, 0x104, 0x20);
         o->a1b8 = k;
         k->a40 = 0;
-        fn_801E2F40(o, o->a1b8);
+        uiWindowAddChild(o, o->a1b8);
     }
     rm((LVV*)o, o->a1bc);
     {
@@ -113,7 +114,7 @@ void fn_8021876C(LX* o) {
         }
         o->a1bc = f;
         f->c[0] = 0; f->c[1] = 0; f->c[2] = 0; f->c[3] = 0;
-        fn_801E2F40(o, o->a1bc);
+        uiWindowAddChild(o, o->a1bc);
     }
     {
         int h = o->v.a54;

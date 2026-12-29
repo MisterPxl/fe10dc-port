@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* video.cpp: apply the screen offset and build the vertical copy filter from the width setting.
  * Names guessed. */
 #include "game/rJ_800799AC/types.h"
@@ -19,19 +20,19 @@ extern s8 lbl_804CA3D4;
 extern s8 lbl_804CB600;
 extern s8 lbl_804CB601;
 extern volatile u32 lbl_804CB5F4;
-RenderMode* fn_802356AC(void);
+RenderMode* displayRenderModeGet(void);
 void fn_803304B4(RenderMode*);
 void fn_80304CEC(u8 aa, u8 pattern[12][2], u8 vf, u8* vfilter); /* GXSetCopyFilter */
 void* memcpy(void*, const void*, u32);
 
-void fn_8008CA90(void) {
+void screenAdjustRecordUpdate(void) {
     u8 b[3];
     u8 a[4];
     f32 k;
     u16 c;
     u16 s;
     int i;
-    RenderMode* rm = fn_802356AC();
+    RenderMode* rm = displayRenderModeGet();
     rm->viXOrigin = lbl_804CA3D0 + lbl_804CB600;
     rm->viYOrigin = lbl_804CA3D2 + lbl_804CB601;
     fn_803304B4(rm);

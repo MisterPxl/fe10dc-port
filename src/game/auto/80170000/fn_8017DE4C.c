@@ -1,21 +1,22 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
-s8 * fn_80007F10(void *);
+s8 * gActorOwnerClip(void *);
 #if TARGET_PC
-FE10_PROTO void fn_8017DC24(float, float, float, int, int);
+FE10_PROTO void valueSliderDraw(float, float, float, int, int);
 #else
-M2C_UNK fn_8017DC24();
+M2C_UNK valueSliderDraw();
 #endif
 
-void fn_8017DE4C(s8 *arg0, f32 farg0, f32 farg1) {
+void actorAnimPositionBarDraw(s8 *arg0, f32 farg0, f32 farg1) {
     s8 *temp_r3;
 
     if (arg0 != NULL) {
-        temp_r3 = fn_80007F10(arg0);
+        temp_r3 = gActorOwnerClip(arg0);
         if (temp_r3 != NULL) {
 #if TARGET_PC
-            fn_8017DC24(farg0, farg1, M2C_FIELD(arg0, f32 *, 0x58), M2C_FIELD(temp_r3, s32 *, 0x14), M2C_FIELD(temp_r3, s32 *, 0x18));
+            valueSliderDraw(farg0, farg1, M2C_FIELD(arg0, f32 *, 0x58), M2C_FIELD(temp_r3, s32 *, 0x14), M2C_FIELD(temp_r3, s32 *, 0x18));
 #else
-            fn_8017DC24(M2C_FIELD(temp_r3, s32 *, 0x14), M2C_FIELD(temp_r3, s32 *, 0x18), farg0, farg1, M2C_FIELD(arg0, f32 *, 0x58));
+            valueSliderDraw(M2C_FIELD(temp_r3, s32 *, 0x14), M2C_FIELD(temp_r3, s32 *, 0x18), farg0, farg1, M2C_FIELD(arg0, f32 *, 0x58));
 #endif
         }
     }

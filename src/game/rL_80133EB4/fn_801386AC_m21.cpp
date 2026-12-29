@@ -1,4 +1,5 @@
-/* fn_801386AC (0xB8): exact (round m21). MiniMap::CellToTexel(x, y, out) (name guessed): map cell (x, y) to minimap
+#include "game/names.h"
+/* mapOverviewTileToPoint (0xB8): exact (round m21). MiniMap::CellToTexel(x, y, out) (name guessed): map cell (x, y) to minimap
  * texture coordinates, s = tw / w; out = s * (cell centre - (origin - half extent)), out->z = 0; returns 0 outside
  * [0, tw]. From equiv/fn_801386AC.cpp. Levers: the half extent written `m->w / 2.0f` (gives fnmsubs w,0.5 operand
  * order; `* 0.5f` in either order gives 0.5,w), the origin offset as `m->x - half` in its own local (fnmsubs + fsubs
@@ -26,53 +27,53 @@ extern char lbl_803694D4[];
 extern u8 lbl_803EC898[];
 extern u8 lbl_80386090[];
 
-extern void fn_8001F4D8(int, int, int, int, int, int, void*, int, int);
-extern void fn_800104DC(int);
-extern void fn_80011274(void);
-extern void* fn_8000F470(void);
-extern void fn_8000F468(void*);
-extern void fn_8000F48C(void*);
-extern void* fn_80078D9C(int, const char*, int);
-extern void* fn_80078CCC(int, const char*, int);
-extern void fn_80011B58(void*);
-extern void fn_80078E24(void*);
+extern void screenRectCopyToTexture(int, int, int, int, int, int, void*, int, int);
+extern void gCameraResetScreenRect(int);
+extern void gLightsUploadCacheInvalidate(void);
+extern void* gCameraGetActive(void);
+extern void gCameraSetActive(void*);
+extern void gCameraReset(void*);
+extern void* heapAllocFileCacheMode(int, const char*, int);
+extern void* heapAllocActive(int, const char*, int);
+extern void gCameraRenderCommandsClear(void*);
+extern void gameHeapFree(void*);
 extern void fn_80079210(void*);
-extern void fn_800846BC(void*);
-extern void fn_80010788(int, int, void*, void*);
-extern void fn_801384E4(void);
-extern void fn_80138628(void);
-extern void fn_801CC2BC(Mesh*, int, int);
+extern void nodeTableDestroyByScript(void*);
+extern void sceneCallbackRegister(int, int, void*, void*);
+extern void mapOverviewCameraSetup(void);
+extern void mapOverviewCopyToTexture(void);
+extern void sceneryEntryUpdate(Mesh*, int, int);
 extern void fn_80305A40(void*, void*, u16, u16, int, int, int, int);
 extern void fn_80305C94(void*, int, int, int, int, int, f32, f32, f32);
-extern void fn_80138A78(MapModel*, void*, f32, f32, f32, f32, f32, f32);
-extern void fn_80134814(void);
-extern void fn_80138E6C(MapModel*);
-extern void fn_802729A8(MapEntry18*);
-extern void fn_802726C8(MapEntry18*, void*);
-extern void* fn_802729F8(MapEntry18*);
-extern int fn_80076F54(const char*);
-extern int* fn_80077064(const char*);
+extern void mapOverviewCreate(MapModel*, void*, f32, f32, f32, f32, f32, f32);
+extern void sceneryStateReset(void);
+extern void sceneryEntryTableInit(MapModel*);
+extern void sceneryEntryReset(MapEntry18*);
+extern void sceneryEntrySoundStop(MapEntry18*, void*);
+extern void* sceneryEntrySoundSlotGet(MapEntry18*);
+extern int residentSymbolFind(const char*);
+extern int* residentDataFindByName(const char*);
 extern int fn_80291188(const char*, const char*);
 extern void fn_80290DDC(char*, const char*, ...);
-extern void* fn_8017F37C(char*, const char*, const char*);
-extern int fn_8023F9F4(void*);
-extern void fn_8023F1A0(void*, void*);
-extern Mesh* fn_80135934(MapModel*, int, u32, u32);
-extern void fn_801CA33C(Mesh*, int, int);
-extern void fn_80272624(void*, f32);
-void fn_80138628(void);
+extern void* stringConcatShared(char*, const char*, const char*);
+extern int fileTableFlagsOfName(void*);
+extern void filePreloadByName(void*, void*);
+extern Mesh* sceneryNthEntryByFlags(MapModel*, int, u32, u32);
+extern void sceneryEntrySetLampLevel(Mesh*, int, int);
+extern void sceneryEntrySoundVolumeSet(void*, f32);
+void mapOverviewCopyToTexture(void);
 
-void fn_80138764(u8* p);
+void mapOverviewProcInit(u8* p);
 
-void fn_80138968(u8* p);
+void mapOverviewProcDtor(u8* p);
 
-void fn_801389C0(MapModel* mm, int a, int b, void* c);
+void mapOverviewCreateForMap(MapModel* mm, int a, int b, void* c);
 
-void fn_80138D6C(void);
+void mapOverviewRelease(void);
 
-void fn_80138DD4(void* a, void* b);
+void mapOverviewTextureInit(void* a, void* b);
 
-void fn_8013AAB4(MapModel* mm, void* m);
+void scenerySoundsStopAll(MapModel* mm, void* m);
 
 
 class SndObj {
@@ -88,11 +89,11 @@ public:
     virtual void v28(void*);
     virtual void v2C(void*);
 };
-void fn_8013AB10(MapModel* mm, void* a);
+void scenerySoundsPause(MapModel* mm, void* a);
 
-void fn_8013ABAC(MapModel* mm, void* a);
+void scenerySoundsResume(MapModel* mm, void* a);
 
-void fn_8013B5E4(MapModel* mm);
+void sceneryWaterLevelUpdate(MapModel* mm);
 
 
 static inline int CountBlocks(MapModel* mm) {
@@ -104,7 +105,7 @@ static inline int CountBlocks(MapModel* mm) {
     }
     return n;
 }
-MapModel* fn_8013B920(u8 a);
+MapModel* sceneryCreate(u8 a);
 
 
 } /* extern "C" */
@@ -113,7 +114,7 @@ MapModel* fn_8013B920(u8 a);
 /* ---- from build/tmp/r22b/fr_386b.cpp ---- */
 extern "C" {
 extern "C" {
-BOOL fn_801386AC(void* a, int x, int y, Vec* out) {
+BOOL mapOverviewTileToPoint(void* a, int x, int y, Vec* out) {
     MiniMap* m = lbl_804CB85C;
     f32 s;
     f32 w;

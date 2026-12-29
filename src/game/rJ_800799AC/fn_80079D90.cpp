@@ -1,4 +1,5 @@
-/* Round 23 (r23b), exact: fn_80079D90. From equiv/fn_80079D90.cpp; the busy flag is written through a volatile
+#include "game/names.h"
+/* Round 23 (r23b), exact: cardOpDone. From equiv/fn_80079D90.cpp; the busy flag is written through a volatile
  * lvalue, which moves the lr reload (lwz r0,0x14) before lwz r31 as in the original. The flag is set from NAND
  * callbacks, so the original field is probably volatile; this file only qualifies the one store. */
 /* CRC32 and the NAND save-file process. */
@@ -43,10 +44,10 @@ extern const char lbl_80362390[];
 extern u8 lbl_803808A0[];
 extern u8 lbl_803808F0[];
 
-void fn_80083DC4(Proc* p, int label);
-Proc* fn_80081050(void* script, Proc* parent);
-Proc* fn_80081194(void* script, Proc* parent);
-void fn_80081A90(Proc* p);
+void procScriptGotoState(Proc* p, int label);
+Proc* procCreate(void* script, Proc* parent);
+Proc* spriteCreateActive(void* script, Proc* parent);
+void nodeDestroy(Proc* p);
 int fn_802F55B0(int fd, int index, char* name);
 int fn_80291188(const char* a, const char* b);
 int fn_8028E6E0(const char* a, const char* b, int n);
@@ -59,30 +60,30 @@ int fn_802F531C(void* block, void* data, int size, int x, void (*cb)(int));
 int fn_802F4FE8(void* block);
 int fn_802F4C08(int fd);
 u32 OSGetTick(void);
-void fn_800799AC(u32* table);
+void crc32BuildTable(u32* table);
 
-u32 fn_80079A6C(u32* table, const u8* data, int len);
+u32 crc32Buffer(u32* table, const u8* data, int len);
 
 
 #pragma use_lmw_stmw on
 
-int fn_80079BE4(int fd, const char* name, void* out);
+int cardFileFindAndOpen(int fd, const char* name, void* out);
 
 #pragma use_lmw_stmw off
 
-int fn_80079D60(void);
+int cardHasWorkOutstanding(void);
 
 
-void fn_80079D90(int);
-void fn_80079DD8(int);
+void cardOpDone(int);
+void cardDetached(int);
 
-int fn_80079E00(Proc* p);
+int cardErrorJump(Proc* p);
 
-int fn_80079E5C(void);
+int scriptMCResult(void);
 
-void fn_80079E70(int r);
+void cardWorkSetResult(int r);
 
-int fn_80079E84(const char* s);
+int cardImageNotPlaceholder(const char* s);
 
 
 static inline BOOL isDone(void) {
@@ -100,30 +101,30 @@ static inline BOOL isOk(void) {
     }
     return t;
 }
-int fn_80079EBC(Proc* p);
+int cardProbe(Proc* p);
 
-void fn_80079FC8(Proc* p);
+void cardMount(Proc* p);
 
-void fn_8007A084(Proc* p);
+void cardCheckAfterOp(Proc* p);
 
-void fn_8007A120(void);
+void cardSetMountedOnResult(void);
 
-void fn_8007A174(void);
+void cardStartTickRecord(void);
 
-Proc* fn_8007A1A4(Proc* parent);
+Proc* mcMountStart(Proc* parent);
 
 
 static inline BOOL checkError(Proc* p) {
     if (lbl_803CD8E0.result < 0) {
-        fn_80083DC4(p, 0x63);
+        procScriptGotoState(p, 0x63);
         lbl_803CD8E0.busy = 0;
         return 1;
     }
     return 0;
 }
-void fn_8007A2E0(Proc* p);
+void cardReadFinish(Proc* p);
 
-Proc* fn_8007A3BC(void* data, Proc* parent);
+Proc* procMcReadSpawn(void* data, Proc* parent);
 
 
 
@@ -138,55 +139,55 @@ struct Block {
 };
 
 extern u8 lbl_80380940[];
-void fn_80078E24(void* p);
+void gameHeapFree(void* p);
 void fn_80079210(void* p);
 
 static inline void blockDtor(Block* b) {
     if (b != 0) {
         b->vt = lbl_80380940;
         if (b->owns != 0) {
-            fn_80078E24(b->p);
+            gameHeapFree(b->p);
             b->p = 0;
             b->owns = 0;
         }
     }
 }
-Block* fn_80079CE0(Block* b, int del);
+Block* memRegionAltDtor(Block* b, int del);
 
-Block* fn_8007A3D8(Block* b, int del);
+Block* memRegionExtDtor(Block* b, int del);
 
-void* fn_8007A454(Block* b);
+void* memRegionBegin(Block* b);
 
-Block* fn_8007A45C(Block* b, int del);
+Block* memRegionDtor(Block* b, int del);
 
-void* fn_8007A4DC(Block* b);
+void* memRegionEnd(Block* b);
 
-int fn_8007A4E4(Block* b);
+int memRegionSize(Block* b);
 
-void* fn_8007A4F4(Block* b);
+void* memRegionExtGetWord08(Block* b);
 
 
-void* fn_80079940(int size, int align);
-void fn_80079978(void* p);
-void* fn_8007A4FC(int size);
+void* heapAllocAligned(int size, int align);
+void heapFreeAligned(void* p);
+void* inputBufferAlloc(int size);
 
-int fn_8007A504(void* p);
+int inputBufferFree(void* p);
 
 
 extern int lbl_804CB5BC;
-void fn_8007A6A8(u8* o, int v);
+void controllerReset(u8* o, int v);
 
-void fn_8007A71C(u8* o, int v);
+void controllerSetKind(u8* o, int v);
 
-void fn_8007A724(u8* o, int v);
+void controllerSetLastKind(u8* o, int v);
 
-int fn_8007A72C(u8* o);
+int controllerKind(u8* o);
 
-void fn_8007A83C(int m);
+void inputGlobalFlagsSet(int m);
 
-void fn_8007A84C(int m);
+void inputGlobalFlagsClear(int m);
 
-int fn_8007A85C(int m);
+int inputGlobalFlagsTest(int m);
 
 
 }
@@ -195,11 +196,11 @@ int fn_8007A85C(int m);
 /* ---- from rJ_800799AC/wip/fn_80079D90.cpp ---- */
 extern "C" {
 /* Near misses from fn_800799AC.cpp (fragments, need its declarations).
- * fn_80079D90: only the epilogue order differs (lwz r0 before lwz r31).
- * fn_8007A1CC: base register should be r6, then reused for the 0 argument;
+ * cardOpDone: only the epilogue order differs (lwz r0 before lwz r31).
+ * cardOpenAndStartRead: base register should be r6, then reused for the 0 argument;
  * here the base goes to r8.
  */
-void fn_80079D90(int) {
+void cardOpDone(int) {
     lbl_803CD8E0.result = fn_802F1C8C(lbl_803CD8E0.fd);
     *(volatile u8*)&lbl_803CD8E0.busy = 0;
 }

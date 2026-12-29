@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* functionally equal (regs). Helpers from ../fn_801CE800.cpp, body from wip/fn_801CE800.cpp */
 #include "game/rF_8017F400/types.h"
 #pragma auto_inline off
@@ -19,12 +20,12 @@ typedef struct UQ { u8 pad[0x3F0]; FE10_P32(void) x3F0; u8 pad2[0x97]; u8 x48B; 
 #else
 typedef struct UQ { u8 pad[0x3F0]; void* x3F0; u8 pad2[0x97]; u8 x48B; } UQ;
 #endif
-extern void fn_80026000(void*);
-extern void fn_801CE6A0(EC*, void*);
-extern int fn_801CEAE0(SKC*);
-extern void fn_801CF040(SKC*);
-extern void fn_801CF270(SKC*);
-extern void fn_801CF3E4(SKC*);
+extern void eventListRewind(void*);
+extern void fighterRecordInitFromUnit(EC*, void*);
+extern int battleEventNextSection(SKC*);
+extern void battleEventRecordClassify(SKC*);
+extern void battleEventNextSectionSameFighter(SKC*);
+extern void scriptSeqCollectTokens(SKC*);
 static inline BOOL Is1(int k) {
  switch (k) {
  case 0x42: case 0x43: case 0x44: case 0x48: case 0x4A: case 0x4B: case 0x4C: case 0x4D: case 0x4E: case 0x4F: case 0x50: case 0x51: case 0x52: case 0x53: case 0x54: case 0x55: case 0x56: case 0x63: return 1;
@@ -111,10 +112,10 @@ static inline int Prio(SKC* s, int k) {
 
 
 
-void fn_801CEC98(SKC* s) {
+void scriptSeqReplay(SKC* s) {
     s->x2 = -1;
     s->x4 = 0;
-    fn_801CF3E4(s);
+    scriptSeqCollectTokens(s);
     {
     u8* e = (u8*)s + 0x50;
     int i;

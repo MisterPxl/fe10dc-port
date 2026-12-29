@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rS_8023FD30/types.h"
 extern "C" {
 extern u8* lbl_804CBFD0;
@@ -14,21 +15,21 @@ s32 fn_80314598(char*, void*, s32);
 s32 fn_80313E54(void*, s32, s32);
 s32 fn_80313C94(void*, void*, s32);
 s32 fn_80314818(void*);
-void* fn_80079958(u32, u32);
-void fn_80079978(void*);
-void fn_8008A48C(void*, void*);
-void fn_8024BED8(void*);
-void fn_80245D00(void*, s32, u8, u8);
+void* heapAllocAlignedTail(u32, u32);
+void heapFreeAligned(void*);
+void streamInitRead(void*, void*);
+void saveLoadGameState(void*);
+void saveHeaderInit(void*, s32, u8, u8);
 s64 OSGetTime(void);
-void fn_8017F480(void*, void*, u32);
-void fn_8026D01C(void*, void*);
-void fn_8026D0F8(void*);
-void fn_8024BD18(void*);
-void fn_80245A74(void*, void*);
-void fn_80245F9C(void*, void*);
-void fn_80078E24(void*);
-void fn_8017F44C(void*, s32, u32);
-void fn_80245888(void*, void*);
+void copyWords(void*, void*, u32);
+void fe8DataReaderInit(void*, void*);
+void fe8DataApplySupportsToSave(void*);
+void saveGameStateToStream(void*);
+void saveSystemDataRead(void*, void*);
+void saveSlotHeaderRead(void*, void*);
+void gameHeapFree(void*);
+void wordFill(void*, s32, u32);
+void saveSystemDataWrite(void*, void*);
 s32 fn_8031490C(char*, void*, s32, void*, u32);
 s32 fn_80313D74(void*, void*, u32);
 s32 fn_80314C40(void*);
@@ -94,7 +95,7 @@ static inline u32 crcCalc(u32* t, u8* p, int n) {
 static inline s32 slotPos(s8 s) { return s * 0x18000 + 0x4000; }
 static inline s32 slotPos2(s8* s) { return *s * 0x18000 + 0x4000; }
 static inline u32* crcTableNew() {
-    u32* t = (u32*)fn_80079958(0x400, 0x40);
+    u32* t = (u32*)heapAllocAlignedTail(0x400, 0x40);
     for (u32 i = 0; i < 0x100; i++) {
         u32 c = i;
         for (int j = 0; j < 8; j++) {
@@ -114,7 +115,7 @@ static inline BOOL crcOk(SaveHeader* h, int size) {
     h->crc = 0;
     u32 got = crcCalc(t, (u8*)h, size);
     h->crc = stored;
-    fn_80079978(t);
+    heapFreeAligned(t);
     return stored == got;
 }
 static inline BOOL headerCrcOk(SaveHeader* h) {
@@ -185,11 +186,11 @@ struct LoadArg {
 #define READ_INTO(fn2, dst) \
         { \
             Reader r; \
-            fn_8008A48C(&r, buf); \
+            streamInitRead(&r, buf); \
             fn2(dst, &r); \
             r.vt = lbl_80380940; \
             if (r.own) { \
-                fn_80078E24(r.data); \
+                gameHeapFree(r.data); \
                 r.data = 0; \
                 r.own = 0; \
             } \
@@ -276,7 +277,7 @@ extern "C" SysHeader lbl_80429400;
 
 #pragma use_lmw_stmw on
 extern "C" {
-int fn_80248154(SaveArg* arg) {
+int saveJobWriteSlot(SaveArg* arg) {
     BOOL ok;
     u8* data;
     SaveHeader* buf;
@@ -286,32 +287,32 @@ int fn_80248154(SaveArg* arg) {
     s32 err;
     sys = &lbl_80429400;
     data = lbl_80427820;
-    fn_80245D00(sys, 0, arg->c, arg->a);
+    saveHeaderInit(sys, 0, arg->c, arg->a);
     sys->time = OSGetTime();
     sys->count++;
     if (arg->d) {
         *(u32*)(data + 0x20) |= 0x10;
         sys->flags |= 1;
-        fn_8017F480(sys->v70, arg->d, 0x1000);
+        copyWords(sys->v70, arg->d, 0x1000);
         {
 #if TARGET_PC
-            u8 s[16];   /* PairTbl {h, items}: two host pointers (rN fn_8026D01C) */
+            u8 s[16];   /* PairTbl {h, items}: two host pointers (rN fe8DataReaderInit) */
 #else
             u8 s[8];
 #endif
-            fn_8026D01C(s, sys->v70);
-            fn_8026D0F8(s);
+            fe8DataReaderInit(s, sys->v70);
+            fe8DataApplySupportsToSave(s);
         }
     } else {
         sys->flags &= ~1;
-        fn_8017F44C(sys->v70, 0, 0x1000);
+        wordFill(sys->v70, 0, 0x1000);
     }
     data[0x1BC9] = sys->v30;
-    buf = (SaveHeader*)fn_80079958(0x4000, 0x40);
+    buf = (SaveHeader*)heapAllocAlignedTail(0x4000, 0x40);
     buf2 = (SaveHeader*)lbl_804CBFD0;
-    work = fn_80079958(0x2000, 0x40);
-    fn_8017F44C(buf, -1, 0x4000);
-    fn_8017F44C(buf2, -1, 0x18000);
+    work = heapAllocAlignedTail(0x2000, 0x40);
+    wordFill(buf, -1, 0x4000);
+    wordFill(buf2, -1, 0x18000);
     {
         Reader w;
         ok = 0;
@@ -320,7 +321,7 @@ int fn_80248154(SaveArg* arg) {
         w.data = buf;
         w.cur = buf;
         w.size = 0x4000;
-        fn_80245888(data, &w);
+        saveSystemDataWrite(data, &w);
         if (buf->magic == 0x4645313041535953ULL && buf->date == 0x20061002) {
             ok = 1;
         }
@@ -328,11 +329,11 @@ int fn_80248154(SaveArg* arg) {
             u32* t = crcTableNew();
             buf->crc = 0;
             buf->crc = crcCalc(t, (u8*)buf, 0x4000);
-            fn_80079978(t);
+            heapFreeAligned(t);
         }
         w.vt = lbl_80380940;
         if (w.own) {
-            fn_80078E24(w.data);
+            gameHeapFree(w.data);
             w.data = 0;
             w.own = 0;
         }
@@ -345,7 +346,7 @@ int fn_80248154(SaveArg* arg) {
         w.data = buf2;
         w.cur = buf2;
         w.size = 0x18000;
-        fn_8024BD18(&w);
+        saveGameStateToStream(&w);
         if (buf2->magic == 0x4645313041444154ULL && buf2->date == 0x20060920) {
             ok = 1;
         }
@@ -353,11 +354,11 @@ int fn_80248154(SaveArg* arg) {
             u32* t = crcTableNew();
             buf2->crc = 0;
             buf2->crc = crcCalc(t, (u8*)buf2, 0x18000);
-            fn_80079978(t);
+            heapFreeAligned(t);
         }
         w.vt = lbl_80380940;
         if (w.own) {
-            fn_80078E24(w.data);
+            gameHeapFree(w.data);
             w.data = 0;
             w.own = 0;
         }
@@ -367,8 +368,8 @@ int fn_80248154(SaveArg* arg) {
     done:
         lbl_804CBFCC = err;
     } while (err == -3);
-    fn_80079978(buf);
-    fn_80079978(work);
+    heapFreeAligned(buf);
+    heapFreeAligned(work);
     return 0;
 }
 }

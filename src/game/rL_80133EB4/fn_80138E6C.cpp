@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rL_80133EB4/map3d.h"
 #pragma auto_inline off
 #pragma use_lmw_stmw on
@@ -7,17 +8,17 @@ extern char lbl_803694D4[];
 extern u8 lbl_803EC898[];
 extern void fn_80290DDC(char*, const char*, ...);
 #if TARGET_PC
-extern FE10_PROTO void * fn_80076F54(const char*);
+extern FE10_PROTO void * residentSymbolFind(const char*);
 #else
-extern int fn_80076F54(const char*);
+extern int residentSymbolFind(const char*);
 #endif
-extern u8* fn_80077064(const char*);
-extern u8 fn_80109A18(u8**);
-extern u16 fn_80109A2C(u8**);
-extern void fn_80134814(void);
-extern void fn_802729A8(MapEntry18*);
+extern u8* residentDataFindByName(const char*);
+extern u8 bufReadU8(u8**);
+extern u16 bufReadBE16(u8**);
+extern void sceneryStateReset(void);
+extern void sceneryEntryReset(MapEntry18*);
 struct IVec { int x, y, z; };
-void fn_80138E6C(u32* p) {
+void sceneryEntryTableInit(u32* p) {
     MapModel* mm = (MapModel*)p;
     IVec v;
     IVec dead;
@@ -46,14 +47,14 @@ void fn_80138E6C(u32* p) {
     *(s8*)&mm->x4e = -1;
     *(f32*)&p[0x31] = 1.0f;
     *(f32*)&p[0x32] = 1000.0f;
-    fn_80134814();
+    sceneryStateReset();
     ((u8*)p)[0x6A] = 0;
     ((u8*)p)[0x6B] = 0;
     *(f32*)&p[0x1B] = 8.0f;
     *(f32*)&p[0x1C] = 8.0f;
     *(f32*)&p[0x1D] = 1.0f;
     e = mm->lights;
-    for (i = 0; i < 16; i++, e++) fn_802729A8(e);
+    for (i = 0; i < 16; i++, e++) sceneryEntryReset(e);
     p[7] = 0;
     p[8] = 0;
     p[9] = 0;

@@ -1,4 +1,5 @@
-/* AI: move to the free cell in range with the best random roll (fn_8015BD44). Declarations shared with fn_80158C8C.cpp; the cost is read as (u16) of the call like the fn_801540B0 sibling's `int cost`. */
+#include "game/names.h"
+/* AI: move to the free cell in range with the best random roll (aiCmdRandomMove). Declarations shared with fn_80158C8C.cpp; the cost is read as (u16) of the call like the aiSearchBestShootTileByReach sibling's `int cost`. */
 /* AI script: per-command handlers, table at lbl_804CB8B8. 80158C8C.. */
 #include "game/rM_8014C9F8/ai.h"
 #pragma auto_inline off
@@ -41,48 +42,48 @@ extern u8 lbl_803872C8[];
 extern AiCmd* lbl_804CB8B8;
 extern int lbl_804CB8B4;
 extern u8 lbl_804CB8B0;
-extern int fn_80089C88(int);
-extern void fn_80129550(Unit*, int);
-extern int fn_80152C20(void*, void*, u8);
+extern int scriptGetRnd(int);
+extern void unitAiSeqAdvance(Unit*, int);
+extern int aiSearchAttack(void*, void*, u8);
 
 #pragma use_lmw_stmw off
-void fn_80158C8C(void);
+void aiActiveSeqRecordClear(void);
 #pragma use_lmw_stmw off
-u8* fn_80158C98(void);
+u8* aiActiveSeqRecordGet(void);
 
 extern u8 lbl_8036A128[];
 extern u8 lbl_8036A178[];
 extern u8 lbl_8036A1C8[];
 extern u8 lbl_8036A780[];
-extern u8 fn_80129600(Unit*, int);
-extern AiCmd* fn_80076F54(u32);
-extern void* fn_80077064(u32);
-extern void fn_801293F0(Unit*, u32);
-extern void fn_80129438(Unit*, u32);
-extern void fn_80129480(Unit*, u32);
-extern void fn_801294C8(Unit*, u32);
-extern void fn_801295B8(Unit*, int, u8);
-extern int fn_8016D1DC(int, int, u32, u32);
-extern char* fn_800CFD3C(void*);
+extern u8 unitAiSeqGetPos(Unit*, int);
+extern AiCmd* residentSymbolFind(u32);
+extern void* residentDataFindByName(u32);
+extern void unitSetAiAttackSeq(Unit*, u32);
+extern void unitSetAiMoveSeq(Unit*, u32);
+extern void unitSetAiTwiceMoveSeq(Unit*, u32);
+extern void unitSetAiHealSeq(Unit*, u32);
+extern void unitAiSeqSetPos(Unit*, int, u8);
+extern int aiEventNodeAtOrAround(int, int, u32, u32);
+extern char* recordListCurrent(void*);
 extern u8 lbl_803E7320[];
-extern void fn_80160508(u8, Unit*, int, int, int, int, int);
-extern int fn_80169558(Unit*, void*, void*);
-extern int fn_80154678(void*, void*, u8);
-extern int fn_80154C44(u32, u8);
-extern int fn_801557D0(void*, void*, u8);
-extern int fn_8016C9C8(Unit*, void*, void*);
-extern int fn_801540B0(void*, void*, u8);
-extern int fn_80153A74(void*, void*, u8);
-extern int fn_80153070(void*, void*, u8);
-extern int fn_801534C0(void*, void*, u8);
-extern u32 fn_80170BF8(u32);
-extern u8* fn_8012CE54(u32);
+extern void aiStartAction(u8, Unit*, int, int, int, int, int);
+extern int aiRunStaffHandlers(Unit*, void*, void*);
+extern int aiSearchRockTile(void*, void*, u8);
+extern int aiPickRockToPush(u32, u8);
+extern int aiSearchTackleTarget(void*, void*, u8);
+extern int aiRunSkillHandler(Unit*, void*, void*);
+extern int aiSearchBestShootTileByReach(void*, void*, u8);
+extern int aiSearchBestShootTile(void*, void*, u8);
+extern int aiSearchAttackNear(void*, void*, u8);
+extern int aiSearchAttackFar(void*, void*, u8);
+extern u32 aiPersonUnitTargetable(u32);
+extern u8* unitFindByPersonName(u32);
 extern u8 lbl_803872D8[];
 extern u8 lbl_803872E8[];
 extern u8 lbl_80387298[];
 extern u8 lbl_803872A8[];
 extern char lbl_804CE320[4];
-extern void fn_8015960C(Unit*);
+extern void aiCmdBranch(Unit*);
 
 struct Entry {
     int key;
@@ -129,102 +130,102 @@ static inline void RunCmd(Unit* u) {
 }
 
 #pragma use_lmw_stmw off
-void fn_80159364(Unit* u);
+void aiCmdName(Unit* u);
 #pragma use_lmw_stmw off
-void fn_8015936C(Unit* u);
+void aiCmdIndex(Unit* u);
 
 #pragma use_lmw_stmw off
-void fn_80159374(Unit* u);
+void aiCmdIf(Unit* u);
 
 #pragma use_lmw_stmw off
-void fn_80159474(Unit* u);
+void aiCmdCall(Unit* u);
 
 #pragma use_lmw_stmw off
-void fn_801594F0(Unit* u);
+void aiCmdChange(Unit* u);
 
 #pragma use_lmw_stmw off
-void fn_8015960C(Unit* u);
+void aiCmdBranch(Unit* u);
 
 #pragma use_lmw_stmw off
-void fn_801597B8(Unit* u);
+void aiCmdIfDone(Unit* u);
 
 #pragma use_lmw_stmw off
-void fn_801597F8(Unit* u);
+void aiCmdCancel(Unit* u);
 
 #pragma use_lmw_stmw off
-void fn_80159810(Unit* u);
+void aiCmdIfMoved(Unit* u);
 
 #pragma use_lmw_stmw off
-void fn_80159888(Unit* u);
+void aiCmdPersonAtk(Unit* u);
 
 #pragma use_lmw_stmw off
-void fn_801599E0(Unit* u);
+void aiCmdAllUnitAtk(Unit* u);
 
 #pragma use_lmw_stmw off
-void fn_80159AC8(Unit* u);
+void aiCmdNoAttack(Unit* u);
 
 #pragma use_lmw_stmw off
-void fn_80159AD0(Unit* u);
+void aiCmdNoMoveAtk(Unit* u);
 
 #pragma use_lmw_stmw off
-void fn_80159BD8(Unit* u);
+void aiCmdAllJobAtk(Unit* u);
 
 #pragma use_lmw_stmw off
-void fn_80159CBC(Unit* u);
+void aiCmdAllUnitRod(Unit* u);
 
 #pragma use_lmw_stmw off
-void fn_80159DA4(Unit* u);
+void aiCmdNoMoveRod(Unit* u);
 
 #pragma use_lmw_stmw off
-void fn_80159F80(Unit* u);
+void aiCmdNoMoveSteal(Unit* u);
 
 #pragma use_lmw_stmw off
-void fn_8015A074(Unit* u);
+void aiCmdParamAttack(Unit* u);
 
 #pragma use_lmw_stmw off
-void fn_8015A07C(Unit* u);
+void aiCmdAllUnitSkill(Unit* u);
 
 #pragma use_lmw_stmw off
-void fn_8015A164(Unit* u);
+void aiCmdNoMoveSkill(Unit* u);
 
 #pragma use_lmw_stmw off
-void fn_8015A274(Unit* u);
+void aiCmdAllUnitShoot(Unit* u);
 
 #pragma use_lmw_stmw off
-void fn_8015A388(Unit* u);
+void aiCmdAllUnitRock(Unit* u);
 
 #pragma use_lmw_stmw off
-void fn_8015A470(Unit* u);
+void aiCmdForceRock(Unit* u);
 
 #pragma use_lmw_stmw off
-void fn_8015A4B4(Unit* u);
+void aiCmdAllUnitTackle(Unit* u);
 
 #pragma use_lmw_stmw off
-void fn_8015A59C(Unit* u);
+void aiCmdAllUnitAtkDirect(Unit* u);
 
 extern u8 lbl_80387218[];
 extern u8 lbl_80387208[];
 extern u8 lbl_803871F8[];
 extern u8 lbl_80387318[];
-extern void fn_80129170(void*, void*);
-extern void fn_80129160(void*);
-extern int fn_8010B228(u32);
-extern int fn_80155090(void*, void*, u32, u8);
-extern int fn_80234954(void*, void*, u8);
-extern int fn_80234C48(void*, void*, u8);
-extern int fn_8016E3BC(u32, s16*, s16*, int*);
-extern int fn_80170C48(int, int, int, int);
-extern int fn_8016D11C(Unit*);
-extern u32 fn_8016E67C(void*, Unit*, s16*, s16*);
-extern int fn_80164F90(Unit*);
+extern void aiTargetPairFromScript(void*, void*);
+extern void aiTargetPairClear(void*);
+extern int itemRecordByName(u32);
+extern int aiSearchAttackWithRange(void*, void*, u32, u8);
+extern int aiRescueSearchBestMove(void*, void*, u8);
+extern int aiForceRescueSearchBestMove(void*, void*, u8);
+extern int aiFindPersonTile(u32, s16*, s16*, int*);
+extern int tileSideOpen(int, int, int, int);
+extern int aiMoveLimitHpOrDefault(Unit*);
+extern u32 aiDoNearestUnitMoveNoCost(void*, Unit*, s16*, s16*);
+extern int aiLooterSelectMove(Unit*);
 extern char* lbl_804CA508;
-extern int fn_8011B77C(void*, void*);
-extern int fn_80171A20(Unit*, int, s16*, s16*);
-extern int fn_8016D944(Unit*, int, u32, s16*, s16*);
-extern int fn_8016D27C(Unit*, int, u32, s16*, s16*);
-extern void fn_80164938(Unit*, u32);
-extern int fn_80163AF0(Unit*, u16);
-extern void fn_80164A78(Unit*);
+extern int skillTableHasName(void*, void*);
+extern int aiFindLooterMoveTile(Unit*, int, s16*, s16*);
+extern int aiFindEventMoveTileForKey(Unit*, int, u32, s16*, s16*);
+extern int aiFindEventMoveTile(Unit*, int, u32, s16*, s16*);
+extern void aiStealOrChooseActionByCode(Unit*, u32);
+extern int aiMoveToRetreatTile(Unit*, u16);
+extern void aiTryStealAfterMoveDefault(Unit*);
 
 struct Fn3x {
     void* vt;
@@ -239,111 +240,111 @@ static inline void Fn3Set(Fn3x* f, void* vt, Unit* u, int v) {
 }
 
 #pragma use_lmw_stmw off
-void fn_8015AACC(Unit* u);
+void aiCmdAllUnitAtkTeamMove(Unit* u);
 
 #pragma use_lmw_stmw off
-void fn_8015ABBC(Unit* u);
+void aiCmdAllUnitAtkFlying(Unit* u);
 
 #pragma use_lmw_stmw off
-void fn_8015ACD0(Unit* u);
+void aiCmdAllUnitAtkOnDst(Unit* u);
 
 #pragma use_lmw_stmw off
-void fn_8015ADC8(Unit* u);
+void aiCmdAllUnitRodOnDst(Unit* u);
 
 #pragma use_lmw_stmw off
-void fn_8015AEC0(Unit* u);
+void aiCmdAllUnitAtkNetuzo(Unit* u);
 
 #pragma use_lmw_stmw off
-void fn_8015AFE4(Unit* u);
+void aiCmdAllUnitRescue(Unit* u);
 
 #pragma use_lmw_stmw off
-void fn_8015B0D4(Unit* u);
+void aiCmdAllUnitForceRescue(Unit* u);
 
 #pragma use_lmw_stmw on
-void fn_8015B488(Unit* u);
+void aiCmdPersonMove(Unit* u);
 
 #pragma use_lmw_stmw off
-void fn_8015B598(Unit* u);
+void aiCmdNoMove(Unit* u);
 
 #pragma use_lmw_stmw off
-void fn_8015B8B4(Unit* u);
+void aiCmdSafetyMove(Unit* u);
 
 #pragma use_lmw_stmw off
-void fn_8015B95C(Unit* u);
+void aiCmdNearestUnitMove(Unit* u);
 
 #pragma use_lmw_stmw off
-void fn_8015BA84(Unit* u);
+void aiCmdNearestUnitMoveNoCost(Unit* u);
 
 #pragma use_lmw_stmw off
-void fn_8015BBAC(Unit* u);
+void aiCmdRunawayMove(Unit* u);
 
 #pragma use_lmw_stmw off
-void fn_8015BBB4(Unit* u);
+void aiCmdEventMove(Unit* u);
 
 #pragma use_lmw_stmw off
-void fn_8015BF88(Unit* u);
+void aiCmdEscapeMove(Unit* u);
 
 #pragma use_lmw_stmw off
-void fn_8015CA88(Unit* u);
+void aiCmdTerrainMove(Unit* u);
 #pragma use_lmw_stmw off
-void fn_8015CA90(Unit* u);
+void aiCmdTerrainGroupMove(Unit* u);
 
-extern u32 fn_8016E7FC(void*, Unit*, s16*, s16*);
-extern u32 fn_8016E9A8(void*, Unit*, s16*, s16*);
-extern u32 fn_8016EBD8(void*, Unit*, s16*, s16*);
-extern u32 fn_8016EDE8(void*, Unit*, s16*, s16*);
-extern u8* fn_800CFCB4(void*, int, int);
-extern int fn_8009FF74(void);
-extern void fn_80172494(Unit*, int, int);
-extern void fn_8016EFC8(Unit*, int, int, int, u16, int, int, int);
-extern char* fn_800CFD18(void*, int);
-extern u32 fn_8016D5D4(Unit*, int, int, s16*, s16*);
-extern s8 fn_8012C9BC(Unit*, u8*);
-extern int fn_8012C8BC(Unit*, u8*);
-extern s16 fn_801237EC(Unit*);
-extern s8 fn_801284C4(Unit*);
+extern u32 aiDoAttackableUnitMove(void*, Unit*, s16*, s16*);
+extern u32 aiDoNearestUnitRescueMove(void*, Unit*, s16*, s16*);
+extern u32 aiDoNearestUnitForceRescueMove(void*, Unit*, s16*, s16*);
+extern u32 aiDoNearestUnitStealMove(void*, Unit*, s16*, s16*);
+extern u8* recordListFindByPair(void*, int, int);
+extern int kind8NodePairExists(void);
+extern void aiTalkNeighboursCollect(Unit*, int, int);
+extern void aiMoveTowardTileScored(Unit*, int, int, int, u16, int, int, int);
+extern char* recordListAt(void*, int);
+extern u32 aiFindNearestTorchTile(Unit*, int, int, s16*, s16*);
+extern s8 unitIndexOfItem(Unit*, u8*);
+extern int itemUseEffectUsableNow(Unit*, u8*);
+extern s16 unitEffectiveMaxHp(Unit*);
+extern s8 unitGetTransformGauge(Unit*);
 extern char* lbl_804CA4EC;
 extern char* lbl_804CA4E8;
 extern char* lbl_804CA5E0;
 extern char* lbl_804CA650;
 extern char* lbl_804CA4F0;
 extern char* lbl_804CA4F4;
-extern void fn_8017252C(Unit*, int, int, int);
+extern void aiTrapNeighboursCollect(Unit*, int, int, int);
 
 #pragma use_lmw_stmw off
-void fn_8015D474(Unit* u);
+void aiCmdAttackableUnitMove(Unit* u);
 
 #pragma use_lmw_stmw off
-void fn_8015DA04(Unit* u);
+void aiCmdNearestUnitRescueMove(Unit* u);
 
 #pragma use_lmw_stmw off
-void fn_8015DB34(Unit* u);
+void aiCmdNearestUnitForceRescueMove(Unit* u);
 
 #pragma use_lmw_stmw off
-void fn_8015E61C(Unit* u);
+void aiCmdNearestUnitStealMove(Unit* u);
 
 #pragma use_lmw_stmw off
-void fn_8015E8B4(Unit* u);
+void aiCmdCheckLycanthrope(Unit* u);
 
 #pragma use_lmw_stmw off
-void fn_8015ECEC(Unit* u);
+void aiCmdCheckReadyToLycanthrope(Unit* u);
 
 #pragma use_lmw_stmw off
-void fn_8015EDC8(Unit* u);
+void aiCmdCheckBeastPoint(Unit* u);
 
 #pragma use_lmw_stmw off
-void fn_8015EE6C(Unit* u);
+void aiCmdMetamorphose(Unit* u);
 
-extern int fn_801705A8(Unit*, int, int, void*, u8, int, u16, int, int, int);
+extern int aiDoDetachUnitMove(Unit*, int, int, void*, u8, int, u16, int, int, int);
 
 #pragma use_lmw_stmw on
-void fn_8015B738(Unit* u);
+void aiCmdLooterMove(Unit* u);
 
 #pragma use_lmw_stmw off
-void fn_8015D14C(Unit* u);
+void aiCmdTalkNoMove(Unit* u);
 
 #pragma use_lmw_stmw off
-void fn_8015D868(Unit* u);
+void aiCmdDetachUnitMove(Unit* u);
 
 /* from fn_80158C8C.cpp */
 #pragma use_lmw_stmw off
@@ -365,27 +366,27 @@ void fn_8015D868(Unit* u);
 
 /* from fn_80158C8C.cpp */
 static inline void ActAt(int v, Unit* u, s8 x, s8 y) {
-    fn_80160508(v, u, x, y, -1, 0, 0);
+    aiStartAction(v, u, x, y, -1, 0, 0);
 }
 #pragma use_lmw_stmw on
 
 /* from fn_80158C8C.cpp */
 #pragma use_lmw_stmw off
-void fn_80159EAC(Unit* u);
+void aiCmdAllUnitSteal(Unit* u);
 
 /* from fn_80158C8C.cpp */
 #pragma use_lmw_stmw on
 
 /* from fn_80158C8C.cpp */
 #pragma use_lmw_stmw off
-void fn_8015E95C(Unit* u);
+void aiCmdUseItem(Unit* u);
 
 /* from fn_80158C8C.cpp */
 #pragma use_lmw_stmw off
 
 /* from fn_80158C8C.cpp */
 #pragma use_lmw_stmw off
-void fn_8015B614(Unit* u);
+void aiCmdNearestJobMove(Unit* u);
 
 /* from fn_80158C8C.cpp */
 
@@ -396,63 +397,63 @@ static inline s8 ActFlag16(void) { return ((s8*)&lbl_803CA870)[0x16]; }
 /* from fn_80158C8C.cpp */
 #pragma use_lmw_stmw on
 
-extern int fn_801658E4(Unit*, s8, s8);
-extern int fn_80171A30(Unit*, int, s16*, s16*);
-extern int fn_8015C018(Unit*, int, int, s16*, s16*, s8*);
-extern int fn_8015C468(Unit*, int, int, s16*, s16*, s8*);
+extern int aiTileClosedToArmy2Unit(Unit*, s8, s8);
+extern int aiDoBreakMove(Unit*, int, s16*, s16*);
+extern int aiBreakMoveFindBestTarget(Unit*, int, int, s16*, s16*, s8*);
+extern int aiBreakMoveFindBestTargetAlt(Unit*, int, int, s16*, s16*, s8*);
 
 #pragma use_lmw_stmw on
-void fn_8015C8B8(Unit* u);
+void aiCmdBreakMove(Unit* u);
 
 #pragma use_lmw_stmw on
-void fn_8015CA98(Unit* u);
+void aiCmdTalkMove(Unit* u);
 
-extern void fn_800CFB34(void*);
+extern void pairListInit(void*);
 
 #pragma use_lmw_stmw on
-void fn_8015EA68(Unit* u);
+void aiCmdUseTrapItem(Unit* u);
 #ifndef ABS
 #define ABS(a) ((a) < 0 ? -(a) : (a))
 #endif
-extern u32 fn_801676D8(int,int);
-extern void fn_80165E18(Unit*, int, int);
+extern u32 aiThreatValueAtTile(int,int);
+extern void aiBuildMoveRangeAnyArmy(Unit*, int, int);
 #pragma use_lmw_stmw on
 
-extern int fn_8016E2AC(Unit*, s16*, s16*, int);
-extern int fn_801723A8(void*, Unit*, u32, u32, BOOL, f32);
-extern int fn_80171E5C(void*, Unit*, int, u32, u32, BOOL);
+extern int aiDoTeamCommanderMove(Unit*, s16*, s16*, int);
+extern int aiCheckInvadeWithMoveScale(void*, Unit*, u32, u32, BOOL, f32);
+extern int aiDoCheckInvade(void*, Unit*, int, u32, u32, BOOL);
 class FilterV { public: virtual int check(void*); };
 #pragma use_lmw_stmw off
-void fn_8015D290(Unit* u);
+void aiCmdTeamCommanderMove(Unit* u);
 
 #pragma use_lmw_stmw off
-void fn_8015E750(Unit* u);
+void aiCmdCheckInvade(Unit* u);
 
 #pragma use_lmw_stmw off
-void fn_8015EF74(Unit* u);
+void aiCmdCheckLinkUnit(Unit* u);
 
 #pragma use_lmw_stmw on
 
-extern void fn_8016FA34(int, int, Unit*, int, int, int, u16, int, int, int);
-extern void fn_80116BD0(Map*, int, int, int, int);
-extern u8* fn_80116294(Map*, void*, int, int, int);
-extern int fn_801107A0(u8*, Unit*);
+extern void aiDoRouteMove(int, int, Unit*, int, int, int, u16, int, int, int);
+extern void mapGridAddDiamond(Map*, int, int, int, int);
+extern u8* mapPathDownhillWalk(Map*, void*, int, int, int);
+extern int itemMinRangeBase(u8*, Unit*);
 static inline int InvRange(Unit* u, Inv* v) {
     if (v->item != NULL) {
-        return (u8)fn_801107A0(v->item, u);
+        return (u8)itemMinRangeBase(v->item, u);
     }
     return 0;
 }
 #pragma use_lmw_stmw on
 
-static inline void ActS(u8 a, s8 x, s8 y) { fn_80160610(a, x, y, NULL, x, y, -1, 0, 0); }
+static inline void ActS(u8 a, s8 x, s8 y) { aiStartMove(a, x, y, NULL, x, y, -1, 0, 0); }
 #pragma use_lmw_stmw on
 
 }
 
 extern "C" {
 /* from fn_80158C8C.cpp */
-void fn_8015BD44(Unit* u) {
+void aiCmdRandomMove(Unit* u) {
     if (!(lbl_804183F0.flags & 2) && !(u->w3B4 & 0x7000000)) {
         s16 bx;
         s16 by;
@@ -466,11 +467,11 @@ void fn_8015BD44(Unit* u) {
         int y1;
         int y0;
         int x;
-        fn_80165F94(u, 6, -1);
+        aiBuildMoveRangeOwnArmy(u, 6, -1);
         best = -1;
         cx = u->x;
         cy = u->y;
-        r = fn_8012408C(u);
+        r = unitEffectiveMovement(u);
         x0 = cx - r;
         if (x0 < lbl_803EC898.x0) {
             x0 = lbl_803EC898.x0;
@@ -492,11 +493,11 @@ void fn_8015BD44(Unit* u) {
                 if (r >= ABS(cx - x) + ABS(cy - y)) {
                     if (lbl_803EC898.costS[(s8)x + (s8)y * 0x40] >= 0 &&
                         lbl_803EC898.b5S[(s8)x + (s8)y * 0x40] == 0 &&
-                        fn_801658E4(u, x, y) == 0 &&
+                        aiTileClosedToArmy2Unit(u, x, y) == 0 &&
                         lbl_803EC898.ter[0][(s8)x + (s8)y * 0x40] == 0) {
-                        int cost = (u16)fn_801676D8((s8)x, (s8)y);
-                        if (fn_8016D11C(u) >= cost) {
-                            s16 v = fn_80089C88(0x7FFF);
+                        int cost = (u16)aiThreatValueAtTile((s8)x, (s8)y);
+                        if (aiMoveLimitHpOrDefault(u) >= cost) {
+                            s16 v = scriptGetRnd(0x7FFF);
                             if (v >= best) {
                                 bx = x;
                                 by = y;
@@ -508,10 +509,10 @@ void fn_8015BD44(Unit* u) {
             }
         }
         if (best != -1) {
-            fn_80160610(1, (s8)bx, (s8)by, NULL, (s8)bx, (s8)by, -1, 0, 0);
+            aiStartMove(1, (s8)bx, (s8)by, NULL, (s8)bx, (s8)by, -1, 0, 0);
         }
     }
-    fn_80129550(u, lbl_804CB8B4);
+    unitAiSeqAdvance(u, lbl_804CB8B4);
 }
 
 

@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rA_800068A0/types.h"
 extern "C" {
 typedef f32 Mtx[3][4];
@@ -18,34 +19,34 @@ typedef struct GMatL { u8 x0[0x14]; GLay* layers; } GMatL;
 #endif
 typedef struct GAnm { u32 x0; u8 x4[0x10]; int t0; int t1; } GAnm;
 extern const Vec lbl_80360DE0;
-extern GAnm* fn_80007F10(void* a);
-extern void* fn_80007EE4(void* a);
-extern void* fn_8000F3D4(void* m, u16 i);
-extern int fn_80016568(GSeg* s, GMatL* m, void* e, GAnm* an);
-extern void* fn_8000FB88(void);
+extern GAnm* gActorOwnerClip(void* a);
+extern void* gActorOwnerSkeleton(void* a);
+extern void* gAnimSkeletonNodeAt(void* m, u16 i);
+extern int gParticleTextureStageSetup(GSeg* s, GMatL* m, void* e, GAnm* an);
+extern void* sharedCameraViewMtx(void);
 extern void fn_80307E48(const void* m, int id);
-extern void fn_80021784(int);
-extern void fn_8001D44C(const void* a, void* b);
-extern void fn_8001E638(const void* a, void* b);
-extern void fn_80016368(GSeg* s, void* n, void* a, void* b);
+extern void gfxSetCurrentMatrixCached(int);
+extern void objectLocalMatrixBuild(const void* a, void* b);
+extern void matrixStripRotation(const void* a, void* b);
+extern void gParticleDrawMatrixBuild(GSeg* s, void* n, void* a, void* b);
 extern void fn_803134C4(const Vec* a, Vec* b);
 extern void fn_80312DB4(const void* m, const Vec* a, Vec* b);
 extern f32 fn_80313508(const Vec* v);
-extern void fn_8001E0B4(Vec* o, const SV* s);
-extern int fn_8000AE38(GAnm* b, int id, f32* out, f32 frame);
-extern int fn_8000B100(GAnm* b, int id, f32* out, f32 frame);
-extern int fn_8000B3C8(GAnm* b, int id, f32* out, f32 frame);
-extern int fn_8000B690(GAnm* b, int id, f32* out, f32 frame);
-extern int fn_8000B958(GAnm* b, int id, f32* out, f32 frame);
+extern void fixedS16TripleToFloat(Vec* o, const SV* s);
+extern int gAnimSampleTexTransU(GAnm* b, int id, f32* out, f32 frame);
+extern int gAnimSampleTexTransV(GAnm* b, int id, f32* out, f32 frame);
+extern int gAnimSampleTexRotate(GAnm* b, int id, f32* out, f32 frame);
+extern int gAnimSampleTexScaleU(GAnm* b, int id, f32* out, f32 frame);
+extern int gAnimSampleTexScaleV(GAnm* b, int id, f32* out, f32 frame);
 extern void fn_80312318(void* m);
 extern void fn_803128AC(void* m, f32 x, f32 y, f32 z);
 extern void fn_8031292C(void* m, f32 x, f32 y, f32 z);
 extern void fn_80312654(void* m, int axis, f32 a);
 extern void fn_80312378(const void* a, const void* b, void* c);
 extern void fn_80307F10(const void* m, u32 id, u32 type);
-extern void fn_8001BD34(f32 w, void* n, void* m, Vec* pos, f32* sz, u8* al, int cnt, int mode);
+extern void gShapeRibbonDraw(f32 w, void* n, void* m, Vec* pos, f32* sz, u8* al, int cnt, int mode);
 static inline SV* at(SV* b, int o, int v) { return b + (v % 32 + o); }
-void fn_8001762C(u8* a, GEnt* st, GSeg* s, GMatL* m, void* e) {
+void gParticleTrailDraw(u8* a, GEnt* st, GSeg* s, GMatL* m, void* e) {
 
     Vec* pv;
     f32* ps;
@@ -74,15 +75,15 @@ void fn_8001762C(u8* a, GEnt* st, GSeg* s, GMatL* m, void* e) {
     u8 alpha[32];
     Vec v2;
     f32 ksy, ksx, kty, ktx, kr;
-    an = fn_80007F10(a);
-    nd = fn_8000F3D4(fn_80007EE4(a), s->node);
-    tm = fn_80016568(s, m, e, an);
+    an = gActorOwnerClip(a);
+    nd = gAnimSkeletonNodeAt(gActorOwnerSkeleton(a), s->node);
+    tm = gParticleTextureStageSetup(s, m, e, an);
     p = st->parts;
-    fn_80307E48(fn_8000FB88(), 0);
-    fn_80021784(0);
-    fn_8001D44C(a + 0xC, view);
-    fn_8001E638(view, rot);
-    fn_80016368(s, nd, view, view);
+    fn_80307E48(sharedCameraViewMtx(), 0);
+    gfxSetCurrentMatrixCached(0);
+    objectLocalMatrixBuild(a + 0xC, view);
+    matrixStripRotation(view, rot);
+    gParticleDrawMatrixBuild(s, nd, view, view);
     Vec n = {1.0f, 1.0f, 1.0f};
     fn_803134C4(&n, &n);
     fn_80312DB4(rot, &n, &n);
@@ -107,7 +108,7 @@ void fn_8001762C(u8* a, GEnt* st, GSeg* s, GMatL* m, void* e) {
             base2 = base + 0x20;
             for (j = 1; j < cnt;) {
                 Vec v3;
-                fn_8001E0B4(&v3, at(st->buf, p->x4A, base2 - j));
+                fixedS16TripleToFloat(&v3, at(st->buf, p->x4A, base2 - j));
                 v2 = v3;
                 fn_80312DB4(view, &v2, pv);
                 pv++;
@@ -126,11 +127,11 @@ void fn_8001762C(u8* a, GEnt* st, GSeg* s, GMatL* m, void* e) {
                 ksy = l->x14;
                 if (an->x0 != 0) {
                     t = p->x1C * (f32)(an->t1 - an->t0) + (f32)an->t0;
-                    fn_8000B3C8(an, s->id, &kr, t);
-                    fn_8000AE38(an, s->id, &ktx, t);
-                    fn_8000B100(an, s->id, &kty, t);
-                    fn_8000B690(an, s->id, &ksx, t);
-                    fn_8000B958(an, s->id, &ksy, t);
+                    gAnimSampleTexRotate(an, s->id, &kr, t);
+                    gAnimSampleTexTransU(an, s->id, &ktx, t);
+                    gAnimSampleTexTransV(an, s->id, &kty, t);
+                    gAnimSampleTexScaleU(an, s->id, &ksx, t);
+                    gAnimSampleTexScaleV(an, s->id, &ksy, t);
                 }
                 fn_80312318(tex);
                 if (0.0f != kr) {
@@ -154,7 +155,7 @@ void fn_8001762C(u8* a, GEnt* st, GSeg* s, GMatL* m, void* e) {
                 }
                 fn_80307F10(tex, tm, 1);
             }
-            fn_8001BD34(p->x28, nd, view, vpos, size, alpha, cnt, 2);
+            gShapeRibbonDraw(p->x28, nd, view, vpos, size, alpha, cnt, 2);
         }
     }
 }

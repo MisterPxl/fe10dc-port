@@ -1,10 +1,11 @@
+#include "game/names.h"
 /* Inventory index of an item, 8012C9BC. */
 #include "game/rH_80112B48/unit.h"
 #pragma auto_inline off
 extern "C" {
-extern int fn_8011B77C(void*, void*);
-extern u8* fn_801116B8(Inv*);
-int fn_8012C9BC(Unit* u, void* it) {
+extern int skillTableHasName(void*, void*);
+extern u8* itemSlotAttrsPtr(Inv*);
+int unitIndexOfItem(Unit* u, void* it) {
     if (u->inv[0].item) {
         if (u->inv[0].item == it) return 0;
         if (u->inv[1].item) {

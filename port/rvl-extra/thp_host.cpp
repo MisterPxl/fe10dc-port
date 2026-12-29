@@ -1,4 +1,4 @@
-/* P4: THP movie decoding for the game's own player (rI fn_80234F1C..fn_80238EDC, DolphinSDK
+/* P4: THP movie decoding for the game's own player (rI displayInitHardware..fileNodeFlagsTest, DolphinSDK
    THPPlayer shape). The game calls THPInit / THPVideoDecode / THPAudioDecode by address
    (fn_8032D5A8 / fn_8032A274 / fn_8032D644); gen_data.py forwards those to the fe10_ shims
    below, which hand the work to Aurora's THP module (JPEG -> GX-tiled I8 Y/U/V planes, the

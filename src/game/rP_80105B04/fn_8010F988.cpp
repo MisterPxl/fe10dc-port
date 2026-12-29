@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rP_80105B04/rp.h"
 /* String tables: item id to staff/use sound class, and item trait name to flag bit. */
 extern "C" {
@@ -8,7 +9,7 @@ struct ItemF { u8 pad[0x38]; fe10_wii_u64 fl; };
 #else
 struct ItemF { u8 pad[0x38]; u64 fl; };
 #endif
-int fn_8010F988(const char* s) {
+int itemUseKindFromId(const char* s) {
     char* t = lbl_803680E8;
     if (fn_80291188(s, t + 0xae) == 0) return 0x81;
     if (fn_80291188(s, t + 0xb7) == 0) return 0x81;
@@ -52,7 +53,7 @@ int fn_8010F988(const char* s) {
     if (fn_80291188(s, t + 0x27e) == 0) return 0x87;
     return fn_80291188(s, t + 0x28d) ? 0x13 : 0x85;
 }
-void fn_8010FFFC(ItemF* d, const char* s) {
+void itemFlagKeywordParse(ItemF* d, const char* s) {
     char* t;
     if (s == 0) return;
     t = lbl_803680E8;

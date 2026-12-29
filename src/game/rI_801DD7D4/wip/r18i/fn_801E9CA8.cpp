@@ -1,25 +1,26 @@
+#include "game/names.h"
 /* WIP (round 18): class `other`, 163 of 164 instructions. Left: the slot loop merges
    `addi r28,r3,0x1bc; lwz r0,0(r28)` into one lwzu, and the argument loads of the last
-   fn_800C4DDC call are scheduled in a different order. */
-/* fn_801E9CA8: draw of a unit's 7-slot inventory panel, with the unit's map sprite on top when enabled. */
+   faceDrawWithMouthAndEyes call are scheduled in a different order. */
+/* unitItemListDraw: draw of a unit's 7-slot inventory panel, with the unit's map sprite on top when enabled. */
 #include "game/rI_801DD7D4/types.h"
 #pragma auto_inline off
 extern "C" {
-void fn_801D74B4(int, int, int, int, int, int);
-void fn_800720F4(void*, int, int);
-u32* fn_801E2204(void*, s16*, s16*);
-void fn_801E2104(void* p, void* arg);
-void fn_8007E154(void);
-void fn_8007E164(void);
-void fn_8007E720(f32);
-void fn_8007E74C(void*, void*);
-void fn_8007E7B4(void);
-int fn_800CB0FC(f32, int);
-void* fn_8012486C(void*);
+void panelBorderDrawDepthAdd(int, int, int, int, int, int);
+void listFrameDrawWithHp(void*, int, int);
+u32* uiNodeMapPoint(void*, s16*, s16*);
+void uiWindowApplyScissor(void* p, void* arg);
+void gfxStateBegin(void);
+void gfxStateEnd(void);
+void gfxDepthAdd(f32);
+void gfxSetStateCallback(void*, void*);
+void gfxClearStateCallback(void);
+int textLineHeightScaled(f32, int);
+void* unitPortraitNameByPerson(void*);
 struct Spr { u8 p[0x34]; struct { u8 p[0x26]; s16 x26; }* x34; u8 p38[0x10]; u32 x48; };
-Spr* fn_800C6210(void*, int);
-void fn_800C4DDC(int, int, int, Spr*);
-void fn_800C429C(Spr*);
+Spr* portraitCardCreate(void*, int);
+void faceDrawWithMouthAndEyes(int, int, int, Spr*);
+void faceReleaseAlt(Spr*);
 }
 struct Job { u8 p[8]; u8 x8; };
 #if TARGET_PC
@@ -48,29 +49,29 @@ static inline s16 lt(s16 a, s16 b) { return a < b; }
 static inline int lti(s16 a, s16 b) { return a < b; }
 static inline void setF(Spr* p, s16 v) { p->x48 = (p->x48 & ~1) | v; }
 static inline void setFi(Spr* p, int v) { p->x48 = (p->x48 & ~1) | (s16)v; }
-extern "C" void fn_801E9CA8(Inv* o, void* c) {
+extern "C" void unitItemListDraw(Inv* o, void* c) {
     s16 rowH;
     s16 x;
     int dy;
     int i, yo, off;
     o->v14();
-    fn_801D74B4(0, 0, (s16)(o->x1 - o->x0), (s16)(o->y1 - o->y0), o->a5c->xf4->x8, 0x10);
+    panelBorderDrawDepthAdd(0, 0, (s16)(o->x1 - o->x0), (s16)(o->y1 - o->y0), o->a5c->xf4->x8, 0x10);
     switch (o->a68) {
     case 1:
-        fn_800720F4(o->a5c, -0xc, -0x69);
+        listFrameDrawWithHp(o->a5c, -0xc, -0x69);
         break;
     }
     o->v18(c);
     setR(o, 0, 0, o->ix1 - o->ix0, o->iy1 - o->iy0);
-    fn_801E2204(o, &o->a6a, &o->a6a);
-    fn_801E2204(o, &o->a6e, &o->a6e);
-    fn_8007E154();
-    fn_8007E720(-1.0f);
-    fn_8007E74C(fn_801E2104, &o->a6a);
-    fn_8007E164();
+    uiNodeMapPoint(o, &o->a6a, &o->a6a);
+    uiNodeMapPoint(o, &o->a6e, &o->a6e);
+    gfxStateBegin();
+    gfxDepthAdd(-1.0f);
+    gfxSetStateCallback(uiWindowApplyScissor, &o->a6a);
+    gfxStateEnd();
     rowH = o->a58;
     x = o->tx;
-    dy = (rowH - fn_800CB0FC(1.0f, -1)) >> 1;
+    dy = (rowH - textLineHeightScaled(1.0f, -1)) >> 1;
     for (i = 0, yo = 0, off = 0; i < 7; i++, yo += rowH, off += 0x28) {
         int* it = (int*)((u8*)o->a5c + off + 0x1bc);
         s16 y = o->ty + (dy + yo);
@@ -80,15 +81,15 @@ extern "C" void fn_801E9CA8(Inv* o, void* c) {
     }
     if (o->a4e != 0) {
         Spr* p;
-        fn_8007E154();
-        fn_8007E720(1.0f);
-        fn_8007E164();
-        p = fn_800C6210(fn_8012486C(o->a5c), 0x200);
+        gfxStateBegin();
+        gfxDepthAdd(1.0f);
+        gfxStateEnd();
+        p = portraitCardCreate(unitPortraitNameByPerson(o->a5c), 0x200);
         setFi(p, lti(o->x0 + ((s16)(o->x1 - o->x0) >> 1), 0x130));
-        fn_800C4DDC((s16)(o->ix1 - o->ix0) >> 1, (s16)((s16)(o->iy1 - o->iy0) + p->x34->x26), 0x4c, p);
-        fn_800C429C(p);
+        faceDrawWithMouthAndEyes((s16)(o->ix1 - o->ix0) >> 1, (s16)((s16)(o->iy1 - o->iy0) + p->x34->x26), 0x4c, p);
+        faceReleaseAlt(p);
     }
-    fn_8007E154();
-    fn_8007E7B4();
-    fn_8007E164();
+    gfxStateBegin();
+    gfxClearStateCallback();
+    gfxStateEnd();
 }

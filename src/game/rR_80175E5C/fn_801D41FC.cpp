@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Title menu items: each draws a help text or opens its screen. */
 #include "game/rR_80175E5C/menu.h"
 
@@ -14,14 +15,14 @@ extern u8 lbl_8041EB20[];
 extern u8 lbl_8038B160[];
 extern u8 lbl_8038C028[], lbl_8038BFE8[], lbl_8038BFBC[], lbl_8038BF90[], lbl_8038BF64[], lbl_8038BF2C[];
 extern u8 lbl_8038BEF0[], lbl_8038BEC0[], lbl_8038BE88[];
-void fn_801E6B64(void*, void*, f32, f32);
-void* fn_80083B84(void*);
-void fn_80083DC4(void*, int);
-void* fn_800CD204(int);
-void fn_80080508(Color);
-void fn_80080ABC(int, f32);
-ItemProc* fn_80085EF8(u8);
-int fn_801A2224(void*);
+void procBasePopupHelpSpawn(void*, void*, f32, f32);
+void* procFindByScript(void*);
+void procScriptGotoState(void*, int);
+void* textColourGet(int);
+void gfxSetColourPacked(Color);
+void gfxTextSetOffsetX(int, f32);
+ItemProc* nodeTableAt(u8);
+int helpWindowIsOpen(void*);
 
 static inline BOOL inputBlocked(void) {
     u32 f1 = lbl_804CB700;
@@ -41,73 +42,73 @@ int name(void*, MenuProc* m, ItemProc* it) { \
         f32 fx = a + ix; \
         s16 iy = it->y; \
         int b = (s16)m->def->v64(); \
-        fn_801E6B64(tbl, m, fx, b + iy); \
+        procBasePopupHelpSpawn(tbl, m, fx, b + iy); \
         return 0; \
     } \
-    void* p = fn_80083B84(lbl_8038B160); \
+    void* p = procFindByScript(lbl_8038B160); \
     F(p, MenuProc*, 0x50) = m; \
-    fn_80083DC4(p, sc); \
+    procScriptGotoState(p, sc); \
     return 4; \
 }
 
-HELPITEM(fn_801D41FC, lbl_8038C028, 0x10)
-HELPITEM(fn_801D43A8, lbl_8038BFE8, 0xB)
-HELPITEM(fn_801D44F8, lbl_8038BFBC, 0xA)
-HELPITEM(fn_801D4648, lbl_8038BF90, 9)
-HELPITEM(fn_801D4798, lbl_8038BF64, 8)
-HELPITEM(fn_801D4940, lbl_8038BF2C, 0x17)
+HELPITEM(basesEditSkillSelect, lbl_8038C028, 0x10)
+HELPITEM(basesForgeShopSelect, lbl_8038BFE8, 0xB)
+HELPITEM(basesSellShopSelect, lbl_8038BFBC, 0xA)
+HELPITEM(basesItemShopSelect, lbl_8038BF90, 9)
+HELPITEM(basesWeaponShopSelect, lbl_8038BF64, 8)
+HELPITEM(basesSaveSelect, lbl_8038BF2C, 0x17)
 
-int fn_801D4C18(void*, MenuProc* m, ItemProc* it) {
+int baseMenuSelectConversation(void*, MenuProc* m, ItemProc* it) {
     if (it->state == 2) {
-        fn_801E6B64(lbl_8038BEF0, m, m->x + it->x, m->y + it->y);
+        procBasePopupHelpSpawn(lbl_8038BEF0, m, m->x + it->x, m->y + it->y);
         return 0;
     }
-    void* p = fn_80083B84(lbl_8038B160);
+    void* p = procFindByScript(lbl_8038B160);
     F(p, MenuProc*, 0x50) = m;
-    fn_80083DC4(p, 0x12);
+    procScriptGotoState(p, 0x12);
     return 4;
 }
 
-int fn_801D4E1C(void*, MenuProc* m, ItemProc* it) {
+int baseMenuSelectSupport(void*, MenuProc* m, ItemProc* it) {
     if (it->state == 2) {
-        fn_801E6B64(lbl_8038BEC0, m, m->x + it->x, m->y + it->y);
+        procBasePopupHelpSpawn(lbl_8038BEC0, m, m->x + it->x, m->y + it->y);
         return 0;
     }
-    void* p = fn_80083B84(lbl_8038B160);
+    void* p = procFindByScript(lbl_8038B160);
     F(p, MenuProc*, 0x50) = m;
-    fn_80083DC4(p, 0x11);
+    procScriptGotoState(p, 0x11);
     return 4;
 }
 
-void fn_801D4CC4(u8* obj, void*, ItemProc* it) {
+void baseMenuRowDrawConversation(u8* obj, void*, ItemProc* it) {
     if (it->state == 2) {
-        fn_80080508(*(Color*)fn_800CD204(0));
+        gfxSetColourPacked(*(Color*)textColourGet(0));
     } else if ((int)obj[4] != 0) {
-        fn_80080508(*(Color*)fn_800CD204(0x13));
-        fn_80080ABC(1, 2.0f);
+        gfxSetColourPacked(*(Color*)textColourGet(0x13));
+        gfxTextSetOffsetX(1, 2.0f);
     } else {
-        fn_80080508(*(Color*)fn_800CD204(0x1D));
-        fn_80080ABC(1, 2.0f);
+        gfxSetColourPacked(*(Color*)textColourGet(0x1D));
+        gfxTextSetOffsetX(1, 2.0f);
     }
 }
 
-void fn_801D4EC8(void*, void*, ItemProc* it) {
+void baseMenuRowDrawSupport(void*, void*, ItemProc* it) {
     if (it->state == 2) {
-        fn_80080508(*(Color*)fn_800CD204(0));
+        gfxSetColourPacked(*(Color*)textColourGet(0));
     } else {
-        fn_80080508(*(Color*)fn_800CD204(0x1D));
-        fn_80080ABC(1, 2.0f);
+        gfxSetColourPacked(*(Color*)textColourGet(0x1D));
+        gfxTextSetOffsetX(1, 2.0f);
     }
 }
 
-void fn_801D550C(void* a, MenuProc* m) {
-    ItemProc* it = fn_80085EF8(m->items[m->cur]);
+void basesMenuInputSelect(void* a, MenuProc* m) {
+    ItemProc* it = nodeTableAt(m->items[m->cur]);
     if (inputBlocked()) {
         it->item->v40(m, it);
         return;
     }
     u32 k = lbl_804CB5B8->v48();
-    if ((k & 0x400) && fn_801A2224(lbl_8041EB20) == 0) {
+    if ((k & 0x400) && helpWindowIsOpen(lbl_8041EB20) == 0) {
         it->item->v30(m, it);
         return;
     }
@@ -127,7 +128,7 @@ void fn_801D550C(void* a, MenuProc* m) {
         it->item->v38(m, it);
         return;
     }
-    if ((k & 0x4000) && fn_801A2224(lbl_8041EB20) == 0) {
+    if ((k & 0x4000) && helpWindowIsOpen(lbl_8041EB20) == 0) {
         m->def->v20(m, it);
         return;
     }
@@ -175,17 +176,17 @@ public:
 };
 #endif
 
-int fn_802450BC(void*);
-void* fn_8024BC94();
-int fn_801D4A44() {
-    int v = fn_802450BC(fn_8024BC94());
+int saveSystemHeaderIsValid(void*);
+void* saveSystemBlockAddress();
+int baseMenuRowStateSave() {
+    int v = saveSystemHeaderIsValid(saveSystemBlockAddress());
     int r = 2;
     if (v != 0) r = 0;
     return r;
 }
 
 void fn_80079210(void*);
-u8* fn_801D5D54(u8* w, int del) {
+u8* windowTextBufferDtor(u8* w, int del) {
     if (w != NULL) {
 #if TARGET_PC   /* MSL string long flag: byte 0 bit 7 (fe10/msl_str.h) */
         if (w != NULL && (w + 0x40) != NULL && (F(w, be32, 0x40) >> 31) != 0) fn_80079210(F(w, void*, 0x48));
@@ -197,12 +198,12 @@ u8* fn_801D5D54(u8* w, int del) {
     return w;
 }
 
-void fn_801D7574(int, int, int, int, int);
-void fn_801D5B34(Widget* w) {
+void bandsThreeDraw(int, int, int, int, int);
+void windowBandsDraw(Widget* w) {
     w->v14();
     switch (F(w, int, 0x60)) {
     case 1:
-        fn_801D7574(0, 0, (s16)(F(w, s16, 0xE) - F(w, s16, 0xA)), (s16)(F(w, s16, 0x10) - F(w, s16, 0xC)), F(w, int, 0x38));
+        bandsThreeDraw(0, 0, (s16)(F(w, s16, 0xE) - F(w, s16, 0xA)), (s16)(F(w, s16, 0x10) - F(w, s16, 0xC)), F(w, int, 0x38));
         break;
     case 0:
         break;
@@ -220,11 +221,11 @@ extern u8 lbl_8038B718[], lbl_8038B6C0[], lbl_8038B668[], lbl_8038B7C8[], lbl_80
 extern u8 lbl_8038B138[], lbl_8038C8A8[], lbl_8038BCE8[], lbl_8038B108[], lbl_8038BC40[], lbl_8038B118[], lbl_8038B124[];
 extern char lbl_8038BE7C[], lbl_8038BE70[], lbl_8038BE60[], lbl_8038BE54[], lbl_8038BE44[], lbl_8038BE38[], lbl_8038BE28[], lbl_8038BE1C[];
 void* fn_80079150(int);
-void* fn_800D5448(void*, void*, int);
-void fn_8008319C(void*);
-void fn_800E24F8(const char*);
-void fn_800C7B18(const char*, int);
-u8 fn_801E7024();
+void* menuNodeCreate(void*, void*, int);
+void nodeReleaseParent(void*);
+void effectRecordPreload(const char*);
+void facePreloadForId(const char*, int);
+u8 shopPersonLookup();
 
 #define MENUDEF2(p, vt, vt2, a, b, c, d, e, f0, g, h) \
     if (p != NULL) { \
@@ -262,7 +263,7 @@ u8 fn_801E7024();
         F(p, void*, 4) = vt2; \
     }
 
-int fn_801D4A90(void*, MenuProc* m, ItemProc* it) {
+int baseMenuSelectLibrary(void*, MenuProc* m, ItemProc* it) {
     if (it->state == 2) return 0;
     LAZY(lbl_804CB9F8, lbl_804CB9FC, lbl_8038B718)
     LAZY(lbl_804CBA00, lbl_804CBA04, lbl_8038B6C0)
@@ -276,11 +277,11 @@ int fn_801D4A90(void*, MenuProc* m, ItemProc* it) {
     F(d, s16, 0x14) = 0;
     F(d, f32, 0x18) = 880.0f;
     F(d, s16, 0x1E) = 4;
-    fn_800D5448(d, m, 0);
+    menuNodeCreate(d, m, 0);
     return 4;
 }
 
-int fn_801D4F74(void*, MenuProc* m, ItemProc* it) {
+int baseMenuSelectEducate(void*, MenuProc* m, ItemProc* it) {
     if (it->state == 2) return 0;
     LAZY(lbl_804CBA10, lbl_804CBA14, lbl_8038B7C8)
     LAZY(lbl_804CBA18, lbl_804CBA1C, lbl_8038B770)
@@ -293,32 +294,32 @@ int fn_801D4F74(void*, MenuProc* m, ItemProc* it) {
     F(d, s16, 0x14) = 0;
     F(d, f32, 0x18) = 880.0f;
     F(d, s16, 0x1E) = 4;
-    fn_800D5448(d, m, 0);
+    menuNodeCreate(d, m, 0);
     return 4;
 }
 
 extern u8 lbl_8038BE88[];
-int fn_801D50DC(void*, MenuProc* m, ItemProc* it) {
+int baseMenuSelectShop(void*, MenuProc* m, ItemProc* it) {
     if (it->state == 2) {
-        if (fn_801E7024() == 0) {
+        if (shopPersonLookup() == 0) {
             s16 ix = it->x;
             int a = (s16)m->def->v60();
             f32 fx = a + ix;
             s16 iy = it->y;
             int b = (s16)m->def->v64();
-            fn_801E6B64(lbl_8038BE88, m, fx, b + iy);
+            procBasePopupHelpSpawn(lbl_8038BE88, m, fx, b + iy);
             return 0;
         }
         return 0;
     }
-    fn_800E24F8(lbl_8038BE7C);
-    fn_800E24F8(lbl_8038BE70);
-    fn_800C7B18(lbl_8038BE60, 0);
-    fn_800C7B18(lbl_8038BE54, 0);
-    fn_800C7B18(lbl_8038BE44, 0);
-    fn_800C7B18(lbl_8038BE38, 0);
-    fn_800C7B18(lbl_8038BE28, 0);
-    fn_800C7B18(lbl_8038BE1C, 0);
+    effectRecordPreload(lbl_8038BE7C);
+    effectRecordPreload(lbl_8038BE70);
+    facePreloadForId(lbl_8038BE60, 0);
+    facePreloadForId(lbl_8038BE54, 0);
+    facePreloadForId(lbl_8038BE44, 0);
+    facePreloadForId(lbl_8038BE38, 0);
+    facePreloadForId(lbl_8038BE28, 0);
+    facePreloadForId(lbl_8038BE1C, 0);
     LAZY(lbl_804CBA20, lbl_804CBA24, lbl_8038B928)
     LAZY(lbl_804CBA28, lbl_804CBA2C, lbl_8038B8D0)
     LAZY(lbl_804CBA30, lbl_804CBA34, lbl_8038B878)
@@ -332,7 +333,7 @@ int fn_801D50DC(void*, MenuProc* m, ItemProc* it) {
     F(d, s16, 0x14) = 0;
     F(d, f32, 0x18) = 880.0f;
     F(d, s16, 0x1E) = 4;
-    fn_800D5448(d, m, 0);
+    menuNodeCreate(d, m, 0);
     return 4;
 }
 
@@ -350,18 +351,18 @@ int fn_801D50DC(void*, MenuProc* m, ItemProc* it) {
     F(d, f32, 0x18) = 890.0f; \
     F(d, s16, 0x1E) = 0;
 
-void fn_8008319C(void*);
-void fn_801D39C0(u8* p) {
+void nodeReleaseParent(void*);
+void basesMenuNodeCreate(u8* p) {
     MENU0(d)
-    void* m = fn_800D5448(d, p, 0);
-    fn_8008319C(m);
+    void* m = menuNodeCreate(d, p, 0);
+    nodeReleaseParent(m);
     F(p, void*, 0x4C) = m;
 }
 
-void fn_801D2458(u8* p) {
+void basesMenuCreateAtEducate(u8* p) {
     MENU0(d)
-    u8* m = (u8*)fn_800D5448(d, p, 0);
-    fn_8008319C(m);
+    u8* m = (u8*)menuNodeCreate(d, p, 0);
+    nodeReleaseParent(m);
     m[0xA6] = 2;
     m[0xA5] = 0;
     F(p, void*, 0x4C) = m;
@@ -375,28 +376,28 @@ void fn_801D2458(u8* p) {
     F(e, s16, 0x14) = 0;
     F(e, f32, 0x18) = 880.0f;
     F(e, s16, 0x1E) = 4;
-    u8* n = (u8*)fn_800D5448(e, m, 0);
+    u8* n = (u8*)menuNodeCreate(e, m, 0);
     n[0xA5] = 0;
     F(p, void*, 0x50) = n;
 }
 
-int fn_800CA3DC(const char*, int, f32);
-int fn_800CB0FC(int, f32);
-void fn_800800D4(int);
-void fn_80080330(f32, f32);
-void fn_80080A94(f32);
-void fn_80080C24(const char*);
-void fn_80080308();
-void fn_8007E154();
-void fn_8007E164();
-void fn_8007E174(void*, u16);
-void fn_8007E720(f32);
+int textWidthEscaped(const char*, int, f32);
+int textLineHeightScaled(int, f32);
+void gfxDrawBegin(int);
+void gfxSetQuadPos(f32, f32);
+void gfxSetQuadCorner1Y(f32);
+void gfxAppendText(const char*);
+void gfxDrawEnd();
+void gfxStateBegin();
+void gfxStateEnd();
+void gfxStateLoadTexture(void*, u16);
+void gfxDepthAdd(f32);
 #define WIDSEL(w, sh) ((sh) ? (char*)(w) + 0x41 : F(w, char*, 0x48))
 
 
 
-u8 fn_801E7114();
-u8 fn_801E70C4();
-int fn_801D474C() { return (fn_801E7114() == 0) ? 2 : 0; }
-int fn_801D489C() { return (fn_801E70C4() == 0) ? 2 : 0; }
+u8 shopPersonLookupItem();
+u8 shopPersonLookupWeapon();
+int baseMenuRowStateItemShop() { return (shopPersonLookupItem() == 0) ? 2 : 0; }
+int baseMenuRowStateWeaponShop() { return (shopPersonLookupWeapon() == 0) ? 2 : 0; }
 }

@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rS_8023FD30/sndmgr.h"
 typedef SndLockable SndMutex;
 #define lbl_8042E798 sMutex
@@ -366,7 +367,7 @@ static inline f32 calc(f32 d) {
     return k / fval(sMutex, sFaderA00);
 }
 extern "C" {
-void fn_80258C70(UP* p) {
+void soundPositionedUpdate(UP* p) {
 /*P*/
     f32 x;
     f32 fa;
@@ -419,6 +420,6 @@ void fn_80258C70(UP* p) {
     }
 }
 }
-/* WIP: fn_80258C70, base update plus distance attenuation. About 12 words differ, all float registers:
+/* WIP: soundPositionedUpdate, base update plus distance attenuation. About 12 words differ, all float registers:
    wants a=f31 and the v8C temp f30 (mine reversed), and the first fader value f31 and d f30 (mine
    reversed), plus the last fadds into f31. Integer registers and stack are all right. */

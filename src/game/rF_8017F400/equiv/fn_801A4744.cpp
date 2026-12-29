@@ -1,4 +1,5 @@
-/* fn_801A4744 (0x980): functionally equal at `slots` level (tools/check_regs.py, round 21; 85 words differ).
+#include "game/names.h"
+/* jyokyoMapOverviewDraw (0x980): functionally equal at `slots` level (tools/check_regs.py, round 21; 85 words differ).
  * New this round, written from the disassembly. Same instructions in the same order; saved registers are
  * numbered differently (the original has id r31, col r30, lum r29; ours lum r31 and the loop values lower), and
  * two pairs of 4-byte colour locals sit in each other's stack slots:
@@ -15,13 +16,13 @@
  *     returning the colour (extra copy, hoists 0xFF), placement new (null check).
  *   - Struct names and fields are local guesses: MMap is the object at lbl_804CB964 (TDraw in fn_801A3068.cpp,
  *     same memory), MUnit the 0x3F0-byte unit of lbl_804CB810; use the shared definitions in a port.
- *   - fn_8007E174's first argument is a pointer here (the 0x20-byte view block from fn_80138DD4); other files
+ *   - gfxStateLoadTexture's first argument is a pointer here (the 0x20-byte view block from mapOverviewTextureInit); other files
  *     pass 0 and declare it int.
- *   - fn_80138698 is called right after fn_8013B9A8 and may take its result in r3 (the matched definition is
- *     `f32 fn_80138698(void)`).
+ *   - mapOverviewPixelsPerTile is called right after sceneryRootGet and may take its result in r3 (the matched definition is
+ *     `f32 mapOverviewPixelsPerTile(void)`).
  *   - When a unit has the 0x100 flag but no model in the four groups, it falls through to the icon.
  */
-/* fn_801A4744: draws the minimap panel at (x, y): a shaded backdrop quad, then for every unit id 1..0xFE that is
+/* jyokyoMapOverviewDraw: draws the minimap panel at (x, y): a shaded backdrop quad, then for every unit id 1..0xFE that is
  * on the map and whose side is shown, either positions its small map model (units with flag 0x100 that have one
  * in the four model groups) or draws a four-quadrant side-coloured icon (tile 0x13 mirrored four ways), and last
  * the frame (tile 1). `lum` scales the colours (0..255). Names guessed. */
@@ -68,50 +69,50 @@ typedef struct MMap {
 #endif
 extern MMap* lbl_804CB964;
 extern MUnit* lbl_804CB810;
-extern void* fn_8013B9A8(void);
-extern void fn_80138DD4(void* a, void* b);
-extern f32 fn_80138698(void);
-extern int fn_801386AC(void* a, int x, int y, V3* o);
-extern void fn_801BCA5C(f32);
-extern void fn_8007E154(void);
-extern void fn_8007E164(void);
-extern void fn_8007E174(void*, int);
-extern void fn_800800D4(int);
-extern void fn_8008031C(f32);
-extern void fn_80080348(f32, f32, f32, f32);
-extern void fn_80080368(f32, f32, f32, f32);
-extern void fn_800804D4(int r, int g, int b, int a);
-extern void fn_80080578(int);
-extern void fn_80080308(void);
-extern void* fn_80006A0C(void*, int);
-extern void fn_8010E41C(u8*, int);
-extern int fn_800FADB8(MUnit*);
-extern u8* fn_800CD204(int);
-extern void fn_800E48AC(void*, f32, f32, f32);
-extern void fn_800E4AD4(void*, f32);
-extern void fn_801BC88C(void* a, int b, C4 c, int d, u32 fl, f32 f1, f32 f2, f32 f3, f32 f4, f32 f5, f32 f6, f32 f7, f32 f8);
-void fn_801A4744(u8 lum, f32 x, f32 y);
+extern void* sceneryRootGet(void);
+extern void mapOverviewTextureInit(void* a, void* b);
+extern f32 mapOverviewPixelsPerTile(void);
+extern int mapOverviewTileToPoint(void* a, int x, int y, V3* o);
+extern void gfxDepthAddInState(f32);
+extern void gfxStateBegin(void);
+extern void gfxStateEnd(void);
+extern void gfxStateLoadTexture(void*, int);
+extern void gfxDrawBegin(int);
+extern void gfxSetQuadDepth(f32);
+extern void gfxSetQuadCorner0(f32, f32, f32, f32);
+extern void gfxSetQuadCorner1(f32, f32, f32, f32);
+extern void gfxSetColour(int r, int g, int b, int a);
+extern void drawStateQuadFinish(int);
+extern void gfxDrawEnd(void);
+extern void* tplGetEntry(void*, int);
+extern void armyRelationTableBuild(u8*, int);
+extern int unitIsOutsideMap(MUnit*);
+extern u8* textColourGet(int);
+extern void effectSetPosition(void*, f32, f32, f32);
+extern void effectSetUniformSize(void*, f32);
+extern void tplEntryQuadDraw(void* a, int b, C4 c, int d, u32 fl, f32 f1, f32 f2, f32 f3, f32 f4, f32 f5, f32 f6, f32 f7, f32 f8);
+void jyokyoMapOverviewDraw(u8 lum, f32 x, f32 y);
 }
 static inline MUnit* UnitOf(int id) {
     if ((u8)id) return &lbl_804CB810[(u8)id - 1];
     return 0;
 }
 static inline void Spr(int tile, C4 c, u32 fl, f32 x, f32 y, f32 sc) {
-    TexH** t = (TexH**)fn_80006A0C(lbl_804CB964->arch, tile);
+    TexH** t = (TexH**)tplGetEntry(lbl_804CB964->arch, tile);
     f32 tw = (*t)->x2, th = (*t)->x0;
-    fn_801BC88C(lbl_804CB964->arch, tile, c, 0x11, fl, x, y, tw * sc + x, th * sc + y, 0.0f, 0.0f, tw, th);
+    tplEntryQuadDraw(lbl_804CB964->arch, tile, c, 0x11, fl, x, y, tw * sc + x, th * sc + y, 0.0f, 0.0f, tw, th);
 }
 static inline C4 mk(const u8* p, u8 a) { C4 c; c.r = p[0]; c.g = p[1]; c.b = p[2]; c.a = a; return c; }
-static inline void Grey(int v) { fn_800804D4(v, v, v, 0xFF); }
+static inline void Grey(int v) { gfxSetColour(v, v, v, 0xFF); }
 static inline void Frame(f32 x, f32 y) {
-    u8* p = fn_800CD204(1);
+    u8* p = textColourGet(1);
     C4 fc;
     fc.r = p[0]; fc.g = p[1]; fc.b = p[2]; fc.a = 0xFF;
     Spr(1, fc, 0, x, y, 1.0f);
 }
 static inline C4 withA(C4 c, u8 a) { c.a = a; return c; }
 
-void fn_801A4744(u8 lum, f32 x, f32 y) {
+void jyokyoMapOverviewDraw(u8 lum, f32 x, f32 y) {
     u8 view[0x20];
     u8 vis[12];
     V3 pos;
@@ -129,25 +130,25 @@ void fn_801A4744(u8 lum, f32 x, f32 y) {
     int ix, iy;
     int al;
 
-    fn_80138DD4(fn_8013B9A8(), view);
-    fn_801BCA5C(2.0f);
-    fn_8007E154();
-    fn_8007E174(view, 0x11);
-    fn_8007E164();
+    mapOverviewTextureInit(sceneryRootGet(), view);
+    gfxDepthAddInState(2.0f);
+    gfxStateBegin();
+    gfxStateLoadTexture(view, 0x11);
+    gfxStateEnd();
     px = 156.0f + (16.0f + x) - (int)((u32)lbl_804CB964->w >> 1);
     py = 31.0f + y;
-    fn_800800D4(1);
-    fn_8008031C(0.0f);
-    fn_80080348(px, py, 0.0f, 0.0f);
-    fn_80080368(px + lbl_804CB964->w, py + 0x106, lbl_804CB964->w, 262.0f);
+    gfxDrawBegin(1);
+    gfxSetQuadDepth(0.0f);
+    gfxSetQuadCorner0(px, py, 0.0f, 0.0f);
+    gfxSetQuadCorner1(px + lbl_804CB964->w, py + 0x106, lbl_804CB964->w, 262.0f);
     Grey(lum);
-    fn_80080578(0);
-    fn_80080308();
-    fn_801BCA5C(-1.0f);
-    tex = (TexH**)fn_80006A0C(lbl_804CB964->arch, 0x13);
-    fn_8013B9A8();
-    lbl_804CB964->scale = fn_80138698();
-    fn_8010E41C(vis, 3);
+    drawStateQuadFinish(0);
+    gfxDrawEnd();
+    gfxDepthAddInState(-1.0f);
+    tex = (TexH**)tplGetEntry(lbl_804CB964->arch, 0x13);
+    sceneryRootGet();
+    lbl_804CB964->scale = mapOverviewPixelsPerTile();
+    armyRelationTableBuild(vis, 3);
     for (id = 1; id <= 0xFE; id++) {
         u = UnitOf(id);
         if (u->xEC == 0) continue;
@@ -158,18 +159,18 @@ void fn_801A4744(u8 lum, f32 x, f32 y) {
         if (!(lbl_804CB964->show & 4) && side == 1) continue;
         if (!(lbl_804CB964->show & 8) && side == 2) continue;
         if (u->x10C & 0x10000DC) continue;
-        if (fn_800FADB8(u)) continue;
+        if (unitIsOutsideMap(u)) continue;
         switch (side) {
         case 0: col = 7; break;
         case 3: col = 6; break;
         case 1: col = 3; break;
         case 2: col = 4; break;
         }
-        fn_801386AC(fn_8013B9A8(), (s8)u->x102, (s8)u->x103, &pos);
+        mapOverviewTileToPoint(sceneryRootGet(), (s8)u->x102, (s8)u->x103, &pos);
         drawn = 0;
         if (u->x10C & 0x100) {
             mdl = 0;
-            c = *(C4*)fn_800CD204(col);
+            c = *(C4*)textColourGet(col);
             for (k = 0; k < 4; k++) {
                 MGrp* g = &lbl_804CB964->grp[k];
                 MItem* it = g->it;
@@ -182,9 +183,9 @@ void fn_801A4744(u8 lum, f32 x, f32 y) {
                 }
             }
             if (mdl != 0) {
-                fn_800E48AC(mdl, px + pos.x, py + pos.y, 0.0f);
+                effectSetPosition(mdl, px + pos.x, py + pos.y, 0.0f);
                 mdl->s->x8 = 0x97;
-                fn_800E4AD4(mdl, 0.008f * lbl_804CB964->scale);
+                effectSetUniformSize(mdl, 0.008f * lbl_804CB964->scale);
                 drawn = 1;
                 {
                     C4 n = {(c.r >> 1) * lum / 255, (c.g >> 1) * lum / 255, (c.b >> 1) * lum / 255,
@@ -197,7 +198,7 @@ void fn_801A4744(u8 lum, f32 x, f32 y) {
         }
         if (drawn) continue;
         sc = 0.7f * lbl_804CB964->scale / (*tex)->x2;
-        c = *(C4*)fn_800CD204(col);
+        c = *(C4*)textColourGet(col);
         {
             C4 n = {c.r * lum / 255, c.g * lum / 255, c.b * lum / 255, 0xFF};
             c = n;
@@ -210,7 +211,7 @@ void fn_801A4744(u8 lum, f32 x, f32 y) {
         Spr(0x13, withA(c, al), 0, ix - 0.7f * lbl_804CB964->scale, iy, sc);
         Spr(0x13, withA(c, al), 1, ix, iy, sc);
     }
-    fn_801BCA5C(-2.0f);
+    gfxDepthAddInState(-2.0f);
     Frame(x, y);
-    fn_801BCA5C(1.0f);
+    gfxDepthAddInState(1.0f);
 }

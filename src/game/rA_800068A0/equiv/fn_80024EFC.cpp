@@ -1,4 +1,5 @@
-/* Round 20, functionally equal (check_regs.py: sched): fn_80024EFC. Self-contained. fn_800235B8.cpp with exported bodies removed plus the draft from wip/fn_80024EFC.cpp. Moved (harmless): lis/addi of the message string and of __files are interleaved differently before the error fprintf. */
+#include "game/names.h"
+/* Round 20, functionally equal (check_regs.py: sched): stringReserveGrow. Self-contained. fn_800235B8.cpp with exported bodies removed plus the draft from wip/fn_80024EFC.cpp. Moved (harmless): lis/addi of the message string and of __files are interleaved differently before the error fprintf. */
 #include "game/rA_800068A0/types.h"
 
 /* Sally (battle preparation) / bgm-related procs. Strings at lbl_80361118 and
@@ -73,25 +74,25 @@ struct Sally {
 };
 #endif
 
-extern void fn_800231E4(void);
-extern void fn_8010D018(const char*);
-extern void fn_80185720(void);
-extern void fn_80114D00(void*);
-extern void fn_801D607C(void);
-extern void fn_800761F0(void*);
-extern void fn_8012FCC0(void);
+extern void reinforceChosenUnitsFirst(void);
+extern void unitsPlaceOnTable(const char*);
+extern void infoPanelsHide(void);
+extern void mapUnitsAndFogRefresh(void*);
+extern void baseCardSheetsRelease(void);
+extern void residentFileReleaseRef(void*);
+extern void cameraUnlock(void);
 extern void fn_80079210(void*);
-extern void fn_801E40B0(void*, int);
-extern void fn_8012FC9C(void);
-void fn_800235B8(Sally* p);
+extern void uiWindowTaskDestroy(void*, int);
+extern void cameraLockCountRestore(void);
+void reinforceProcExit(Sally* p);
 
 
-extern void fn_801856C8(void);
-extern void fn_801930DC(void);
-extern void fn_80280EE0(void);
-extern void* fn_800D4228(const char*);
-extern void fn_800D3C90(void*, int);
-void fn_8002386C(void);
+extern void infoPanelsFadeIn(void);
+extern void ctrlInfoStripHideNow(void);
+extern void deadCountHide(void);
+extern void* rectNodeFindByName(const char*);
+extern void rectFadeOut(void*, int);
+void reinforceProcStep2(void);
 
 
 #if TARGET_PC
@@ -105,16 +106,16 @@ struct Mnu {
     void* p50;
 };
 #endif
-extern void fn_8008939C(void*);
-extern void* fn_801E5640(void*, int, int);
-extern void fn_801E5558(void*, void*, int);
-extern void fn_801FBE14(void*);
-void fn_80023DCC(Mnu* p);
+extern void procChildCountInc(void*);
+extern void* uiTaskWindowFindById(void*, int, int);
+extern void uiTaskWindowRemove(void*, void*, int);
+extern void procBaseOutfitSpawn(void*);
+void reinforceProcStep3(Mnu* p);
 
 
-extern void fn_8012FCB0(void);
-extern void* fn_800D4188(const char*, void*);
-extern void fn_800D3BCC(void*, int);
+extern void cameraLock(void);
+extern void* menuObjectSpawn(const char*, void*);
+extern void rectFadeProcSpawnIn(void*, int);
 struct X28 { u8 pad[0x28]; s16 s28; };
 struct Y24 { u8 pad[0x24]; u8 b24; };
 #if TARGET_PC
@@ -123,37 +124,37 @@ struct Z64 { u8 pad[0x64]; FE10_P32(const char) s64; };
 struct Z64 { u8 pad[0x64]; const char* s64; };
 #endif
 extern u8 lbl_80378EA8[];
-extern void* fn_800D0864(void*);
-extern Y24* fn_801DFF2C(void*);
-extern void fn_800D5448(void*, void*, int);
-void fn_80024090(void* p);
+extern void* messageTextResolve(void*);
+extern Y24* askWindowBuild(void*);
+extern void menuNodeCreate(void*, void*, int);
+void confirmExitReinforceHelp(void* p);
 
 
-extern int fn_8002442C(void*, Unit*);
-extern void fn_801BA584(void*, void*);
-void fn_800241B4(Mnu* p);
+extern int reinforceUnitToggle(void*, Unit*);
+extern void prepListSpawnMode2(void*, void*);
+void reinforceProcStep5(Mnu* p);
 
 
 extern u32 lbl_803CA870[];
-extern void fn_800243D0(void*);
+extern void procLockIncThunk(void*);
 #if TARGET_PC
-extern FE10_PROTO void fn_801C6D2C(u32, void*, int, ptr32<const void>, ptr32<const void>);
+extern FE10_PROTO void procXinfoSpawn(u32, void*, int, ptr32<const void>, ptr32<const void>);
 #else
-extern void fn_801C6D2C(u32, void*, int, void*, void*);
+extern void procXinfoSpawn(u32, void*, int, void*, void*);
 #endif
-void fn_800243D4(void* a);
+void reinforceProcStep8(void* a);
 
 
 extern int lbl_803E7320[0x20];
-int fn_8002442C(void* unused, Unit* u);
+int reinforceUnitToggle(void* unused, Unit* u);
 
-void fn_80024640(void* p);
+void confirmExitReinforce(void* p);
 
 
 extern u8 lbl_80378E18[];
 struct Pos { u8 pad[0x30]; s16 x, y; };
-extern void fn_801E6B64(void*, void*, f32, f32);
-int fn_800249E8(void* unused, Pos* a, Pos* b);
+extern void procBasePopupHelpSpawn(void*, void*, f32, f32);
+int menuSelectReinforceReposition(void* unused, Pos* a, Pos* b);
 
 
 #if TARGET_PC
@@ -161,52 +162,52 @@ struct Arr { FE10_P32(u32) p; };
 #else
 struct Arr { u32* p; };
 #endif
-u32 fn_80024E80(Arr* a, int i);
+u32 menuNodeSlot44EntryAt(Arr* a, int i);
 
 
-extern void fn_8007E154(void);
-extern void fn_8007E164(void);
-extern void fn_8007E4E4(f32, f32, f32, f32);
-extern void fn_8007E7DC(u8);
+extern void gfxStateBegin(void);
+extern void gfxStateEnd(void);
+extern void transformSetTranslateScale(f32, f32, f32, f32);
+extern void gfxSetAlphaScale(u8);
 extern int strlen(const char*);
-extern void fn_801C6D9C(const char*, int, int, int);
+extern void textDrawWithShadowThunk(const char*, int, int, int);
 #if TARGET_PC
 struct Msg { u8 pad[0x34]; FE10_P32(const char) s; s16 a, d; };
 #else
 struct Msg { u8 pad[0x34]; const char* s; s16 a, d; };
 #endif
-void fn_80025388(Msg* p);
+void cardStatusMessageFadeStep(Msg* p);
 
 
 struct Cfg { u8 pad[0x11]; u8 b11; };
 extern u8 lbl_803CAB38[];
-extern Cfg* fn_80060728(void*);
-extern void fn_8028392C(const char*, int, int, int, void*, int);
+extern Cfg* gameDataSettingsPtr(void*);
+extern void sysMessWinOpenConfirm(const char*, int, int, int, void*, int);
 #if TARGET_PC
 struct Fm { u8 pad[0x28]; s16 t; u8 pad2[0xA]; FE10_P32(void) p34; };
 #else
 struct Fm { u8 pad[0x28]; s16 t; u8 pad2[0xA]; void* p34; };
 #endif
-void fn_8002573C(Fm* p);
+void cardStatusSaveDoneMessageOpen(Fm* p);
 
 
-extern void fn_80083B78(void*);
-extern void fn_80083DC4(void*, int);
-void fn_80025830(void* p);
+extern void nodeUnblock(void*);
+extern void procScriptGotoState(void*, int);
+void cardStatusAdvanceByMode(void* p);
 
 
-extern void fn_80252984(f32);
-extern void fn_800C835C(int, int);
-extern void fn_80084F0C(const char*);
-void fn_80025894(void);
+extern void soundBgmStopAll(f32);
+extern void fadeOverlayStartMapped(int, int);
+extern void nodeTableDestroyByName(const char*);
+void cardStatusQuitFadeOut(void);
 
 
 extern u8 lbl_804CB728;
 extern u8 lbl_80378F80[];
-extern void* fn_80085708(const char*);
-extern void fn_800D5AB0(void*);
-extern void* fn_80081194(void*, void*);
-void fn_80025990(void);
+extern void* nodeTableFindByName(const char*);
+extern void menuNodesUnblockAll(void*);
+extern void* spriteCreateActive(void*, void*);
+void cardStatusNodeSpawnUnderPlph(void);
 
 
 
@@ -245,8 +246,8 @@ static inline void wbInit(WB* b, s16 x0, s16 y0, s16 x1, s16 y1, s16 ix1, s16 iy
     b->a54 = 0.75f;
 }
 extern void* fn_80079150(u32);
-extern void fn_801E5448(void*, void*, int);
-extern void fn_800893AC(void*);
+extern void uiSlideTaskInsertEntry(void*, void*, int);
+extern void procChildCountDec(void*);
 
 static inline void mnuAdd(Mnu* p) {
     WB* b = (WB*)fn_80079150(0x68);
@@ -260,26 +261,26 @@ static inline void mnuAdd(Mnu* p) {
     b->w.flags |= 0x10;
     b->a60 = 0;
     b->w.a28 = 8;
-    fn_801E5448(p, b, b->a60);
-    x = (WB*)fn_801E5640(p, -0x1000, 0);
+    uiSlideTaskInsertEntry(p, b, b->a60);
+    x = (WB*)uiTaskWindowFindById(p, -0x1000, 0);
     if (x != 0) {
         x->a60 = 1;
     }
 }
 
-void fn_80023E2C(Mnu* p);
+void reinforceItemListDone(Mnu* p);
 
-void fn_8002421C(Mnu* p);
+void reinforceSelectDone(Mnu* p);
 
 extern u8 lbl_80378968[];
-extern void* fn_80081050(void*, void*);
-extern void fn_8012FC90(void);
-extern int fn_8010CF20(const char*, char*);
-extern void fn_800CFB34(void*);
+extern void* procCreate(void*, void*);
+extern void cameraLockCountSave(void);
+extern int spawnTableDestinationsList(const char*, char*);
+extern void pairListInit(void*);
 #if TARGET_PC
-extern FE10_PROTO void fn_800CFC50(void*, int, int, int, p32arg);
+extern FE10_PROTO void recordListAppendInit(void*, int, int, int, p32arg);
 #else
-extern void fn_800CFC50(void*, int, int, int, int);
+extern void recordListAppendInit(void*, int, int, int, int);
 #endif
 struct Sub2C { u8 pad[0x2C]; u8 b2C; };
 struct Fld { u8 pad[0x21]; u8 b21; u8 b22; u8 pad2[5]; u32 w28; };
@@ -290,7 +291,7 @@ struct SallyM { u8 pad[0x40]; SsoStr s; FE10_P32(void) p4c; FE10_P32(Sub2C) p50;
 struct SallyM { u8 pad[0x40]; SsoStr s; void* p4c; Sub2C* p50; };
 #endif
 
-void fn_80023360(SallyM* p);
+void reinforceProcInit(SallyM* p);
 
 extern s8 lbl_804CB104;
 extern void* lbl_804CB108;
@@ -320,12 +321,12 @@ struct MsgObj { FE10_P32(void) name; FE10_P32(void) vt; };
 struct MsgObj { void* name; void* vt; };
 #endif
 extern MsgObj lbl_804CB138;
-extern void fn_801856F4(void);
-extern void fn_800453B4(void*, int);
+extern void infoPanelsFadeOut(void);
+extern void actionStateSet(void*, int);
 
 #define LAZY(g, o, v) if (!g) { g = 1; o = v; }
 
-void fn_800236AC(void* p);
+void reinforceMenuOpen(void* p);
 
 
 /* MSL std::basic_string<char> (libc++-style short string). */
@@ -352,30 +353,30 @@ extern void* memmove(void*, const void*, u32);
 extern void* memcpy(void*, const void*, u32);
 
 #pragma use_lmw_stmw on
-void fn_80024EFC(Str* s, u32 n);
+void stringReserveGrow(Str* s, u32 n);
 
 extern char lbl_804CA058[1];
 extern char lbl_804CA059[1];
 static inline u32 dist(const char* f, const char* l) { return l - f; }
 static inline const u32& umin(const u32& a, const u32& b) { return b < a ? b : a; }
 
-Str* fn_800250B0(Str* s, u32 pos, u32 n1, const char* f, const char* last, E a);
+Str* stringReplaceRange(Str* s, u32 pos, u32 n1, const char* f, const char* last, E a);
 
 #pragma use_lmw_stmw off
 
-extern int fn_8010E2F4(void*);
+extern int unitLinkChainLength(void*);
 extern u8 lbl_803789A0[];
-extern void* fn_80081050(void*, void*);
-extern void fn_801E4094(void*);
+extern void* procCreate(void*, void*);
+extern void uiWindowTaskInit(void*);
 extern char lbl_804CA05C[1];
 struct NameProc { u8 pad[0x40]; Str s; u32 a4c; };
 
-NameProc* fn_800244C4(const char* name, void* parent);
+NameProc* reinforceSelectCreate(const char* name, void* parent);
 
-extern void fn_80283A58(void);
-extern void fn_8024B5D4(void*);
+extern void sysMessWinRequestClose(void);
+extern void saveStartEraseAll(void*);
 extern int lbl_804CBFCC;
-void fn_80025510(void* p);
+void cardStatusDispatch(void* p);
 
 
 } /* extern "C" */
@@ -384,8 +385,8 @@ void fn_80025510(void* p);
 #pragma use_lmw_stmw on
 /* ---- from rA_800068A0/wip/fn_80024EFC.cpp ---- */
 extern "C" {
-/* fn_80024EFC: near miss, 39 of 109 words differ. Depends on types and helpers from ../fn_800235B8.cpp; goes there in address order. */
-void fn_80024EFC(Str* s, u32 n) {
+/* stringReserveGrow: near miss, 39 of 109 words differ. Depends on types and helpers from ../fn_800235B8.cpp; goes there in address order. */
+void stringReserveGrow(Str* s, u32 n) {
     u32 lng, size, cap, newcap, keep;
     char* dst;
     char* old;

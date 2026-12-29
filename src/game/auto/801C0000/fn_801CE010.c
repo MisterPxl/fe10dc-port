@@ -1,5 +1,6 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
-s32 fn_801CE010(s8 *arg0, s8 *arg1) {
+s32 effectNameBannerPushOthers(s8 *arg0, s8 *arg1) {
 #if TARGET_PC
     if (((u16) M2C_FIELD(((s8 *)fe10_p32(M2C_FIELD(arg0, u32 *, 0x30))), u16 *, 4) == 4) && (arg0 != arg1) && ((s16) M2C_FIELD(arg0, s16 *, 0x3A) == (s16) M2C_FIELD(arg1, s16 *, 0x3A)))
 #else

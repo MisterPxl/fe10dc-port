@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* NEAR MISS: 13 of 91 words. Only cy (want r27) and the map base (want r29)
  * are swapped. Tried without success: int parameters plus s8 locals in setTile, a MapState* local
  * (it fixes the base but moves others: 14 words), reusing cx/cy for the second tile, k/k2 locals,
@@ -107,19 +108,19 @@ extern u8 lbl_803CB770[];
 extern Item lbl_803CA800;
 extern MapState lbl_803EC898;
 extern int lbl_803E7320[];
-MapThing* fn_80066130(void* p, s8 x, s8 y, int n);
-ItemData* fn_8010B204(u8 id);
-void fn_80110BB4(Item* it, ItemData* d);
-void fn_8007E154(void);
-void fn_8007E164(void);
-void fn_8007E4E4(f32 x, f32 y, f32 a, f32 b);
-void fn_8007E7DC(u8 c);
-MapUnit* fn_800CFB0C(void* p);
-void fn_800E48AC(Effect* e, f32 x, f32 y, f32 z);
-Pos* fn_800CFD18(void* layer, int i);
-int fn_800CFCB4(void* layer, s8 x, s8 y);
-void fn_80114B44(MapState* m, int a, int b);
-void fn_8013F1C4(void);
+MapThing* mapObjFindAt(void* p, s8 x, s8 y, int n);
+ItemData* itemRecordById(u8 id);
+void itemSlotInit(Item* it, ItemData* d);
+void gfxStateBegin(void);
+void gfxStateEnd(void);
+void transformSetTranslateScale(f32 x, f32 y, f32 a, f32 b);
+void gfxSetAlphaScale(u8 c);
+MapUnit* armyUnitRecordFromIndex(void* p);
+void effectSetPosition(Effect* e, f32 x, f32 y, f32 z);
+Pos* recordListAt(void* layer, int i);
+int recordListFindByPair(void* layer, s8 x, s8 y);
+void mapPlaneFill(MapState* m, int a, int b);
+void moveLimitViewStart(void);
 
 static inline void setTile(s8 x, s8 y)
 {
@@ -130,11 +131,11 @@ static inline void setTile(s8 x, s8 y)
 
 
 #pragma use_lmw_stmw on
-void fn_8004087C(Win* self, Ctx* c)
+void previewHurtOrStatusSlot1CMarkTargets(Win* self, Ctx* c)
 {
     int i;
     for (i = 0; i < lbl_803E7320[0]; i++) {
-        Pos* p = fn_800CFD18(lbl_803E7320, i);
+        Pos* p = recordListAt(lbl_803E7320, i);
         lbl_803EC898.x710e[p->x + (p->y << 6)] = 1;
         lbl_803EC898.xd18e[p->x + (p->y << 6)] = 0;
     }
@@ -143,12 +144,12 @@ void fn_8004087C(Win* self, Ctx* c)
         s8 cx = c->x3e;
         s8 ux = lbl_803CA870.x11;
         s8 uy = lbl_803CA870.x12;
-        if (fn_800CFCB4(lbl_803E7320, cx, cy) == 0) return;
+        if (recordListFindByPair(lbl_803E7320, cx, cy) == 0) return;
         setTile(cx, cy);
         {
         s8 nx = ux * 2 - cx;
         s8 ny = uy * 2 - cy;
-        if (fn_800CFCB4(lbl_803E7320, nx, ny) == 0) return;
+        if (recordListFindByPair(lbl_803E7320, nx, ny) == 0) return;
         setTile(nx, ny);
         }
     }

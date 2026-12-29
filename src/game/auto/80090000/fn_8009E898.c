@@ -1,13 +1,14 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 #if TARGET_PC
-FE10_PROTO void * fn_80083B84(void *);
+FE10_PROTO void * procFindByScript(void *);
 #else
-s32 fn_80083B84();
+s32 procFindByScript();
 #endif
 #if TARGET_PC
-FE10_PROTO void * fn_800A2918(void);
+FE10_PROTO void * eventParentFind(void);
 #else
-M2C_UNK fn_800A2918();
+M2C_UNK eventParentFind();
 #endif
 extern u8 lbl_80381B80[0x54];
 
@@ -15,16 +16,16 @@ void
 #if TARGET_PC
 *
 #endif
-fn_8009E898(void) {
+eventParentGet(void) {
 #if TARGET_PC
-    void *p = fn_80083B84(lbl_80381B80);
+    void *p = procFindByScript(lbl_80381B80);
     if (p == 0) {
-        p = fn_800A2918();
+        p = eventParentFind();
     }
     return p;
 #else
-    if (fn_80083B84(lbl_80381B80) == 0) {
-        fn_800A2918();
+    if (procFindByScript(lbl_80381B80) == 0) {
+        eventParentFind();
     }
 #endif
 }

@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rA_800068A0/types.h"
 /* Node local matrix from its transform block: scale, rotation (euler or quaternion), pivots and translation. */
 extern "C" {
@@ -23,13 +24,13 @@ typedef struct NNode { u8 x0[0xC]; u32 flags; u8 x10[0xEC - 0x10]; u32 axis : 4;
 typedef struct NNode { u8 x0[0xC]; u32 flags; u8 x10[0xEC - 0x10]; u32 mode : 28; u32 axis : 4; } NNode;
 #endif
 extern void fn_803129AC(Mtx m, const NQuat* q);
-extern void fn_8001D748(Mtx m, int order, f32 x, f32 y, f32 z);
+extern void matrixFromEulerDegrees(Mtx m, int order, f32 x, f32 y, f32 z);
 extern void fn_80312378(const void* a, const void* b, void* c);
 extern void fn_803128AC(Mtx m, f32 x, f32 y, f32 z);
 extern void fn_8031292C(Mtx m, f32 x, f32 y, f32 z);
 extern void fn_80312318(Mtx m);
 extern void fn_80312344(const void* a, void* b);
-void fn_8000D754(NObj* o, NNode* n, u32 f, NXf* x, const NQuat* q, void* out) {
+void gAnimBoneLocalMatrixCompose(NObj* o, NNode* n, u32 f, NXf* x, const NQuat* q, void* out) {
     Mtx s;
     Mtx m;
     Mtx t;
@@ -38,7 +39,7 @@ void fn_8000D754(NObj* o, NNode* n, u32 f, NXf* x, const NQuat* q, void* out) {
         if (q != 0) {
             fn_803129AC(m, q);
         } else if (o->flags & 1) {
-            fn_8001D748(m, n->axis, x->rot.x, x->rot.y, x->rot.z);
+            matrixFromEulerDegrees(m, n->axis, x->rot.x, x->rot.y, x->rot.z);
         } else if (o->flags & 2) {
             k.x = x->quat.x;
             k.y = x->quat.y;
@@ -47,11 +48,11 @@ void fn_8000D754(NObj* o, NNode* n, u32 f, NXf* x, const NQuat* q, void* out) {
             fn_803129AC(m, &k);
         }
         if (f & 0x40) {
-            fn_8001D748(t, n->axis, x->rotOfs.x, x->rotOfs.y, x->rotOfs.z);
+            matrixFromEulerDegrees(t, n->axis, x->rotOfs.x, x->rotOfs.y, x->rotOfs.z);
             fn_80312378(t, m, m);
         }
         if (f & 0x800) {
-            fn_8001D748(t, n->axis, x->rotPost.x, x->rotPost.y, x->rotPost.z);
+            matrixFromEulerDegrees(t, n->axis, x->rotPost.x, x->rotPost.y, x->rotPost.z);
             fn_80312378(m, t, m);
         }
         if (f & 0x80) {

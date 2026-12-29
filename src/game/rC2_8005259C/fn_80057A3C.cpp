@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rC2_8005259C/decls.h"
 #pragma use_lmw_stmw on
 #if TARGET_PC
@@ -5,9 +6,9 @@ typedef struct Tile { s8 x; s8 y; u8 pad2[0x12]; FE10_P32(struct Tile) n14; FE10
 #else
 typedef struct Tile { s8 x; s8 y; u8 pad2[0x12]; struct Tile* n14; struct Tile* n18; struct Tile* n1c; struct Tile* n20; struct Tile* n24; } Tile;
 #endif
-extern "C" Tile* fn_800CFD18(Word* w, int i);
+extern "C" Tile* recordListAt(Word* w, int i);
 static inline int iabs(int v) { return v < 0 ? -v : v; }
-extern "C" int fn_80057A3C(Tile* t) {
+extern "C" int recordListNearestEntryUp(Tile* t) {
         s8 tx;
     s16 best;
     int a;
@@ -22,7 +23,7 @@ extern "C" int fn_80057A3C(Tile* t) {
     best = 0x7fff;
     b = 0;
     for (i = 0; i < lbl_803E7320.i0; i++) {
-        p = fn_800CFD18(&lbl_803E7320, i);
+        p = recordListAt(&lbl_803E7320, i);
         if (t == p) continue;
         if (t->y <= p->y) continue;
         px = p->x;

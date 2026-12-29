@@ -1,23 +1,24 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 #pragma use_lmw_stmw on
 #if TARGET_PC
-FE10_PROTO void * fn_800E3A10(char *, void *);
+FE10_PROTO void * effectSpawnByName(char *, void *);
 #else
-s8 * fn_800E3A10();
+s8 * effectSpawnByName();
 #endif
 #if TARGET_PC
-FE10_PROTO void fn_800E48AC(void *, float, float, float);
+FE10_PROTO void effectSetPosition(void *, float, float, float);
 #else
-M2C_UNK fn_800E48AC();
+M2C_UNK effectSetPosition();
 #endif
 #if TARGET_PC
-FE10_PROTO int fn_8011B77C(void *, void *);
-FE10_PROTO void fn_8017DB90(int, int, char, int, void *);
+FE10_PROTO int skillTableHasName(void *, void *);
+FE10_PROTO void procFocusSpawn(int, int, char, int, void *);
 #else
-s32 fn_8011B77C();
-M2C_UNK fn_8017DB90();
+s32 skillTableHasName();
+M2C_UNK procFocusSpawn();
 #endif
-extern u8 fn_801018F8[0xe0];
+extern u8 warpSourceFlashStart[0xe0];
 extern u8 lbl_80367D50[0x140];
 #if TARGET_PC
 FE10_PROTO extern void *lbl_804CA524;
@@ -25,7 +26,7 @@ FE10_PROTO extern void *lbl_804CA524;
 extern s32 lbl_804CA524;
 #endif
 
-void fn_801019D8(s8 *arg0) {
+void warpEffectChainInit(s8 *arg0) {
     f32 temp_f31;
     f32 temp_f30;
     f32 temp_f29;
@@ -42,7 +43,7 @@ void fn_801019D8(s8 *arg0) {
     temp_f31 = M2C_FIELD(temp_r31, f32 *, 4);
     temp_f30 = M2C_FIELD(temp_r31, f32 *, 8);
     temp_f29 = M2C_FIELD(temp_r31, f32 *, 0xC);
-    if (fn_8011B77C(temp_r31 + 0x12C, lbl_804CA524) != 0) {
+    if (skillTableHasName(temp_r31 + 0x12C, lbl_804CA524) != 0) {
         var_r3 = M2C_FIELD(temp_r31, u8 *, 0x118);
         if ((s8) var_r3 == -1) {
 #if TARGET_PC
@@ -68,20 +69,20 @@ void fn_801019D8(s8 *arg0) {
     } else {
         var_r3_2 = lbl_80367D50 + 0xA1;
     }
-    temp_r3 = fn_800E3A10(var_r3_2, arg0);
+    temp_r3 = effectSpawnByName(var_r3_2, arg0);
     if (temp_r3 != NULL) {
 #if TARGET_PC
-        fn_800E48AC(temp_r3, temp_f31, temp_f30, temp_f29);
+        effectSetPosition(temp_r3, temp_f31, temp_f30, temp_f29);
 #else
-        fn_800E48AC(temp_f31, temp_f30, temp_f29);
+        effectSetPosition(temp_f31, temp_f30, temp_f29);
 #endif
 #if TARGET_PC
-        M2C_FIELD(((s8 *)fe10_p32(M2C_FIELD(temp_r3, u32 *, 0x30))), u32 *, 0x9C) = fe10_c32((const void*)(fn_801018F8));
+        M2C_FIELD(((s8 *)fe10_p32(M2C_FIELD(temp_r3, u32 *, 0x30))), u32 *, 0x9C) = fe10_c32((const void*)(warpSourceFlashStart));
 #else
-        M2C_FIELD(M2C_FIELD(temp_r3, s8 **, 0x30), M2C_UNK **, 0x9C) = fn_801018F8;
+        M2C_FIELD(M2C_FIELD(temp_r3, s8 **, 0x30), M2C_UNK **, 0x9C) = warpSourceFlashStart;
 #endif
         if (M2C_FIELD(arg0, u16 *, 0x34) & 0x10) {
-            fn_8017DB90((s32) temp_f31, (s32) temp_f30, 0, 0, temp_r3);
+            procFocusSpawn((s32) temp_f31, (s32) temp_f30, 0, 0, temp_r3);
         }
     }
 }

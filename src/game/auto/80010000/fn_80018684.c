@@ -1,14 +1,15 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 #if TARGET_PC
-FE10_PROTO void fn_80011838(int);
+FE10_PROTO void gSceneDrawPassSet(int);
 #else
-M2C_UNK fn_80011838();
+M2C_UNK gSceneDrawPassSet();
 #endif
 
-s32 fn_80018684(s32 *arg0) {
+s32 gModelPassStateEnd(s32 *arg0) {
     if (!(*arg0 & 0xE00273C0)) {
         return 0;
     }
-    fn_80011838(-1);
+    gSceneDrawPassSet(-1);
     return 1;
 }

@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rB_8002E1C4/types.h"
 
 struct Spot {
@@ -31,7 +32,7 @@ static inline void setPos(RangeState* s, u8 x, u8 y)
     s->x14 = y;
 }
 
-int fn_80041894(void* self, Ctx* c)
+int cursorStoreSelectionSquare(void* self, Ctx* c)
 {
     Spot* p = c->x40;
     if (p == 0) return 0x10;

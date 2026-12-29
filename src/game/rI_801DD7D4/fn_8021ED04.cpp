@@ -1,36 +1,37 @@
+#include "game/names.h"
 #include "game/rI_801DD7D4/types.h"
 #pragma auto_inline off
 #pragma pool_strings on
 extern "C" {
 struct C4 { u8 r, g, b, a; };
-void fn_8007E154(void);
-void fn_8007E164(void);
+void gfxStateBegin(void);
+void gfxStateEnd(void);
 #if TARGET_PC
-FE10_PROTO void fn_8007E174(p32arg, u32);
+FE10_PROTO void gfxStateLoadTexture(p32arg, u32);
 #else
-void fn_8007E174(int, u32);
+void gfxStateLoadTexture(int, u32);
 #endif
-void fn_8007E720(f32);
-int fn_800CB0FC(f32, int);
-const char* fn_800D0864(const char*);
-int fn_800CA3DC(f32, const char*, int);
-int fn_800CA7A4(f32, const char*, int);
-void fn_800CB278(int, int, int, const char*, ...);
-void fn_801E6DA0(int, int, int, const char*, ...);
-void fn_800800D4(int);
-void fn_80080308(void);
-void fn_80080508(C4);
-void fn_80080B00(int, void*, f32);
-void fn_80080A94(f32);
-void fn_800804F4(u8);
-C4* fn_800CD204(int);
-void fn_80176F7C(int, int, int, int, int);
-void fn_80176EA8(int, int, int, const char*);
-const char* fn_8010F5E0(void*);
+void gfxDepthAdd(f32);
+int textLineHeightScaled(f32, int);
+const char* messageTextResolve(const char*);
+int textWidthEscaped(f32, const char*, int);
+int textHeightMeasureEscaped(f32, const char*, int);
+void textDrawFormattedSimple(int, int, int, const char*, ...);
+void uiTextDrawColour(int, int, int, const char*, ...);
+void gfxDrawBegin(int);
+void gfxDrawEnd(void);
+void gfxSetColourPacked(C4);
+void gfxTextSetOffsetXColour(int, void*, f32);
+void gfxSetQuadCorner1Y(f32);
+void gfxSetAlpha(u8);
+C4* textColourGet(int);
+void textDrawNumberAligned(int, int, int, int, int);
+void textDrawAligned(int, int, int, const char*);
+const char* itemDisplayName(void*);
 #if TARGET_PC
-FE10_PROTO int fn_801E733C(ptr32<const void>);
+FE10_PROTO int shopItemOwnedCount(ptr32<const void>);
 #else
-int fn_801E733C(void*);
+int shopItemOwnedCount(void*);
 #endif
 void fn_80291CEC(int, char*, int);
 extern u8 lbl_803E7290[];
@@ -55,8 +56,8 @@ struct MV {
     int rc; s16 id; s16 x0, y0, x1, y1; s16 ix0, iy0, ix1, iy1; s16 a1a, a1c, tx, ty; u8 c[4]; s16 a26, a28; u8 p2a[2]; f32 sx, sy, sz; u32 flags; void* parent; It* a40;
 };
 #endif
-#define SCALE(k) fn_8007E154(); fn_8007E720(k); fn_8007E164();
-#define FLAGS(o, m) fn_8007E154(); fn_8007E174(0, (u16)(o->flags | m)); fn_8007E164();
+#define SCALE(k) gfxStateBegin(); gfxDepthAdd(k); gfxStateEnd();
+#define FLAGS(o, m) gfxStateBegin(); gfxStateLoadTexture(0, (u16)(o->flags | m)); gfxStateEnd();
 void dummy1(const char** p) {
     *p = "+0000";
     *p = "+%4d";
@@ -78,7 +79,7 @@ void dummy1(const char** p) {
 }
 
 static inline s16 gx(MV* o) { return o->tx; }
-void fn_8021ED04(MV* o) {
+void eduSkillFramePanelDrawContent(MV* o) {
 /*P*/
 s16 x;
 s16 w;
@@ -102,51 +103,51 @@ int k;
     o->v18();
     y = o->ty + 6;
     x = gx(o);
-    fn_8007E154();
-    fn_8007E720(-1.0f);
-    fn_8007E174(0, (u16)(o->flags | 3));
-    fn_8007E164();
+    gfxStateBegin();
+    gfxDepthAdd(-1.0f);
+    gfxStateLoadTexture(0, (u16)(o->flags | 3));
+    gfxStateEnd();
     w = (s16)((s16)(o->ix1 - o->ix0) - o->tx * 2);
-    ty = (0x1c - fn_800CB0FC(1.0f, -1)) >> 1;
-    s0 = fn_800D0864("MESS_EDU_SKL_SKILLITEM");
-    fn_800CB278((s16)(x + ((w - (s16)fn_800CA3DC(1.0f, s0, -1)) >> 1)), (s16)(y + ty), 0x1e, s0);
+    ty = (0x1c - textLineHeightScaled(1.0f, -1)) >> 1;
+    s0 = messageTextResolve("MESS_EDU_SKL_SKILLITEM");
+    textDrawFormattedSimple((s16)(x + ((w - (s16)textWidthEscaped(1.0f, s0, -1)) >> 1)), (s16)(y + ty), 0x1e, s0);
     y = y + 0x1a;
     if (o->a40 != NULL) {
-        s1 = fn_8010F5E0(o->a40);
-        k = fn_800CA3DC(1.0f, s1, -1);
+        s1 = itemDisplayName(o->a40);
+        k = textWidthEscaped(1.0f, s1, -1);
         k = (s16)(int)((char*)FONT->v4c() + k);
         yy = y + ty;
         xx = x + ((w - k) >> 1);
-        fn_801E6DA0((s16)(xx + FONT->v4c()), (s16)yy, 0x1f, s1);
+        uiTextDrawColour((s16)(xx + FONT->v4c()), (s16)yy, 0x1f, s1);
         FONT->v18(xx, yy, o->a40->a16 + 0x81);
         FLAGS(o, 3)
     } else {
         s4 = "\x81\x7c\x81\x7c\x81\x7c";
-        k = (s16)fn_800CA3DC(1.0f, s4, -1);
-        fn_801E6DA0((s16)(x + ((w - k) >> 1)), (s16)(y + ty), 0x1f, s4);
+        k = (s16)textWidthEscaped(1.0f, s4, -1);
+        uiTextDrawColour((s16)(x + ((w - k) >> 1)), (s16)(y + ty), 0x1f, s4);
     }
     y3 = y + 0x1c;
-    s2 = fn_800D0864("MESS_SHOPINFO_NUM");
-    cw = (s16)fn_800CA3DC(1.0f, s2, -1);
+    s2 = messageTextResolve("MESS_SHOPINFO_NUM");
+    cw = (s16)textWidthEscaped(1.0f, s2, -1);
     y2 = (s16)y3 + ty;
-    fn_800CB278(x, (s16)y2, 0x1e, fn_800D0864("MESS_SHOPINFO_HAVE"));
+    textDrawFormattedSimple(x, (s16)y2, 0x1e, messageTextResolve("MESS_SHOPINFO_HAVE"));
     e = x + w;
     r2 = e - cw;
-    fn_800CB278((s16)r2, (s16)y2, 0x1e, s2);
+    textDrawFormattedSimple((s16)r2, (s16)y2, 0x1e, s2);
     if (o->a40 != NULL) {
-        fn_800800D4(5);
-        fn_80080508(*fn_800CD204(0x1f));
-        fn_80080B00(1, fn_800CD204(0x2a), 1.0f);
-        fn_80176F7C(r2 - 8, y2, 0, 0, fn_801E733C(o->a40));
-        fn_80080308();
+        gfxDrawBegin(5);
+        gfxSetColourPacked(*textColourGet(0x1f));
+        gfxTextSetOffsetXColour(1, textColourGet(0x2a), 1.0f);
+        textDrawNumberAligned(r2 - 8, y2, 0, 0, shopItemOwnedCount(o->a40));
+        gfxDrawEnd();
     } else {
         s3 = "\x81\x7c\x81\x7c\x81\x7c";
-        k2 = (s16)fn_800CA3DC(1.0f, s3, -1);
-        fn_800800D4(5);
-        fn_80080508(*fn_800CD204(0x1f));
-        fn_80080B00(1, fn_800CD204(0x2a), 1.0f);
-        fn_80176EA8(e - k2 - 8, (s16)y3, 0, s3);
-        fn_80080308();
+        k2 = (s16)textWidthEscaped(1.0f, s3, -1);
+        gfxDrawBegin(5);
+        gfxSetColourPacked(*textColourGet(0x1f));
+        gfxTextSetOffsetXColour(1, textColourGet(0x2a), 1.0f);
+        textDrawAligned(e - k2 - 8, (s16)y3, 0, s3);
+        gfxDrawEnd();
     }
 }
 }

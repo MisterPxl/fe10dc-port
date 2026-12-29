@@ -1,7 +1,8 @@
+#include "game/names.h"
 /* WIP (round 18): class `other`, 170 of 170 instructions, 21 words. One scheduling difference:
    before the component loop the original has `li r0,0; li r25,0; stb r0,0xa7; li r29,1; addi r26,r26,0x14`,
    ours puts the `addi` (offset += 0x14) second. Everything else differs only in registers. */
-/* fn_80236384: THPPlayerOpen (DolphinSDK THPPlayer sample, with one extra flag argument):
+/* moviePlayerOpenFile: THPPlayerOpen (DolphinSDK THPPlayer sample, with one extra flag argument):
    opens the movie, reads and checks the header and the component infos. */
 #include "game/rI_801DD7D4/fn_thp.h"
 extern "C" {
@@ -14,7 +15,7 @@ int fn_802F69C4(void*);                              /* DVDClose */
 int fn_80291188(const char*, const char*);           /* strcmp */
 #define P lbl_80420420
 static inline BOOL isZero(int x) { if (x != 0) return FALSE; return TRUE; }
-BOOL fn_80236384(const char* fileName, BOOL onMemory, int extra) {
+BOOL moviePlayerOpenFile(const char* fileName, BOOL onMemory, int extra) {
     s32 offset;
     u32 i;
     if (!lbl_804CBF50) return FALSE;

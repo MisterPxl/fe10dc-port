@@ -1,9 +1,10 @@
-/* fn_80171E5C (0x54C): functionally equal at `regs` level (tools/check_regs.py, round 20; 52 words differ in
+#include "game/names.h"
+/* aiDoCheckInvade (0x54C): functionally equal at `regs` level (tools/check_regs.py, round 20; 52 words differ in
  * registers). New this round, written from the disassembly; uses all of r14..r31 with one spilled value (x0 of the
  * first scan), which this form reproduces.
  * Notes for a port:
  *   - FindWpn is faithful to the original and looks odd: when the unit has an equipped weapon entry with an item it
- *     still walks the inventory for the first item fn_8012BB08 accepts, and when the walk runs through all seven
+ *     still walks the inventory for the first item unitCanUseWeaponItemChecked accepts, and when the walk runs through all seven
  *     slots `w` is left on the last slot. `w` lives on the stack (the original passes it by reference).
  *   - `Map* m` is declared just before the second scan on purpose: declared at the top it takes a saved register
  *     for the whole function and a second value spills.
@@ -11,34 +12,34 @@
  *     one `bne`. The mix of `m->`, `lbl_803EC898.` and `((Map*)&lbl_803EC898)->` follows the neighbouring files.
  *   - Parameter names (useWpn, fromPos, all) are guesses from the calls they select.
  */
-/* fn_80171E5C: AI: counts the units accepted by filter `f` that `u` could reach an attack on within `range`
+/* aiDoCheckInvade: AI: counts the units accepted by filter `f` that `u` could reach an attack on within `range`
  * moves (plus weapon range when `useWpn`), after rebuilding the movement and attack grids. Names guessed. */
 #include "game/rQ_80163178/common.h"
 #define ABS(a) ((a) < 0 ? -(a) : (a))
 extern "C" {
-Inv* fn_8012759C(Unit*);
-int fn_8012BB08(Unit*, u8*);
-void fn_80165E18(Unit*, int, int);
-void fn_80165F94(Unit*, int, int);
-void fn_801659F4(int, int, int, int, int);
-void fn_80165A64(int, int, int, int, int);
-int fn_80165818(void);
+Inv* unitEquippedWeaponSlot(Unit*);
+int unitCanUseWeaponItemChecked(Unit*, u8*);
+void aiBuildMoveRangeAnyArmy(Unit*, int, int);
+void aiBuildMoveRangeOwnArmy(Unit*, int, int);
+void aiBuildMoveRangeFromTile(int, int, int, int, int);
+void aiBuildMoveRangeFromTileAlt(int, int, int, int, int);
+int aiWorkBufferGet(void);
 #if TARGET_PC
-FE10_PROTO void fn_801148CC(Map*, p32arg);
+FE10_PROTO void scoreTablePtrSet(Map*, p32arg);
 #else
-void fn_801148CC(Map*, int);
+void scoreTablePtrSet(Map*, int);
 #endif
-void fn_80114B44(Map*, int, int);
-void fn_80114888(Map*, int);
-u8 fn_801107A0(u8*, Unit*);
-u8 fn_801107C0(u8*, Unit*);
-int fn_801658E4(Unit*, s8, s8);
-void fn_80115DEC(Map*, int, int, u8, u8);
+void mapPlaneFill(Map*, int, int);
+void mapPlaneSelect(Map*, int);
+u8 itemMinRangeBase(u8*, Unit*);
+u8 itemMaxRangeWithSkill(u8*, Unit*);
+int aiTileClosedToArmy2Unit(Unit*, s8, s8);
+void mapRangeFillFrom(Map*, int, int, u8, u8);
 }
 static inline void FindWpn(Unit* u, Inv*& w) {
     int i;
     Inv* q;
-    w = fn_8012759C(u);
+    w = unitEquippedWeaponSlot(u);
     if (w != 0 && w->item == 0) {
         return;
     }
@@ -47,12 +48,12 @@ static inline void FindWpn(Unit* u, Inv*& w) {
         if (!q || !q->item) {
             break;
         }
-        if (fn_8012BB08(u, q->item)) {
+        if (unitCanUseWeaponItemChecked(u, q->item)) {
             break;
         }
     }
 }
-extern "C" int fn_80171E5C(Filter* f, Unit* u, int range, int useWpn, int fromPos, int all) {
+extern "C" int aiDoCheckInvade(Filter* f, Unit* u, int range, int useWpn, int fromPos, int all) {
     Inv* w = 0;
     u32 keep;
     int n;
@@ -66,15 +67,15 @@ extern "C" int fn_80171E5C(Filter* f, Unit* u, int range, int useWpn, int fromPo
     u->w3B4 &= ~0x7000000;
     if (all) {
         if (!fromPos) {
-            fn_80165E18(u, 6, range);
+            aiBuildMoveRangeAnyArmy(u, 6, range);
         } else {
-            fn_801659F4(u->x, u->y, 0, 6, range);
+            aiBuildMoveRangeFromTile(u->x, u->y, 0, 6, range);
         }
     } else {
         if (!fromPos) {
-            fn_80165F94(u, 6, range);
+            aiBuildMoveRangeOwnArmy(u, 6, range);
         } else {
-            fn_80165A64(u->x, u->y, 0, 6, range);
+            aiBuildMoveRangeFromTileAlt(u->x, u->y, 0, 6, range);
         }
     }
     u->w3B4 |= keep;
@@ -88,12 +89,12 @@ extern "C" int fn_80171E5C(Filter* f, Unit* u, int range, int useWpn, int fromPo
         int x1;
         int y1;
         int x;
-        fn_801148CC(&lbl_803EC898, fn_80165818());
-        fn_80114B44(&lbl_803EC898, 9, 0);
+        scoreTablePtrSet(&lbl_803EC898, aiWorkBufferGet());
+        mapPlaneFill(&lbl_803EC898, 9, 0);
         ux = u->x;
         uy = u->y;
-        mn = w->item ? fn_801107A0(w->item, u) : 0;
-        mx = w->item ? fn_801107C0(w->item, u) : 0;
+        mn = w->item ? itemMinRangeBase(w->item, u) : 0;
+        mx = w->item ? itemMaxRangeWithSkill(w->item, u) : 0;
         x0 = ux - range;
         if (x0 < lbl_803EC898.x0) {
             x0 = lbl_803EC898.x0;
@@ -113,13 +114,13 @@ extern "C" int fn_80171E5C(Filter* f, Unit* u, int range, int useWpn, int fromPo
         for (; y <= y1; y++) {
             for (x = x0; x <= x1; x++) {
                 if (range >= ABS(ux - x) + ABS(uy - y)) {
-                    if (((Map*)&lbl_803EC898)->costS[(s8)x + (s8)y * 0x40] >= 0 && ((Map*)&lbl_803EC898)->b5S[(s8)x + (s8)y * 0x40] == 0 && !fn_801658E4(u, (s8)x, (s8)y) && ((Map*)&lbl_803EC898)->ter[0][(s8)x + (s8)y * 0x40] == 0) {
-                        fn_80115DEC(&lbl_803EC898, (s8)x, (s8)y, mn, mx);
+                    if (((Map*)&lbl_803EC898)->costS[(s8)x + (s8)y * 0x40] >= 0 && ((Map*)&lbl_803EC898)->b5S[(s8)x + (s8)y * 0x40] == 0 && !aiTileClosedToArmy2Unit(u, (s8)x, (s8)y) && ((Map*)&lbl_803EC898)->ter[0][(s8)x + (s8)y * 0x40] == 0) {
+                        mapRangeFillFrom(&lbl_803EC898, (s8)x, (s8)y, mn, mx);
                     }
                 }
             }
         }
-        fn_80114888(&lbl_803EC898, 6);
+        mapPlaneSelect(&lbl_803EC898, 6);
     }
     {
         int ux = u->x;
@@ -131,7 +132,7 @@ extern "C" int fn_80171E5C(Filter* f, Unit* u, int range, int useWpn, int fromPo
         int y1;
         int x;
         n = 0;
-        r = range + (useWpn ? (w->item ? fn_801107C0(w->item, u) : 0) : 0);
+        r = range + (useWpn ? (w->item ? itemMaxRangeWithSkill(w->item, u) : 0) : 0);
         x0 = ux - r;
         if (x0 < lbl_803EC898.x0) {
             x0 = lbl_803EC898.x0;

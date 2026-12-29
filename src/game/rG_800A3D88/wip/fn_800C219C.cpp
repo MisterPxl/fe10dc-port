@@ -1,8 +1,9 @@
-// fn_800C219C, fn_800C31EC: 2/64 each. Address temp gets r0, want r4; the bytes constant is absent here so r0 is free. Needs TWEEN_X from fn_800C1220.cpp.
-void fn_800C219C(Title* t) {
+#include "game/names.h"
+// gaugePanelFadeOutStart, nameWindowFadeOutStart: 2/64 each. Address temp gets r0, want r4; the bytes constant is absent here so r0 is free. Needs TWEEN_X from fn_800C1220.cpp.
+void gaugePanelFadeOutStart(Title* t) {
     int z = 0;
     int n = 0xE;
-    TweenB* p = (TweenB*)fn_80081194(lbl_80382778, t);
+    TweenB* p = (TweenB*)spriteCreateActive(lbl_80382778, t);
     p->mode = z;
     u8* a = &t->m36;
     p->p = a;
@@ -20,10 +21,10 @@ void fn_800C219C(Title* t) {
     }
 }
 
-void fn_800C31EC(Title3* t) {
+void nameWindowFadeOutStart(Title3* t) {
     int z = 0;
     int n = 0xE;
-    TweenB* p = (TweenB*)fn_80081194(lbl_80382778, t);
+    TweenB* p = (TweenB*)spriteCreateActive(lbl_80382778, t);
     p->mode = z;
     u8* a = &t->m36;
     p->p = a;

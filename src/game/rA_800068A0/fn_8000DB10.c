@@ -1,4 +1,5 @@
-/* Round 18, exact: fn_8000DB10 (hide nodes whose visibility key is 0). Self-contained: fn_8000DA60.c with its exported bodies removed plus the function. Fix: read the key header through a walking u16 pointer (n = *keys++; id = *keys++). */
+#include "game/names.h"
+/* Round 18, exact: gAnimVisibilityTracksApply (hide nodes whose visibility key is 0). Self-contained: fn_8000DA60.c with its exported bodies removed plus the function. Fix: read the key header through a walking u16 pointer (n = *keys++; id = *keys++). */
 #include "game/rA_800068A0/types.h"
 
 /* GModel: node binding, relocation and hierarchy walks. */
@@ -58,46 +59,46 @@ typedef struct KeyX {
     GQuat q;       /* 0x6C */
 } KeyX;
 
-extern void fn_8001D748(Mtx, int, f32, f32, f32);
+extern void matrixFromEulerDegrees(Mtx, int, f32, f32, f32);
 extern void fn_803135A8(GQuat*, const Mtx);
 extern void fn_80313774(const GQuat*, const GQuat*, GQuat*, f32);
 
-void fn_8000DA60(GModelH* m, GNode* n, KeyX* k, GQuat* out, f32 t);
+void gAnimBoneRotationBlend(GModelH* m, GNode* n, KeyX* k, GQuat* out, f32 t);
 
-extern int fn_8001E548(const char*, const char*);
+extern int nameHasTag(const char*, const char*);
 
 #pragma use_lmw_stmw on
-void fn_8000E9DC(GModelH* m);
+void gAnimSkeletonRelocate(GModelH* m);
 #pragma use_lmw_stmw off
 
-extern void fn_8001E638(const Mtx, Mtx);
+extern void matrixStripRotation(const Mtx, Mtx);
 extern int fn_80312494(const Mtx, Mtx);
 extern void fn_80312DB4(const Mtx, const Vec*, Vec*);
-extern void fn_8001E694(const Mtx, Mtx);
-extern void fn_8001E6D0(const Mtx, Mtx);
+extern void matrixTranslationOnly(const Mtx, Mtx);
+extern void matrixCopyWithoutTranslation(const Mtx, Mtx);
 extern void fn_80312378(const Mtx, const Mtx, Mtx);
 extern void fn_80312344(const Mtx, Mtx);
 
-void fn_8000EC30(GNode* n, Mtx* buf, Mtx* out);
+void gAnimNodeWorldMatricesBuild(GNode* n, Mtx* buf, Mtx* out);
 
 #pragma push
 #pragma inline_depth(1)
-void fn_8000EDEC(GNode* n, Mtx* buf);
+void gAnimNodeWorldToLocalMatrices(GNode* n, Mtx* buf);
 #pragma pop
 
 extern void fn_8031292C(Mtx, f32, f32, f32);
 
 /* Hierarchy scale: recursive; d counts depth, siblings are visited only below
- * the root. fn_8000F1D4 carries the same walk inlined three levels deep. */
+ * the root. gAnimNodeSubtreeHide carries the same walk inlined three levels deep. */
 #pragma push
 #pragma inline_depth(2)
 #pragma use_lmw_stmw on
-void fn_8000EF88(GNode* n, Mtx* buf, const Mtx m, int d);
+void gAnimNodeSubtreeConcat(GNode* n, Mtx* buf, const Mtx m, int d);
 #pragma use_lmw_stmw off
 #pragma pop
 
 
-#define CALL fn_8000EF88
+#define CALL gAnimNodeSubtreeConcat
 static inline void lv2(GNode* g, Mtx* buf, const Mtx m, int d0, int d1) {
     fn_80312378(m, buf[g->idx], buf[g->idx]);
     if (g->child != 0) {
@@ -107,7 +108,7 @@ static inline void lv2(GNode* g, Mtx* buf, const Mtx m, int d0, int d1) {
         CALL(g->sibling, buf, m, d1);
     }
 }
-void fn_8000F1D4(GNode* n, Mtx* buf);
+void gAnimNodeSubtreeHide(GNode* n, Mtx* buf);
 
 /* GAnim chunk list: {type, data, next}. */
 #if TARGET_PC
@@ -170,12 +171,12 @@ static inline void* findChunk(AList* l, s32 type) {
     return 0;
 }
 
-extern GNode* fn_8000F3D4(void*, u16);
+extern GNode* gAnimSkeletonNodeAt(void*, u16);
 
-void fn_8000DB10(void* model, AList* a, Mtx* buf, f32 frame);
+void gAnimVisibilityTracksApply(void* model, AList* a, Mtx* buf, f32 frame);
 
-/* fn_8000DB10: near miss, 7 of 127 words differ. Depends on types and helpers from ../fn_8000DA60.c; goes there in address order. */
-void fn_8000DB10(void* model, AList* a, Mtx* buf, f32 frame) {
+/* gAnimVisibilityTracksApply: near miss, 7 of 127 words differ. Depends on types and helpers from ../fn_8000DA60.c; goes there in address order. */
+void gAnimVisibilityTracksApply(void* model, AList* a, Mtx* buf, f32 frame) {
 #if TARGET_PC
     ASet* set = (ASet*)findChunk(a, 0);
 #else
@@ -192,7 +193,7 @@ void fn_8000DB10(void* model, AList* a, Mtx* buf, f32 frame) {
                 s32 k = searchKey((AFrame*)keys, frame, n);
                 s16 v = k < 0 ? ((AFrame*)keys)[0].val : ((AFrame*)keys)[k].val;
                 if (v == 0) {
-                    GNode* node = fn_8000F3D4(model, id);
+                    GNode* node = gAnimSkeletonNodeAt(model, id);
                     if (!(node->flags & 0x10000000)) {
                         Mtx m;
                         fn_8031292C(m, 0.0f, 0.0f, 0.0f);

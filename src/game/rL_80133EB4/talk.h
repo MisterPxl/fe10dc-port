@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Talk/event text system: state at lbl_804181AC and shared externs. */
 #ifndef RL_TALK_H
 #define RL_TALK_H
@@ -79,39 +80,39 @@ extern u8 lbl_80386C30[];
 extern char lbl_804CA788[8];
 extern char lbl_804CA790[8];
 
-extern void* fn_80083B84(void*);
-extern void fn_80083B78(void*);
-extern void fn_80083DC4(void*, int);
-extern void fn_80083174(void*);
-extern void fn_80081A90(void*);
-extern void* fn_8017F37C(const char*, const char*, const char*);
-extern void* fn_800D4188(void*, void*);
-extern void fn_800D3BCC(void*, int);
+extern void* procFindByScript(void*);
+extern void nodeUnblock(void*);
+extern void procScriptGotoState(void*, int);
+extern void nodeHoldParent(void*);
+extern void nodeDestroy(void*);
+extern void* stringConcatShared(const char*, const char*, const char*);
+extern void* menuObjectSpawn(void*, void*);
+extern void rectFadeProcSpawnIn(void*, int);
 #if TARGET_PC
-extern FE10_PROTO void * fn_80076F54(void*);
+extern FE10_PROTO void * residentSymbolFind(void*);
 #else
-extern int fn_80076F54(void*);
+extern int residentSymbolFind(void*);
 #endif
-extern void fn_8014D350(u32*);
-extern void fn_8014D220(u32*);
-extern u8* fn_800C3558(void);
-extern void fn_8014B650(void*);
-extern u8 fn_800D3CF4(void*);
-extern void fn_800C7114(void*, void*);
-extern void fn_80151D28(void*, void*);
-extern void fn_8014CF98(void);
-extern void* fn_800D4228(void*);
-extern void* fn_800811E4(void*, void*);
-extern void fn_800D3C90(void*, int);
-extern void fn_800C900C(int, int);
-extern u32 fn_800C7FE8(void);
-extern void fn_800C835C(int, int);
-extern int fn_80068D74(void);
-extern void fn_80068CBC(void);
-extern void fn_80150F0C(void*);
-extern void fn_800C71CC(void*, void*);
-extern void fn_800C4240(void*);
-extern int fn_8014D070(void*);
+extern void talkStateFlagsClearBits130(u32*);
+extern void messageSkipReadyUpdate(u32*);
+extern u8* scriptVmGetCurrent(void);
+extern void talkMessageScriptRun(void*);
+extern u8 rectPortraitBrightness(void*);
+extern void faceFadeOut(void*, void*);
+extern void talkWindowFadeOut(void*, void*);
+extern void faceNameClose(void);
+extern void* rectNodeFindByName(void*);
+extern void* procChildSpawnByPriority(void*, void*);
+extern void rectFadeOut(void*, int);
+extern void forceFadeStart(int, int);
+extern u32 fadeOverlayGetStateBits(void);
+extern void fadeOverlayStartMapped(int, int);
+extern int mapVisualizeIsUnheld(void);
+extern void mapVisualizeHoldCountInc(void);
+extern void talkWindowDraw(void*);
+extern void faceFadeOutAndRelease(void*, void*);
+extern void faceRelease(void*);
+extern int faceNameShowsPortrait(void*);
 
 #if TARGET_PC && defined(__cplusplus)   /* C includers keep the original */
 struct PT { u8 pad0[0x30]; FE10_P32(Talk) t; };
@@ -120,29 +121,29 @@ struct PT { u8 pad0[0x30]; Talk* t; };
 #endif
 
 struct Empty { Empty() {} char c; };
-extern const char* fn_800D0864(const void*);
+extern const char* messageTextResolve(const void*);
 extern u32 strlen(const char*);
 #if TARGET_PC   /* str0 is be32 (fe10/msl_str.h) */
-extern void fn_800250B0(void*, int, u32, const char*, const char*, Empty);
+extern void stringReplaceRange(void*, int, u32, const char*, const char*, Empty);
 #else
-extern void fn_800250B0(u32*, int, u32, const char*, const char*, Empty);
+extern void stringReplaceRange(u32*, int, u32, const char*, const char*, Empty);
 #endif
-extern void fn_80150C68(void*);
-extern void fn_80006A2C(void*);
-extern void fn_800D42A0(void*);
-extern void fn_8014CFEC(void);
-extern void fn_80068C08(void);
-extern void fn_8014D364(u32*);
+extern void talkLinesFree(void*);
+extern void tplRelease(void*);
+extern void rectNodeUnlinkNamed(void*);
+extern void faceNameRemoveNow(void);
+extern void mapVisualizeHoldDrop(void);
+extern void talkStateWordClear(u32*);
 #if TARGET_PC
-extern FE10_PROTO void fn_800DF6C8(ptr32<const void>);
+extern FE10_PROTO void scriptEffectDelete(ptr32<const void>);
 #else
-extern void fn_800DF6C8(void*);
+extern void scriptEffectDelete(void*);
 #endif
 extern void* lbl_804CB880;
 
 
-extern void fn_8014D310(u32*);
-extern void fn_8014EEEC(void*);
+extern void talkStateFlagsReset(u32*);
+extern void messageLogResetAndCloseLine(void*);
 extern u8 lbl_80413F10[];
 }
 #endif

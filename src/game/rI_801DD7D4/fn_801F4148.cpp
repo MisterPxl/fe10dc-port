@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rI_801DD7D4/types.h"
 #include "game/rI_801DD7D4/vobj.h"
 #pragma auto_inline off
@@ -33,25 +34,25 @@ extern RangeState lbl_803CA870;
 extern char lbl_804CA990[8];
 extern char lbl_804CA988[8];
 extern char lbl_8036F03C[];
-void fn_80102C6C(void*, const char*, int, int, int);
-void fn_801EA538(void*, void*);
-void fn_80083DC4(void*, int);
-void fn_801E5734(void*, void*);
-void* fn_801E5640(void*, int, int);
-int fn_801E9A30(void*);
-int fn_801E999C(void*, int);
-void* fn_801E9B28(void*);
-void fn_801E495C(void*, void*, void*, int);
-void fn_800453B4(void*, int);
-void fn_8004564C(void*, void*);
+void unitAnimRecordStartByName(void*, const char*, int, int, int);
+void unitPanelModelAttach(void*, void*);
+void procScriptGotoState(void*, int);
+void uiSlideTaskMoveEntryToEnd(void*, void*);
+void* uiTaskWindowFindById(void*, int, int);
+int unitItemListFirstEmptySlot(void*);
+int unitItemListNextSlot(void*, int);
+void* unitItemListSelectedSlot(void*);
+void uiSlideTaskCreateModeC(void*, void*, void*, int);
+void actionStateSet(void*, int);
+void actionExecuteMain(void*, void*);
 #if TARGET_PC
-FE10_PROTO int fn_8012C998(void*, p32arg);
-FE10_PROTO int fn_8012C8BC(void*, p32arg);
+FE10_PROTO int unitCanUseWeaponOrStaff(void*, p32arg);
+FE10_PROTO int itemUseEffectUsableNow(void*, p32arg);
 #else
-int fn_8012C998(void*, int);
-int fn_8012C8BC(void*, int);
+int unitCanUseWeaponOrStaff(void*, int);
+int itemUseEffectUsableNow(void*, int);
 #endif
-void fn_8008939C(void*);
+void procChildCountInc(void*);
 
 #if TARGET_PC
 typedef struct Sub { u8 pad[0x40]; FE10_P32(void) x40; } Sub;
@@ -122,32 +123,32 @@ static inline void lmFilter(LM* m, void* f, void* a) {
     m->x78 = a;
 }
 
-void fn_801F4148(Proc* o) {
+void tradePartnerAnimsStopAndLeave(Proc* o) {
     if (lbl_803CA870.x0 != NULL) {
-        fn_80102C6C(lbl_803CA870.x0, lbl_804CA990, 4, 0, 0);
+        unitAnimRecordStartByName(lbl_803CA870.x0, lbl_804CA990, 4, 0, 0);
     }
     if (lbl_803CA870.x4 != NULL) {
-        fn_80102C6C(lbl_803CA870.x4, lbl_804CA988, 4, 0, 0);
+        unitAnimRecordStartByName(lbl_803CA870.x4, lbl_804CA988, 4, 0, 0);
     }
     if (o->x44 != NULL && o->x44->x40 != NULL) {
-        fn_801EA538(o->x44, o->x44->x40);
+        unitPanelModelAttach(o->x44, o->x44->x40);
     }
-    fn_80083DC4(o, 0xb);
+    procScriptGotoState(o, 0xb);
 }
 
-void fn_801F5A40(void) {}
+void outfitProcNopTrade(void) {}
 
-void fn_801F7074(Proc* o) {
+void animsStopAndLeaveState(Proc* o) {
     if (lbl_803CA870.x0 != NULL) {
-        fn_80102C6C(lbl_803CA870.x0, lbl_804CA990, 4, 0, 0);
+        unitAnimRecordStartByName(lbl_803CA870.x0, lbl_804CA990, 4, 0, 0);
     }
     if (lbl_803CA870.x4 != NULL) {
-        fn_80102C6C(lbl_803CA870.x4, lbl_804CA988, 4, 0, 0);
+        unitAnimRecordStartByName(lbl_803CA870.x4, lbl_804CA988, 4, 0, 0);
     }
     if (o->x44 != NULL && o->x44->x40 != NULL) {
-        fn_801EA538(o->x44, o->x44->x40);
+        unitPanelModelAttach(o->x44, o->x44->x40);
     }
-    fn_80083DC4(o, 0xf);
+    procScriptGotoState(o, 0xf);
 }
 
 #if TARGET_PC
@@ -156,59 +157,59 @@ typedef struct Slot { u32 id; u8 x4; u8 pad : 7; u8 b7 : 1; } Slot;  /* host: Wi
 typedef struct Slot { u32 id; u8 x4; u8 b7 : 1; u8 pad : 7; } Slot;
 #endif
 
-u8 fn_801F72A0(Slot* s, void* a) {
+u8 itemSlotUsableBy(Slot* s, void* a) {
     if (s == NULL || s->id == 0) {
         return 0;
     }
-    return fn_8012C998(a, s->id);
+    return unitCanUseWeaponOrStaff(a, s->id);
 }
 
-void fn_801F72E8(Proc* o) { fn_8008939C(o->x5c); }
+void outfitMenuPauseForEquip(Proc* o) { procChildCountInc(o->x5c); }
 
-void fn_801F72F0(Proc* o) {
+void equipItemListOpen(Proc* o) {
     LM* m = o->x4c;
     const char* s;
     LM* p;
     m->x4c = 1;
-    lmFilter(m, fn_801F72A0, lbl_803CA870.x0);
-    m->x50 = fn_801E999C(m, 0);
-    fn_801E5734(o, m);
+    lmFilter(m, itemSlotUsableBy, lbl_803CA870.x0);
+    m->x50 = unitItemListNextSlot(m, 0);
+    uiSlideTaskMoveEntryToEnd(o, m);
     s = lbl_8036F03C + 0x101;
-    p = (LM*)fn_801E5640(o, -0x1000, 0);
+    p = (LM*)uiTaskWindowFindById(o, -0x1000, 0);
     if (p != NULL) {
         p->x64 = s;
     }
 }
 
-BOOL fn_801F77BC(Slot* s) {
+BOOL itemSlotIsEquipped(Slot* s) {
     if (s == NULL || s->id == 0) {
         return 0;
     }
     return s->b7 != 0;
 }
 
-void fn_801F77F0(Proc* o) { fn_8008939C(o->x5c); }
+void outfitMenuPauseForUnequip(Proc* o) { procChildCountInc(o->x5c); }
 
-void fn_801F77F8(Proc* o) {
+void unequipItemListOpen(Proc* o) {
     LM* m = o->x4c;
     const char* s;
     LM* p;
     m->x4c = 1;
-    lmFilter(m, fn_801F77BC, lbl_803CA870.x0);
-    m->x50 = fn_801E999C(m, 0);
-    fn_801E5734(o, m);
+    lmFilter(m, itemSlotIsEquipped, lbl_803CA870.x0);
+    m->x50 = unitItemListNextSlot(m, 0);
+    uiSlideTaskMoveEntryToEnd(o, m);
     s = lbl_8036F03C + 0x12d;
-    p = (LM*)fn_801E5640(o, -0x1000, 0);
+    p = (LM*)uiTaskWindowFindById(o, -0x1000, 0);
     if (p != NULL) {
         p->x64 = s;
     }
 }
 
-u8 fn_801F7F28(Slot* s, void* a) {
+u8 useItemHolderItemUsableCheck(Slot* s, void* a) {
     if (s == NULL || s->id == 0) {
         return 0;
     }
-    return fn_8012C8BC(a, s->id);
+    return itemUseEffectUsableNow(a, s->id);
 }
 
 static inline void lmMove(Proc* o, LM* p, s16 x, int f) {
@@ -216,7 +217,7 @@ static inline void lmMove(Proc* o, LM* p, s16 x, int f) {
         s16 q[2];
         q[0] = x;
         q[1] = p->xc;
-        fn_801E495C(o, p, q, f);
+        uiSlideTaskCreateModeC(o, p, q, f);
     }
 }
 

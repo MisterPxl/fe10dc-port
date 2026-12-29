@@ -1,6 +1,7 @@
-/* fn_800F7BF4 (0x110): exact (round m8). Map unit per-frame update: steps the model while the unit is visible and
+#include "game/names.h"
+/* unitAnimTick (0x110): exact (round m8). Map unit per-frame update: steps the model while the unit is visible and
  * turns the unit (unk2 is an angle in degrees).
- * The visibility test is fn_800F7724 inlined, here with the two flag fields passed in as named locals. Register choice
+ * The visibility test is unitFigureIsShown inlined, here with the two flag fields passed in as named locals. Register choice
  * needs the locals declared as mdl, f, f2 (model pointer r5, flags r6, low flags2 word r7); with the fields read inside
  * the inline (compiler temporaries) the model pointer and the flags2 word exchange registers. */
 #include "game/rE_800E5DE4/mapunit.h"
@@ -9,8 +10,8 @@
 #endif
 
 extern u8 lbl_803CAB38[];
-extern void fn_80007C58(void*);
-void fn_800F7BF4(MapUnit* m);
+extern void gActorPoseUpdate(void*);
+void unitAnimTick(MapUnit* m);
 
 static inline BOOL Visible(MapUnit* m, u16 f, u64 f2) {
     if (f2 & 0x40100009CULL) return 0;
@@ -19,7 +20,7 @@ static inline BOOL Visible(MapUnit* m, u16 f, u64 f2) {
     return m->unk33 != 0;
 }
 
-void fn_800F7BF4(MapUnit* m) {
+void unitAnimTick(MapUnit* m) {
     Model* mdl;
     u16 f;
     u64 f2;
@@ -27,7 +28,7 @@ void fn_800F7BF4(MapUnit* m) {
     f = m->flags;
     if (f & 8) return;
     f2 = m->flags2;
-    if (Visible(m, f, f2)) fn_80007C58(mdl);
+    if (Visible(m, f, f2)) gActorPoseUpdate(mdl);
     if (m->flags2 & 1) {
         return;
     }

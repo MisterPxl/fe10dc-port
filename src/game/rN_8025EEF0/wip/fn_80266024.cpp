@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* NEAR MISS: 21 words. Needs `mr r3,tex` before the tile==-1 branch, which shifts the conversion temporaries. Note px/py are i*0x98 and j*0x70 (strength reduced), and h = 0x508 - py - h. */
 /* Dictionary relation chart: tiled background */
 #include "game/rN_8025EEF0/dict.h"
@@ -6,21 +7,21 @@ struct GXC { u8 r, g, b, a; };
 
 extern "C" {
 
-void fn_801BCA5C(f32 v);
-u16** fn_80006A0C(void* tex, int i);
-u8* fn_800CD204(int i);
+void gfxDepthAddInState(f32 v);
+u16** tplGetEntry(void* tex, int i);
+u8* textColourGet(int i);
 #if TARGET_PC   /* the definition takes the colour by value (PPC passed it by reference) */
-FE10_PROTO void fn_801BC88C(f32 x, f32 y, f32 x2, f32 y2, f32 a, f32 b, f32 w, f32 h, void* tex, int i, GXC c, int d, int e);
-#define fn_801BC88C(x, y, x2, y2, a, b, w, h, tex, i, c, d, e) fn_801BC88C(x, y, x2, y2, a, b, w, h, tex, i, *(const GXC*)(c), d, e)  /* FE10_PROTO */
+FE10_PROTO void tplEntryQuadDraw(f32 x, f32 y, f32 x2, f32 y2, f32 a, f32 b, f32 w, f32 h, void* tex, int i, GXC c, int d, int e);
+#define fn_801BC88C(x, y, x2, y2, a, b, w, h, tex, i, c, d, e) tplEntryQuadDraw(x, y, x2, y2, a, b, w, h, tex, i, *(const GXC*)(c), d, e)  /* FE10_PROTO */
 #else
-void fn_801BC88C(f32 x, f32 y, f32 x2, f32 y2, f32 a, f32 b, f32 w, f32 h, void* tex, int i, GXC* c, int d, int e);
+void tplEntryQuadDraw(f32 x, f32 y, f32 x2, f32 y2, f32 a, f32 b, f32 w, f32 h, void* tex, int i, GXC* c, int d, int e);
 #endif
 
 static inline GXC mk(const u8* p) { GXC c; c.r = p[0]; c.g = p[1]; c.b = p[2]; c.a = 0xFF; return c; }
 
 static inline void cell(void*& tex, int x, int y, int w, int h, int tile, int t) {
     tex = *(void**)lbl_804CC008->m20;
-    u8* p = fn_800CD204(1);
+    u8* p = textColourGet(1);
     GXC c;
     GXC cc;
     c.r = p[0]; c.g = p[1]; c.b = p[2]; c.a = 0xFF;
@@ -29,7 +30,7 @@ static inline void cell(void*& tex, int x, int y, int w, int h, int tile, int t)
     if (tile == -1) {
         tile = t;
     }
-    fn_801BC88C(x, y, x + w, y + h, 0.0f, 0.0f, w, h, tex, (u16)tile, q, 0x11, 0);
+    tplEntryQuadDraw(x, y, x + w, y + h, 0.0f, 0.0f, w, h, tex, (u16)tile, q, 0x11, 0);
 }
 
 static inline void logo(void) {
@@ -40,18 +41,18 @@ static inline void logo(void) {
     u16* d;
 /*E*/
     tex = *(void**)lbl_804CC008->m20;
-    d = *fn_80006A0C(tex, 1);
+    d = *tplGetEntry(tex, 1);
     w2 = d[1];
     h2 = d[0];
-    u8* p = fn_800CD204(1);
+    u8* p = textColourGet(1);
     GXC c;
     GXC c2;
     c.r = p[0]; c.g = p[1]; c.b = p[2]; c.a = 0xFF;
     *(u32*)&c2 = *(u32*)&c;
-    fn_801BC88C(1032.0f, 1160.0f, w2 + 0x408, h2 + 0x488, 0.0f, 0.0f, w2, h2, tex, 1, &c2, 0x11, 0);
+    tplEntryQuadDraw(1032.0f, 1160.0f, w2 + 0x408, h2 + 0x488, 0.0f, 0.0f, w2, h2, tex, 1, &c2, 0x11, 0);
 }
 
-void fn_80266024(void) {
+void tiledFrameDraw(void) {
 /*P*/
     int i;
     int j;
@@ -89,9 +90,9 @@ void fn_80266024(void) {
             { int n = 2; if (t == 2) n = 3; t = n; }
         }
     }
-    fn_801BCA5C(-1.0f);
+    gfxDepthAddInState(-1.0f);
     logo();
-    fn_801BCA5C(0.0f);
+    gfxDepthAddInState(0.0f);
 }
 
 }

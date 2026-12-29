@@ -1,4 +1,5 @@
-/* EXACT (round 23a): fn_8026AB7C, from equiv/fn_8026AB7C.cpp. introFind now takes the count and the row offset by reference from the caller (introFindR), with the caller declaring `int id; s16 n; int i; int ofs;` in that order. */
+#include "game/names.h"
+/* EXACT (round 23a): introAdvanceToNextEntry, from equiv/fn_8026AB7C.cpp. introFind now takes the count and the row offset by reference from the caller (introFindR), with the caller declaring `int id; s16 n; int i; int ofs;` in that order. */
 /* (older header) functionally equal (renamed). Helpers from ../fn_8026A724.cpp, body from wip/fn_8026A9D4.cpp */
 /* Title-screen intro movies (FE10Intro.bin): procs that play character intro scenes. */
 #include "game/rN_8025EEF0/types.h"
@@ -7,54 +8,54 @@
 
 extern "C" {
 
-void* fn_80083B84(void* cls);
+void* procFindByScript(void* cls);
 #if TARGET_PC
-FE10_PROTO ptr32<void> fn_80011F0C(void);
+FE10_PROTO ptr32<void> gMaterialTexMapLastTaken(void);
 #else
-void* fn_80011F0C(void);
+void* gMaterialTexMapLastTaken(void);
 #endif
-void* fn_80012308(void* a, void* b);
+void* gMaterialTextureObjectLoad(void* a, void* b);
 #if TARGET_PC
-FE10_PROTO void fn_80022254(void* a, ptr32<const void>);
+FE10_PROTO void gfxLoadTextureObjectCached(void* a, ptr32<const void>);
 #else
-void fn_80022254(void* a, void* b);
+void gfxLoadTextureObjectCached(void* a, void* b);
 #endif
-void* fn_80007F3C(void* a);
+void* gActorOwnerMeshData(void* a);
 #if TARGET_PC
-FE10_PROTO void fn_80014E24(void* a, const char* name, void* fn, p32arg);
+FE10_PROTO void gModelMaterialHookAddByName(void* a, const char* name, void* fn, p32arg);
 #else
-void fn_80014E24(void* a, const char* name, void* fn, int n);
+void gModelMaterialHookAddByName(void* a, const char* name, void* fn, int n);
 #endif
-u8 fn_80244D88(void);
-void* fn_800E3810(const char* s, void* parent);
-int fn_800E44CC(void);
-void fn_80083B78(void* p);
-void fn_80083DC4(void* p, int label);
-void fn_800CD4A4(int a);
+u8 languageSlotFromSystemConfig(void);
+void* effectNodeCreateByName(const char* s, void* parent);
+int effectTasksAnyActive(void);
+void nodeUnblock(void* p);
+void procScriptGotoState(void* p, int label);
+void gameControllerSetWord60(int a);
 #if TARGET_PC
-FE10_PROTO void* fn_800AAD1C(p32arg);
+FE10_PROTO void* procBMapActorSpawn(p32arg);
 #else
-void* fn_800AAD1C(int a);
+void* procBMapActorSpawn(int a);
 #endif
-void fn_800AAB14(void* a, int b);
-void fn_800AAB8C(void* a, int b);
+void battleMapActorSetSceneryKind(void* a, int b);
+void battleMapActorSetByte4E(void* a, int b);
 #if TARGET_PC
-FE10_PROTO void fn_800AA4C0(void* a, p32arg, int c);
+FE10_PROTO void battleMapActorPreloadModel(void* a, p32arg, int c);
 #else
-void fn_800AA4C0(void* a, int b, int c);
+void battleMapActorPreloadModel(void* a, int b, int c);
 #endif
-void fn_80081A90(void* a);
-void fn_800A99C4(void* scene);
-void fn_8014C64C(void);
-void fn_8001D424(void* p);
-void fn_800761F0(void* p);
-void fn_800763E0(const char* s);
-void fn_800A8B70(void);
-void fn_80252418(const char* s, f32 v);
-void fn_80250E38(int a, f32 b, f32 c);
-void fn_80250F0C(int a, f32 b, f32 c);
-void fn_800B8810(void* p);
-void fn_800B8154(void* p);
+void nodeDestroy(void* a);
+void battleSceneCleanup(void* scene);
+void talkWindowsTeardown(void);
+void sheetHandleRelease(void* p);
+void residentFileReleaseRef(void* p);
+void fileEntryReleaseInternal(const char* s);
+void fxDataUnload(void);
+void soundBgmStopByName(const char* s, f32 v);
+void soundEnvVolumeRamp(int a, f32 b, f32 c);
+void soundSfxVolumeRamp(int a, f32 b, f32 c);
+void fxEntityWeaponCopiesByEvent(void* p);
+void fxEntityWeaponThrowStep(void* p);
 
 extern u8 lbl_80391E80[];
 extern char lbl_8037307C[];
@@ -72,7 +73,7 @@ struct UnitAnimCmd {
 #endif
 
 static inline void* unitOf(void) {
-    u8* p = (u8*)fn_80083B84(lbl_80391E80);
+    u8* p = (u8*)procFindByScript(lbl_80391E80);
     if (p != 0) {
 #if TARGET_PC
         return fe10_p32(*(u32*)(p + 0x70));
@@ -87,7 +88,7 @@ static inline void* unitOf(void) {
 
 
 
-void fn_8026A864(void*, void*, UnitAnimCmd* c);
+void introMultiLanguageMaterialTextureBind(void*, void*, UnitAnimCmd* c);
 
 
 
@@ -133,11 +134,11 @@ struct ScriptObj { u8 pad[0x30]; u8* d; };
 static inline void introSkip(IntroProc* p) {
     if ((lbl_804CB5B8->v48() & 0xFFF0) != 0) {
         p->skip = 1;
-        fn_80083B78(p);
+        nodeUnblock(p);
         if ((lbl_804CB5B8->v48() & 0x800) != 0) {
-            fn_800CD4A4(4);
+            gameControllerSetWord60(4);
         } else {
-            fn_800CD4A4(5);
+            gameControllerSetWord60(5);
         }
     }
 }
@@ -157,23 +158,23 @@ static inline void introSkip(IntroProc* p) {
 
 
 
-void* fn_80075D78(const char* s);
-void* fn_8001D3B4(const char* s);
-const char* fn_800D0DBC(const char* s);
-void* fn_80177260(void* p);
-void fn_800A8660(void);
-u8* fn_80077064(const char* s);
-int fn_80109A2C(void* p);
-void* fn_80060728(void* p);
-void fn_80109744(void* p);
-void fn_801097FC(void* p);
+void* residentFileLoadLinked(const char* s);
+void* sheetLoad(const char* s);
+const char* messageFilePathBuild(const char* s);
+void* procChildSpawn(void* p);
+void fxDataLoadTables(void);
+u8* residentDataFindByName(const char* s);
+int bufReadBE16(void* p);
+void* gameDataSettingsPtr(void* p);
+void optionsDefaultsFromSound(void* p);
+void optionsApplyAll(void* p);
 #if TARGET_PC
-FE10_PROTO int fn_800A64AC(p32arg);
+FE10_PROTO int battleDistanceKindByName(p32arg);
 #else
-int fn_800A64AC(int a);
+int battleDistanceKindByName(int a);
 #endif
 int fn_80290DDC(char* b, const char* f, ...);
-void fn_800A947C(void* scene);
+void battleSceneSpawnActors(void* scene);
 extern u8 lbl_803CAB38[];
 extern u8 lbl_804CC038;
 
@@ -195,11 +196,11 @@ struct IntroEnt { u8 id; u8 pad[0x3F]; };
 static inline int introFindR(int i, int id, s16& n, int& ofs) {
     void* h;
     u8* t;
-    h = fn_80077064(INTRO_NAME);
-    n = (s16)fn_80109A2C(&h);
+    h = residentDataFindByName(INTRO_NAME);
+    n = (s16)bufReadBE16(&h);
     ofs = i * 0x40;
     for (; i < n; ofs += 0x40, i++) {
-        t = fn_80077064(INTRO_NAME) + 4;
+        t = residentDataFindByName(INTRO_NAME) + 4;
         if (id == t[ofs]) {
             return i;
         }
@@ -212,7 +213,7 @@ static inline int introFindR(int i, int id, s16& n, int& ofs) {
 
 #pragma pop
 
-void fn_8026AB7C(u8* q) {
+void introAdvanceToNextEntry(u8* q) {
     int id;
     s16 n;
     int i;
@@ -222,7 +223,7 @@ void fn_8026AB7C(u8* q) {
     i = introFindR(i, id, n, ofs);
     *(s16*)(q + 0x5E) = i;
     if ((s16)i < 0) {
-        fn_80083DC4(q, 4);
+        procScriptGotoState(q, 4);
     }
 }
 

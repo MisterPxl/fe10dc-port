@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rL_80133EB4/map3d.h"
 #pragma auto_inline off
 #pragma use_lmw_stmw on
@@ -10,36 +11,36 @@ extern u8 lbl_803EC898[];
 extern u8 lbl_804CA734;
 extern char lbl_80369BA8[];
 extern void DCFlushRange(void*, u32);
-extern void fn_8017F464(void*, int, int);
-extern void* fn_80078D9C(int, const char*, int);
-extern void fn_80078E24(void*);
-extern int fn_8011799C(void*, int, int);
+extern void wordFill8(void*, int, int);
+extern void* heapAllocFileCacheMode(int, const char*, int);
+extern void gameHeapFree(void*);
+extern int mapSquareInBounds(void*, int, int);
 extern void fn_80312D2C(void*, f32, f32, f32, f32, f32, f32, f32, f32);
 extern void fn_803128AC(void*, f32, f32, f32);
-extern void fn_80019D9C(void*);
+extern void gModelBoneMatrixBuild(void*);
 extern void fn_80312378(void*, void*, void*);
-extern int fn_80011E28(void);
-extern int fn_80011F38(void);
-extern int fn_80011EB4(void);
-extern int fn_80011FC4(void);
-extern void fn_80022254(void*, int);
+extern int gMaterialTevStageAlloc(void);
+extern int gMaterialTexCoordAlloc(void);
+extern int gMaterialTexMapAlloc(void);
+extern int gMaterialTexMatrixAlloc(void);
+extern void gfxLoadTextureObjectCached(void*, int);
 extern void fn_80307F10(void*, int, int);
-extern void fn_80021F7C(int, int, int, int);
-extern void fn_80021CB4(int, int, int, int);
-extern void fn_80021E20(int, int, int, int, int);
-extern void fn_80021D18(int, int, int, int, int, int);
-extern void fn_80021E8C(int, int, int, int, int);
-extern void fn_80021D9C(int, int, int, int, int, int);
+extern void gfxSetTextureCoordGenCached(int, int, int, int);
+extern void gfxSetCombinerOrderCached(int, int, int, int);
+extern void gfxSetCombinerColorInputCached(int, int, int, int, int);
+extern void gfxSetCombinerColorOpCached(int, int, int, int, int, int);
+extern void gfxSetCombinerAlphaInputCached(int, int, int, int, int);
+extern void gfxSetCombinerAlphaOpCached(int, int, int, int, int, int);
 
-void fn_801478F4(u8* src);
+void shadeBufferToTexture4bpp(u8* src);
 
-int fn_801476E8(void) {
+int fogBufferRebuild(void) {
     if (lbl_804CB870 == 0) return 0;
     lbl_804CB871 = (u8)(lbl_804CB871 + 1) % 3;
     if (lbl_804CB830 == 0) {
-        fn_801478F4(0);
+        shadeBufferToTexture4bpp(0);
     } else {
-        u8* b = (u8*)fn_80078D9C(-lbl_804CB874 * lbl_804CB872, lbl_80369BA8, 0);
+        u8* b = (u8*)heapAllocFileCacheMode(-lbl_804CB874 * lbl_804CB872, lbl_80369BA8, 0);
         u32 c = (lbl_804CA734 << 8) + lbl_804CA734 + (lbl_804CA734 << 16) + (lbl_804CA734 << 24);
         switch (lbl_804CB830) {
         case 1:
@@ -48,7 +49,7 @@ int fn_801476E8(void) {
             int x;
             int y;
             u8* p;
-            fn_8017F464(b, c, lbl_804CB874 * lbl_804CB872);
+            wordFill8(b, c, lbl_804CB874 * lbl_804CB872);
             p = b + lbl_804CB872;
             for (y = 1; y < lbl_804CB874 - 1; y++) {
                 p++;
@@ -63,27 +64,27 @@ int fn_801476E8(void) {
         {
             u8* p;
             int y;
-            fn_8017F464(b, c, lbl_804CB874 * lbl_804CB872);
+            wordFill8(b, c, lbl_804CB874 * lbl_804CB872);
             p = b + lbl_804CB872;
             for (y = 1; y < lbl_804CB874 - 1; y++) {
                 int x;
                 p++;
                 for (x = 1; x < lbl_804CB872 - 1; x++, p++) {
-                    if (fn_8011799C(lbl_803EC898, (s8)(x - 1), (s8)(y - 1))) *p = 0xFF;
+                    if (mapSquareInBounds(lbl_803EC898, (s8)(x - 1), (s8)(y - 1))) *p = 0xFF;
                 }
                 p++;
             }
             break;
         }
         }
-        fn_801478F4(b);
-        fn_80078E24(b);
+        shadeBufferToTexture4bpp(b);
+        gameHeapFree(b);
     }
     return 1;
 }
 
 
-void fn_80147B58(void) {
+void fogLayerRenderSetUp(void) {
     u8 trans[0x30];
     u8 proj[0x30];
     u8 mtx[0x30];
@@ -91,36 +92,36 @@ void fn_80147B58(void) {
     if (lbl_804CB830 == 0) return;
     fn_80312D2C(proj, 64.0f, -64.0f, -64.0f, 64.0f, 0.5f, 0.5f, 0.5f, 0.5f);
     fn_803128AC(trans, -63.0f, -63.0f, 0.0f);
-    fn_80019D9C(mtx);
+    gModelBoneMatrixBuild(mtx);
     fn_80312378(trans, mtx, mtx);
     fn_80312378(proj, mtx, mtx);
-    a = fn_80011E28();
-    b = fn_80011F38();
-    c = fn_80011EB4();
-    d = fn_80011FC4();
-    fn_80022254(lbl_80413EA0 + lbl_804CB871 * 0x20, c);
+    a = gMaterialTevStageAlloc();
+    b = gMaterialTexCoordAlloc();
+    c = gMaterialTexMapAlloc();
+    d = gMaterialTexMatrixAlloc();
+    gfxLoadTextureObjectCached(lbl_80413EA0 + lbl_804CB871 * 0x20, c);
     fn_80307F10(mtx, d, 1);
-    fn_80021F7C(b, 1, 0, d);
-    fn_80021CB4(a, b, c, 4);
+    gfxSetTextureCoordGenCached(b, 1, 0, d);
+    gfxSetCombinerOrderCached(a, b, c, 4);
     switch (lbl_804CB830) {
     case 1:
-        fn_80021E20(a, 0xF, 0, 8, 0xF);
-        fn_80021D18(a, 0, 0, 0, 1, 0);
+        gfxSetCombinerColorInputCached(a, 0xF, 0, 8, 0xF);
+        gfxSetCombinerColorOpCached(a, 0, 0, 0, 1, 0);
         break;
     case 2:
-        fn_80021E20(a, 0xC, 0xF, 8, 0);
-        fn_80021D18(a, 0, 0, 0, 1, 0);
+        gfxSetCombinerColorInputCached(a, 0xC, 0xF, 8, 0);
+        gfxSetCombinerColorOpCached(a, 0, 0, 0, 1, 0);
         break;
     case 3:
-        fn_80021E20(a, 0xF, 0, 8, 0xF);
-        fn_80021D18(a, 0, 0, 0, 1, 0);
+        gfxSetCombinerColorInputCached(a, 0xF, 0, 8, 0xF);
+        gfxSetCombinerColorOpCached(a, 0, 0, 0, 1, 0);
         break;
     }
-    fn_80021E8C(a, 7, 7, 7, 0);
-    fn_80021D9C(a, 0, 0, 0, 1, 0);
+    gfxSetCombinerAlphaInputCached(a, 7, 7, 7, 0);
+    gfxSetCombinerAlphaOpCached(a, 0, 0, 0, 1, 0);
 }
 
-void fn_80147EF4(int k) {
+void textureBuffersBlend(int k) {
     u8* a = lbl_80413F00[(lbl_804CB871 + 2) % 3];
     u8* b = lbl_80413F00[(lbl_804CB871 + 1) % 3];
     u8* d = lbl_80413F00[lbl_804CB871];
@@ -139,13 +140,13 @@ void fn_80147EF4(int k) {
 
 extern u8 lbl_803CAB38[];
 extern char lbl_80369B30[];
-extern void* fn_8006074C(void*);
+extern void* gameDataCurrentChapterRecord(void*);
 extern int fn_8024F7EC_(const char*);
-extern s8 fn_8024F7EC(const char*);
+extern s8 soundBgmFindByName(const char*);
 #if TARGET_PC
-extern const char* fn_80068424(void*, u8);
+extern const char* soundMapBgmSlotFind(void*, u8);
 #else
-extern int fn_80068424(void*, u8);
+extern int soundMapBgmSlotFind(void*, u8);
 #endif
 #if TARGET_PC
 class Snd { public: uint32_t fe10_vt; /* MWCC vptr (fe10/vcall.h, tools/port/vconv.py) */
@@ -153,22 +154,22 @@ class Snd { public: uint32_t fe10_vt; /* MWCC vptr (fe10/vcall.h, tools/port/vco
 #else
 class Snd { public: virtual int v08(); virtual int v0C(); virtual int v10(); };
 #endif
-extern Snd* fn_8024F3FC(int);
+extern Snd* soundBgmSlotGet(int);
 #if TARGET_PC
-extern FE10_PROTO void fn_80251838(int, p32arg, float);
+extern FE10_PROTO void soundBgmStartInSlot(int, p32arg, float);
 #else
-extern void fn_80251838(f32, int, int);
+extern void soundBgmStartInSlot(f32, int, int);
 #endif
-extern void* fn_800E3810(const char*, void*);
-extern void fn_800E4904(void*, int, void*);
-extern void fn_80147148(void*);
+extern void* effectNodeCreateByName(const char*, void*);
+extern void effectSetSlotAlt(void*, int, void*);
+extern void phaseEffectClearLink(void*);
 #if TARGET_PC
 struct PhaseP { u8 pad[0x30]; int x30, x34; f32 x38, x3c; int pad40; int x44, x48; FE10_P32(u8) x4c; };
 #else
 struct PhaseP { u8 pad[0x30]; int x30, x34; f32 x38, x3c; int pad40; int x44, x48; u8* x4c; };
 #endif
-void fn_8014715C(PhaseP* p) {
-    void* m = fn_8006074C(lbl_803CAB38);
+void phaseBannerStep(PhaseP* p) {
+    void* m = gameDataCurrentChapterRecord(lbl_803CAB38);
     const char* s;
     p->x30 = 0;
     p->x34 = 0;
@@ -176,21 +177,21 @@ void fn_8014715C(PhaseP* p) {
     p->x3c = 0.0f;
     p->x44 = 0xF;
     p->x48 = 0x1E;
-    if (fn_8024F7EC(lbl_80369B30 + 0x3F) == -1) {
+    if (soundBgmFindByName(lbl_80369B30 + 0x3F) == -1) {
 #if TARGET_PC
-        int k = (int)fe10_c32(fn_80068424(m, lbl_803CAB38[0x11]));   /* Wii address for fn_80251838's p32arg */
+        int k = (int)fe10_c32(soundMapBgmSlotFind(m, lbl_803CAB38[0x11]));   /* Wii address for soundBgmStartInSlot's p32arg */
 #else
-        int k = fn_80068424(m, lbl_803CAB38[0x11]);
+        int k = soundMapBgmSlotFind(m, lbl_803CAB38[0x11]);
 #endif
         if (k) {
             int i;
             for (i = 1; i < 4; i++) {
-                Snd* o = fn_8024F3FC((s8)i);
+                Snd* o = soundBgmSlotGet((s8)i);
                 if (o == 0 || o->v10() == 0) {
 #if TARGET_PC   /* the definition takes (int, name, float): MWCC passed the float in f1 */
-                    fn_80251838((s8)i, k, 0.0f);
+                    soundBgmStartInSlot((s8)i, k, 0.0f);
 #else
-                    fn_80251838(0.0f, (s8)i, k);
+                    soundBgmStartInSlot(0.0f, (s8)i, k);
 #endif
                     break;
                 }
@@ -204,13 +205,13 @@ void fn_8014715C(PhaseP* p) {
     case 3: s = lbl_80369B30 + 0x2E; break;
     default: s = 0; break;
     }
-    p->x4c = (u8*)fn_800E3810(s, p);
+    p->x4c = (u8*)effectNodeCreateByName(s, p);
     if (p->x4c) {
-        fn_800E4904(p->x4c, 0, p);
+        effectSetSlotAlt(p->x4c, 0, p);
 #if TARGET_PC
-        *(u32*)(((u8*)fe10_p32(*(u32*)(p->x4c + 0x30))) + 0xA0) = fe10_c32((const void*)((void*)fn_80147148));
+        *(u32*)(((u8*)fe10_p32(*(u32*)(p->x4c + 0x30))) + 0xA0) = fe10_c32((const void*)((void*)phaseEffectClearLink));
 #else
-        *(void**)(*(u8**)(p->x4c + 0x30) + 0xA0) = (void*)fn_80147148;
+        *(void**)(*(u8**)(p->x4c + 0x30) + 0xA0) = (void*)phaseEffectClearLink;
 #endif
     }
 }
@@ -221,9 +222,9 @@ struct Unit10 { u8 pad0[0x33]; u8 x33; u8 pad34[0xEC-0x34]; FE10_P32(void) xec; 
 struct Unit10 { u8 pad0[0x33]; u8 x33; u8 pad34[0xEC-0x34]; void* xec; u8 padf0[4]; u8* xf4; u8 padf8[0x10C-0xF8]; u32 x10c; u8 pad110[0x3F0-0x110]; };
 #endif
 extern Unit10* lbl_804CB810;
-extern void fn_80083B78(void*);
-extern f32 fn_8001EF30(f32, f32, f32, f32);
-extern void fn_800F3F08(Unit10*, int);
+extern void nodeUnblock(void*);
+extern f32 lerpFloat(f32, f32, f32, f32);
+extern void unitModelSetAlpha(Unit10*, int);
 extern void* memset(void*, int, u32);
 extern u32 lbl_804CA730;
 extern const u8 lbl_804CE140[2];
@@ -234,7 +235,7 @@ struct FadeP { u8 pad[0x60]; int x60; };
 static inline void Mark(u8* on, u8* q) {
     while (*q != 0xFF) { on[*q] = 1; q++; }
 }
-void fn_8014830C(FadeP* p) {
+void procUnitSightChangedUpdate(FadeP* p) {
     p->x60++;
     u8 list[2] = {1, 0xFF};
     u8 on[0xB];
@@ -248,15 +249,15 @@ void fn_8014830C(FadeP* p) {
                 int a;
                 if (u->x10c & 0x40) {
                     if (u->x33 == 0) continue;
-                    a = fn_8001EF30(255.0f, 0.0f, 16.0f, p->x60);
+                    a = lerpFloat(255.0f, 0.0f, 16.0f, p->x60);
                 } else {
                     if ((s32)u->x33 == 0xFF) continue;
-                    a = fn_8001EF30(0.0f, 255.0f, 16.0f, p->x60);
+                    a = lerpFloat(0.0f, 255.0f, 16.0f, p->x60);
                 }
-                fn_800F3F08(u, a);
+                unitModelSetAlpha(u, a);
             }
         }
     }
-    if (p->x60 == 0x10) fn_80083B78(p);
+    if (p->x60 == 0x10) nodeUnblock(p);
 }
 }

@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* NEAR MISS (round 17): 93 positional lines, registers only. The pooled "vector length error" literal fixed the string base rank; left: reserve mem/old, loop i/seen/c ranks, tbl loop volatiles, sort loop j. */
 /* Unit record: pick the unit to show first (sorted vector of units) */
 #include "game/rN_8025EEF0/types.h"
@@ -211,7 +212,7 @@ static inline u8* unitAt(u8 id) { return id ? lbl_804CB810 + (id - 1) * 0x3F0 : 
 
 extern "C" {
 #pragma use_lmw_stmw on
-u8* fn_80287358(void) {
+u8* unitMostWinsPersonGet(void) {
 /*P*/
     const u8* p;
     int i;

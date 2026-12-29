@@ -1,6 +1,7 @@
+#include "game/names.h"
 /* Near miss, 61 of 364 words (compiles alone). Everything but the stick clamp's
  * registers is right: x should stay in r4 and y in r5 through the dead-zone
- * subtraction, with signs in r6/r7 and t in r8. fn_8007CC1C and fn_8007D5B8 end in
+ * subtraction, with signs in r6/r7 and t in r8. nunchukControllerRead and remoteControllerRead end in
  * the same inlines, so solving this unlocks both. The dead-zone form
  * "v <= 15 ? 0 : v - 15" gives the right xoris/subfic/addc/subfe/andc shape.
  */
@@ -66,7 +67,7 @@ static inline void trigClamp(s16* t) {
 }
 
 /* Read a Classic Controller sample */
-void fn_8007C4B8(Pad* p, u8* wii, void* arg) {
+void classicControllerRead(Pad* p, u8* wii, void* arg) {
     p->vBC();
     if (*(u32*)(wii + 0x60) & 0x2) {
         p->raw |= 0x1;

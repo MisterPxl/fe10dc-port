@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rE_800E5DE4/types.h"
 #pragma auto_inline off
 #if TARGET_PC
@@ -9,27 +10,27 @@ extern "C" {
 extern int lbl_804CA498;
 extern int lbl_804CA49C;
 extern int lbl_804CA4A0;
-extern void fn_8007E154(void);
-extern void fn_8007E164(void);
-extern void fn_8007E4E4(f32, f32, f32, f32);
+extern void gfxStateBegin(void);
+extern void gfxStateEnd(void);
+extern void transformSetTranslateScale(f32, f32, f32, f32);
 #if TARGET_PC
-extern FE10_PROTO void fn_8007E374(void*, p32arg, int);
+extern FE10_PROTO void gfxStateLoadSheetTexture(void*, p32arg, int);
 #else
-extern void fn_8007E374(void*, int, int);
+extern void gfxStateLoadSheetTexture(void*, int, int);
 #endif
-extern void fn_8007E7DC(u8);
-extern void fn_8007E7F4(void);
-extern void fn_8007E720(f32);
-extern void* fn_800CD204(int);
-extern void fn_80176B54(int, int, int, void*, int, int, int, int, int, int);
-extern void fn_800800D4(int);
-extern void fn_80080430(f32, f32, f32, f32, f32, f32);
-extern void fn_80080578(int);
-extern void fn_80080308(void);
-extern void fn_80080388(f32, f32, f32, f32);
-extern void fn_800803C8(f32, f32, f32, f32);
-extern void fn_800808F8(f32, f32);
-void fn_800EE910(GProc* p, int alpha, int s1, int s2, int flag, f32 x, f32 y, f32 tx, f32 ty) {
+extern void gfxSetAlphaScale(u8);
+extern void gfxResetState(void);
+extern void gfxDepthAdd(f32);
+extern void* textColourGet(int);
+extern void numberDrawDigits(int, int, int, void*, int, int, int, int, int, int);
+extern void gfxDrawBegin(int);
+extern void gfxSetQuadRectOffset(f32, f32, f32, f32, f32, f32);
+extern void drawStateQuadFinish(int);
+extern void gfxDrawEnd(void);
+extern void gfxSetQuadRect(f32, f32, f32, f32);
+extern void gfxSetQuadUvRect(f32, f32, f32, f32);
+extern void gfxSetQuadCorner2Pos(f32, f32);
+void namePlateDrawNumbers(GProc* p, int alpha, int s1, int s2, int flag, f32 x, f32 y, f32 tx, f32 ty) {
 /*P*/
     int b;
     int a;
@@ -50,20 +51,20 @@ void fn_800EE910(GProc* p, int alpha, int s1, int s2, int flag, f32 x, f32 y, f3
     if (p->b47 == 0) a = 0x2F;
     b = 0x34;
     if (p->b47 == 0) b = 0x2B;
-    fn_8007E154();
-    fn_8007E4E4(x + ofs, y, z, 1.0f);
+    gfxStateBegin();
+    transformSetTranslateScale(x + ofs, y, z, 1.0f);
     int f2 = fl | 1;
-    fn_8007E374(p->font, 0x19, f2);
-    fn_8007E7DC(alpha);
-    fn_8007E164();
+    gfxStateLoadSheetTexture(p->font, 0x19, f2);
+    gfxSetAlphaScale(alpha);
+    gfxStateEnd();
     {
         int h = 0x18;
-        fn_80176B54(w + tx, h + ty, 2, fn_800CD204(1), 0, 0, 0x11, 0x17, 0xF, s1);
+        numberDrawDigits(w + tx, h + ty, 2, textColourGet(1), 0, 0, 0x11, 0x17, 0xF, s1);
     }
-    fn_8007E154();
-    fn_8007E374(p->font, 0x1A, f2);
-    fn_8007E164();
-    fn_80176B54(a, b, 2, fn_800CD204(4), 0, 0, 0xB, 0xF, 9, s2);
-    fn_8007E7F4();
+    gfxStateBegin();
+    gfxStateLoadSheetTexture(p->font, 0x1A, f2);
+    gfxStateEnd();
+    numberDrawDigits(a, b, 2, textColourGet(4), 0, 0, 0xB, 0xF, 9, s2);
+    gfxResetState();
 }
 }

@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rE_800E5DE4/mapunit.h"
 #pragma auto_inline off
 
@@ -55,22 +56,22 @@ typedef struct Jump {
 
 extern "C" {
 extern u8 lbl_80385090[];
-extern void fn_80104A70(void* a, void* b);
-extern void* fn_800893E4(void*, void*, Probe*);
-extern R21D8* fn_80081050(void*, void*);
-extern int fn_801220A0(MapUnit*);
-extern int fn_800F4700(MapUnit*, const char*);
+extern void unitProcNodeSameUnitDestroy(void* a, void* b);
+extern void* nodeTableFirstResultForScript(void*, void*, Probe*);
+extern R21D8* procCreate(void*, void*);
+extern int unitSideFromFlags(MapUnit*);
+extern int unitAnimRecordHasSlotByName(MapUnit*, const char*);
 #if TARGET_PC
-extern FE10_PROTO ptr32<void> fn_800F0994(const char*);
+extern FE10_PROTO ptr32<void> animModeIndexByName(const char*);
 #else
-extern void* fn_800F0994(const char*);
+extern void* animModeIndexByName(const char*);
 #endif
 #if TARGET_PC
-extern FE10_PROTO void fn_80102928(MapUnit*, i32arg, int, int, p32arg);
+extern FE10_PROTO void unitAnimRecordStart(MapUnit*, i32arg, int, int, p32arg);
 #else
-extern void fn_80102928(MapUnit*, void*, int, int, int);
+extern void unitAnimRecordStart(MapUnit*, void*, int, int, int);
 #endif
-extern void fn_80083DC4(void*, int);
+extern void procScriptGotoState(void*, int);
 
 #pragma pool_strings on
 void pool_7d50() {
@@ -118,12 +119,12 @@ static inline int DirY(u8 d) {
 }
 static inline int Scale(int t, f32 k) { return (f32)t * k; }
 static inline void PA(MapUnit* u, const char* name, int a, int b, int c) {
-    fn_80102928(u, fn_800F0994(name), a, b, c);
+    unitAnimRecordStart(u, animModeIndexByName(name), a, b, c);
 }
 static inline int State(R21D8* p) {
     if (p->b34 == 0) return 2;
     if (p->b36) {
-        if (fn_801220A0(p->u) == 2) return 1;
+        if (unitSideFromFlags(p->u) == 2) return 1;
     }
     return 0;
 }
@@ -131,26 +132,26 @@ static inline void Fx(MapUnit* u, void* parent) {
     Probe s;
     R21D8* q;
     s.a = u;
-    fn_800893E4(lbl_80385090, fn_80104A70, &s);
+    nodeTableFirstResultForScript(lbl_80385090, unitProcNodeSameUnitDestroy, &s);
     if (parent == 0) parent = (void*)3;
-    q = fn_80081050(lbl_80385090, parent);
+    q = procCreate(lbl_80385090, parent);
     q->u = u;
 }
-void fn_80102300(R21D8* p) {
+void procMuTransformAnimStart(R21D8* p) {
     char* s;
     switch (State(p)) {
     case 0: {
-        if (fn_800F4700(p->u, "\x95""\xcf""\x90""g")) {
+        if (unitAnimRecordHasSlotByName(p->u, "\x95""\xcf""\x90""g")) {
             PA(p->u, "\x95""\xcf""\x90""g", 0x10, 0, 0);
             Fx(p->u, p);
             break;
         }
     }
     case 1:
-        fn_80083DC4(p, 0);
+        procScriptGotoState(p, 0);
         break;
     case 2:
-        fn_80083DC4(p, 1);
+        procScriptGotoState(p, 1);
         break;
     }
 }

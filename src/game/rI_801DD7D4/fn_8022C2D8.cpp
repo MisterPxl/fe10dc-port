@@ -1,5 +1,6 @@
-/* fn_8022C2D8 (round 24): destructor of a 0x80-byte window object (vtable lbl_80390540) holding one
- * reference-counted child at +0x7C; the base part is destroyed by fn_8021696C, and del > 0 frees it.
+#include "game/names.h"
+/* nameEntryCommandListDtor (round 24): destructor of a 0x80-byte window object (vtable lbl_80390540) holding one
+ * reference-counted child at +0x7C; the base part is destroyed by shopListWindowDtorBase, and del > 0 frees it.
  * The original keeps the null it stores into the child slot in a saved register (li r31,0 before the
  * vtable store). That is a loop-hoisted constant: the release is written as a loop over a one-element
  * array of child pointers (probably a member array or a generic release loop in the original). */
@@ -7,7 +8,7 @@
 #include "game/rI_801DD7D4/rlist.h"
 
 extern "C" {
-void* fn_8021696C(void*, int);
+void* shopListWindowDtorBase(void*, int);
 extern void* lbl_80390540[];
 }
 
@@ -25,7 +26,7 @@ struct S80 {
 };
 #endif
 
-extern "C" S80* fn_8022C2D8(S80* o, int del) {
+extern "C" S80* nameEntryCommandListDtor(S80* o, int del) {
     if (o != NULL) {
         o->vt = lbl_80390540;
         for (int i = 0; i < 1; i++) {
@@ -39,7 +40,7 @@ extern "C" S80* fn_8022C2D8(S80* o, int del) {
                 o->a7c[i] = NULL;
             }
         }
-        fn_8021696C(o, 0);
+        shopListWindowDtorBase(o, 0);
         if (del > 0) {
             fn_80079210(o);
         }

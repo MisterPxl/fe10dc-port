@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Easing curve with an integer power (name guessed: a two-sided ease of degree n). */
 extern "C" {
 typedef float f32;
@@ -12,7 +13,7 @@ static inline void pw(f32& pe, f32& pc, f32 e, f32 c, int n)
     }
 }
 
-f32 fn_8001EDF8(f32 a, f32 b, f32 c, f32 d, int n)
+f32 easeInOutCurve(f32 a, f32 b, f32 c, f32 d, int n)
 {
     f32 r;
     f32 pc;

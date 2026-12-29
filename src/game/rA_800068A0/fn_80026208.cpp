@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Text/pad command list (names guessed): a list of up to 511 4-byte entries
    {code, pad, value} with a count, a mark, a "current group" pointer and a
    layout mode that swaps two blocks of the code translation. */
@@ -22,11 +23,11 @@ struct Seq {
 #endif
 
 extern "C" {
-u32 fn_8002607C(Seq* s, u32 code);
+u32 eventTypeResolve(Seq* s, u32 code);
 
 static inline void push(Seq* s, u32 code, s16 val) {
     Ent* e;
-    u8 c = fn_8002607C(s, code);
+    u8 c = eventTypeResolve(s, code);
     e = &s->e[s->n];
     e->code = c;
     e->val = val;
@@ -38,7 +39,7 @@ static inline void push(Seq* s, u32 code, s16 val) {
 
 /* Opens a group: remembers the entry, appends it with value 0 and sets the
    mark after it. */
-void fn_80026208(Seq* s, u32 code) {
+void eventBeginSlot(Seq* s, u32 code) {
     s->cur = &s->e[s->n];
     push(s, code, 0);
     s->mark = s->n;

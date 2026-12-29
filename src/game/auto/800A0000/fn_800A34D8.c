@@ -1,11 +1,12 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 #if TARGET_PC
-FE10_PROTO void * fn_80060728(void *);
+FE10_PROTO void * gameDataSettingsPtr(void *);
 #else
-s8 * fn_80060728();
+s8 * gameDataSettingsPtr();
 #endif
 extern u8 lbl_803CAB38[0x988];
 
-u8 fn_800A34D8(void) {
-    return M2C_FIELD(fn_80060728(lbl_803CAB38), u8 *, 0xE);
+u8 scriptConfigTutGetsfxvol(void) {
+    return M2C_FIELD(gameDataSettingsPtr(lbl_803CAB38), u8 *, 0xE);
 }

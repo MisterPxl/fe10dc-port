@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rI_801DD7D4/types.h"
 extern "C" {
 #if TARGET_PC
@@ -19,7 +20,7 @@ static inline LN* adv(LN* p, s16 n) {
     return p;
 }
 
-void* fn_80223998(LO* o) {
+void* eduSkillListSelectedEntry(LO* o) {
     if (o->size == 0) return NULL;
     if (o->sel < 0 || o->size <= o->sel) return NULL;
     return adv(o->next, (int)o->sel)->val;

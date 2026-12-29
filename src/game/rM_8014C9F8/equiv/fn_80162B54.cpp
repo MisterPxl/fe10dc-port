@@ -1,6 +1,7 @@
-/* symcheck: r21 review, flag was an artefact. fn_80162B54: (a) stale struct-copy temporary in r6 before
-   fn_8016D144(Unit*); local tables kAtk/kDef equal lbl_8036B040/lbl_8036B050. See docs/SCHED_REVIEW.md. */
-/* Round 20, functionally equal (check_regs.py: sched): fn_80162B54. Self-contained. fn_80161E04.cpp with exported bodies removed plus the fragment from wip/near.cpp, reworked. Port caveats: the original has the attacker record above the defender record on the stack (0x18/0x8) but fills the defender first, each from its own 16-byte template (lbl_8036B040 attacker, lbl_8036B050 defender, both {NULL,0,0,0,1,0,0}; not reference-checked). Reproduced with BA b1; BA b2; declared up front and word copies (*(W4*)&b = *(const W4*)&k) from two file-static templates kAtk/kDef; plain source is BA b = {NULL,0,0,0,1,0,0} per side (wip/near.cpp). Moved (harmless): lbz/cmpwi of the functor mode in the prologue; the load of f->u and the delayed stb of the defender's power relative to the template stores to the other stack record; one subf at the end. */
+#include "game/names.h"
+/* symcheck: r21 review, flag was an artefact. aiSelectDuelAdvantage: (a) stale struct-copy temporary in r6 before
+   aiBestWeaponSlot(Unit*); local tables kAtk/kDef equal lbl_8036B040/lbl_8036B050. See docs/SCHED_REVIEW.md. */
+/* Round 20, functionally equal (check_regs.py: sched): aiSelectDuelAdvantage. Self-contained. fn_80161E04.cpp with exported bodies removed plus the fragment from wip/near.cpp, reworked. Port caveats: the original has the attacker record above the defender record on the stack (0x18/0x8) but fills the defender first, each from its own 16-byte template (lbl_8036B040 attacker, lbl_8036B050 defender, both {NULL,0,0,0,1,0,0}; not reference-checked). Reproduced with BA b1; BA b2; declared up front and word copies (*(W4*)&b = *(const W4*)&k) from two file-static templates kAtk/kDef; plain source is BA b = {NULL,0,0,0,1,0,0} per side (wip/near.cpp). Moved (harmless): lbz/cmpwi of the functor mode in the prologue; the load of f->u and the delayed stb of the defender's power relative to the template stores to the other stack record; one subf at the end. */
 /* AI: target filter functors; side test, name lists, 80161E04..80162E1C. */
 #include "game/rM_8014C9F8/ai.h"
 
@@ -19,53 +20,53 @@ struct G {
 
 extern "C" {
 
-extern int fn_8010E398(void*, void*);
+extern int armyRelation(void*, void*);
 extern int fn_80291188(const char*, const char*);
 extern u8 lbl_803CAB38[];
 
 static inline BOOL Same(Unit* a, Unit* b, int w) {
-    return (u8)fn_8010E398(a->team, b->team) == w;
+    return (u8)armyRelation(a->team, b->team) == w;
 }
 
 static inline BOOL SameB(Unit* a, Unit* b) {
-    return (u8)fn_8010E398(a->team, b->team) == 1;
+    return (u8)armyRelation(a->team, b->team) == 1;
 }
 
 #pragma use_lmw_stmw off
 
-int fn_80161E04(void);
+int aiTileFilterAcceptAll(void);
 
 #pragma use_lmw_stmw off
 
-int fn_80161E0C(void);
-
-
-#pragma use_lmw_stmw off
-
-BOOL fn_80161E14(const F* f, Unit* v);
+int aiUnitFilterAcceptAll(void);
 
 
 #pragma use_lmw_stmw off
 
-int fn_80161E4C(const F* f, Unit* v);
+BOOL aiIsSameArmy(const F* f, Unit* v);
 
 
 #pragma use_lmw_stmw off
 
-BOOL fn_80161ED8(const F* f, Unit* v);
+int aiIsAllyOrSameTeam(const F* f, Unit* v);
+
+
+#pragma use_lmw_stmw off
+
+BOOL aiIsHostile(const F* f, Unit* v);
 
 
 static inline BOOL SideB(u8 k, Unit* me, Unit* v) {
     BOOL r = 0;
     switch (k) {
     case 0:
-        r = (u8)fn_8010E398(me->team, v->team) == 0;
+        r = (u8)armyRelation(me->team, v->team) == 0;
         break;
     case 1:
-        r = (u8)fn_8010E398(me->team, v->team) == 1;
+        r = (u8)armyRelation(me->team, v->team) == 1;
         break;
     case 2:
-        r = (u8)fn_8010E398(me->team, v->team) == 2;
+        r = (u8)armyRelation(me->team, v->team) == 2;
         break;
     case 3:
         r = 1;
@@ -78,13 +79,13 @@ static inline BOOL SideTest(Unit* me, u8 k, Unit* v) {
     BOOL r = 0;
     switch (k) {
     case 0:
-        r = (u8)fn_8010E398(me->team, v->team) == 0;
+        r = (u8)armyRelation(me->team, v->team) == 0;
         break;
     case 1:
-        r = (u8)fn_8010E398(me->team, v->team) == 1;
+        r = (u8)armyRelation(me->team, v->team) == 1;
         break;
     case 2:
-        r = (u8)fn_8010E398(me->team, v->team) == 2;
+        r = (u8)armyRelation(me->team, v->team) == 2;
         break;
     case 3:
         r = 1;
@@ -95,12 +96,12 @@ static inline BOOL SideTest(Unit* me, u8 k, Unit* v) {
 
 #pragma use_lmw_stmw off
 
-int fn_80161FA4(const F* f, Unit* v);
+int aiSelectPersonIs(const F* f, Unit* v);
 
 
 #pragma use_lmw_stmw off
 
-int fn_801620A0(const F* f, Unit* v);
+int aiSelectPersonIsNot(const F* f, Unit* v);
 
 
 static inline u32 NameEq(const char* a, const char* b) {
@@ -120,27 +121,27 @@ static inline u32 NameIn(const char* n, char** s) {
 
 #pragma use_lmw_stmw off
 
-BOOL fn_8016219C(const F* f, Unit* v);
+BOOL aiSelectPersonInList(const F* f, Unit* v);
 
 
 #pragma use_lmw_stmw off
 
-BOOL fn_801622AC(const F* f, Unit* v);
+BOOL aiSelectPersonNotInList(const F* f, Unit* v);
 
 
 #pragma use_lmw_stmw off
 
-BOOL fn_801623C4(const F* f, Unit* v);
+BOOL aiSelectClassInList(const F* f, Unit* v);
 
 
 #pragma use_lmw_stmw off
 
-BOOL fn_801624D4(const F* f, Unit* v);
+BOOL aiSelectClassNotInList(const F* f, Unit* v);
 
 
 #pragma use_lmw_stmw off
 
-int fn_801625EC(const G* f, Unit* v);
+int aiSelectCurrentTarget(const G* f, Unit* v);
 
 
 struct H {
@@ -150,26 +151,26 @@ struct H {
     u8 k;      /* 0xC */
 };
 
-extern int fn_80121DEC(Unit*);
+extern int unitIsBoss(Unit*);
 
 #pragma use_lmw_stmw off
 
-int fn_80162D24(const G* f, Unit* v);
-
-
-#pragma use_lmw_stmw off
-
-int fn_80162E1C(const G* f, Unit* v);
+int aiSelectLinkedUnit(const G* f, Unit* v);
 
 
 #pragma use_lmw_stmw off
 
-BOOL fn_80162FDC(void* f, Unit* unused, int x, int y);
+int aiSelectBoss(const G* f, Unit* v);
 
 
 #pragma use_lmw_stmw off
 
-void fn_80163010(void);
+BOOL aiTileIsActionDestination(void* f, Unit* unused, int x, int y);
+
+
+#pragma use_lmw_stmw off
+
+void aiHookNop(void);
 
 
 struct Sv {
@@ -184,26 +185,26 @@ struct Sv {
 
 #pragma use_lmw_stmw off
 
-void fn_80163014(Sv* s, Unit* u);
+void aiStateSave(Sv* s, Unit* u);
 
 
 #if TARGET_PC
-extern FE10_PROTO void fn_801293F0(Unit*, p32arg);
-extern FE10_PROTO void fn_80129438(Unit*, p32arg);
-extern FE10_PROTO void fn_80129480(Unit*, p32arg);
-extern FE10_PROTO void fn_801294C8(Unit*, p32arg);
-extern FE10_PROTO void fn_80129510(Unit*, p32arg);
+extern FE10_PROTO void unitSetAiAttackSeq(Unit*, p32arg);
+extern FE10_PROTO void unitSetAiMoveSeq(Unit*, p32arg);
+extern FE10_PROTO void unitSetAiTwiceMoveSeq(Unit*, p32arg);
+extern FE10_PROTO void unitSetAiHealSeq(Unit*, p32arg);
+extern FE10_PROTO void unitSetAiMoveTypeTable(Unit*, p32arg);
 #else
-extern void fn_801293F0(Unit*, u32);
-extern void fn_80129438(Unit*, u32);
-extern void fn_80129480(Unit*, u32);
-extern void fn_801294C8(Unit*, u32);
-extern void fn_80129510(Unit*, u32);
+extern void unitSetAiAttackSeq(Unit*, u32);
+extern void unitSetAiMoveSeq(Unit*, u32);
+extern void unitSetAiTwiceMoveSeq(Unit*, u32);
+extern void unitSetAiHealSeq(Unit*, u32);
+extern void unitSetAiMoveTypeTable(Unit*, u32);
 #endif
 
 #pragma use_lmw_stmw off
 
-void fn_80163080(Sv* s, Unit* u);
+void aiStateRestore(Sv* s, Unit* u);
 
 
 struct J {
@@ -247,24 +248,24 @@ static inline BOOL NearT(const J* f, Unit* v) {
 /* from fn_80161E04.cpp */
 #pragma use_lmw_stmw off
 
-extern void fn_80167704(u8*);
-extern void fn_8010CC50(void*, s8*, s8*);
-extern u8* fn_80060728(u8*);
-extern void fn_80166720(Unit*);
+extern void aiBuildThreatMap(u8*);
+extern void spawnTableDestinationAverage(void*, s8*, s8*);
+extern u8* gameDataSettingsPtr(u8*);
+extern void aiBuildDangerMap(Unit*);
 extern void* lbl_803870A8[][5];
-extern int fn_80127520(Unit*);
-extern int fn_8016D144(Unit*);
-extern void fn_8002742C(u8*, int);
+extern int unitEquippedWeaponIndex(Unit*);
+extern int aiBestWeaponSlot(Unit*);
+extern void battleSequenceRunWithVantageRoll(u8*, int);
 extern u8 lbl_803C8E80[];
 #if TARGET_PC
 struct BA { FE10_P32(Unit) u; s8 x; s8 y; u8 p; u8 e; int a; int b; };
 #else
 struct BA { Unit* u; s8 x; s8 y; u8 p; u8 e; int a; int b; };
 #endif
-extern void fn_800269E4(u8*, const BA&, const BA&);
+extern void battleInitFromBlocks(u8*, const BA&, const BA&);
 #pragma use_lmw_stmw on
 
-void* fn_80161CD0(Unit* u);
+void* aiSummonGroupPickSafest(Unit* u);
 
 #pragma use_lmw_stmw off
 
@@ -277,12 +278,12 @@ static const BA kDef = {NULL, 0, 0, 0, 1, 0, 0};
 /* ---- from build/tmp/r20small/rM/frag_fn_80162B54.cpp ---- */
 extern "C" {
 /* from fn_80161E04.cpp */
-BOOL fn_80162B54(Fn3* f, Unit* v) {
+BOOL aiSelectDuelAdvantage(Fn3* f, Unit* v) {
     BOOL t = SideTest(f->u, f->b, v);
     if (t == 0) {
         return 0;
     }
-    if (fn_8011F1A8(f->u, v) == 0) {
+    if (unitPairNotInRelationList(f->u, v) == 0) {
         return 0;
     }
     BA b1;
@@ -291,16 +292,16 @@ BOOL fn_80162B54(Fn3* f, Unit* v) {
     b2.u = v;
     b2.x = v->x;
     b2.y = v->y;
-    u8 p2 = fn_80127520(v);
+    u8 p2 = unitEquippedWeaponIndex(v);
     *(W4*)&b1 = *(const W4*)&kAtk;
     Unit* me = f->u;
     b2.p = p2;
     b1.u = me;
     b1.x = me->x;
     b1.y = me->y;
-    b1.p = fn_8016D144(me);
-    fn_800269E4(lbl_803C8E80, b1, b2);
-    fn_8002742C(lbl_803C8E80, 0xF);
+    b1.p = aiBestWeaponSlot(me);
+    battleInitFromBlocks(lbl_803C8E80, b1, b2);
+    battleSequenceRunWithVantageRoll(lbl_803C8E80, 0xF);
     u8* b = lbl_803C8E80;
     return (*(s16*)(b + 0x448) - *(s16*)(b + 0x8EA)) * (*(s16*)(b + 0x452) != 0) > 0;
 }

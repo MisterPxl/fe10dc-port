@@ -170,7 +170,7 @@ std::string loadSource(const std::string& path, std::vector<uint8_t>& gci, std::
 
 /* clear data in the save, counted as the game does: of the six chapter slots (0x2000 + i * 0x4000 of
    the file data, FE8J header) the newest one per save number (+0x62, time +0x48) counts when its kind
-   +0x64 is 0x20 "cleared" (rP fn_801062C0, rF fn_801959A0 state 0x14) */
+   +0x64 is 0x20 "cleared" (rP saveCardImageValidate, rF fileMenuInheritUpdate state 0x14) */
 int clearCount(const std::vector<uint8_t>& gci) {
     int best[256];
     uint32_t tm[256] = {};

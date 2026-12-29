@@ -1,3 +1,4 @@
+#include "game/names.h"
 #if TARGET_PC   /* second argument (r4) that the Wii code hands on without naming it */
 #define R4_ARG , void* r4arg
 #else
@@ -20,37 +21,37 @@ extern u32 lbl_804CB700;
 extern char lbl_803E7290[];
 extern char lbl_803C8E80[];
 struct C4 { u8 r, g, b, a; };
-int fn_800CB0FC(int, f32);
-void fn_8007E154(void);
-void fn_8007E164(void);
+int textLineHeightScaled(int, f32);
+void gfxStateBegin(void);
+void gfxStateEnd(void);
 #if TARGET_PC
-FE10_PROTO void fn_8007E174(p32arg, int);
+FE10_PROTO void gfxStateLoadTexture(p32arg, int);
 #else
-void fn_8007E174(int, int);
+void gfxStateLoadTexture(int, int);
 #endif
-void fn_8007E720(f32);
+void gfxDepthAdd(f32);
 #if TARGET_PC
-FE10_PROTO void fn_8007E74C(ptr32<const void>, ptr32<const void>);
+FE10_PROTO void gfxSetStateCallback(ptr32<const void>, ptr32<const void>);
 #else
-void fn_8007E74C(void*, void*);
+void gfxSetStateCallback(void*, void*);
 #endif
-void fn_8007E7B4(void);
-void fn_8007E7E8(int);
-void fn_800800D4(int);
-void fn_80080308(void);
-void fn_80080330(f32, f32);
-void fn_80080ABC(int, f32);
-void fn_80080C24(const char*);
-void fn_80176EA8(int, int, int, const char*);
-void fn_801D8ADC(int, int, int, int);
-const char* fn_800D0864(const char*);
-void fn_800CB3A8(int x, int y, int a, int b, int c, f32 s, f32 t, const char* f, ...);
-void fn_800CB278(int, int, int, const char*, ...);
-C4* fn_800CD204(int i);
-void fn_80080508(C4);
-void fn_80176F7C(int, int, int, int, int);
-u32* fn_801E2204(void*, void*, void*);
-void fn_801E2104(void* p, void* arg);
+void gfxClearStateCallback(void);
+void gfxSetRgbScale(int);
+void gfxDrawBegin(int);
+void gfxDrawEnd(void);
+void gfxSetQuadPos(f32, f32);
+void gfxTextSetOffsetX(int, f32);
+void gfxAppendText(const char*);
+void textDrawAligned(int, int, int, const char*);
+void scrollListRowFrameDraw(int, int, int, int);
+const char* messageTextResolve(const char*);
+void textDrawFormattedSized(int x, int y, int a, int b, int c, f32 s, f32 t, const char* f, ...);
+void textDrawFormattedSimple(int, int, int, const char*, ...);
+C4* textColourGet(int i);
+void gfxSetColourPacked(C4);
+void textDrawNumberAligned(int, int, int, int, int);
+u32* uiNodeMapPoint(void*, void*, void*);
+void uiWindowApplyScissor(void* p, void* arg);
 }
 struct DB { u8 pad[0x44]; };
 #if TARGET_PC
@@ -80,17 +81,17 @@ class WV { public: uint32_t fe10_vt; /* MWCC vptr (fe10/vcall.h, tools/port/vcon
 #else
 class WV { public: virtual void v08(); virtual void v0C(); virtual void v10(); virtual void v14(); virtual void v18(); virtual void v1C(); virtual void v20(); virtual void v24(); virtual void v28(); virtual void v2C(); virtual int v30(); virtual int v34(); };
 #endif
-static inline void ALPHA(f32 f) { fn_8007E154(); fn_8007E720(f); fn_8007E164(); }
+static inline void ALPHA(f32 f) { gfxStateBegin(); gfxDepthAdd(f); gfxStateEnd(); }
 
 extern "C" {
 extern char lbl_8036ED60[];
 extern u8 lbl_8041EB20[0x100];
-int fn_800CA3DC(const char*, f32, int);
-void fn_80080B70(int, f32);
-void fn_80080B00(int, void*, f32);
-void fn_801A1DCC(void*, void*, f32, f32);
-int fn_801A2224(void*);
-void fn_80253EE4(const char*, f32);
+int textWidthEscaped(const char*, f32, int);
+void gfxTextSetOffsetY(int, f32);
+void gfxTextSetOffsetXColour(int, void*, f32);
+void helpWindowShowText(void*, void*, f32, f32);
+int helpWindowIsOpen(void*);
+void soundSfxStart(const char*, f32);
 }
 #if TARGET_PC
 class AV { public: u32 x0; /* menu def: item table slot (Wii layout, rK MenuDef) */ uint32_t fe10_vt; /* MWCC vptr (fe10/vcall.h, tools/port/vconv.py) */
@@ -101,10 +102,10 @@ class AV { public: void* x0; virtual int v8(); virtual int vC(); virtual int v10
   u8 p8[0x18]; const char* x20; };
 #endif
 static inline const char* txt(AV* o) {
-    if (o->x20) return fn_800D0864(o->x20);
+    if (o->x20) return messageTextResolve(o->x20);
     return lbl_8036ED60 + 0x10;
 }
-extern "C" void fn_801DF530(AV* o R4_ARG) {
+extern "C" void askWindowDrawCaption(AV* o R4_ARG) {
     /*P*/
     int hh;
     int a;
@@ -120,36 +121,36 @@ extern "C" void fn_801DF530(AV* o R4_ARG) {
     o->vD0();
 #endif
     if (txt(o)) {
-        fn_8007E154();
-        fn_8007E720(-1.0f);
-        fn_8007E174(0, 0x13);
-        fn_8007E164();
+        gfxStateBegin();
+        gfxDepthAdd(-1.0f);
+        gfxStateLoadTexture(0, 0x13);
+        gfxStateEnd();
         s = txt(o);
         a = (s16)o->v50() / 2;
-        x = a - fn_800CA3DC(s, 1.0f, -1) / 2;
+        x = a - textWidthEscaped(s, 1.0f, -1) / 2;
         h1 = (s16)o->vCC();
-        a2 = (h1 - fn_800CB0FC(-1, 1.0f)) / 2;
+        a2 = (h1 - textLineHeightScaled(-1, 1.0f)) / 2;
         {
         hh = (s16)o->vC4();
         int dd = hh - (s16)o->vCC();
         y = dd + a2;
         }
-        fn_800800D4(5);
-        fn_80080330(x, y);
-        fn_80080508(*fn_800CD204((u8)o->vB4()));
+        gfxDrawBegin(5);
+        gfxSetQuadPos(x, y);
+        gfxSetColourPacked(*textColourGet((u8)o->vB4()));
         if ((u8)o->vC0(1)) {
-            fn_80080ABC(1, 2.0f);
+            gfxTextSetOffsetX(1, 2.0f);
         } else if ((u8)o->vC0(2)) {
-            fn_80080B70(1, 1.0f);
+            gfxTextSetOffsetY(1, 1.0f);
         } else if ((u8)o->vC0(4)) {
-            fn_80080B00(1, fn_800CD204(0x2a), 1.0f);
+            gfxTextSetOffsetXColour(1, textColourGet(0x2a), 1.0f);
         }
-        fn_80080C24(txt(o));
-        fn_80080308();
+        gfxAppendText(txt(o));
+        gfxDrawEnd();
     }
-    fn_8007E154();
-    fn_8007E7E8(0x80);
-    fn_8007E164();
+    gfxStateBegin();
+    gfxSetRgbScale(0x80);
+    gfxStateEnd();
 }
 
 extern "C" {
@@ -165,8 +166,8 @@ void* __alloca(unsigned int);
 #endif
 }
 static inline f32 yOf(AV* o, int a) { s16 h7 = o->vC4(); int dd = h7 - (s16)o->vCC(); return dd + a; }
-static inline f32 xOf(AV* o, const char* s) { s16 h7 = o->v50(); return (h7 - fn_800CA3DC(s, 1.0f, -1)) >> 1; }
-extern "C" void fn_801E0B68(AV* o R4_ARG) {
+static inline f32 xOf(AV* o, const char* s) { s16 h7 = o->v50(); return (h7 - textWidthEscaped(s, 1.0f, -1)) >> 1; }
+extern "C" void askWindowMultiLineDrawCaption(AV* o R4_ARG) {
     /*P*/
     char* s;
     f32 y;
@@ -185,12 +186,12 @@ extern "C" void fn_801E0B68(AV* o R4_ARG) {
     if (txt(o)) {
         buf = (char*)__alloca(strlen(txt(o)) + 1);
         strcpy(buf, txt(o));
-        fn_8007E154();
-        fn_8007E720(-1.0f);
-        fn_8007E174(0, 0x13);
-        fn_8007E164();
+        gfxStateBegin();
+        gfxDepthAdd(-1.0f);
+        gfxStateLoadTexture(0, 0x13);
+        gfxStateEnd();
         h = o->vCC();
-        a = (h - fn_800CB0FC(-1, 1.0f)) >> 1;
+        a = (h - textLineHeightScaled(-1, 1.0f)) >> 1;
         hh = o->vC4();
         {
         int dd = hh - (s16)o->vCC();
@@ -199,24 +200,24 @@ extern "C" void fn_801E0B68(AV* o R4_ARG) {
         s = fn_8029135C(buf, lbl_804CA944);
         while (s) {
             hi = (s16)o->v50();
-            x = (hi - fn_800CA3DC(s, 1.0f, -1)) >> 1;
-            fn_800800D4(5);
-            fn_80080330(x, y);
-            fn_80080508(*fn_800CD204((u8)o->vB4()));
+            x = (hi - textWidthEscaped(s, 1.0f, -1)) >> 1;
+            gfxDrawBegin(5);
+            gfxSetQuadPos(x, y);
+            gfxSetColourPacked(*textColourGet((u8)o->vB4()));
             if ((u8)o->vC0(1)) {
-                fn_80080ABC(1, 2.0f);
+                gfxTextSetOffsetX(1, 2.0f);
             } else if ((u8)o->vC0(2)) {
-                fn_80080B70(1, 1.0f);
+                gfxTextSetOffsetY(1, 1.0f);
             } else if ((u8)o->vC0(4)) {
-                fn_80080B00(1, fn_800CD204(0x2a), 1.0f);
+                gfxTextSetOffsetXColour(1, textColourGet(0x2a), 1.0f);
             }
-            fn_80080C24(s);
-            fn_80080308();
+            gfxAppendText(s);
+            gfxDrawEnd();
             y += (f32)(s16)o->vCC();
             s = fn_8029135C(0, lbl_804CA940);
         }
     }
-    fn_8007E154();
-    fn_8007E7E8(0x80);
-    fn_8007E164();
+    gfxStateBegin();
+    gfxSetRgbScale(0x80);
+    gfxStateEnd();
 }

@@ -1,10 +1,10 @@
 /* Mouse pointing for the map and the map menus (docs/port/INPUT.md "Mouse").
 
-   Map: the tile highlight pass of the map (rL fn_8013F3D8) draws every tile as a quad in world
-   space, tile (x, y) = [x, x+1] x [y, y+1] at the heights of the map grid (fn_801146A8 corner,
-   fn_80114728 centre), with the camera's view matrix and GX projection. fe10_mouse_map_drawn
+   Map: the tile highlight pass of the map (rL mapTerrainOverlayDraw) draws every tile as a quad in world
+   space, tile (x, y) = [x, x+1] x [y, y+1] at the heights of the map grid (mapGridCornerHeightChecked corner,
+   mapGridCellHeightAverage centre), with the camera's view matrix and GX projection. fe10_mouse_map_drawn
    (called there) keeps a copy of view, projection and viewport. The cursor code (rH
-   fn_80131DE4) asks fe10_mouse_cursor for a tile: the mouse position goes through the same
+   mapCursorUpdate) asks fe10_mouse_cursor for a tile: the mouse position goes through the same
    transform backwards (every tile's quad is projected and hit-tested, nearest wins).
 
    - hover: when the mouse moved, the cursor jumps to the tile under it (settings.ini
@@ -35,22 +35,23 @@
 #include <cstdlib>
 #include <cstring>
 #include <mutex>
+#include "fe10/names.h"
 
 namespace aurora::vi {
 Vec2<uint32_t> configured_fb_size() noexcept;
 }
 
 extern "C" {
-float fn_801146A8(void* map, int x, int y, int corner);   /* tile corner height (rH) */
-uint8_t fn_80118098(void* map, signed char x, signed char y); /* tile terrain id; 0xA7 blocks the cursor */
+float mapGridCornerHeightChecked(void* map, int x, int y, int corner);   /* tile corner height (rH) */
+uint8_t mapCellTerrainId(void* map, signed char x, signed char y); /* tile terrain id; 0xA7 blocks the cursor */
 extern uint8_t lbl_803EC898[];                            /* Map: w, h, x0 y0 x1 y1 */
 extern uint8_t lbl_803CAB38[];                            /* GameData: cursor target +0x934/+0x938 */
 extern uint8_t lbl_803CA870[];                            /* UnitCmdState (rC): action id +0x0C */
 extern uint32_t lbl_804CB700;                             /* map state flags (0x80 cursor locked, 0x400 restricted, 0x20 / 0x800 see demo()) */
 extern uint8_t lbl_803E7320[];                            /* tile list of the current map selection (rK) */
-void fn_80062230(void* gameData, float x, float y);       /* sets the camera target (+0x93C/+0x940) and its height (+0x94C) */
-void* fn_8000F470(void);                                  /* map camera: +0x108 its yaw in degrees */
-void* fn_800CFCB4(void* list, signed char x, signed char y); /* its entry for a tile, or null */
+void mapCameraTargetSet(void* gameData, float x, float y);       /* sets the camera target (+0x93C/+0x940) and its height (+0x94C) */
+void* gCameraGetActive(void);                                  /* map camera: +0x108 its yaw in degrees */
+void* recordListFindByPair(void* list, signed char x, signed char y); /* its entry for a tile, or null */
 }
 
 namespace {
@@ -111,7 +112,7 @@ struct Idx {
 } gIdx = {false, false, 0, 0, 0, 0, -1000, -1, 0, 0, 0};
 int gOptFrame = -1000;
 int gEdgeDir = -1, gEdgeFrame = -1000;   /* edge click: screen left/right press */
-int gWheelDir = -1, gWheelFrame = -1000; /* wheel notch: screen up/down press */      /* the options list was drawn (rF fn_8018732C) */
+int gWheelDir = -1, gWheelFrame = -1000; /* wheel notch: screen up/down press */      /* the options list was drawn (rF optionMenuRowsDraw) */
 int gStepFrame = -1000;     /* a click on an option value: one press right from here */
 int gStepDir = 1;           /* that press: 1 = screen right, -1 = screen left */
 bool gBlocked;              /* the last press did not move the gauntlet (a number prompt, a
@@ -194,7 +195,7 @@ bool pick(float u, float v, int& tx, int& ty) {
             static const int ox[4] = {0, 1, 0, 1}, oy[4] = {0, 0, 1, 1};
             bool ok = true;
             for (int k = 0; k < 4 && ok; k++)
-                ok = project((float)(x + ox[k]), (float)(y + oy[k]), fn_801146A8(lbl_803EC898, x, y, k), s[k][0], s[k][1], d[k]);
+                ok = project((float)(x + ox[k]), (float)(y + oy[k]), mapGridCornerHeightChecked(lbl_803EC898, x, y, k), s[k][0], s[k][1], d[k]);
             if (!ok) continue;
             if (!inTri(px, py, s[0], s[1], s[3]) && !inTri(px, py, s[0], s[3], s[2])) continue;
             float dd = d[0] + d[1] + d[2] + d[3];
@@ -305,7 +306,7 @@ int fe10_mouse_left_held(void) {
     return 0;
 }
 
-/* ---- the menu gauntlet (rO fn_800712E8 / fn_800715B0, used by most 2D menus: base, shops,
+/* ---- the menu gauntlet (rO cursorArrowBounceDraw / cursorArrowDraw, used by most 2D menus: base, shops,
    battle preparations, ...). Those menus have no common entry layout, but they all draw the
    gauntlet at the entry they point at. Hover/click "chases" the gauntlet: one d-pad press up or
    down at a time until it points at the row under the mouse (row height learnt from the
@@ -333,7 +334,7 @@ void fe10_mouse_hand(int x, int y, const float* m) {
         fprintf(stderr, "fe10: mouse hand new at %.0f,%.0f (raw %d,%d, frame %d) from %p\n", X, Y, x, y, gFrame, ra);
 #else
         Dl_info di{};
-        void* ra = __builtin_return_address(1);   /* who drew the gauntlet (fn_800712E8's caller) */
+        void* ra = __builtin_return_address(1);   /* who drew the gauntlet (cursorArrowBounceDraw's caller) */
         fprintf(stderr, "fe10: mouse hand new at %.0f,%.0f (raw %d,%d, frame %d) from %s\n", X, Y, x, y, gFrame,
                 dladdr(ra, &di) && di.dli_sname ? di.dli_sname : "?");
 #endif
@@ -368,8 +369,8 @@ struct Cycle {
     int tx, ty, presses, dir, pressFrame;
     float cx, cy;           /* cursor when the press went out */
 } gCyc;
-/* A tutorial demonstration runs (rD fn_800A24F8 sets 0x890): its script plays the pad itself
-   (TutPadActor, rD fn_800A26B0: 0x20 set, the lock 0x80 cleared, the real pad wiped every frame).
+/* A tutorial demonstration runs (rD scriptSeqini sets 0x890): its script plays the pad itself
+   (TutPadActor, rD buttonActUpdate: 0x20 set, the lock 0x80 cleared, the real pad wiped every frame).
    The mouse does not go through the pad when it places a cursor, so it would move the script's
    cursor and menus: the next scripted press then lands somewhere else and the game can hang.
    Until the demonstration is over nothing is pointed at; a click is the plain button (texts). */
@@ -447,8 +448,8 @@ uint32_t cycle() {
     float sx0, sy0, sx1, sy1, d;
     int cx = (int)cursorX(), cy = (int)cursorY();
     if (cx < 0 || cy < 0 || cx > 63 || cy > 63 ||
-        !project(cx + 0.5f, cy + 0.5f, fn_801146A8(lbl_803EC898, cx, cy, 0), sx0, sy0, d) ||
-        !project(gCyc.tx + 0.5f, gCyc.ty + 0.5f, fn_801146A8(lbl_803EC898, gCyc.tx, gCyc.ty, 0), sx1, sy1, d)) {
+        !project(cx + 0.5f, cy + 0.5f, mapGridCornerHeightChecked(lbl_803EC898, cx, cy, 0), sx0, sy0, d) ||
+        !project(gCyc.tx + 0.5f, gCyc.ty + 0.5f, mapGridCornerHeightChecked(lbl_803EC898, gCyc.tx, gCyc.ty, 0), sx1, sy1, d)) {
         gCyc.on = false;
         return 0;
     }
@@ -465,7 +466,7 @@ uint32_t cycle() {
 }   /* namespace */
 extern "C" {
 
-/* rI list/grid widget (fn_801E82D4 draw, focused widget only): cell origin x0, y0, cell size
+/* rI list/grid widget (unitListWindowDrawCursor draw, focused widget only): cell origin x0, y0, cell size
    cw x rh, cols per row, first visible row top, n cells, vis visible rows, all in the 2D space of
    the rJ matrix m60. Returns the cell under the mouse when it moved / was clicked, else -1. */
 static int gridAt(int x0, int y0, int cw, int rh, int cols, int top, int n, int vis, const float* m, int* lx);
@@ -503,7 +504,7 @@ static int gridAt(int x0, int y0, int cw, int rh, int cols, int top, int n, int 
     return idx;
 }
 
-/* rI grids: the draw finds the cell, the next input step (fn_801E8680) sets it, so the screen
+/* rI grids: the draw finds the cell, the next input step (uiGridCursorMove) sets it, so the screen
    notices the move like a d-pad step; a grid without that input step gets it from its draw */
 static struct { const void* o; int t, frame; } gGridPend;
 void fe10_mouse_grid_defer(const void* o, int t) { std::lock_guard lk{gM}; gGridPend = {o, t, gFrame}; }
@@ -774,11 +775,11 @@ uint32_t fe10_mouse_pad(void) {
     }
 }
 
-/* rK fn_800CFEC0 (map selection) runs the cursor update between fe10_mouse_select(1) and (0) */
+/* rK gridSelectorCursorUpdate (map selection) runs the cursor update between fe10_mouse_select(1) and (0) */
 static bool gSelect;
 void fe10_mouse_select(int on) { std::lock_guard lk{gM}; gSelect = on != 0; }
 
-/* rL fn_8013F3D8 (map tile pass, while the map camera is current) */
+/* rL mapTerrainOverlayDraw (map tile pass, while the map camera is current) */
 void fe10_mouse_map_drawn(const float* view) {
     std::lock_guard lk{gM};
     memcpy(gView, view, sizeof gView);
@@ -794,12 +795,12 @@ void fe10_mouse_map_drawn(const float* view) {
         float cx = *(float*)(lbl_803CAB38 + 0x934), cy = *(float*)(lbl_803CAB38 + 0x938), sx, sy, d;
         int ix = (int)cx, iy = (int)cy;
         if (ix >= 0 && iy >= 0 && ix < 64 && iy < 64 &&
-            project(ix + 0.5f, iy + 0.5f, (fn_801146A8(lbl_803EC898, ix, iy, 0) + fn_801146A8(lbl_803EC898, ix, iy, 3)) * 0.5f, sx, sy, d))
+            project(ix + 0.5f, iy + 0.5f, (mapGridCornerHeightChecked(lbl_803EC898, ix, iy, 0) + mapGridCornerHeightChecked(lbl_803EC898, ix, iy, 3)) * 0.5f, sx, sy, d))
             fprintf(stderr, "fe10: mouse frame %d cursor %d,%d at content %.3f,%.3f camera %.2f,%.2f flags %#x hook %d cmd %02x %02x %02x %02x\n", gFrame, ix, iy, sx / gFbW, sy / gFbH, *(float*)(lbl_803CAB38 + 0x93C), *(float*)(lbl_803CAB38 + 0x940), lbl_804CB700, gFrame - gHookFrame, lbl_803CA870[0xC], lbl_803CA870[0xD], lbl_803CA870[0xE], lbl_803CA870[0xF]);
     }
 }
 
-/* rH fn_80131DE4 (map cursor, cursor under player control): new cursor target in *x, *y (tile
+/* rH mapCursorUpdate (map cursor, cursor under player control): new cursor target in *x, *y (tile
    centre) or 0 */
 int fe10_mouse_cursor(float cx, float cy, float* x, float* y) {
     std::lock_guard lk{gM};
@@ -821,7 +822,7 @@ int fe10_mouse_cursor(float cx, float cy, float* x, float* y) {
     if (gClick == kPending) {
         gClick = kReady, gClickFrame = gFrame;
         gUsedSerial = gMoveSerial;
-        if (!pick(gClickU, gClickV, tx, ty) || fn_80118098(lbl_803EC898, (signed char)tx, (signed char)ty) == 0xA7) {
+        if (!pick(gClickU, gClickV, tx, ty) || mapCellTerrainId(lbl_803EC898, (signed char)tx, (signed char)ty) == 0xA7) {
             gClick = kIdle;   /* off the map: swallow the click */
             if (gTrace) fprintf(stderr, "fe10: mouse click off the map, ignored (frame %d)\n", gFrame);
             return 0;
@@ -832,10 +833,10 @@ int fe10_mouse_cursor(float cx, float cy, float* x, float* y) {
     } else {
         return 0;
     }
-    if (fn_80118098(lbl_803EC898, (signed char)tx, (signed char)ty) == 0xA7) return 0;
-    /* a map selection (rK fn_800CFEC0: attack / staff / trade / rescue / drop target, ...): only the
+    if (mapCellTerrainId(lbl_803EC898, (signed char)tx, (signed char)ty) == 0xA7) return 0;
+    /* a map selection (rK gridSelectorCursorUpdate: attack / staff / trade / rescue / drop target, ...): only the
        tiles in its list lbl_803E7320 */
-    if (gSelect && !fn_800CFCB4(lbl_803E7320, (signed char)tx, (signed char)ty)) {
+    if (gSelect && !recordListFindByPair(lbl_803E7320, (signed char)tx, (signed char)ty)) {
         if (gTrace) fprintf(stderr, "fe10: mouse selection: %d,%d is not a choice (frame %d)\n", tx, ty, gFrame);
         if (gClick == kReady && gClickFrame == gFrame) gClick = kIdle;   /* a click there does nothing */
         return 0;
@@ -865,8 +866,8 @@ int fe10_mouse_cursor(float cx, float cy, float* x, float* y) {
     return 1;
 }
 
-/* end of rH fn_80131DE4: while the mouse placed the cursor, the camera target (GameData
-   +0x93C/+0x940, height +0x94C; rH fn_8012FCD8 follows it) stays put; only when the cursor gets
+/* end of rH mapCursorUpdate: while the mouse placed the cursor, the camera target (GameData
+   +0x93C/+0x940, height +0x94C; rH cameraFocusIsOffTarget follows it) stays put; only when the cursor gets
    close to the edge of the picture it slides toward the cursor (edge scrolling). The camera keys
    move it here. held = the game's pad bits held now */
 void fe10_mouse_cursor_after(int held) {
@@ -884,22 +885,22 @@ void fe10_mouse_cursor_after(int held) {
         if (!gPanned && gTrace) fprintf(stderr, "fe10: camera keys from %.1f,%.1f (frame %d)\n", gCam[0], gCam[1], gFrame);
         gPanned = true;
         gFollowFrame = gFrame;
-        /* as fast as the stick moves the cursor, turned with the camera as rH fn_80131DE4 does */
-        const float yaw = -*(const float*)((const uint8_t*)fn_8000F470() + 0x108) * 0.017453292f;
+        /* as fast as the stick moves the cursor, turned with the camera as rH mapCursorUpdate does */
+        const float yaw = -*(const float*)((const uint8_t*)gCameraGetActive() + 0x108) * 0.017453292f;
         const float k = 0.22f / std::max(1.f, std::sqrt(gPanX * gPanX + gPanY * gPanY));
         const signed char* b = (const signed char*)lbl_803EC898 + 8;   /* x0 y0 x1 y1 */
         gCam[0] += k * (std::cos(yaw) * gPanX - std::sin(yaw) * gPanY);
         gCam[1] -= k * (std::sin(yaw) * gPanX + std::cos(yaw) * gPanY);
         gCam[0] = std::clamp(gCam[0], (float)b[0], std::max((float)b[0], b[2] - 0.01f));
         gCam[1] = std::clamp(gCam[1], (float)b[1], std::max((float)b[1], b[3] - 0.01f));
-        fn_80062230(lbl_803CAB38, gCam[0], gCam[1]);
+        mapCameraTargetSet(lbl_803CAB38, gCam[0], gCam[1]);
         gCam[2] = tgt[4];
     }
     float sx, sy, d;
     bool seen = false;   /* the cursor is on the picture */
     int ix = (int)cx, iy = (int)cy;
     if (gFrame - gCamFrame <= 3 && ix >= 0 && iy >= 0 && ix < 64 && iy < 64 &&
-        project(cx, cy, fn_801146A8(lbl_803EC898, ix, iy, 0), sx, sy, d)) {
+        project(cx, cy, mapGridCornerHeightChecked(lbl_803EC898, ix, iy, 0), sx, sy, d)) {
         float u = sx / gFbW, v = sy / gFbH;
         seen = u >= 0 && u <= 1 && v >= 0 && v <= 1;
         const float k = gPanned ? 0.f : 0.12f;   /* tiles per frame */
@@ -922,8 +923,8 @@ void fe10_mouse_pan(float x, float y) { std::lock_guard lk{gM}; gPanX = x, gPanY
 /* the player is moving the map cursor: the camera keys are the camera's */
 int fe10_mouse_map_free(void) { std::lock_guard lk{gM}; return gFrame - gFreeFrame <= 3; }
 
-/* rK menus (fn_800D4FAC, every frame while a menu is active): the menu's position x, y (top
-   left, 2D space 608 x 448 = rJ fn_8007EA48 ortho inside the GX viewport; these menus are
+/* rK menus (menuNodeUpdate, every frame while a menu is active): the menu's position x, y (top
+   left, 2D space 608 x 448 = rJ render2dProjectionSetup ortho inside the GX viewport; these menus are
    placed in frame buffer coordinates also in 16:9, checked on the unit command and map menu)
    -> mouse in menu coordinates.
    1 = the mouse moved (hover), 2 = clicked, 0 = nothing new */
@@ -948,7 +949,7 @@ int fe10_mouse_menu_local(int x, int y, float* lx, float* ly) {
 void fe10_mouse_menu_entry(int i, int x, int y, int rowH, int w, int hit) {
     if (gTrace) fprintf(stderr, "fe10: mouse menu entry %d at %d,%d (row %d, width %d)%s\n", i, x, y, rowH, w, hit ? " <- mouse" : "");
 }
-/* rI fn_801DF814 drew the cursor of a menu whose labels are centred on the entry x (Yes / No) */
+/* rI askWindowDrawCursor drew the cursor of a menu whose labels are centred on the entry x (Yes / No) */
 static int gCentredFrame = -1000;
 void fe10_mouse_menu_centered(void) { std::lock_guard lk{gM}; gCentredFrame = gFrame; }
 int fe10_mouse_menu_is_centered(void) { std::lock_guard lk{gM}; return gFrame - gCentredFrame <= 2; }

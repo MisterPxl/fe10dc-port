@@ -1,4 +1,5 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
-s32 fn_80109A10(void) {
+s32 optionsReturnOne(void) {
     return 1;
 }

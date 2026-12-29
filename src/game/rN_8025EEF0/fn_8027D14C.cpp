@@ -1,5 +1,6 @@
-/* fn_8027D14C: exact (round m27a). The RoomB/RoomC stores and the 802732FC call are written as expressions
- * (sibling fn_8027C5CC's cntm1/go2 spellings) instead of named locals; i = 0 before off = 0. */
+#include "game/names.h"
+/* conversationRoomFe8LoadData: exact (round m27a). The RoomB/RoomC stores and the 802732FC call are written as expressions
+ * (sibling conversationRoomFe8Input's cntm1/go2 spellings) instead of named locals; i = 0 before off = 0. */
 /* Conversation room setup (normal and FE8 data) */
 #include "game/rN_8025EEF0/prim2d.h"
 
@@ -15,32 +16,32 @@ extern u8* lbl_804CC06C;
 extern u8* lbl_804CC074;
 extern char lbl_8037359C[];
 void* memset(void* p, int v, u32 n);
-RoomA* fn_80272A14(void);
-u8* fn_80272A8C(void);
-f32* fn_80272B08(void);
-void fn_80272FAC(int a, int b, int c);
-void* fn_8027D784(int n);
-void* fn_8027D790(void* p);
-void fn_801798A8(void* p, int a);
-C4* fn_800CD204(int i);
-void fn_80179A58(void* p, C4* c);
-void fn_801C6EAC(const char* a, const char* b, char* c);
-void fn_800068A0(void* a, char* b);
-void* fn_80076F54(const char* s);
-void fn_80274A14(void);
-void fn_802732FC(int a, int b, int c);
-void fn_8027D6F8(void* p);
-int fn_8027D700(void* p);
-int fn_8027D728(void* p);
-int fn_8027D708(void* p);
-int fn_80272E3C(int id);
-int fn_802401F4(void* p);
-f32 fn_80272D58(void);
-int fn_80272B84(void);
+RoomA* conversationRoomDataGet(void);
+u8* conversationRoomCursorRecord(void);
+f32* conversationRoomScrollRecord(void);
+void conversationRoomCursorSlideStart(int a, int b, int c);
+void* conversationRoomAlloc(int n);
+void* conversationRoomScrollbarCtor(void* p);
+void scrollbarArrowsReplace(void* p, int a);
+C4* textColourGet(int i);
+void scrollbarSetColour(void* p, C4* c);
+void pathBuildLanguage(const char* a, const char* b, char* c);
+void tplLoadAndBind(void* a, char* b);
+void* residentSymbolFind(const char* s);
+void conversationRoomWindowSetup(void);
+void conversationRoomCursorSet(int a, int b, int c);
+void entryPickerGetWord0C(void* p);
+int entryPickerGetWord20(void* p);
+int entryPickerGetWord24(void* p);
+int entryPickerGetWord28(void* p);
+int conversationRoomFlagTest(int id);
+int conversationSpeakerCount(void* p);
+f32 conversationRoomScrollGet(void);
+int conversationRoomCursorGet(void);
 
-static inline int cntm1(void) { return fn_802401F4(*(u8**)(lbl_804CC074 + 8) + *(s16*)(fn_80272A8C() + 8) * 0x2C) - 1; }
+static inline int cntm1(void) { return conversationSpeakerCount(*(u8**)(lbl_804CC074 + 8) + *(s16*)(conversationRoomCursorRecord() + 8) * 0x2C) - 1; }
 
-void fn_8027D14C(void) {
+void conversationRoomFe8LoadData(void) {
     char buf[0x60];
     int off;
     int* f;
@@ -53,47 +54,47 @@ void fn_8027D14C(void) {
     f32 n;
     memset(lbl_804CC074, 0, 0xF4);
     *(s16*)(lbl_804CC074 + 0xEC) = 0xFF;
-    fn_80272A14()->m48 = 304.0f;
-    fn_80272A14()->m4C = 244.0f;
-    fn_80272A14()->m50 = 1.0f;
-    fn_80272FAC(-100, -100, 0);
-    *(u8**)lbl_804CC074 = fn_8024BC94();
+    conversationRoomDataGet()->m48 = 304.0f;
+    conversationRoomDataGet()->m4C = 244.0f;
+    conversationRoomDataGet()->m50 = 1.0f;
+    conversationRoomCursorSlideStart(-100, -100, 0);
+    *(u8**)lbl_804CC074 = saveSystemBlockAddress();
     {
-        rr = fn_8027D784(0x2C);
-        if (rr != 0) rr = fn_8027D790(rr);
-        fn_80272A14()->m58 = rr;
+        rr = conversationRoomAlloc(0x2C);
+        if (rr != 0) rr = conversationRoomScrollbarCtor(rr);
+        conversationRoomDataGet()->m58 = rr;
     }
-    fn_801798A8(fn_80272A14()->m58, 1);
+    scrollbarArrowsReplace(conversationRoomDataGet()->m58, 1);
     {
-        C4 cc = *fn_800CD204(4);
-        fn_80179A58(fn_80272A14()->m58, &cc);
+        C4 cc = *textColourGet(4);
+        scrollbarSetColour(conversationRoomDataGet()->m58, &cc);
     }
-    fn_801C6EAC(lbl_8037359C + 0x101, lbl_8037359C + 0x12A, buf);
-    fn_800068A0(lbl_804CC074 + 0x68, buf);
-    fn_80075D78(lbl_8037359C + 0x13E);
+    pathBuildLanguage(lbl_8037359C + 0x101, lbl_8037359C + 0x12A, buf);
+    tplLoadAndBind(lbl_804CC074 + 0x68, buf);
+    residentFileLoadLinked(lbl_8037359C + 0x13E);
     {
-        f = (int*)fn_80076F54(lbl_8037359C + 0x150);
+        f = (int*)residentSymbolFind(lbl_8037359C + 0x150);
         *(int*)(lbl_804CC074 + 4) = *f;
         *(int**)(lbl_804CC074 + 8) = f + 1;
     }
-    fn_80272A14()->m44 = 0x1B0;
-    fn_80272A14()->m46 = 0xF8;
-    { v1 = fn_80272A14()->m44; fn_80272A14()->m40 = -v1 / 2; }
-    { v2 = fn_80272A14()->m46; fn_80272A14()->m42 = -v2 / 2; }
-    fn_80272A14()->m54 = 0;
-    *(s16*)(fn_80272A8C() + 0xC) = 5;
-    *(s16*)(fn_80272A8C() + *(s16*)(fn_80272A8C() + 0xC) * 2) = cntm1();
-    *(f32*)((u8*)fn_80272B08() + *(s16*)(fn_80272A8C() + 0xC) * 4) = 0.0f;
-    fn_802732FC(fn_80272B84(), (int)fn_80272D58(), 0);
+    conversationRoomDataGet()->m44 = 0x1B0;
+    conversationRoomDataGet()->m46 = 0xF8;
+    { v1 = conversationRoomDataGet()->m44; conversationRoomDataGet()->m40 = -v1 / 2; }
+    { v2 = conversationRoomDataGet()->m46; conversationRoomDataGet()->m42 = -v2 / 2; }
+    conversationRoomDataGet()->m54 = 0;
+    *(s16*)(conversationRoomCursorRecord() + 0xC) = 5;
+    *(s16*)(conversationRoomCursorRecord() + *(s16*)(conversationRoomCursorRecord() + 0xC) * 2) = cntm1();
+    *(f32*)((u8*)conversationRoomScrollRecord() + *(s16*)(conversationRoomCursorRecord() + 0xC) * 4) = 0.0f;
+    conversationRoomCursorSet(conversationRoomCursorGet(), (int)conversationRoomScrollGet(), 0);
     c = 0.0f;
     n = 3.0f * (f32)*(int*)(lbl_804CC074 + 4);
     i = 0;
     off = 0;
     for (; i < *(int*)(lbl_804CC074 + 4); off += 0x2C, i++) {
         e = *(u8**)(lbl_804CC074 + 8) + off;
-        if (fn_80272E3C(fn_8027D700(e)) != 0) c += 1.0f;
-        if (fn_80272E3C(fn_8027D728(e)) != 0) c += 1.0f;
-        if (fn_80272E3C(fn_8027D708(e)) != 0) c += 1.0f;
+        if (conversationRoomFlagTest(entryPickerGetWord20(e)) != 0) c += 1.0f;
+        if (conversationRoomFlagTest(entryPickerGetWord24(e)) != 0) c += 1.0f;
+        if (conversationRoomFlagTest(entryPickerGetWord28(e)) != 0) c += 1.0f;
     }
     *(int*)(lbl_804CC074 + 0xF0) = (int)(100.0f * (c / n));
 }

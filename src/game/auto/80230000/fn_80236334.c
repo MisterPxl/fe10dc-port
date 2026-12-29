@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 s32 OSDisableInterrupts();
 M2C_UNK OSRestoreInterrupts();
@@ -13,7 +14,7 @@ FE10_PROTO extern void *lbl_804CBF60;
 extern s32 lbl_804CBF60;
 #endif
 
-void fn_80236334(void) {
+void moviePlayerShutdown(void) {
     s32 temp_r31;
 
     temp_r31 = OSDisableInterrupts();

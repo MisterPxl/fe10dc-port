@@ -1,6 +1,7 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 extern f32 lbl_804CCCB0;
 
-f32 fn_80024E70(void) {
+f32 menuNodeSlot70ReturnFloat(void) {
     return lbl_804CCCB0;
 }

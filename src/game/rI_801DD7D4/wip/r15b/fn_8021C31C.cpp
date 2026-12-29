@@ -1,11 +1,12 @@
+#include "game/names.h"
 #include "game/rI_801DD7D4/fn_wf.h"
 #pragma auto_inline off
 extern "C" {
-int* fn_80077064(const char*);
-void fn_80089BFC(void*);
-void fn_80089BDC(void*);
-u32 fn_80089C1C(void);
-u32 fn_80089ED0(void);
+int* residentDataFindByName(const char*);
+void randomStateSave(void*);
+void randomStateRestore(void*);
+u32 randomPercentRoll(void);
+u32 randStir(void);
 extern char lbl_80371974[];
 extern u8 lbl_803CAB38[];
 extern u8 lbl_8038F868[];
@@ -43,8 +44,8 @@ struct CD { int n; Card c[1]; };
 static inline Card* at(CD* d, int i) { return &d->c[i]; }
 static inline Card* at2(CD* d, int i) { Card* c = d->c; return &c[i]; }
 static inline Card* at3(CD* d, int i) { return (Card*)((char*)d + 4) + i; }
-static inline CD* cd() { return (CD*)fn_80077064(lbl_80371974 + 0x17d); }
-void fn_8021C31C(SO* o) {
+static inline CD* cd() { return (CD*)residentDataFindByName(lbl_80371974 + 0x17d); }
+void forgeCardListLayout(SO* o) {
     u8 st[4];
 /*P*/
     s8 n;
@@ -57,19 +58,19 @@ void fn_8021C31C(SO* o) {
     W4C* c;
 /*E*/
     int h=o->w.y1-o->w.y0; s16 ww=o->w.x1-o->w.x0; o->w.ix0 = 0; o->w.iy0 = 0; o->w.ix1 = ww; o->w.tx = 0; o->w.ty = 0; o->w.iy1 = h; o->w.a1c = (s16)h >> 1; o->w.a1a = (s16)ww >> 1;
-    n = *fn_80077064(lbl_80371974 + 0x17d);
-    fn_80089BFC(st);
-    fn_80089BDC(lbl_803CAB38 + 0x94);
-    r = fn_80089C1C();
+    n = *residentDataFindByName(lbl_80371974 + 0x17d);
+    randomStateSave(st);
+    randomStateRestore(lbl_803CAB38 + 0x94);
+    r = randomPercentRoll();
     sum = 0;
     o->a61 = sum;
     for (i = 0; i < n; i++) {
         {Card* q=(Card*)((char*)cd()+4); q+=i; sum = sum + q->a8;}
         if (r < sum) { o->a61 = i; break; }
     }
-    fn_80089BFC(o->a62);
-    fn_80089BDC(st);
-    sel = fn_80089ED0() % 5;
+    randomStateSave(o->a62);
+    randomStateRestore(st);
+    sel = randStir() % 5;
     xo = 0;
     for (k = 0; k < 5; k++, xo += 0x78) {
         if (o->a4c[k] != NULL) ((SC*)o)->v0C(o->a4c[k], 0);
@@ -82,7 +83,7 @@ void fn_8021C31C(SO* o) {
         } else {
             s8 v;
             do {
-                v = fn_80089ED0() % (u32)n;
+                v = randStir() % (u32)n;
                 if (v == o->a61) {
                     v = -1;
                 } else {
@@ -93,7 +94,7 @@ void fn_8021C31C(SO* o) {
             } while (v == -1);
             o->a4c[k]->a40 = v;
         }
-        fn_801E2F40(o, o->a4c[k]);
+        uiWindowAddChild(o, o->a4c[k]);
     }
 }
 }

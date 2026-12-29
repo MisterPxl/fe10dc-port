@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Conversation room: cursor position */
 #include "game/rN_8025EEF0/room.h"
 
@@ -20,26 +21,26 @@ struct RoomArg { FE10_P32(const char) name; u8 pad4[4]; int m8; FE10_P32(const c
 #else
 struct RoomArg { const char* name; u8 pad4[4]; int m8; const char* tag; };
 #endif
-void* fn_8010B100(const char* s);
-void fn_8012CBF0(void* u);
-void fn_80044758(void* u);
-void fn_80061098(void);
-void fn_80068C08(void);
-void fn_800A0998(int i, void* p);
+void* chapterRecordByName(const char* s);
+void armiesInit(void* u);
+void mapHeapSetupForConversation(void* u);
+void chapterStartInitForGameData(void);
+void mapVisualizeHoldDrop(void);
+void conversationNodeSpawn(int i, void* p);
 
-void fn_80272ED0(RoomArg* a) {
+void conversationRoomSceneStart(RoomArg* a) {
     int off;
     int n;
     RoomList* l;
     int i;
     int c;
     void* u;
-    u = fn_8010B100(a->name);
-    fn_8012CBF0(u);
-    fn_80044758(u);
-    fn_80061098();
+    u = chapterRecordByName(a->name);
+    armiesInit(u);
+    mapHeapSetupForConversation(u);
+    chapterStartInitForGameData();
     if (a->m8 == 0) {
-        fn_80068C08();
+        mapVisualizeHoldDrop();
     }
     l = (RoomList*)lbl_804CC06C;
     c = 0;
@@ -53,10 +54,10 @@ void fn_80272ED0(RoomArg* a) {
             c++;
         }
     }
-    fn_800A0998(c, lbl_804CC068);
+    conversationNodeSpawn(c, lbl_804CC068);
 }
 
-void fn_80272FAC(int x, int y, int z) {
+void conversationRoomCursorSlideStart(int x, int y, int z) {
     Room* r;
     r = roomData();
     r->m38 = roomData()->m32;

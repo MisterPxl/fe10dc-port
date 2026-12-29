@@ -1,14 +1,15 @@
+#include "game/names.h"
 #include "game/rS_8023FD30/types.h"
 
 /* Small functions from the UI and save code, in address order. */
 
 extern "C" {
-void fn_8017F44C(void*, s32, u32);
+void wordFill(void*, s32, u32);
 s64 OSGetTime(void);
-void fn_80109744(void*);
-void fn_801095FC(void*);
-void* fn_801E5640(void*, s32, s32);
-void fn_80083DC4(void*, s32);
+void optionsDefaultsFromSound(void*);
+void optionsResetDefaults(void*);
+void* uiTaskWindowFindById(void*, s32, s32);
+void procScriptGotoState(void*, s32);
 extern u8 lbl_803CA870[];
 extern char lbl_803728A8[];
 extern char lbl_80391150[];
@@ -152,23 +153,23 @@ struct Rect {
 
 extern "C" {
 
-void fn_802414B4(VCall* v) {
+void conversationListUpdate(VCall* v) {
     v->v24();
 }
 
-void fn_80241ED0(VData* d) {
+void procBaseConversationDtor(VData* d) {
     d->destroy(-1);
 }
 
-void fn_802420CC(void* p) {
-    u8* o = (u8*)fn_801E5640(p, 0x80, 0);
+void conversationAskWhomCaption(void* p) {
+    u8* o = (u8*)uiTaskWindowFindById(p, 0x80, 0);
 #if TARGET_PC
     *(u32*)(o + 0x40) = fe10_c32((const void*)(lbl_803728A8));
 #else
     *(const char**)(o + 0x40) = lbl_803728A8;
 #endif
     const char* s = lbl_803728A8 + 0x14;
-    u8* q = (u8*)fn_801E5640(p, -0x1000, 0);
+    u8* q = (u8*)uiTaskWindowFindById(p, -0x1000, 0);
     if (q != 0) {
 #if TARGET_PC
         *(u32*)(q + 0x64) = fe10_c32((const void*)(s));
@@ -178,17 +179,17 @@ void fn_802420CC(void* p) {
     }
 }
 
-void fn_80242514(void* p) {
+void conversationConfirmAnswerDispatch(void* p) {
     switch (lbl_803CA870[0xC]) {
     case 0x80:
         break;
     case 0x81:
-        fn_80083DC4(p, 6);
+        procScriptGotoState(p, 6);
         break;
     }
 }
 
-BOOL fn_802450BC(Hdr* h) {
+BOOL saveSystemHeaderIsValid(Hdr* h) {
     BOOL ok = 0;
     if (h->magic == 0x4645313041535953ULL && h->date == 0x20061002) {
         ok = 1;
@@ -196,16 +197,16 @@ BOOL fn_802450BC(Hdr* h) {
     return ok;
 }
 
-Sys2* fn_80245C88(Sys2* s) {
+Sys2* saveSlotHeaderInit(Sys2* s) {
     s->vt3C = lbl_80391150;
-    fn_801095FC(s->v44);
+    optionsResetDefaults(s->v44);
     ZERO_SYS(s)
-    fn_8017F44C(s->v70, -1, 0x1000);
+    wordFill(s->v70, -1, 0x1000);
     return s;
 }
 
 #pragma use_lmw_stmw on
-void fn_80245D00(Sys0* s, u8 a, u8 b, u8 c) {
+void saveHeaderInit(Sys0* s, u8 a, u8 b, u8 c) {
 #if TARGET_PC
     *(u64*)&s->v00 = 0x4645313041444154ULL;   /* host: read back as one u64 (SaveRoot.magic) */
 #else
@@ -227,19 +228,19 @@ void fn_80245D00(Sys0* s, u8 a, u8 b, u8 c) {
     s->v34 = 1;
     s->v35 = b;
     s->v40 = 0;
-    fn_80109744(s->v44);
+    optionsDefaultsFromSound(s->v44);
     s->v55 = b;
-    fn_8017F44C(s->v70, -1, 0x1000);
+    wordFill(s->v70, -1, 0x1000);
 }
 
 #pragma use_lmw_stmw off
 
-void fn_80245DC4(Sys2* s) {
+void saveHeaderClearFields(Sys2* s) {
     ZERO_SYS(s)
-    fn_8017F44C(s->v70, -1, 0x1000);
+    wordFill(s->v70, -1, 0x1000);
 }
 
-BOOL fn_80245DFC(Hdr* h) {
+BOOL saveHeaderIsValid(Hdr* h) {
     BOOL ok = 0;
     if (h->magic == 0x4645313041444154ULL && h->date == 0x20060920) {
         ok = 1;

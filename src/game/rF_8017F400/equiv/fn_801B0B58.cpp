@@ -1,4 +1,5 @@
-/* fn_801B0B58: like fn_801B09D0 but walking the list backwards with reverse iterators: finds the last entry whose
+#include "game/names.h"
+/* tutorialMenuGroupLastIndex: like tutorialMenuGroupFirstIndex but walking the list backwards with reverse iterators: finds the last entry whose
    key (by sort mode) equals the current one plus d, and returns its distance from the list head minus one.
    The reverse iterator carries a scratch copy for operator* (tmp), as in MSL. */
 #include "game/rF_8017F400/types.h"
@@ -17,7 +18,7 @@ struct LData { u8 pad[0x18]; FE10_P32(PList) list; u8 p2[8]; int x24; };
 struct LData { u8 pad[0x18]; PList* list; u8 p2[8]; int x24; };
 #endif
 extern LData* lbl_804CB9BC;
-s8 fn_801B0B58(Node** cur, u8 d);
+s8 tutorialMenuGroupLastIndex(Node** cur, u8 d);
 }
 struct It {
     Node* p;
@@ -51,7 +52,7 @@ static inline RI Find1(RI first, RI last, s8 k) { while (first != last && !Eq1(*
 static inline RI Find2(RI first, RI last, s8 k) { while (first != last && !Eq2(*first, k)) ++first; return first; }
 static inline int Dist2(RI first, RI last) { int n = 0; while (first != last) { ++first; n++; } return n; }
 static inline int Dist(const RI& first, const RI& last) { return Dist2(first, last); }
-s8 fn_801B0B58(Node** cur, u8 d) {
+s8 tutorialMenuGroupLastIndex(Node** cur, u8 d) {
     LData* l = lbl_804CB9BC;
     PList* li = l->list;
     RI r;

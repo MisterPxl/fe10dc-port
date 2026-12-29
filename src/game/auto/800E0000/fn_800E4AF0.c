@@ -1,6 +1,7 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 #pragma use_lmw_stmw on
-void fn_800E4AF0(u8 *arg0, int arg1) {
+void effectFadeInStart(u8 *arg0, int arg1) {
     if (arg1 < 0) {
         arg1 = 0x3C;
     }

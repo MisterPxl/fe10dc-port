@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rI_801DD7D4/types.h"
 #include "game/rI_801DD7D4/vobj.h"
 #include "game/rI_801DD7D4/rlist.h"
@@ -11,20 +12,20 @@ extern "C" {
 extern u32 lbl_803CA870[];
 extern char lbl_8036F03C[];
 void fn_8028C0D0(void*, void*, int, int);
-void fn_801E2E00(void*, int);
-void* fn_801FDAF8(RList*, int);
-u32* fn_801E2204(void*, void*, void*);
+void uiListWindowDtor(void*, int);
+void* outfitScrollListNodesFreeDtor(RList*, int);
+u32* uiNodeMapPoint(void*, void*, void*);
 #if TARGET_PC
-FE10_PROTO void fn_80107C80(p32arg, int, int, int);
+FE10_PROTO void itemRowDrawInfoPanel(p32arg, int, int, int);
 #else
-void fn_80107C80(u32, int, int, int);
+void itemRowDrawInfoPanel(u32, int, int, int);
 #endif
-void fn_8007E154(void);
-void fn_8007E164(void);
-void fn_8007E720(f32);
-void fn_801D8ADC(int, int, int, int);
-void fn_801D820C(int, int, int, int, int, int);
-void fn_80253EE4(const char*, f32);
+void gfxStateBegin(void);
+void gfxStateEnd(void);
+void gfxDepthAdd(f32);
+void scrollListRowFrameDraw(int, int, int, int);
+void iconCellDraw(int, int, int, int, int, int);
+void soundSfxStart(const char*, f32);
 int fn_8028C148(void*);
 
 typedef struct IT { u8 pad[0x12]; u8 x12; } IT;
@@ -33,7 +34,7 @@ typedef struct IE { FE10_P32(IT) x0; } IE;
 #else
 typedef struct IE { IT* x0; } IE;
 #endif
-int fn_801FE5F8(void* o, IE* e) {
+int outfitScrollListEntryListIndex(void* o, IE* e) {
     u8 t = e->x0 ? e->x0->x12 : 0x13;
     switch (t) {
     case 0: return 0;
@@ -52,11 +53,11 @@ int fn_801FE5F8(void* o, IE* e) {
     }
 }
 
-void* fn_801FE698(void* o, int del) {
+void* outfitScrollListDtor(void* o, int del) {
     if (o != NULL) {
         if (o != NULL) {
-            fn_8028C0D0((u8*)o + 0x98, (void*)fn_801FDAF8, 0xc, 0xc);
-            fn_801E2E00(o, 0);
+            fn_8028C0D0((u8*)o + 0x98, (void*)outfitScrollListNodesFreeDtor, 0xc, 0xc);
+            uiListWindowDtor(o, 0);
         }
         if (del > 0) {
             fn_80079210(o);
@@ -125,26 +126,26 @@ void fn(LW* o, s16 t) { \
         } \
     } \
 }
-SETCUR(fn_801FE76C, 0x98, 0x8e, 0x70)
-SETCUR(fn_80205594, 0x88, 0x7e, 0x68)
-SETCUR(fn_802121F8, 0x74, 0x6a, 0x5e)
-SETCUR(fn_80212348, 0x80, 0x76, 0x64)
+SETCUR(uiPagedListScrollClamp, 0x98, 0x8e, 0x70)
+SETCUR(sellShopListCursorSet, 0x88, 0x7e, 0x68)
+SETCUR(shopListCursorSet, 0x74, 0x6a, 0x5e)
+SETCUR(shopListCursorSetSecond, 0x80, 0x76, 0x64)
 
 typedef struct LWA { u8 pad[0x1e]; s16 x1e, x20; u8 pad22[0x58 - 0x22]; s16 x58[12]; s16 x70[12]; } LWA;
 
-void fn_801FEF10(LW* o, s16 x, s16 y, void* p3, u32* it, int a) {
-    fn_80107C80(*it, a, x, y);
-    fn_8007E154();
-    fn_8007E720(1.8f);
-    fn_8007E164();
+void outfitScrollListRowDraw(LW* o, s16 x, s16 y, void* p3, u32* it, int a) {
+    itemRowDrawInfoPanel(*it, a, x, y);
+    gfxStateBegin();
+    gfxDepthAdd(1.8f);
+    gfxStateEnd();
     {
         int m = o->x1e;
         s16 w = o->v3C() - m * 2;
-        fn_801D8ADC(x, (s16)(y + o->v40() - 10), w, 0x10);
+        scrollListRowFrameDraw(x, (s16)(y + o->v40() - 10), w, 0x10);
     }
-    fn_8007E154();
-    fn_8007E720(-1.8f);
-    fn_8007E164();
+    gfxStateBegin();
+    gfxDepthAdd(-1.8f);
+    gfxStateEnd();
 }
 
 typedef struct KB { u8 pad[0x2d]; u8 x2d; u8 x2e; u8 pad2f[5]; RList l; } KB;
@@ -180,7 +181,7 @@ class T;
 typedef void (T::*PFn)(void*, int, int);
 #if TARGET_PC
 /* x44: the 12-byte MWCC member-function-pointer slot of a Wii-layout window. The setters
-   (fn_801FE504 and co., T3 by value) receive the host form {function or thunk, 2*delta} from
+   (outfitIconPanelCallbackSet and co., T3 by value) receive the host form {function or thunk, 2*delta} from
    their callers and keep its first 12 bytes: 8-byte function, low word of the adjustment. */
 typedef struct Bp { u8 pad[0x3c]; FE10_P32(T) x3c; int x40; u8 x44[12]; } Bp;
 static inline PFn fe10_pm12(const u8* p) {
@@ -220,7 +221,7 @@ void fn(Bp* o, void* a) { \
             if (o->x3c != NULL && FE10_PM_SET(o->x44)) { \
                 FE10_PM_CALL(o->x3c, o->x44, a, n, 1); \
             } \
-            fn_80253EE4(snd, 0.0f); \
+            soundSfxStart(snd, 0.0f); \
         } \
     } else if (k & 0x200002) { \
         n = cur + 1; \
@@ -231,14 +232,14 @@ void fn(Bp* o, void* a) { \
             if (o->x3c != NULL && FE10_PM_SET(o->x44)) { \
                 FE10_PM_CALL(o->x3c, o->x44, a, n, 2); \
             } \
-            fn_80253EE4(snd, 0.0f); \
+            soundSfxStart(snd, 0.0f); \
         } \
     } \
 }
-SEL(fn_801FFE90, 0xb, lbl_8036F03C + 0x2cb)
-SEL(fn_8020540C, 7, lbl_8036FBC0 + 0xa5)
-SEL(fn_80211D2C, 2, lbl_803711E8 + 0x29)
-SEL(fn_80212070, 5, lbl_803711E8 + 0x29)
+SEL(outfitIconPanelMoveCursor, 0xb, lbl_8036F03C + 0x2cb)
+SEL(iconButtonsMoveCursor, 7, lbl_8036FBC0 + 0xa5)
+SEL(iconButtons3MoveCursor, 2, lbl_803711E8 + 0x29)
+SEL(iconButtons6MoveCursor, 5, lbl_803711E8 + 0x29)
 
 #if TARGET_PC
 typedef struct LN { FE10_P32(struct LN) prev; FE10_P32(struct LN) next; FE10_P32(RObj) val; } LN;

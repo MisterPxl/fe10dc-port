@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rE_800E5DE4/mapunit.h"
 #if TARGET_PC
 #include "fe10/calm.h"   /* decoration at normal tempo in turbo */
@@ -24,7 +25,7 @@ typedef struct UBits {
 #endif
 #if TARGET_PC
 /* host: Wii bit-field order (b is bit 27 of the second options word: `lwz 4; extrwi 1,4`);
-   the 5-bit run does not fill its u32, so tools/port/bitfix.py left it (same as fn_800F8C2C) */
+   the 5-bit run does not fill its u32, so tools/port/bitfix.py left it (same as unitHpBarDraw) */
 typedef struct GF { u32 a; u32 lo : 27; u32 b : 1; u32 pad : 4; } GF;
 #else
 typedef struct GF { u32 a; u32 pad : 4; u32 b : 1; } GF;
@@ -67,31 +68,31 @@ extern void* lbl_804CA4D8;
 extern void* lbl_804CA4E8;
 extern void* lbl_804CA4EC;
 extern void* lbl_804CA650;
-extern GF* fn_80060728(void*);
-extern int fn_8011B77C(void*, void*);
-extern s8 fn_801284C4(MapUnit*);
-extern u32 fn_8017FA1C(void);
-extern void fn_8007E154(void);
-extern void fn_8007E164(void);
-extern void fn_8007E4E4(f32, f32, f32, f32);
-extern void fn_8007E7DC(u8);
-extern void fn_8007E7F4(void);
+extern GF* gameDataSettingsPtr(void*);
+extern int skillTableHasName(void*, void*);
+extern s8 unitGetTransformGauge(MapUnit*);
+extern u32 gameTimeCounterGet(void);
+extern void gfxStateBegin(void);
+extern void gfxStateEnd(void);
+extern void transformSetTranslateScale(f32, f32, f32, f32);
+extern void gfxSetAlphaScale(u8);
+extern void gfxResetState(void);
 
-void fn_800F8880(MU2* m) {
-    if (lbl_804CB73D && fn_80060728(lbl_803CAB38)->b != 1 && (m->flags & 0x40)) {
+void unitStatusIconCycleDraw(MU2* m) {
+    if (lbl_804CB73D && gameDataSettingsPtr(lbl_803CAB38)->b != 1 && (m->flags & 0x40)) {
         s16 list[0x20];
         s16 n = 0;
         Vec p = *(Vec*)&m->f1C;
         if ((u32)m->flags2 & 2) list[n++] = 0x5A;
         if (m->unkF4->unk8 == 1) {
-            if (fn_8011B77C(m->skill, lbl_804CA4F8)) list[n++] = 0x5E;
-            if (fn_8011B77C(m->skill, lbl_804CA4FC)) list[n++] = 0x5E;
-            if (fn_8011B77C(m->skill, lbl_804CA4D8)) list[n++] = 0x5E;
+            if (skillTableHasName(m->skill, lbl_804CA4F8)) list[n++] = 0x5E;
+            if (skillTableHasName(m->skill, lbl_804CA4FC)) list[n++] = 0x5E;
+            if (skillTableHasName(m->skill, lbl_804CA4D8)) list[n++] = 0x5E;
         }
-        if (fn_8011B77C(m->skill, lbl_804CA4E8) && !fn_8011B77C(m->skill, lbl_804CA4EC)) {
-            if (fn_801284C4((MapUnit*)m) >= 0x1E) {
+        if (skillTableHasName(m->skill, lbl_804CA4E8) && !skillTableHasName(m->skill, lbl_804CA4EC)) {
+            if (unitGetTransformGauge((MapUnit*)m) >= 0x1E) {
                 list[n++] = 0x5F;
-            } else if (fn_8011B77C(m->skill, lbl_804CA650)) {
+            } else if (skillTableHasName(m->skill, lbl_804CA650)) {
                 list[n++] = 0x60;
             }
         }
@@ -103,21 +104,21 @@ void fn_800F8880(MU2* m) {
         if (((UBits*)m->unk110)->f) list[n++] = 0x1F;
         if (n > 0) {
             list[n++] = 0;
-            fn_8017FA1C();
+            gameTimeCounterGet();
 #if TARGET_PC
             s16 icon = list[((u32)fe10_calm_frames() >> 6) % n];
 #else
-            s16 icon = list[(fn_8017FA1C() >> 6) % n];
+            s16 icon = list[(gameTimeCounterGet() >> 6) % n];
 #endif
             if (icon) {
                 u8 a = m->unk33 * lbl_804CB741 / 255;
                 if (a) {
-                    fn_8007E154();
-                    fn_8007E4E4(p.x, p.y, 980.0f, 1.0f);
-                    fn_8007E7DC(a);
-                    fn_8007E164();
+                    gfxStateBegin();
+                    transformSetTranslateScale(p.x, p.y, 980.0f, 1.0f);
+                    gfxSetAlphaScale(a);
+                    gfxStateEnd();
                     ((KVt*)lbl_803E7290)->draw(0, -0x14, icon);
-                    fn_8007E7F4();
+                    gfxResetState();
                 }
             }
         }
@@ -125,11 +126,11 @@ void fn_800F8880(MU2* m) {
 #if TARGET_PC
             if ((fe10_calm_frames() & 0x1F) < 0x14) {
 #else
-            if ((fn_8017FA1C() & 0x1F) < 0x14) {
+            if ((gameTimeCounterGet() & 0x1F) < 0x14) {
 #endif
-                fn_8007E154();
-                fn_8007E4E4(p.x, p.y, 980.0f, 1.0f);
-                fn_8007E164();
+                gfxStateBegin();
+                transformSetTranslateScale(p.x, p.y, 980.0f, 1.0f);
+                gfxStateEnd();
                 ((KVt*)lbl_803E7290)->draw(-0xC, -0x18, 0x5C);
             }
         }

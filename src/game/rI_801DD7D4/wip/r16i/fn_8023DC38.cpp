@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rI_801DD7D4/fn_fe.h"
 extern "C" {
 extern u8 lbl_80390C58[];
@@ -17,7 +18,7 @@ static inline void feInit(FE* e) {
     e->a4 = 0;
     e->a8 = 0;
 }
-FE* fn_8023DC38(FE* e, int del) {
+FE* fileNodeDtor(FE* e, int del) {
     if (e != NULL) {
         feInit(e);
         if (del > 0) fn_80079210(e);

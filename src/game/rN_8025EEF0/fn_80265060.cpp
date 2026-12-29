@@ -1,19 +1,20 @@
+#include "game/names.h"
 /* Dictionary menu: description text */
 #include "game/rN_8025EEF0/dict.h"
 #include "game/rN_8025EEF0/prim2d.h"
 
 extern "C" {
 
-f32 fn_8017F68C(f32 a, f32 b, f32 c, f32 d, int e);
-void fn_801BCA5C(f32 v);
-void fn_801BCA94(void);
-void fn_80263D18(const char* s);
-void fn_800809D0(void);
-void fn_80080330(f32 x, f32 y);
-void fn_800804D4(int r, int g, int b, int a);
-void fn_80080C24(const char* s);
+f32 easeValue(f32 a, f32 b, f32 c, f32 d, int e);
+void gfxDepthAddInState(f32 v);
+void gfxSelectScreenMatrix(void);
+void glossaryTextSplitLines(const char* s);
+void drawStateTextRecordInit(void);
+void gfxSetQuadPos(f32 x, f32 y);
+void gfxSetColour(int r, int g, int b, int a);
+void gfxAppendText(const char* s);
 
-void fn_80265060(int x, int y) {
+void glossaryEntryTextDraw(int x, int y) {
         int i;
     u8* m;
     DictState* pg;
@@ -22,9 +23,9 @@ void fn_80265060(int x, int y) {
     u8 alpha;
     int msg;
 
-    msg = (int)fn_8017F68C(0.0f, 255.0f, 12 - *(s8*)((u8*)lbl_804CC004 + 0x70), 12.0f, 0);
+    msg = (int)easeValue(0.0f, 255.0f, 12 - *(s8*)((u8*)lbl_804CC004 + 0x70), 12.0f, 0);
     pg = DICT_PAGE(lbl_804CC004, lbl_804CC004->page);
-    fn_801BCA5C(-1.0f);
+    gfxDepthAddInState(-1.0f);
     alpha = (u8)msg < 0x5A ? 0 : (u8)msg;
     switch (lbl_804CC004->mode) {
     case 0:
@@ -50,13 +51,13 @@ void fn_80265060(int x, int y) {
         break;
     }
     if (msg != 0) {
-        fn_801BCA94();
+        gfxSelectScreenMatrix();
 #if TARGET_PC
-        fn_80263D18(fn_800D0864((const char*)fe10_i2p(msg)));
+        glossaryTextSplitLines(messageTextResolve((const char*)fe10_i2p(msg)));
 #else
-        fn_80263D18(fn_800D0864((const char*)msg));
+        glossaryTextSplitLines(messageTextResolve((const char*)msg));
 #endif
-        fn_801BCA94();
+        gfxSelectScreenMatrix();
         yy = y + 0x28; i = 0; off = 0;
         for (; i < lbl_804CC004->nlines; off += 4, yy += 0x1C, i++) {
 #if TARGET_PC
@@ -65,16 +66,16 @@ void fn_80265060(int x, int y) {
             if (*(char**)((u8*)lbl_804CC004->lines + off) != 0)
 #endif
             {
-                fn_800800D4(5);
-                fn_800809D0();
-                fn_80080330(x + 0xE, yy);
-                fn_800804D4(0xE4, 0xC3, 0xA0, alpha);
+                gfxDrawBegin(5);
+                drawStateTextRecordInit();
+                gfxSetQuadPos(x + 0xE, yy);
+                gfxSetColour(0xE4, 0xC3, 0xA0, alpha);
 #if TARGET_PC
-                fn_80080C24(((char*)fe10_p32(*(u32*)((u8*)lbl_804CC004->lines + off))));
+                gfxAppendText(((char*)fe10_p32(*(u32*)((u8*)lbl_804CC004->lines + off))));
 #else
-                fn_80080C24(*(char**)((u8*)lbl_804CC004->lines + off));
+                gfxAppendText(*(char**)((u8*)lbl_804CC004->lines + off));
 #endif
-                fn_80080308();
+                gfxDrawEnd();
             }
         }
     }
@@ -92,7 +93,7 @@ void fn_80265060(int x, int y) {
     if (lbl_804CC004->m7C != 0) {
         *((u8*)lbl_804CC004->m7C + 0x64) = alpha;
     }
-    fn_801BCA5C(1.0f);
+    gfxDepthAddInState(1.0f);
 }
 
 }

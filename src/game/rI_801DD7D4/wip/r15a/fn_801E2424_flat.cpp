@@ -1,27 +1,28 @@
+#include "game/names.h"
 #include "game/rI_801DD7D4/types.h"
 struct Pt { s16 x, y; };
 struct Pu { u16 x, y; };
 struct W;
 extern "C" {
-Pu fn_801E32C8(const Pu& a, const Pt& b) {
+Pu uiPointAdd(const Pu& a, const Pt& b) {
     Pu r = a;
     r.x = (s16)r.x + b.x;
     r.y = (s16)r.y + b.y;
     return r;
 }
-f32 fn_801E3300(W*);
-f32 fn_801E33B4(W*);
-f32 fn_801E3468(W*);
-void fn_8007E154(void);
-void fn_8007E164(void);
+f32 uiWindowChainScaleX(W*);
+f32 uiWindowChainAlpha(W*);
+f32 uiWindowChainBrightness(W*);
+void gfxStateBegin(void);
+void gfxStateEnd(void);
 #if TARGET_PC
-FE10_PROTO void fn_8007E174(p32arg, int);
+FE10_PROTO void gfxStateLoadTexture(p32arg, int);
 #else
-void fn_8007E174(int, int);
+void gfxStateLoadTexture(int, int);
 #endif
-void fn_8007E5C0(f32, f32, f32, f32, f32, f32, f32, f32);
-void fn_8007E7DC(int);
-void fn_8007E7E8(int);
+void transformApply2D(f32, f32, f32, f32, f32, f32, f32, f32);
+void gfxSetAlphaScale(int);
+void gfxSetRgbScale(int);
 }
 #if TARGET_PC
 struct W { u8 p[0xa]; Pu pos; s16 xe_, x10_; Pt ofs; u8 p16[0x10]; s16 x26; u8 p28[4]; f32 x2c, x30, x34; u32 x38; FE10_P32(W) parent; };
@@ -32,13 +33,13 @@ struct W { u8 p[0xa]; Pu pos; s16 xe_, x10_; Pt ofs; u8 p16[0x10]; s16 x26; u8 p
 #pragma use_lmw_stmw on
 #pragma push
 #pragma inline_depth(3)
-extern "C" Pu* fn_801E2204(const W* o, Pu* out, const Pu* in) {
+extern "C" Pu* uiNodeMapPoint(const W* o, Pu* out, const Pu* in) {
     Pu p;
     p.x = o->pos.x;
     p.y = o->pos.y;
     W* w = o->parent;
-    if (w) fn_801E2204(w, &p, &p);
-    Pu t = fn_801E32C8(fn_801E32C8(p, o->ofs), *(Pt*)in);
+    if (w) uiNodeMapPoint(w, &p, &p);
+    Pu t = uiPointAdd(uiPointAdd(p, o->ofs), *(Pt*)in);
     out->x = (s16)t.x; out->y = (s16)t.y;
     return out;
 }
@@ -52,7 +53,7 @@ static inline void addR(Pu& r, const Pu& a, const Pt& b) {
     r.y = (s16)r.y + b.y;
 }
 static inline void as(Pu& d, const Pu& r) { d.x = (s16)r.x; d.y = (s16)r.y; }
-extern "C" void fn_801E2424(W* o) {
+extern "C" void uiElementDrawTransformNoOffset(W* o) {
 /*P*/
     f32 c2, c3, c4;
     f32 d1, d2, d3, d4;
@@ -74,7 +75,7 @@ extern "C" void fn_801E2424(W* o) {
                 w4 = w3->parent;
                 if (w4) {
                     p4.v.x = w4->pos.x; p4.v.y = w4->pos.y;
-                    if (w4->parent) fn_801E2204(w4->parent, &p4.v, &p4.v);
+                    if (w4->parent) uiNodeMapPoint(w4->parent, &p4.v, &p4.v);
                     addR(a41.v, p4.v, w4->ofs);
                     addR(a42.v, a41.v, *(Pt*)&p3.v);
                     t4.v = a42.v;
@@ -96,26 +97,26 @@ extern "C" void fn_801E2424(W* o) {
         as(p0.v, t1.v);
     }
 #define p p0.v
-    fn_8007E154();
+    gfxStateBegin();
     {
     f32 a1, a2, a3, a4, s1;
-    CHAIN(s1, o, fn_801E3300, x2c, a1, a2, a3, a4);
+    CHAIN(s1, o, uiWindowChainScaleX, x2c, a1, a2, a3, a4);
     sx = s1;
     f32 b1;
-    CHAIN(b1, o, fn_801E3300, x2c, b1, a4, a3, a2);
+    CHAIN(b1, o, uiWindowChainScaleX, x2c, b1, a4, a3, a2);
     sy = b1;
     }
-    fn_8007E5C0((s16)p.x, (s16)p.y, o->x26, (s16)(o->xe_ - o->pos.x) >> 1, (s16)(o->x10_ - o->pos.y) >> 1, sx, sy, 0.0f);
-    fn_8007E174(0, (u16)(o->x38 | 2));
+    transformApply2D((s16)p.x, (s16)p.y, o->x26, (s16)(o->xe_ - o->pos.x) >> 1, (s16)(o->x10_ - o->pos.y) >> 1, sx, sy, 0.0f);
+    gfxStateLoadTexture(0, (u16)(o->x38 | 2));
     {
     f32 a1,a2,a3,a4,r;
-    CHAIN(r, o, fn_801E33B4, x30, a1,a2,a3,a4);
-    fn_8007E7DC((u8)(int)(255.99f * r));
+    CHAIN(r, o, uiWindowChainAlpha, x30, a1,a2,a3,a4);
+    gfxSetAlphaScale((u8)(int)(255.99f * r));
     }
     {
     f32 a1,a2,a3,a4,r;
-    CHAIN(r, o, fn_801E3468, x34, a1,a2,a3,a4);
-    fn_8007E7E8((u8)(int)(128.99f * r));
+    CHAIN(r, o, uiWindowChainBrightness, x34, a1,a2,a3,a4);
+    gfxSetRgbScale((u8)(int)(128.99f * r));
     }
-    fn_8007E164();
+    gfxStateEnd();
 }

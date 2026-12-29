@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Unit slot menu: start of the menu proc, fills the three groups */
 #include "game/rN_8025EEF0/calls.h"
 
@@ -14,11 +15,11 @@ extern void* lbl_80391A10[][2];
 extern u8 lbl_80391A48[];
 extern u8 lbl_80391D78[];
 extern char lbl_804CA380[8];
-void fn_800068A0(void* p, void* q);
-void fn_800C4A58(void* p);
-void fn_8017F44C(void* p, int v, int n);
-void* fn_8017AA08(void* p);
-void fn_8017A968(void* p, void* q);
+void tplLoadAndBind(void* p, void* q);
+void faceTplLoadForAspect(void* p);
+void wordFill(void* p, int v, int n);
+void* textEffectCtor(void* p);
+void captionPanelSetLabel(void* p, void* q);
 
 #if TARGET_PC
 struct Bar {
@@ -102,7 +103,7 @@ static inline void fill(int g, int off) {
 }
 
 static inline Bar* newBar(Own* o) {
-    Bar* b = (Bar*)fn_80081050(lbl_80391A48, o);
+    Bar* b = (Bar*)procCreate(lbl_80391A48, o);
     if (b != 0) {
         b->m31 = 0;
         b->m34 = 0;
@@ -117,11 +118,11 @@ static inline Bar* newBar(Own* o) {
     return b;
 }
 
-void fn_802692FC(Own* o) {
-    int lang = (s8)fn_8024BC94()[0x1BC8];
-    fn_800068A0(&o->m34, lbl_80391A10[lang][fn_801D09F0()]);
-    fn_800C4A58(&o->m38);
-    fn_8017F44C(lbl_80430740, 0, 0x1E0);
+void procDivForceBuildScreen(Own* o) {
+    int lang = (s8)saveSystemBlockAddress()[0x1BC8];
+    tplLoadAndBind(&o->m34, lbl_80391A10[lang][widescreenFlagGet()]);
+    faceTplLoadForAspect(&o->m38);
+    wordFill(lbl_80430740, 0, 0x1E0);
     fill(0, 0x60);
     fill(1, 0x6C);
     fill(2, 0x78);
@@ -143,12 +144,12 @@ void fn_802692FC(Own* o) {
         o->m44->m4C = 0.0f;
     }
     {
-        void* p = fn_80078CCC(0x30, lbl_804CA380, 0);
+        void* p = heapAllocActive(0x30, lbl_804CA380, 0);
         if (p != 0) {
-            p = fn_8017AA08(p);
+            p = textEffectCtor(p);
         }
         o->m3C = (u8*)p;
-        fn_8017A968(p, lbl_80391D78);
+        captionPanelSetLabel(p, lbl_80391D78);
         *(f32*)(o->m3C + 0x10) = 799.0f;
     }
 }

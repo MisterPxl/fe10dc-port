@@ -1,11 +1,12 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 #if TARGET_PC
-FE10_PROTO void fn_80010788(int, unsigned char, void *, void *);
+FE10_PROTO void sceneCallbackRegister(int, unsigned char, void *, void *);
 #else
-M2C_UNK fn_80010788();
+M2C_UNK sceneCallbackRegister();
 #endif
-extern u8 fn_801769F4[0x40];
+extern u8 screenFadeQuadDraw[0x40];
 
-void fn_80176A34(s32 arg0) {
-    fn_80010788(3, arg0, fn_801769F4, 0);
+void screenFadeQuadDrawRegister(s32 arg0) {
+    sceneCallbackRegister(3, arg0, screenFadeQuadDraw, 0);
 }

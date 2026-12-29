@@ -1,7 +1,8 @@
+#include "game/names.h"
 /* exact since the round 21 regs review (was regs, 12 words, "float registers"). Helpers from ../fn_80272624.cpp, body from wip/fn_8027247C.cpp
-   symcheck: (c) fixed. fn_80253DAC and fn_80253718 take a fourth/third f32 (fade time, see rS_8023FD30/fn_8024F3FC.cpp) and the
+   symcheck: (c) fixed. soundEnvStartWithArgAndLevels and soundEnvStartWithLevels take a fourth/third f32 (fade time, see rS_8023FD30/fn_8024F3FC.cpp) and the
    original passes 0.0f; the draft declared them without it, so f2 held pos->y at the call. wip/fn_8027247C.cpp still has that. */
-/* Sound handle wrapper: slot id into fn_8024F484's sound table. */
+/* Sound handle wrapper: slot id into soundEnvSlotGet's sound table. */
 #include "game/rN_8025EEF0/calls.h"
 
 #pragma use_lmw_stmw on
@@ -29,7 +30,7 @@ public:
 };
 #endif
 
-SndObj* fn_8024F484(int id);
+SndObj* soundEnvSlotGet(int id);
 
 struct Vec3i { f32 x, y, z; };
 struct VecW { u32 a, b, c; };
@@ -47,7 +48,7 @@ static inline SndObj* handleObj(SndHandle* h) {
     if (id < 0) {
         return 0;
     }
-    return fn_8024F484(id);
+    return soundEnvSlotGet(id);
 }
 
 static inline void handleInit(SndHandle* h) {
@@ -73,7 +74,7 @@ static inline void handleInit(SndHandle* h) {
 
 
 void fn_80312DB4(void* m, Vec3i* a, Vec3i* b);
-#if TARGET_PC   /* fn_800622B8 returns its struct by value on the host (arm64: registers / x8, not an out pointer) */
+#if TARGET_PC   /* mapShownPointWithHeight returns its struct by value on the host (arm64: registers / x8, not an out pointer) */
 #ifndef FE10_SRET_fn_800622B8
 #define FE10_SRET_fn_800622B8
 struct fe10_ret_fn_800622B8 { f32 x, y, z; };
@@ -81,11 +82,11 @@ extern "C" fe10_ret_fn_800622B8 fe10_sret_fn_800622B8(void* p) FE10_ASM_SYM("fn_
 #define fn_800622B8(o, ...) ((void)(*(fe10_ret_fn_800622B8*)(o) = fe10_sret_fn_800622B8(__VA_ARGS__)))
 #endif
 #else
-void fn_800622B8(void* out, void* p);
+void mapShownPointWithHeight(void* out, void* p);
 #endif
 void fn_80313484(Vec3i* a, Vec3i* b, Vec3i* out);
 f32 fn_80313508(Vec3i* v);
-f32 fn_8001EF30(f32 a, f32 b, f32 c, f32 d);
+f32 lerpFloat(f32 a, f32 b, f32 c, f32 d);
 extern u8 lbl_803CAB38[];
 
 #if TARGET_PC
@@ -117,16 +118,16 @@ public:
 
 
 #if TARGET_PC
-FE10_PROTO u8 fn_80253DAC(p32arg, Vec3i* pos, f32 v, f32 ms);
-FE10_PROTO u8 fn_80253718(p32arg, f32 v, f32 ms);
+FE10_PROTO u8 soundEnvStartWithArgAndLevels(p32arg, Vec3i* pos, f32 v, f32 ms);
+FE10_PROTO u8 soundEnvStartWithLevels(p32arg, f32 v, f32 ms);
 #else
-u8 fn_80253DAC(int id, Vec3i* pos, f32 v, f32 ms);
-u8 fn_80253718(int id, f32 v, f32 ms);
+u8 soundEnvStartWithArgAndLevels(int id, Vec3i* pos, f32 v, f32 ms);
+u8 soundEnvStartWithLevels(int id, f32 v, f32 ms);
 #endif
 
 #pragma push
 #pragma use_lmw_stmw off
-void fn_8027247C(SndHandle* h, int mode, int id, int b, Vec3i* pos, f32 vol) {
+void sceneryEntrySoundStart(SndHandle* h, int mode, int id, int b, Vec3i* pos, f32 vol) {
     SndObj* o = handleObj(h);
     if (o != 0 && o->isPlaying() != 0) {
         o->stop(0);
@@ -142,7 +143,7 @@ void fn_8027247C(SndHandle* h, int mode, int id, int b, Vec3i* pos, f32 vol) {
         t.x = x;
         t.y = y;
         t.z = z;
-        h->id = fn_80253DAC(id, &t, vol, 0.0f);
+        h->id = soundEnvStartWithArgAndLevels(id, &t, vol, 0.0f);
         break;
     }
     case 4: {
@@ -154,11 +155,11 @@ void fn_8027247C(SndHandle* h, int mode, int id, int b, Vec3i* pos, f32 vol) {
         t.x = x;
         t.y = y;
         t.z = z;
-        h->id = fn_80253DAC(id, &t, vol, 0.0f);
+        h->id = soundEnvStartWithArgAndLevels(id, &t, vol, 0.0f);
         break;
     }
     case 3:
-        h->id = fn_80253718(id, vol, 0.0f);
+        h->id = soundEnvStartWithLevels(id, vol, 0.0f);
         break;
     }
     {

@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Map path helpers, 80116A68, 80116BD0. */
 #include "game/rH_80112B48/map.h"
 #pragma auto_inline off
@@ -5,7 +6,7 @@
 extern "C" {
 #define ABS(a) ((a) < 0 ? -(a) : (a))
 
-int fn_80116A68(Map* m, s8* ox, s8* oy, int f, u8* path) {
+int mapPathFindBest(Map* m, s8* ox, s8* oy, int f, u8* path) {
     s8 lx, ly;
     u8* cut;
     if (path == 0) {
@@ -67,7 +68,7 @@ end:
 
 #pragma push
 #pragma use_lmw_stmw on
-void fn_80116BD0(Map* m, s8 x, s8 y, s8 r, s16 v) {
+void mapGridAddDiamond(Map* m, s8 x, s8 y, s8 r, s16 v) {
         s8 x0 = x - r;
     s8 y0;
     s8 x1;

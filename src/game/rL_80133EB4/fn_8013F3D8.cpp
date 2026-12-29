@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rL_80133EB4/types.h"
 #if TARGET_PC
 #include "fe10/calm.h"   /* decoration at normal tempo in turbo */
@@ -27,19 +28,19 @@ extern "C" {
 extern Map lbl_803EC898;
 extern u32 lbl_804CB700;
 extern void* lbl_804CB580;
-extern int fn_80068D74(void);
-extern void fn_8013F238(void);
-extern void fn_80006A64(void*, void*, int);
-extern void fn_80022254(void*, int);
-extern u8 fn_801147E4(Map*, int, int);
+extern int mapVisualizeIsUnheld(void);
+extern void mapTerrainOverlayDrawSetup(void);
+extern void tplGetTextureObject(void*, void*, int);
+extern void gfxLoadTextureObjectCached(void*, int);
+extern u8 mapFlagGridTest(Map*, int, int);
 extern void fn_80304314(int, int, int);
-extern f32 fn_801146A8(Map*, int, int, int);
-extern f32 fn_80114728(Map*, int, int);
-extern void fn_80022158(int, int, int);
+extern f32 mapGridCornerHeightChecked(Map*, int, int, int);
+extern f32 mapGridCellHeightAverage(Map*, int, int);
+extern void gfxSetCombinerSwapModeCached(int, int, int);
 extern void fn_80306FD8(int, int, int, int, int);
-extern void fn_80011838(int);
+extern void gSceneDrawPassSet(int);
 struct Cl4 { u8 r, g, b, a; };
-extern void fn_80021958(int, Cl4);
+extern void gfxSetChannelMaterialColorCached(int, Cl4);
 
 static inline void DrawAll(Map* m, u8* tex) {
 /*P*/
@@ -57,37 +58,37 @@ static inline void DrawAll(Map* m, u8* tex) {
         for (; x >= 0; p--, x--) {
             u16 v = *(u16*)((u8*)p + 0x1318E);
             if (!(v & 0x2000)) continue;
-            fn_80022254(tex + (v << 1 & 0x1E0), 0);
+            gfxLoadTextureObjectCached(tex + (v << 1 & 0x1E0), 0);
             fx = x;
             fy = y;
             fx1 = 1.0f + fx;
             fy1 = 1.0f + fy;
-            if (fn_801147E4(&lbl_803EC898, x, y)) {
+            if (mapFlagGridTest(&lbl_803EC898, x, y)) {
                 fn_80304314(0x98, 0, 4);
-                f32 z = fn_801146A8(&lbl_803EC898, x, y, 0);
+                f32 z = mapGridCornerHeightChecked(&lbl_803EC898, x, y, 0);
                 FIFO = fx; FIFO = fy; FIFO = z; FIFO = 0.0f; FIFO = 0.0f;
-                z = fn_801146A8(&lbl_803EC898, x, y, 1);
+                z = mapGridCornerHeightChecked(&lbl_803EC898, x, y, 1);
                 FIFO = fx1; FIFO = fy; FIFO = z; FIFO = 1.0f; FIFO = 0.0f;
-                z = fn_801146A8(&lbl_803EC898, x, y, 2);
+                z = mapGridCornerHeightChecked(&lbl_803EC898, x, y, 2);
                 FIFO = fx; FIFO = fy1; FIFO = z; FIFO = 0.0f; FIFO = 1.0f;
-                z = fn_801146A8(&lbl_803EC898, x, y, 3);
+                z = mapGridCornerHeightChecked(&lbl_803EC898, x, y, 3);
                 FIFO = fx1; FIFO = fy1; FIFO = z; FIFO = 1.0f; FIFO = 1.0f;
             } else {
                 f32 cy;
                 f32 cx = 0.5f * (fx + fx1);
                 cy = 0.5f * (fy + fy1);
-                f32 cz = fn_80114728(&lbl_803EC898, x, y);
+                f32 cz = mapGridCellHeightAverage(&lbl_803EC898, x, y);
                 fn_80304314(0xA0, 0, 6);
                 FIFO = cx; FIFO = cy; FIFO = cz; FIFO = 0.5f; FIFO = 0.5f;
-                f32 z = fn_801146A8(&lbl_803EC898, x, y, 0);
+                f32 z = mapGridCornerHeightChecked(&lbl_803EC898, x, y, 0);
                 FIFO = fx; FIFO = fy; FIFO = z; FIFO = 0.0f; FIFO = 0.0f;
-                z = fn_801146A8(&lbl_803EC898, x, y, 1);
+                z = mapGridCornerHeightChecked(&lbl_803EC898, x, y, 1);
                 FIFO = fx1; FIFO = fy; FIFO = z; FIFO = 1.0f; FIFO = 0.0f;
-                z = fn_801146A8(&lbl_803EC898, x, y, 3);
+                z = mapGridCornerHeightChecked(&lbl_803EC898, x, y, 3);
                 FIFO = fx1; FIFO = fy1; FIFO = z; FIFO = 1.0f; FIFO = 1.0f;
-                z = fn_801146A8(&lbl_803EC898, x, y, 2);
+                z = mapGridCornerHeightChecked(&lbl_803EC898, x, y, 2);
                 FIFO = fx; FIFO = fy1; FIFO = z; FIFO = 0.0f; FIFO = 1.0f;
-                z = fn_801146A8(&lbl_803EC898, x, y, 0);
+                z = mapGridCornerHeightChecked(&lbl_803EC898, x, y, 0);
                 FIFO = fx; FIFO = fy; FIFO = z; FIFO = 0.0f; FIFO = 0.0f;
             }
         }
@@ -101,19 +102,19 @@ static inline void DrawAll(Map* m, u8* tex) {
    that breathes slowly, with a few tiny glints drifting up through it. */
 static void Col(u8 r, u8 g, u8 b, f32 a) {
     Cl4 c = {r, g, b, (u8)(a < 0 ? 0 : a > 255 ? 255 : a)};
-    fn_80021958(4, c);
+    gfxSetChannelMaterialColorCached(4, c);
 }
 #define V(px, py, pz) FIFO = (px); FIFO = (py); FIFO = (pz); FIFO = 0.02f; FIFO = 0.02f
 static void Veil(u8* tex) {
     int x, y, k;
-    fn_80022254(tex + 15 * 0x20, 0);
+    gfxLoadTextureObjectCached(tex + 15 * 0x20, 0);
     for (y = 0; y < lbl_803EC898.h; y++) {
         for (x = 0; x < lbl_803EC898.w; x++) {
             if (!sHid[y * 64 + x]) continue;
             unsigned hs = (unsigned)(x * 73856093u) ^ (unsigned)(y * 19349663u);
             hs ^= hs >> 13; hs *= 0x5bd1e995u; hs ^= hs >> 15;
             f32 cx = x + 0.5f, cy = y + 0.5f;
-            f32 cz = fn_80114728(&lbl_803EC898, x, y);
+            f32 cz = mapGridCellHeightAverage(&lbl_803EC898, x, y);
             f32 br = 0.7f + 0.3f * sinf(sHidFrame * (6.2831853f / 150.0f) + (f32)(hs & 255) * 0.0246f);
             /* ground halo: stacked octagons */
             for (k = 0; k < 12; k++) {
@@ -163,7 +164,7 @@ static void Veil(u8* tex) {
             }
         }
     }
-    {   /* back to the marked-area colour of fn_8013F238 */
+    {   /* back to the marked-area colour of mapTerrainOverlayDrawSetup */
         u8 c[3] = {0xFF, 0x60, 0};
         fe10_danger_rgb(c);
         Col(c[0], c[1], c[2], 255);
@@ -171,25 +172,25 @@ static void Veil(u8* tex) {
 }
 #undef V
 #endif
-void fn_8013F3D8(void) {
+void mapTerrainOverlayDraw(void) {
 #if TARGET_PC   /* mouse pointing (port/rvl-extra/mouse.cpp): the map camera of this pass */
     {
-        extern void* fn_8000FB88(void);
+        extern void* sharedCameraViewMtx(void);
         extern void fe10_mouse_map_drawn(const float* view);
-        fe10_mouse_map_drawn((const float*)fn_8000FB88());
+        fe10_mouse_map_drawn((const float*)sharedCameraViewMtx());
     }
 #endif
-    if (fn_80068D74() == 0) return;
+    if (mapVisualizeIsUnheld() == 0) return;
     if (lbl_804CB700 & 0x1000) return;
     u8 tex[0x200];
     u8* t;
     void* src;
     int i;
-    fn_8013F238();
+    mapTerrainOverlayDrawSetup();
     {
         src = lbl_804CB580;
         t = tex;
-        for (i = 0; i < 16; i++, t += 0x20) fn_80006A64(src, t, i + 1);
+        for (i = 0; i < 16; i++, t += 0x20) tplGetTextureObject(src, t, i + 1);
     }
 #if TARGET_PC
     sHidN = fe10_hidden_begin(sHid);
@@ -199,8 +200,8 @@ void fn_8013F3D8(void) {
 #if TARGET_PC
     if (sHidN) Veil(tex);
 #endif
-    fn_80022158(0, 0, 0);
+    gfxSetCombinerSwapModeCached(0, 0, 0);
     fn_80306FD8(3, 0, 1, 2, 3);
-    fn_80011838(-1);
+    gSceneDrawPassSet(-1);
 }
 }

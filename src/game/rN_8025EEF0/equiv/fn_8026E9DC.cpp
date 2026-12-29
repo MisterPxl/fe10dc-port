@@ -1,6 +1,7 @@
+#include "game/names.h"
 /* r20: `regs` (check_regs.py, 77 words). The `li r3,4` reload that blocked rounds 17 to 19 was a wrong prototype:
-   the easing function is fn_8017F68C(int mode, f32 from, f32 to, f32 t, f32 dur) (mode FIRST, as in rF's
-   fn_801AA1CC.cpp), not (f32, f32, f32, f32, int). With `k = 4; fn_8017F68C(k, a, b, t, k)` the constant goes to r3
+   the easing function is easeValue(int mode, f32 from, f32 to, f32 t, f32 dur) (mode FIRST, as in rF's
+   fn_801AA1CC.cpp), not (f32, f32, f32, f32, int). With `k = 4; easeValue(k, a, b, t, k)` the constant goes to r3
    and is converted from there for each call. Same register passing either way, so only the source differs.
    The unused ease/ease2/ease3 inlines are leftovers of the earlier search. */
 /* Random-order list (soundroom): per-frame input, scrolling and playback */
@@ -92,24 +93,24 @@ extern "C" {
 extern ListSt* lbl_804CC044;
 extern void* lbl_804CC040;
 extern char lbl_8037340C[];
-s16 fn_8024F3C8(const char* s);
-int fn_802454C8(void* s, int a);
+s16 soundCueIdFromName(const char* s);
+int saveSystemTestUnlockBit(void* s, int a);
 #if TARGET_PC
-FE10_PROTO struct SndObj * fn_8024F61C(const char* s);
+FE10_PROTO struct SndObj * soundBgmObjectByName(const char* s);
 #else
-int fn_8024F61C(const char* s);
+int soundBgmObjectByName(const char* s);
 #endif
-Bgm* fn_8024F3FC(int a);
-void fn_8026D470(void);
-void fn_8026D63C(void);
-f32 fn_8017F68C(int mode, f32 a, f32 b, f32 c, f32 d);
+Bgm* soundBgmSlotGet(int a);
+void soundRoomPictureSwitch(void);
+void soundRoomShuffleListBuild(void);
+f32 easeValue(int mode, f32 a, f32 b, f32 c, f32 d);
 f64 fn_80295CF0(f64 x);
-void fn_80251838(int a, const char* s, f32 v);
-void fn_80253EE4(const char* s, f32 v);
+void soundBgmStartInSlot(int a, const char* s, f32 v);
+void soundSfxStart(const char* s, f32 v);
 
-static inline f32 ease(f32 a, f32 b, int t) { int k = 4; return fn_8017F68C(k, a, b, t, k); }
-static inline f32 ease2(f32 a, f32 b, int t, int k) { return fn_8017F68C(k, a, b, t, k); }
-static inline f32 ease3(f32 a, f32 b, int t) { s16 k = 4; return fn_8017F68C(k, a, b, t, k); }
+static inline f32 ease(f32 a, f32 b, int t) { int k = 4; return easeValue(k, a, b, t, k); }
+static inline f32 ease2(f32 a, f32 b, int t, int k) { return easeValue(k, a, b, t, k); }
+static inline f32 ease3(f32 a, f32 b, int t) { s16 k = 4; return easeValue(k, a, b, t, k); }
 static inline void scrollTo(f32 to, s16 n) {
     lbl_804CC044->m14C = lbl_804CC044->m148;
     lbl_804CC044->m14E = to;
@@ -128,15 +129,15 @@ static inline void moved(void) {
 static inline void nextModel(void) {
     lbl_804CC044->m1C++;
     if (lbl_804CC044->m1C > lbl_804CC044->n - 1) lbl_804CC044->m1C = 0;
-    fn_8026D470();
+    soundRoomPictureSwitch();
 }
 
 static inline void fadeBgm(int t) {
-    Bgm* b = fn_8024F3FC(0);
+    Bgm* b = soundBgmSlotGet(0);
     if (b != 0 && b->v10() != 0) b->v24(t);
 }
 
-void fn_8026E9DC(void) {
+void soundTestInput(void) {
 /*P*/
     u32 pr;
     u32 held;
@@ -152,18 +153,18 @@ void fn_8026E9DC(void) {
     pr = lbl_804CB5B8->v48();
     held = lbl_804CB5B8->v3C();
     old = lbl_804CC044->m24;
-    save = fn_8024BC94();
+    save = saveSystemBlockAddress();
     if (lbl_804CC044->m150 > 0) {
         lbl_804CC044->m150 = lbl_804CC044->m150 - 1;
-        lbl_804CC044->m148 = fn_8017F68C(0, lbl_804CC044->m14C, lbl_804CC044->m14E,
+        lbl_804CC044->m148 = easeValue(0, lbl_804CC044->m14C, lbl_804CC044->m14E,
                                          lbl_804CC044->m152 - lbl_804CC044->m150, lbl_804CC044->m152);
     }
     if (lbl_804CC044->m158 > 0) {
         lbl_804CC044->m158 = lbl_804CC044->m158 - 1;
         t = 4 - lbl_804CC044->m158;
         k = 4;
-        lbl_804CC044->m154 = fn_8017F68C(k, lbl_804CC044->m15A, lbl_804CC044->m15E, t, k);
-        lbl_804CC044->m156 = fn_8017F68C(k, lbl_804CC044->m15C, lbl_804CC044->m160, t, k);
+        lbl_804CC044->m154 = easeValue(k, lbl_804CC044->m15A, lbl_804CC044->m15E, t, k);
+        lbl_804CC044->m156 = easeValue(k, lbl_804CC044->m15C, lbl_804CC044->m160, t, k);
     }
     lbl_804CC044->m16A = 0x80;
     if (lbl_804CC044->m28 != -1) {
@@ -186,17 +187,17 @@ void fn_8026E9DC(void) {
         if (lbl_804CC044->m40 > lbl_804CC044->m42) lbl_804CC044->m40 = lbl_804CC044->m42;
     }
     if (lbl_804CC044->m20 >= 0) {
-        if (lbl_804CC044->m20 == 0) fn_80251838(0, lbl_804CC044->e2[lbl_804CC044->m28].name, 100.0f);
+        if (lbl_804CC044->m20 == 0) soundBgmStartInSlot(0, lbl_804CC044->e2[lbl_804CC044->m28].name, 100.0f);
         lbl_804CC044->m20 = lbl_804CC044->m20 - 1;
     }
     if (lbl_804CC044->m150 > 0) return;
     if (lbl_804CC044->m42 != 0) {
         if (pr & 0x400) {
             if (lbl_804CC044->m20 >= 0) return;
-            if (fn_802454C8(save, fn_8024F3C8(lbl_804CC044->e2[lbl_804CC044->m24].name)) == 0) return;
+            if (saveSystemTestUnlockBit(save, soundCueIdFromName(lbl_804CC044->e2[lbl_804CC044->m24].name)) == 0) return;
             nextModel();
-            if (fn_8024F61C(lbl_804CC044->e2[lbl_804CC044->m24].name) == 0) {
-                fn_8026D63C();
+            if (soundBgmObjectByName(lbl_804CC044->e2[lbl_804CC044->m24].name) == 0) {
+                soundRoomShuffleListBuild();
                 sel = lbl_804CC044->m24;
                 fadeBgm(100);
                 lbl_804CC044->m20 = 10;
@@ -208,14 +209,14 @@ void fn_8026E9DC(void) {
             if (lbl_804CC044->m20 >= 0) return;
             if (lbl_804CC044->m30 == 0) return;
             nextModel();
-            if (fn_8024F61C(lbl_804CC044->e2[lbl_804CC044->m34[lbl_804CC044->m2C]].name) == 0) {
+            if (soundBgmObjectByName(lbl_804CC044->e2[lbl_804CC044->m34[lbl_804CC044->m2C]].name) == 0) {
                 sel = lbl_804CC044->m34[lbl_804CC044->m2C];
                 fadeBgm(100);
                 lbl_804CC044->m20 = 10;
                 lbl_804CC044->m28 = sel;
             }
             if (lbl_804CC044->m2C >= lbl_804CC044->m30 - 1) {
-                fn_8026D63C();
+                soundRoomShuffleListBuild();
             } else {
                 lbl_804CC044->m2C = lbl_804CC044->m2C + 1;
             }
@@ -224,10 +225,10 @@ void fn_8026E9DC(void) {
                 fadeBgm(0xFA);
                 lbl_804CC044->m20 = -1;
                 lbl_804CC044->m28 = -1;
-                fn_8026D63C();
+                soundRoomShuffleListBuild();
             } else {
-                fn_80253EE4(lbl_8037340C + 0x71, 0.0f);
-                fn_80083B78(lbl_804CC040);
+                soundSfxStart(lbl_8037340C + 0x71, 0.0f);
+                nodeUnblock(lbl_804CC040);
             }
         } else if (pr & 0x1000) {
             lbl_804CC044->m42 = 0;
@@ -285,7 +286,7 @@ void fn_8026E9DC(void) {
         } else if (pr & 0x100001) {
             lbl_804CC044->m1C = lbl_804CC044->m1C - 1;
             if (lbl_804CC044->m1C < 0) lbl_804CC044->m1C = lbl_804CC044->n - 1;
-            fn_8026D470();
+            soundRoomPictureSwitch();
         } else if ((pr & 0x800) || (pr & 0x1000) || (pr & 0x4000)) {
             lbl_804CC044->m42 = 0xFF;
         }

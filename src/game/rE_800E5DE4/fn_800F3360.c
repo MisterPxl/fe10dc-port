@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rE_800E5DE4/mapunit.h"
 #if TARGET_PC
 #include "fe10/wgpipe.h" /* host: pipe stores go to the GX layer without a store fault */
@@ -5,7 +6,7 @@
 
 
 #if TARGET_PC
-/* host: Wii layout (pool allocated with Wii sizes in fn_800F35AC): 32-bit slots, P(x) = pointer */
+/* host: Wii layout (pool allocated with Wii sizes in unitAnimSystemInit): 32-bit slots, P(x) = pointer */
 typedef struct PoolNode {   /* FE10_PROTO: host-only declaration */
     u32 a;              /* 0x00 next */
     u32 b;              /* 0x04 prev */
@@ -50,67 +51,67 @@ typedef struct ObjPair {
 } ObjPair;
 #endif
 
-extern void fn_800F280C(GXColor c, f32 x, f32 y, int z);
-extern void fn_8012D78C(void);
-extern void fn_80079978(void*);
-extern void fn_80078E24(void*);
-extern void fn_8001D424(void*);
+extern void mapSplatColourAt(GXColor c, f32 x, f32 y, int z);
+extern void unitsStopModelsAllArmies(void);
+extern void heapFreeAligned(void*);
+extern void gameHeapFree(void*);
+extern void sheetHandleRelease(void*);
 extern void* lbl_804CB730;
 extern void* lbl_804CB734;
 extern void* lbl_804CB738;
 extern ObjPair* lbl_804CB748;
 extern u8 lbl_804CB743;
 extern GXColor lbl_804CB744;
-extern void fn_801764F8(int, int, int, int, void*);
-extern void fn_8017659C(f32, int, int, int, int, u8, void*, void*);
+extern void screenCopyToTexture(int, int, int, int, void*);
+extern void textureRectBlurDraw(f32, int, int, int, int, u8, void*, void*);
 extern u8 lbl_804CB740;
 extern f32 lbl_803E8FD8[3];
 extern f32 lbl_803E8FE4[3];
 extern u8 lbl_803CAB38[];
-extern void fn_8001E9E4(void*, Vec*);
+extern void matrixGetTranslation(void*, Vec*);
 extern void fn_80313460(Vec*, Vec*, Vec*);
-extern void fn_800081D4(void*);
+extern void gAnimClockAdvance(void*);
 #if TARGET_PC
-extern FE10_PROTO f32 fn_80006CF8(void);   /* frame step of all model animations (normally 1) */
-extern FE10_PROTO void fn_80006D00(f32);
+extern FE10_PROTO f32 animTimeScaleGet(void);   /* frame step of all model animations (normally 1) */
+extern FE10_PROTO void animTimeScaleSet(f32);
 #ifdef __cplusplus
 extern "C"
 #endif
 FE10_PROTO f32 fe10_map_idle_step(int kind);  /* port/rvl-extra/gameplay.cpp */
 #endif
-extern void fn_80007C58(void*);
-extern u64 fn_8017DA30(u64);
-extern void fn_8007E154(void);
-extern void fn_8007E164(void);
-extern void fn_8007E4E4(f32, f32, f32, f32);
-extern void fn_8007E174(void*, u16);
-extern void fn_8007E7DC(u8);
-extern void fn_800800D4(int);
+extern void gActorPoseUpdate(void*);
+extern u64 savedTimestampGetStub(u64);
+extern void gfxStateBegin(void);
+extern void gfxStateEnd(void);
+extern void transformSetTranslateScale(f32, f32, f32, f32);
+extern void gfxStateLoadTexture(void*, u16);
+extern void gfxSetAlphaScale(u8);
+extern void gfxDrawBegin(int);
 #if TARGET_PC
-extern FE10_PROTO void fn_80080910(const void *, const void *);
+extern FE10_PROTO void drawStateCallbackSet(const void *, const void *);
 #else
-extern void fn_80080910(void*, int);
+extern void drawStateCallbackSet(void*, int);
 #endif
-extern void fn_80080308(void);
-extern void fn_8007E7F4(void);
+extern void gfxDrawEnd(void);
+extern void gfxResetState(void);
 #if TARGET_PC
-extern FE10_PROTO void fn_8000F9C8(void *, u16, u16, u16, u16);
+extern FE10_PROTO void gCameraSetScissorBox(void *, u16, u16, u16, u16);
 #else
-extern void fn_8000F9C8(int, u16, u16, u16, u16);
+extern void gCameraSetScissorBox(int, u16, u16, u16, u16);
 #endif
-extern void fn_8000FF74(void*);
+extern void gCameraSetScreenSpace(void*);
 #if TARGET_PC
-extern FE10_PROTO void fn_800104DC(void *);
-extern FE10_PROTO void fn_80010788(void*, int, void*, int);   /* (int, int, void*, void*) in the definition: same registers */
+extern FE10_PROTO void gCameraResetScreenRect(void *);
+extern FE10_PROTO void sceneCallbackRegister(void*, int, void*, int);   /* (int, int, void*, void*) in the definition: same registers */
 #else
-extern void fn_800104DC(int);
-extern void fn_80010788(void*, int, void*, int);
+extern void gCameraResetScreenRect(int);
+extern void sceneCallbackRegister(void*, int, void*, int);
 #endif
 typedef struct MapState {
     u8 pad0[0xB4];
     u32 flags; /* 0xB4 */
 } MapState;
-extern void fn_800F8430(void);
+extern void minimapPaneRender(void);
 #if TARGET_PC && defined(__cplusplus)
 typedef struct AnimState {   /* FE10_PROTO: host-only declaration;  Wii layout: 32-bit pointer slots */
     u8 pad0[0x3C];
@@ -126,7 +127,7 @@ typedef struct AnimState {
     void* unk44; /* 0x44 */
 } AnimState;
 #endif
-extern void fn_8001B254(void*);
+extern void gModelFlatGreyOverlayQueue(void*);
 #if TARGET_PC && defined(__cplusplus)
 typedef struct GameFlags {   /* FE10_PROTO: host-only declaration;  clang allocates bit-fields from the LSB, MWCC from the MSB: reversed */
     u32 rest : 25;
@@ -175,19 +176,19 @@ typedef struct AnimInfo {
     u8 pad0[0x10];
     s32 unk10; /* 0x10 */
 } AnimInfo;
-extern void* fn_80060728(void*);
+extern void* gameDataSettingsPtr(void*);
 extern u8 lbl_804CB73C;
-extern void fn_800FA9C0(void);
-extern AnimInfo* fn_80007F10(void*);
-extern void fn_8000866C(void*, f32);
-extern int fn_80008C98(void*, int);
+extern void unitMarkerOverlayRender(void);
+extern AnimInfo* gActorOwnerClip(void*);
+extern void gAnimSetTime(void*, f32);
+extern int gActorHasEventId(void*, int);
 #if TARGET_PC
-extern FE10_PROTO void fn_800620A8(void*, f32, f32);
+extern FE10_PROTO void mapCursorSetTilePos(void*, f32, f32);
 #else
-extern void* fn_800620A8(void*, f32, f32);
+extern void* mapCursorSetTilePos(void*, f32, f32);
 #endif
-extern void fn_8012FED4(void*);
-extern f32 fn_80176A4C(f32, f32, f32, f32);
+extern void cameraSnapFocusToTarget(void*);
+extern f32 angleBetween(f32, f32, f32, f32);
 #if TARGET_PC && defined(__cplusplus)   /* process: Wii layout */
 typedef struct MUProc {   /* FE10_PROTO: host-only declaration */
     u8 pad0[0x18];
@@ -211,24 +212,24 @@ typedef struct MUProc {
     u16 flags40;     /* 0x40 */
 } MUProc;
 #endif
-extern void fn_800FB398(void);
-extern s16 fn_8001E094(f32);
-extern void fn_80008B50(void*);
-extern void fn_80083B78(void*);
+extern void unitShadowBlobDraw(void);
+extern s16 floatToFixedS16(f32);
+extern void gActorBlendDelete(void*);
+extern void nodeUnblock(void*);
 #if TARGET_PC
-extern FE10_PROTO void fn_80102928(MapUnit*, s32, s32, u16, void *);
+extern FE10_PROTO void unitAnimRecordStart(MapUnit*, s32, s32, u16, void *);
 #else
-extern void fn_80102928(MapUnit*, s32, s32, u16, u32);
+extern void unitAnimRecordStart(MapUnit*, s32, s32, u16, u32);
 #endif
-extern void fn_8008A5C0(void*, u16);
-extern void fn_8008A5AC(void*, int);
-extern s16 fn_8008A1B4(void*);
-extern void fn_8008A1A0(void*);
-extern void fn_800180F0(void*);
-extern void fn_80008F64(void*, u8);
-extern int fn_80117A0C(void*, int, int);
-extern void fn_800F8880(MapUnit*);
-extern void fn_800F8C2C(MapUnit*);
+extern void streamWriteU16(void*, u16);
+extern void streamWriteU8(void*, int);
+extern s16 streamReadU16Be(void*);
+extern void streamReadU8(void*);
+extern void gModelQueueLayers(void*);
+extern void gActorSetAltAlpha(void*, u8);
+extern int mapCellIsOutside(void*, int, int);
+extern void unitStatusIconCycleDraw(MapUnit*);
+extern void unitHpBarDraw(MapUnit*);
 typedef union WGPipe {
     u8 u8;
     s8 s8;
@@ -263,129 +264,129 @@ static inline void GXTexCoord2f32(f32 s, f32 t) {
 }
 
 typedef f32 Mtx[3][4];
-extern double fn_801142F0(void*, f32, f32);
+extern double mapSurfaceHeightAt(void*, f32, f32);
 extern void fn_803128AC(Mtx, f32, f32, f32);
 extern void fn_80312444(void*, Mtx);
 extern void fn_80312378(void*, Mtx, Mtx);
-extern void* fn_8000FB88(void);
+extern void* sharedCameraViewMtx(void);
 extern void fn_80307E48(Mtx, int);
-extern void fn_80021784(int);
+extern void gfxSetCurrentMatrixCached(int);
 extern void fn_80304314(int, int, int);
-extern void fn_800FA264(void);
+extern void unitShadowsRender(void);
 extern void fn_80305A40(void*, void*, int, int, int, int, int, int);
 extern void fn_80305C94(void*, int, int, int, int, int, f32, f32, f32);
 extern s8 lbl_804CB742;
 extern u8 lbl_804CB741;
 extern u8 lbl_803EC898[];
-extern f32 fn_80113F00(void*, f32, f32);
-extern int fn_8013B9CC(void);
-extern void* fn_8013B9A8(void);
-extern int fn_8013818C(void*, int, int);
-extern int fn_8011F680(MapUnit*);
-extern void fn_80008F10(void*, u8, u8, u8);
-extern void fn_80008F20(void*, u8);
-extern void fn_80008F5C(void*, u8);
-extern int fn_8011B77C(void*, void*);
+extern f32 mapHeightAt(void*, f32, f32);
+extern int sceneryIsLoaded(void);
+extern void* sceneryRootGet(void);
+extern int sceneryEntryCoversTile(void*, int, int);
+extern int unitIsHiddenInFog(MapUnit*);
+extern void gActorSetRgb(void*, u8, u8, u8);
+extern void gActorSetAlpha(void*, u8);
+extern void gActorLightGroupSet(void*, u8);
+extern int skillTableHasName(void*, void*);
 extern void* lbl_804CA4E0;
 extern void* lbl_804CA4E4;
 extern void* lbl_804CA4E8;
 extern void* lbl_804CA4EC;
 extern u8 lbl_80367BA4[];
 #if TARGET_PC
-extern FE10_PROTO int fn_80007630(void*, char *);
+extern FE10_PROTO int gActorFindBoneByName(void*, char *);
 #else
-extern int fn_80007630(void*, int);
+extern int gActorFindBoneByName(void*, int);
 #endif
-extern Vec fn_800076E8(void*, int);
+extern Vec gActorBoneWorldPosition(void*, int);
 
 #if TARGET_PC
-extern FE10_PROTO int fn_80009BC8(void*, char *);
+extern FE10_PROTO int gActorBoneIndexByName(void*, char *);
 #else
-extern int fn_80009BC8(void*, int);
+extern int gActorBoneIndexByName(void*, int);
 #endif
-extern void* fn_8012759C(MapUnit*);
-extern int fn_800F002C(void*, int);
-extern void* fn_800F0AF4(int);
-extern void* fn_800F0B04(void*);
-extern int fn_800F0994(char*);
-extern int fn_800F130C(void*, int, int);
-extern void* fn_800F0CBC(void*, int, int);
-extern char* fn_800F0C68(void*, int);
-extern u32 fn_8023F9F4(char*);
+extern void* unitEquippedWeaponSlot(MapUnit*);
+extern int unitWeaponAnimKindId(void*, int);
+extern void* animRecordAt(int);
+extern void* residentRecordFindByName(void*);
+extern int animModeIndexByName(char*);
+extern int unitAnimSlotHasEntry(void*, int, int);
+extern void* unitAnimFilePathResolve(void*, int, int);
+extern char* unitModelTexturePathBuild(void*, int);
+extern u32 fileTableFlagsOfName(char*);
 extern char* lbl_804CA4A8;
-extern void fn_800F5090(MapUnit*);
+extern void unitAnimStateRebuild(MapUnit*);
 extern void fn_8031292C(f32*, f32, f32, f32);
-extern void* fn_800080B8(void*);
-extern void* fn_800078E4(void*, int);
-extern void fn_8000F1D4(void*, void*);
-extern void* fn_80007F3C(void*);
+extern void* gActorInheritedPoseMatrices(void*);
+extern void* gActorBoneAt(void*, int);
+extern void gAnimNodeSubtreeHide(void*, void*);
+extern void* gActorOwnerMeshData(void*);
 #if TARGET_PC
-extern FE10_PROTO void fn_80014E24(void*, char*, void*, void *);
+extern FE10_PROTO void gModelMaterialHookAddByName(void*, char*, void*, void *);
 #else
-extern void fn_80014E24(void*, char*, void*, int);
+extern void gModelMaterialHookAddByName(void*, char*, void*, int);
 #endif
-extern void fn_80014F64(void*, char*, void*);
+extern void gModelMaterialHookRemoveByName(void*, char*, void*);
 #if TARGET_PC
-extern FE10_PROTO void * fn_80008110(void*, char*);
+extern FE10_PROTO void * gAnimAncestorFindEntry(void*, char*);
 #else
-extern int fn_80008110(void*, char*);
+extern int gAnimAncestorFindEntry(void*, char*);
 #endif
-extern void fn_800FB9D0(void* m, void* b, void* a, void* t);
-extern void fn_800FBC90(void* m, void* b, void* c, void* d);
+extern void unitModelMaterialBuildPrimary(void* m, void* b, void* a, void* t);
+extern void unitModelMaterialBuildSecondary(void* m, void* b, void* c, void* d);
 #if TARGET_PC
-extern FE10_PROTO int fn_8023F8EC(void*);
+extern FE10_PROTO int fileTableDataOfName(void*);
 #else
-extern void* fn_8023F8EC(void*);
+extern void* fileTableDataOfName(void*);
 #endif
-extern void fn_8023F1A0(void*, int);
-extern BOOL fn_8023F880(void*);
-extern char* fn_800F0B08(void*, int);
-extern void fn_80104ABC(MapUnit*);
-extern void fn_80006EE0(void*);
+extern void filePreloadByName(void*, int);
+extern BOOL fileTableIsReady(void*);
+extern char* unitModelFilePathBuild(void*, int);
+extern void unitProcNodesDestroyForUnit(MapUnit*);
+extern void gActorDestroy(void*);
 #if TARGET_PC
-extern FE10_PROTO void fn_8023F1A8(void*);   /* u32 in the definition: w0 of a window pointer is the Wii address */
+extern FE10_PROTO void fileTableReleaseByHandle(void*);   /* u32 in the definition: w0 of a window pointer is the Wii address */
 #else
-extern void fn_8023F1A8(void*);
+extern void fileTableReleaseByHandle(void*);
 #endif
-extern void* fn_80007F68(void*);
-extern void fn_800F6AEC(MapUnit*, int);
-extern s16 fn_801237EC(MapUnit*);
-extern int fn_801092C4(void*);
-extern int fn_800F14A8(void*, int);
+extern void* gActorOwnerTexturePack(void*);
+extern void unitModelStart(MapUnit*, int);
+extern s16 unitEffectiveMaxHp(MapUnit*);
+extern int unitStatusAnyActiveAlt(void*);
+extern int unitAnimInfoHasFlag1(void*, int);
 
-void fn_800F3360(GXColor c, f32 x, f32 y, int z) {
-    fn_800F280C(c, x, y, z);
+void mapSplatColourAtByRecord(GXColor c, f32 x, f32 y, int z) {
+    mapSplatColourAt(c, x, y, z);
 }
 
-void fn_800F3874(void) {
+void unitAnimSystemTeardown(void) {
     ObjPair* p;
-    fn_8012D78C();
-    fn_80079978(lbl_804CB738);
-    fn_80079978(lbl_804CB734);
+    unitsStopModelsAllArmies();
+    heapFreeAligned(lbl_804CB738);
+    heapFreeAligned(lbl_804CB734);
 #if TARGET_PC
     p = lbl_804CB748;
     if (p) {
-        fn_80078E24(PN(p->a));
+        gameHeapFree(PN(p->a));
         p->a = 0;
-        fn_80078E24(PS(p->b));
+        gameHeapFree(PS(p->b));
         p->b = 0;
-        fn_80078E24(p);
+        gameHeapFree(p);
         lbl_804CB748 = NULL;
     }
 #else
     p = lbl_804CB748;
     if (p) {
         if (p) {
-            fn_80078E24(p->a);
+            gameHeapFree(p->a);
             p->a = NULL;
-            fn_80078E24(p->b);
+            gameHeapFree(p->b);
             p->b = NULL;
-            fn_80078E24(p);
+            gameHeapFree(p);
         }
         lbl_804CB748 = NULL;
     }
 #endif
-    fn_8001D424(lbl_804CB730);
+    sheetHandleRelease(lbl_804CB730);
     lbl_804CB730 = NULL;
 }
 
@@ -421,49 +422,49 @@ static inline void PoolReset(ObjPair* p) {
 }
 #endif
 
-void fn_800F3900(void) {
+void unitAnimPoolReset(void) {
     if (lbl_804CB748) {
         PoolReset(lbl_804CB748);
     }
 }
 
-void fn_800F3984(void) {
-    fn_801764F8(0, 0, 0x260, 0x1C0, lbl_804CB734);
-    fn_8017659C(0.0f, 0, 0, 0x260, 0x1C0, lbl_804CB743, &lbl_804CB744, lbl_804CB734);
+void glowScreenCopyBlit(void) {
+    screenCopyToTexture(0, 0, 0x260, 0x1C0, lbl_804CB734);
+    textureRectBlurDraw(0.0f, 0, 0, 0x260, 0x1C0, lbl_804CB743, &lbl_804CB744, lbl_804CB734);
 }
 
-void fn_800F39DC(MapUnit* m) {
+void unitMapPositionRefresh(MapUnit* m) {
     int x;
     int y;
-    if (fn_8013B9CC()) {
+    if (sceneryIsLoaded()) {
         x = m->mapX;
         y = m->mapY;
         m->x = 0.5f + (f32)x;
         m->y = 0.5f + (f32)y;
-        m->z = fn_80113F00(lbl_803EC898, 0.5f + (f32)x, 0.5f + (f32)y);
+        m->z = mapHeightAt(lbl_803EC898, 0.5f + (f32)x, 0.5f + (f32)y);
         m->flags2 &= ~0x240ULL;
-        fn_80008F20(m->model, 0xFF);
-        if (fn_8011F680(m)) {
+        gActorSetAlpha(m->model, 0xFF);
+        if (unitIsHiddenInFog(m)) {
             m->flags2 |= 0x40;
-            fn_80008F20(m->model, 0);
+            gActorSetAlpha(m->model, 0);
         }
-        if (fn_8013818C(fn_8013B9A8(), x, y)) {
+        if (sceneryEntryCoversTile(sceneryRootGet(), x, y)) {
             m->flags2 |= 0x80;
         } else {
             m->flags2 &= ~0x80ULL;
         }
     } else {
-        fn_80008F20(m->model, 0xFF);
+        gActorSetAlpha(m->model, 0xFF);
     }
 }
 
-void fn_800F3B50(MapUnit* m, f32 x, f32 y) {
+void mapPositionSet(MapUnit* m, f32 x, f32 y) {
     m->x = x;
     m->y = y;
-    m->z = fn_80113F00(lbl_803EC898, x, y);
+    m->z = mapHeightAt(lbl_803EC898, x, y);
 }
 
-void fn_800F3EB0(
+void unitFigureTintSet(
 #if TARGET_PC
 MapUnit* m, fe10_rgba cv
 #else
@@ -475,32 +476,32 @@ MapUnit* m, GXColor* c
 #endif
     void* mdl = m->model;
     if (mdl) {
-        fn_80008F10(mdl, c->r, c->g, c->b);
-        fn_80008F20(mdl, c->a);
+        gActorSetRgb(mdl, c->r, c->g, c->b);
+        gActorSetAlpha(mdl, c->a);
     }
 }
 
-void fn_800F3F08(MapUnit* m, int a) {
-    fn_80008F20(m->model, a);
+void unitModelSetAlpha(MapUnit* m, int a) {
+    gActorSetAlpha(m->model, a);
 }
 
-void fn_800F3F14(MapUnit* m, f32 v) {
+void unitModelSetAnimSpeed(MapUnit* m, f32 v) {
     m->unk84 = v;
 }
 
-void fn_800F3F1C(MapUnit* m, int a) {
-    fn_80008F5C(m->model, a);
+void unitModelSetLightGroup(MapUnit* m, int a) {
+    gActorLightGroupSet(m->model, a);
 }
 
-void fn_800F3F28(MapUnit* m, s16 v) {
+void unitModelSetAnimRecordId(MapUnit* m, s16 v) {
     m->unkDA = v;
 }
 
-void fn_800F3F30(MapUnit* m, s8 v) {
+void unitModelSetWeaponAnimSlot(MapUnit* m, s8 v) {
     m->unkD8 = v;
 }
 
-void fn_800F3F38(MapUnit* m, int dir) {
+void unitModelSetHeadingFromDir(MapUnit* m, int dir) {
     int a;
     if (dir == 0) {
         return;
@@ -537,7 +538,7 @@ void fn_800F3F38(MapUnit* m, int dir) {
     m->angle = 64.0f * a;
 }
 
-u8 fn_800F3FE4(MapUnit* m) {
+u8 headingQuadrantBit(MapUnit* m) {
     f32 a = 0.015625f * m->angle;
     if (a < 0.0f) {
         a += 360.0f;
@@ -558,8 +559,8 @@ u8 fn_800F3FE4(MapUnit* m) {
     return 4;
 }
 
-u8 fn_800F40F4(MapUnit* m) {
-    switch (fn_800F3FE4(m)) {
+u8 headingOppositeOctant(MapUnit* m) {
+    switch (headingQuadrantBit(m)) {
     case 1:
         return 2;
     case 2:
@@ -576,7 +577,7 @@ static inline BOOL InMidRange(int v) {
     return v >= 15 && v < 30;
 }
 
-char* fn_800F416C(MapUnit* m) {
+char* unitAnimSetName(MapUnit* m) {
     MUData* d = m->data;
     int i;
     char* s;
@@ -584,14 +585,14 @@ char* fn_800F416C(MapUnit* m) {
         d = ((MUOwner*)d)->data;
     }
     i = 0;
-    if (!fn_8011B77C(d->unk24, lbl_804CA4E8)) {
-        if (fn_8011B77C(d->unk24, lbl_804CA4E0)) {
+    if (!skillTableHasName(d->unk24, lbl_804CA4E8)) {
+        if (skillTableHasName(d->unk24, lbl_804CA4E0)) {
             i = 1;
         }
-        if (fn_8011B77C(d->unk24, lbl_804CA4E4)) {
+        if (skillTableHasName(d->unk24, lbl_804CA4E4)) {
             i = 2;
         }
-    } else if (fn_8011B77C(d->unk24, lbl_804CA4EC)) {
+    } else if (skillTableHasName(d->unk24, lbl_804CA4EC)) {
         if (m->unkFE >= 30) {
             i = 3;
         } else {
@@ -608,7 +609,7 @@ char* fn_800F416C(MapUnit* m) {
     return s;
 }
 
-int fn_800F4284(
+int unitModelFindBone(
 #if TARGET_PC
 MapUnit* m, char* k
 #else
@@ -616,7 +617,7 @@ MapUnit* m, int k
 #endif
 ) {
     if (m->flags & 2) {
-        return fn_80007630(m->model, k);
+        return gActorFindBoneByName(m->model, k);
     }
     return -1;
 }
@@ -624,9 +625,9 @@ MapUnit* m, int k
 static inline int MU_Joint(MapUnit* m, int k) {
     if (m->flags & 2) {
 #if TARGET_PC
-        return fn_80007630(m->model, (char*)(uintptr_t)k);
+        return gActorFindBoneByName(m->model, (char*)(uintptr_t)k);
 #else
-        return fn_80007630(m->model, k);
+        return gActorFindBoneByName(m->model, k);
 #endif
     }
     return -1;
@@ -635,7 +636,7 @@ static inline int MU_Joint(MapUnit* m, int k) {
 static inline BOOL MU_JointPos(MapUnit* m, int j, Vec* out) {
     if (j >= 0) {
         Vec v;
-        v = fn_800076E8(m->model, j);
+        v = gActorBoneWorldPosition(m->model, j);
         out->x = v.x;
         out->y = v.y;
         out->z = v.z;
@@ -644,15 +645,15 @@ static inline BOOL MU_JointPos(MapUnit* m, int j, Vec* out) {
     return 0;
 }
 
-BOOL fn_800F42A0(MapUnit* m, int k, Vec* out) {
+BOOL unitModelBonePosition(MapUnit* m, int k, Vec* out) {
     return MU_JointPos(m, MU_Joint(m, k), out);
 }
 
-BOOL fn_800F432C(MapUnit* m, int j, Vec* out) {
+BOOL unitBoneWorldPosition(MapUnit* m, int j, Vec* out) {
     return MU_JointPos(m, j, out);
 }
 
-int fn_800F4394(
+int unitModelBoneIndex(
 #if TARGET_PC
 MapUnit* m, char* k
 #else
@@ -660,34 +661,34 @@ MapUnit* m, int k
 #endif
 ) {
     if (m->flags & 2) {
-        return fn_80009BC8(m->model, k);
+        return gActorBoneIndexByName(m->model, k);
     }
     return -1;
 }
 
-int fn_800F43B0(MapUnit* m) {
+int unitWeaponAnimSlot(MapUnit* m) {
     int r;
     if (m->unkD8 >= 0) {
         r = m->unkD8;
     } else {
-        r = fn_800F002C(fn_8012759C(m), 0);
+        r = unitWeaponAnimKindId(unitEquippedWeaponSlot(m), 0);
     }
     return r;
 }
 
-void* fn_800F43F0(MapUnit* m) {
+void* unitAnimRecordForUnit(MapUnit* m) {
     char* s;
     void* r;
     if (m->unkDA >= 0) {
-        return fn_800F0AF4(m->unkDA);
+        return animRecordAt(m->unkDA);
     }
-    s = fn_800F416C(m);
+    s = unitAnimSetName(m);
     if (s == NULL || *s == 0) {
-        return fn_800F0B04(lbl_80367BA4 + 0x11);
+        return residentRecordFindByName(lbl_80367BA4 + 0x11);
     }
-    r = fn_800F0B04(s);
+    r = residentRecordFindByName(s);
     if (r == NULL) {
-        r = fn_800F0B04(lbl_80367BA4 + 0x11);
+        r = residentRecordFindByName(lbl_80367BA4 + 0x11);
     }
     return r;
 }
@@ -696,11 +697,11 @@ void
 #if TARGET_PC
 *
 #endif
-fn_800F446C(MapUnit* m, int k) {
+unitAnimFilePathLookup(MapUnit* m, int k) {
 #if TARGET_PC
-    return fn_800F0CBC(fn_800F43F0(m), fn_800F43B0(m), k);
+    return unitAnimFilePathResolve(unitAnimRecordForUnit(m), unitWeaponAnimSlot(m), k);
 #else
-    fn_800F0CBC(fn_800F43F0(m), fn_800F43B0(m), k);
+    unitAnimFilePathResolve(unitAnimRecordForUnit(m), unitWeaponAnimSlot(m), k);
 #endif
 }
 
@@ -708,61 +709,61 @@ void
 #if TARGET_PC
 *
 #endif
-fn_800F4544(MapUnit* m, char* name) {
-    int k = fn_800F0994(name);
+unitAnimFilePathLookupByName(MapUnit* m, char* name) {
+    int k = animModeIndexByName(name);
 #if TARGET_PC
-    return fn_800F0CBC(fn_800F43F0(m), fn_800F43B0(m), k);
+    return unitAnimFilePathResolve(unitAnimRecordForUnit(m), unitWeaponAnimSlot(m), k);
 #else
-    fn_800F0CBC(fn_800F43F0(m), fn_800F43B0(m), k);
+    unitAnimFilePathResolve(unitAnimRecordForUnit(m), unitWeaponAnimSlot(m), k);
 #endif
 }
 
-int fn_800F4628(MapUnit* m, int k) {
-    return fn_800F130C(fn_800F43F0(m), fn_800F43B0(m), k);
+int unitAnimRecordHasSlot(MapUnit* m, int k) {
+    return unitAnimSlotHasEntry(unitAnimRecordForUnit(m), unitWeaponAnimSlot(m), k);
 }
 
-int fn_800F4700(MapUnit* m, char* name) {
+int unitAnimRecordHasSlotByName(MapUnit* m, char* name) {
     int k;
     if (name == NULL) {
         return 0;
     }
-    k = fn_800F0994(name);
-    return fn_800F130C(fn_800F43F0(m), fn_800F43B0(m), k);
+    k = animModeIndexByName(name);
+    return unitAnimSlotHasEntry(unitAnimRecordForUnit(m), unitWeaponAnimSlot(m), k);
 }
 
-struct UnitRef* fn_800F47F4(MapUnit* m) {
+struct UnitRef* unitCurrentAnimRecord(MapUnit* m) {
     return m->unkDC;
 }
 
-char* fn_800F47FC(MapUnit* m, int k) {
-    void* c = fn_800F43F0(m);
+char* unitVoiceSheetPath(MapUnit* m, int k) {
+    void* c = unitAnimRecordForUnit(m);
     char* s;
     switch (k) {
     case 0:
-        s = fn_800F0C68(c, 0);
+        s = unitModelTexturePathBuild(c, 0);
         break;
     case 1:
-        s = fn_800F0C68(c, 1);
+        s = unitModelTexturePathBuild(c, 1);
         break;
     case 2:
-        s = fn_800F0C68(c, 2);
+        s = unitModelTexturePathBuild(c, 2);
         break;
     case 3:
-        s = fn_800F0C68(c, 3);
+        s = unitModelTexturePathBuild(c, 3);
         break;
     default:
-        s = fn_800F0C68(c, 0);
+        s = unitModelTexturePathBuild(c, 0);
         break;
     }
-    if (s == NULL || fn_8023F9F4(s) == 0x40000) {
+    if (s == NULL || fileTableFlagsOfName(s) == 0x40000) {
         s = lbl_804CA4A8;
     }
     return s;
 }
 
-void fn_800F5088(MapUnit* m, u8 v) {
+void unitAnimModeSetAndRefresh(MapUnit* m, u8 v) {
     m->unkC7 = v;
-    fn_800F5090(m);
+    unitAnimStateRebuild(m);
 }
 
 #if TARGET_PC
@@ -770,43 +771,43 @@ void fn_800F5088(MapUnit* m, u8 v) {
 #include <stdlib.h>
 extern int fe10_battle_model_active(const void* charData);   /* port/rvl-extra/battlemodels.cpp */
 #endif
-void fn_800F629C(MapUnit* m, void* mdl) {
+void unitModelHideListedParts(MapUnit* m, void* mdl) {
     f32 mtx[12];
     void* r;
     int i;
 #if TARGET_PC
     /* mod: battle models on the map. The joint list hides the map model's other weapons (nodes
-       found by name pieces "sw", "ax", "ha", ... in fn_800F5090). On a battle skeleton those
+       found by name pieces "sw", "ax", "ha", ... in unitAnimStateRebuild). On a battle skeleton those
        pieces hit unrelated bones (wyvern wings, hands): battle models carry no map weapons. */
     if (getenv("FE10_TRACE_BMW") && m->nJoints) {
         static int nt;
-        int act = fe10_battle_model_active(fn_800F43F0(m));
+        int act = fe10_battle_model_active(unitAnimRecordForUnit(m));
         int hit = 0;
         for (int q = 0; q < m->nJoints; q++) hit |= m->joints[q] == 51 || m->joints[q] == 60;
         if ((act || hit) && nt++ < 40) {
-            const u8* cd = (const u8*)fn_800F43F0(m);
+            const u8* cd = (const u8*)unitAnimRecordForUnit(m);
             const u8* rec = cd ? (const u8*)fe10_p32(fe10_ld32(cd + 0x10)) : 0;
             fprintf(stderr, "fe10: bm hide unit %p joints %d [%d %d %d %d] active %d model %s tex %s\n", (void*)m, m->nJoints,
                     m->joints[0], m->joints[1], m->joints[2], m->joints[3], act, rec ? (const char*)fe10_p32(fe10_ld32(rec)) : "-",
                     cd ? (const char*)fe10_p32(fe10_ld32(cd + 0xC)) : "-");
         }
     }
-    if (fe10_battle_model_active(fn_800F43F0(m))) return;
+    if (fe10_battle_model_active(unitAnimRecordForUnit(m))) return;
 #endif
     if (m->nJoints != 0) {
         if (mdl == NULL) {
             mdl = m->model;
         }
         fn_8031292C(mtx, 0.0f, 0.0f, 0.0f);
-        r = fn_800080B8(mdl);
+        r = gActorInheritedPoseMatrices(mdl);
         for (i = 0; i < m->nJoints; i++) {
-            fn_8000F1D4(fn_800078E4(mdl, m->joints[i]), r);
+            gAnimNodeSubtreeHide(gActorBoneAt(mdl, m->joints[i]), r);
         }
     }
 }
 
 
-void fn_800F64D4(MapUnit* m) {
+void unitAnimFieldsInit(MapUnit* m) {
     m->angle = 0;
     m->unkC6 = 100;
     m->unk2 = 0;
@@ -822,63 +823,63 @@ void fn_800F64D4(MapUnit* m) {
     m->unkDC = NULL;
 }
 
-void fn_800F651C(MapUnit* m, int k) {
-    void* p = fn_800F0CBC(fn_800F43F0(m), fn_800F43B0(m), k);
+void unitAnimFilesPreload(MapUnit* m, int k) {
+    void* p = unitAnimFilePathResolve(unitAnimRecordForUnit(m), unitWeaponAnimSlot(m), k);
     if (p) {
-        fn_8023F1A0(p, 0);
+        filePreloadByName(p, 0);
     }
 }
 
-void fn_800F6604(MapUnit* m, char* name) {
-    int k = fn_800F0994(name);
-    void* p = fn_800F0CBC(fn_800F43F0(m), fn_800F43B0(m), k);
+void unitAnimFilesPreloadByName(MapUnit* m, char* name) {
+    int k = animModeIndexByName(name);
+    void* p = unitAnimFilePathResolve(unitAnimRecordForUnit(m), unitWeaponAnimSlot(m), k);
     if (p) {
-        fn_8023F1A0(p, 0);
+        filePreloadByName(p, 0);
     }
 }
 
-BOOL fn_800F66F8(MapUnit* m, int k) {
-    void* p = fn_800F0CBC(fn_800F43F0(m), fn_800F43B0(m), k);
+BOOL unitAnimFilesReady(MapUnit* m, int k) {
+    void* p = unitAnimFilePathResolve(unitAnimRecordForUnit(m), unitWeaponAnimSlot(m), k);
     if (p == NULL) {
         return 1;
     }
-    return fn_8023F880(p);
+    return fileTableIsReady(p);
 }
 
-BOOL fn_800F67E4(MapUnit* m, char* name) {
-    int k = fn_800F0994(name);
-    void* p = fn_800F0CBC(fn_800F43F0(m), fn_800F43B0(m), k);
+BOOL unitAnimFilesReadyByName(MapUnit* m, char* name) {
+    int k = animModeIndexByName(name);
+    void* p = unitAnimFilePathResolve(unitAnimRecordForUnit(m), unitWeaponAnimSlot(m), k);
     if (p == NULL) {
         return 1;
     }
-    return fn_8023F880(p);
+    return fileTableIsReady(p);
 }
 
-void fn_800F68DC(MapUnit* m, int k) {
-    void* c = fn_800F43F0(m);
+void unitModelFilesPreload(MapUnit* m, int k) {
+    void* c = unitAnimRecordForUnit(m);
     u8 w;
     k |= 0x40;
-    fn_8023F1A0(fn_800F0B08(c, -1), k);
+    filePreloadByName(unitModelFilePathBuild(c, -1), k);
     w = m->unkF4->unk8;
-    if (!fn_800F14A8(c, w)) {
-        char* s = fn_800F47FC(m, w);
+    if (!unitAnimInfoHasFlag1(c, w)) {
+        char* s = unitVoiceSheetPath(m, w);
         if (s != lbl_804CA4A8) {
-            fn_8023F1A0(s, k);
+            filePreloadByName(s, k);
         }
     }
     m->flags |= 1;
 }
 
-BOOL fn_800F69E4(MapUnit* m) {
-    void* c = fn_800F43F0(m);
+BOOL unitModelFilesReady(MapUnit* m) {
+    void* c = unitAnimRecordForUnit(m);
     u8 w;
-    if (!fn_8023F880(fn_800F0B08(c, -1))) {
+    if (!fileTableIsReady(unitModelFilePathBuild(c, -1))) {
         return 0;
     }
     w = m->unkF4->unk8;
-    if (!fn_800F14A8(c, w)) {
-        char* s = fn_800F47FC(m, w);
-        if (s != lbl_804CA4A8 && !fn_8023F880(s)) {
+    if (!unitAnimInfoHasFlag1(c, w)) {
+        char* s = unitVoiceSheetPath(m, w);
+        if (s != lbl_804CA4A8 && !fileTableIsReady(s)) {
             return 0;
         }
     }
@@ -898,72 +899,72 @@ static inline void MU_Release(MapUnit* m) {
 #if TARGET_PC
         fe10_bm_weapon_release(m);
 #endif
-        fn_80104ABC(m);
-        fn_80006EE0(m->model);
+        unitProcNodesDestroyForUnit(m);
+        gActorDestroy(m->model);
         if (m->unkE0) {
-            fn_8023F1A8(m->unkE0);
+            fileTableReleaseByHandle(m->unkE0);
             m->unkE0 = NULL;
         }
         m->unkDC = NULL;
     }
 }
 
-void fn_800F7410(MapUnit* m, int reinit) {
+void unitModelStop(MapUnit* m, int reinit) {
     if (*(volatile u16*)&m->flags & 2) {
         m->flags &= ~2;
 #if TARGET_PC
         fe10_bm_weapon_release(m);
 #endif
-        fn_80104ABC(m);
-        fn_80006EE0(m->model);
+        unitProcNodesDestroyForUnit(m);
+        gActorDestroy(m->model);
         if (m->unkE0) {
-            fn_8023F1A8(m->unkE0);
+            fileTableReleaseByHandle(m->unkE0);
             m->unkE0 = NULL;
         }
         m->unkDC = NULL;
         if (reinit) {
-            fn_800F64D4(m);
+            unitAnimFieldsInit(m);
         }
     }
 }
 
-void fn_800F74D0(MapUnit* m, int k) {
+void unitModelRestartIfChanged(MapUnit* m, int k) {
     if (!(m->flags & 2)) {
         return;
     }
 #if TARGET_PC
-    if (fe10_c32((void*)m->unkE0) == (u32)fn_8023F8EC(fn_800F0B08(fn_800F43F0(m), -1))) {
+    if (fe10_c32((void*)m->unkE0) == (u32)fileTableDataOfName(unitModelFilePathBuild(unitAnimRecordForUnit(m), -1))) {
 #else
-    if (m->unkE0 == fn_8023F8EC(fn_800F0B08(fn_800F43F0(m), -1))) {
+    if (m->unkE0 == fileTableDataOfName(unitModelFilePathBuild(unitAnimRecordForUnit(m), -1))) {
 #endif
-        void* r = fn_80007F68(m->model);
+        void* r = gActorOwnerTexturePack(m->model);
 #if TARGET_PC
-        if (fe10_c32((void*)r) == (u32)fn_8023F8EC(fn_800F47FC(m, m->unkF4->unk8))) {
+        if (fe10_c32((void*)r) == (u32)fileTableDataOfName(unitVoiceSheetPath(m, m->unkF4->unk8))) {
 #else
-        if (r == fn_8023F8EC(fn_800F47FC(m, m->unkF4->unk8))) {
+        if (r == fileTableDataOfName(unitVoiceSheetPath(m, m->unkF4->unk8))) {
 #endif
             return;
         }
     }
     MU_Release(m);
-    fn_800F6AEC(m, k);
+    unitModelStart(m, k);
 }
 
-int fn_800F760C(MapUnit* m) {
+int unitAnimLowHpModeCheck(MapUnit* m) {
     int v = m->unk114;
     int ok;
-    if (v * 100 < fn_801237EC(m) * 20) {
+    if (v * 100 < unitEffectiveMaxHp(m) * 20) {
         ok = 1;
     } else {
-        ok = fn_801092C4(m->unk110);
+        ok = unitStatusAnyActiveAlt(m->unk110);
     }
-    if (ok && fn_800F130C(fn_800F43F0(m), fn_800F43B0(m), 2)) {
+    if (ok && unitAnimSlotHasEntry(unitAnimRecordForUnit(m), unitWeaponAnimSlot(m), 2)) {
         return 2;
     }
     return 0;
 }
 
-BOOL fn_800F7724(MapUnit* m) {
+BOOL unitFigureIsShown(MapUnit* m) {
     if (m->flags2 & 0x40100009CULL) {
         return 0;
     }
@@ -976,7 +977,7 @@ BOOL fn_800F7724(MapUnit* m) {
     return m->unk33 != 0;
 }
 
-Vec fn_800F7790(MapUnit* m) {
+Vec unitModelCentrePosition(MapUnit* m) {
     Vec v;
     Vec o;
     Vec t;
@@ -984,10 +985,10 @@ Vec fn_800F7790(MapUnit* m) {
     if (m->flags & 2) {
         void* mdl = m->model;
         if (m->unkC8 < 0) {
-            fn_8001E9E4((u8*)mdl + 0x10, &v);
+            matrixGetTranslation((u8*)mdl + 0x10, &v);
             v.z -= 0.5f;
         } else {
-            t = fn_800076E8(mdl, m->unkC8);
+            t = gActorBoneWorldPosition(mdl, m->unkC8);
             v.x = t.x;
             v.y = t.y;
             v.z = t.z;
@@ -1003,7 +1004,7 @@ Vec fn_800F7790(MapUnit* m) {
     return v;
 }
 
-void fn_800F7D04(MapUnit* m) {
+void unitModelAnimAdvance(MapUnit* m) {
     if (!(m->flags & 2)) {
         return;
     }
@@ -1017,25 +1018,25 @@ void fn_800F7D04(MapUnit* m) {
     {
         f32 step = fe10_map_idle_step(m->unkC7);
         if (step != 1.0f) {
-            f32 dt = fn_80006CF8();
-            fn_80006D00(dt * step);
-            fn_800081D4(m->model);
-            fn_80006D00(dt);
+            f32 dt = animTimeScaleGet();
+            animTimeScaleSet(dt * step);
+            gAnimClockAdvance(m->model);
+            animTimeScaleSet(dt);
             return;
         }
     }
 #endif
-    fn_800081D4(m->model);
+    gAnimClockAdvance(m->model);
 }
 
-void fn_800F7D30(void) {
+void glowBoxReset(void) {
     lbl_803E8FD8[0] = 10000.0f;
     lbl_803E8FD8[1] = 10000.0f;
     lbl_803E8FE4[0] = -10000.0f;
     lbl_803E8FE4[1] = -10000.0f;
 }
 
-void fn_800F7D5C(void) {
+void glowBoxFinish(void) {
     if (lbl_804CB740) {
         lbl_803E8FD8[0] = 0.0f;
         lbl_803E8FD8[1] = 0.0f;
@@ -1061,8 +1062,8 @@ void fn_800F7D5C(void) {
     }
 }
 
-void fn_800F7E40(int h) {
-    if (fn_8017DA30(0x80)) {
+void modelGlowRender(int h) {
+    if (savedTimestampGetStub(0x80)) {
         return;
     }
     lbl_804CB744.r = 0x60;
@@ -1070,19 +1071,19 @@ void fn_800F7E40(int h) {
     lbl_804CB744.b = 0x60;
     lbl_804CB744.a = 0x60;
     lbl_804CB743 = 1;
-    fn_8007E154();
-    fn_8007E4E4(0.0f, 0.0f, h, 1.0f);
-    fn_8007E174(0, 0x410);
-    fn_8007E7DC(0xFF);
-    fn_8007E164();
-    fn_800800D4(0xB);
-    fn_80080910(fn_800F3984, 0);
-    fn_80080308();
-    fn_8007E7F4();
+    gfxStateBegin();
+    transformSetTranslateScale(0.0f, 0.0f, h, 1.0f);
+    gfxStateLoadTexture(0, 0x410);
+    gfxSetAlphaScale(0xFF);
+    gfxStateEnd();
+    gfxDrawBegin(0xB);
+    drawStateCallbackSet(glowScreenCopyBlit, 0);
+    gfxDrawEnd();
+    gfxResetState();
 }
 
-void fn_800F7F04(void) {
-    if (fn_8017DA30(0x80)) {
+void mapGlowCopyStep(void) {
+    if (savedTimestampGetStub(0x80)) {
         return;
     }
     lbl_804CB744.r = 0x30;
@@ -1093,23 +1094,23 @@ void fn_800F7F04(void) {
     if (lbl_803E8FD8[0] >= lbl_803E8FE4[0] || lbl_803E8FD8[1] >= lbl_803E8FE4[1]) {
         return;
     }
-    fn_8000F9C8(0, lbl_803E8FD8[0], lbl_803E8FD8[1], lbl_803E8FE4[0] - lbl_803E8FD8[0], lbl_803E8FE4[1] - lbl_803E8FD8[1]);
-    fn_8000FF74(0);
-    fn_800F3984();
-    fn_800104DC(0);
+    gCameraSetScissorBox(0, lbl_803E8FD8[0], lbl_803E8FD8[1], lbl_803E8FE4[0] - lbl_803E8FD8[0], lbl_803E8FE4[1] - lbl_803E8FD8[1]);
+    gCameraSetScreenSpace(0);
+    glowScreenCopyBlit();
+    gCameraResetScreenRect(0);
 }
 
-void fn_800F8030(void* a) {
-    fn_80010788(a, 0x8F, fn_800F7F04, 0);
+void mapGlowCallbackRegister(void* a) {
+    sceneCallbackRegister(a, 0x8F, mapGlowCopyStep, 0);
 }
 
-void fn_800F87CC(void) {
-    if (((MapState*)fn_8013B9A8())->flags & 0x10) {
-        fn_80010788(NULL, 0x43, fn_800F8430, 0);
+void minimapRenderSchedule(void) {
+    if (((MapState*)sceneryRootGet())->flags & 0x10) {
+        sceneCallbackRegister(NULL, 0x43, minimapPaneRender, 0);
     }
 }
 
-void fn_800F8810(void* a) {
+void minimapTexObjInit(void* a) {
     fn_80305A40(a, lbl_804CB738, 0x98, 0x70, 0, 0, 0, 0);
     fn_80305C94(a, 1, 1, 0, 0, 0, 0.0f, 0.0f, 0.0f);
 }
@@ -1123,55 +1124,55 @@ static inline u8 TileShade(MapUnit* m) {
 static inline int MapCheck2(MapUnit* m) {
     s8 x = m->x;
     s8 y = m->y;
-    return fn_80117A0C(lbl_803EC898, x, y);
+    return mapCellIsOutside(lbl_803EC898, x, y);
 }
 
-void fn_800F91B8(MapUnit* m) {
-    if (fn_800F7724(m)) {
+void unitFigureDraw(MapUnit* m) {
+    if (unitFigureIsShown(m)) {
         Model* mdl = (Model*)m->model;
 #if TARGET_PC
-        AnimState* a = (AnimState*)fn_80007F3C(mdl);
+        AnimState* a = (AnimState*)gActorOwnerMeshData(mdl);
 #else
-        AnimState* a = fn_80007F3C(mdl);
+        AnimState* a = gActorOwnerMeshData(mdl);
 #endif
         u8 save = mdl->unk82;
         void* s3c = a->unk3C;
         void* s40 = a->unk40;
         void* s44 = a->unk44;
-        fn_8001B254(mdl);
+        gModelFlatGreyOverlayQueue(mdl);
         a->unk3C = s3c;
         a->unk40 = s40;
         a->unk44 = NULL;
         mdl->unk82 = 0x8E;
-        fn_800180F0(mdl);
+        gModelQueueLayers(mdl);
         if (s44) {
             a->unk3C = NULL;
             a->unk40 = NULL;
             a->unk44 = s44;
             mdl->unk82 = 0x95;
-            fn_800180F0(mdl);
+            gModelQueueLayers(mdl);
         }
         a->unk3C = s3c;
         a->unk40 = s40;
         a->unk44 = s44;
         mdl->unk82 = save;
-        fn_800F629C(m, NULL);
+        unitModelHideListedParts(m, NULL);
 #if TARGET_PC
         fe10_bm_weapon_draw(m);
 #endif
-        { int tx = m->x; int ty = m->y; fn_80008F64(mdl, (tx + ty * 5) % 25 * 4 + 0x9B); }
+        { int tx = m->x; int ty = m->y; gActorSetAltAlpha(mdl, (tx + ty * 5) % 25 * 4 + 0x9B); }
         {
             f32 x = m->x;
             f32 y = m->y;
-            if (!fn_80117A0C(lbl_803EC898, (s8)x, (s8)y)) {
-                fn_800F8880(m);
-                fn_800F8C2C(m);
+            if (!mapCellIsOutside(lbl_803EC898, (s8)x, (s8)y)) {
+                unitStatusIconCycleDraw(m);
+                unitHpBarDraw(m);
             }
         }
     }
 }
 
-void fn_800F9890(void) {
+void unitFadeLevelStep(void) {
     int v;
     if (lbl_804CB742 == 0) {
         return;
@@ -1187,26 +1188,26 @@ void fn_800F9890(void) {
     lbl_804CB741 = v;
 }
 
-void fn_800F98CC(void) {
-    fn_80010788((void*)3, 0x84, fn_800FA264, 0);
+void unitShadowCallbackRegister(void) {
+    sceneCallbackRegister((void*)3, 0x84, unitShadowsRender, 0);
 }
 
-void fn_800FAD48(void) {
-    if (!((GameFlags*)fn_80060728(lbl_803CAB38))->b6 && lbl_804CB73C) {
-        fn_80010788((void*)3, 0x85, fn_800FA9C0, 0);
+void unitMarkerOverlayRegister(void) {
+    if (!((GameFlags*)gameDataSettingsPtr(lbl_803CAB38))->b6 && lbl_804CB73C) {
+        sceneCallbackRegister((void*)3, 0x85, unitMarkerOverlayRender, 0);
     }
 }
 
-BOOL fn_800FADA0(MapUnit* m) {
+BOOL unitModelIsLoaded(MapUnit* m) {
     return (u16)(m->flags & 2) != 0;
 }
 
-BOOL fn_800FADB8(MapUnit* m) {
+BOOL unitIsOutsideMap(MapUnit* m) {
     f32 x = m->x;
     f32 y = m->y;
     s8 tx = x;
     s8 ty = y;
-    return fn_80117A0C(lbl_803EC898, tx, ty);
+    return mapCellIsOutside(lbl_803EC898, tx, ty);
 }
 
 static inline ModelHdr* MU_Hdr(MapUnit* m) {
@@ -1223,7 +1224,7 @@ static inline u32 ModelBit5(ModelHdr* h) {
 
 #pragma push
 #pragma auto_inline off
-BOOL fn_800FAE98(MapUnit* m) {
+BOOL unitAnimIsIdleOrBlocked(MapUnit* m) {
     ModelHdr* h;
     AnimInfo* a;
     if (!(m->flags & 2)) {
@@ -1233,7 +1234,7 @@ BOOL fn_800FAE98(MapUnit* m) {
         return 1;
     }
     h = (ModelHdr*)m->model;
-    a = fn_80007F10(h);
+    a = gActorOwnerClip(h);
     if (ModelBit4(MU_Hdr(m))) {
         return 1;
     }
@@ -1247,19 +1248,19 @@ BOOL fn_800FAE98(MapUnit* m) {
 }
 #pragma pop
 
-void fn_800FAF78(MapUnit* m) {
+void unitAnimJumpToEnd(MapUnit* m) {
     if (m->flags & 2) {
         void* mdl = m->model;
-        AnimInfo* a = fn_80007F10(mdl);
+        AnimInfo* a = gActorOwnerClip(mdl);
         if (a && a->unk10 == 0) {
-            fn_8000866C(mdl, -1.0f);
+            gAnimSetTime(mdl, -1.0f);
         }
     }
 }
 
-int fn_800FAFD4(MapUnit* m, int ev) {
+int unitModelNodeMatches(MapUnit* m, int ev) {
     if (m->flags & 2) {
-        return fn_80008C98(m->model, ev);
+        return gActorHasEventId(m->model, ev);
     }
     return 0;
 }
@@ -1271,19 +1272,19 @@ static inline f32 MU_AngleTo(MapUnit* m, f32 x, f32 y) {
     {
         f32 my = m->y;
         f32 mx = m->x;
-        return fn_80176A4C(mx, my, x, y);
+        return angleBetween(mx, my, x, y);
     }
 }
 
-f32 fn_800FB08C(MapUnit* m, MapUnit* o) {
+f32 unitHeadingToUnit(MapUnit* m, MapUnit* o) {
     return MU_AngleTo(m, o->x, o->y);
 }
 
-f32 fn_800FB100(MapUnit* m, f32 x, f32 y) {
+f32 unitHeadingToPoint(MapUnit* m, f32 x, f32 y) {
     return MU_AngleTo(m, x, y);
 }
 
-Vec fn_800FB178(MapUnit* m, f32 s) {
+Vec unitModelCardOffset(MapUnit* m, f32 s) {
     Vec v = {0};
     UnitRef* r = m->unkDC;
     if (r) {
@@ -1296,7 +1297,7 @@ Vec fn_800FB178(MapUnit* m, f32 s) {
     return v;
 }
 
-void fn_800FB228(MapUnit* m, BOOL on) {
+void unitModelSetFlag8(MapUnit* m, BOOL on) {
     ModelHdr* h = MU_Hdr(m);
     if (h) {
         if (on) {
@@ -1307,7 +1308,7 @@ void fn_800FB228(MapUnit* m, BOOL on) {
     }
 }
 
-void fn_800FB258(MapUnit* m, BOOL on) {
+void unitModelSetFlag10(MapUnit* m, BOOL on) {
     ModelHdr* h = MU_Hdr(m);
     if (h) {
         if (on) {
@@ -1318,7 +1319,7 @@ void fn_800FB258(MapUnit* m, BOOL on) {
     }
 }
 
-void fn_800FB288(MapUnit* m, BOOL on) {
+void unitModelSetFlag20(MapUnit* m, BOOL on) {
     ModelHdr* h = MU_Hdr(m);
     if (h) {
         if (on) {
@@ -1329,17 +1330,17 @@ void fn_800FB288(MapUnit* m, BOOL on) {
     }
 }
 
-void fn_800FB2B8(MapUnit* m, void* w) {
-    fn_8008A5C0(w, m->angle);
-    fn_8008A5AC(w, 0);
-    fn_8008A5AC(w, 0);
+void unitHeadingWrite(MapUnit* m, void* w) {
+    streamWriteU16(w, m->angle);
+    streamWriteU8(w, 0);
+    streamWriteU8(w, 0);
 }
 
-void fn_800FB304(MapUnit* m, void* r) {
-    fn_800F64D4(m);
-    m->angle = fn_8008A1B4(r);
-    fn_8008A1A0(r);
-    fn_8008A1A0(r);
+void unitAnimFieldsInitFromRecord(MapUnit* m, void* r) {
+    unitAnimFieldsInit(m);
+    m->angle = streamReadU16Be(r);
+    streamReadU8(r);
+    streamReadU8(r);
 }
 
 #if TARGET_PC
@@ -1398,7 +1399,7 @@ static inline void Pool_Free(ObjPair* p, PoolNode* n) {
 }
 #endif
 
-void fn_800FB824(void) {
+void unitShadowBlobsRender(void) {
     PoolNode* n;
     if (lbl_804CB748 == NULL) {
         return;
@@ -1409,7 +1410,7 @@ void fn_800FB824(void) {
             Pool_Free(lbl_804CB748, n);
         }
     }
-    fn_80010788((void*)3, 0x83, fn_800FB398, 0);
+    sceneCallbackRegister((void*)3, 0x83, unitShadowBlobDraw, 0);
 }
 
 #if TARGET_PC
@@ -1454,24 +1455,24 @@ static inline PoolNode* Pool_Alloc(ObjPair* p) {
 }
 #endif
 
-void fn_800FB904(s16 id, f32 x, f32 y) {
+void unitShadowBlobAdd(s16 id, f32 x, f32 y) {
     PoolNode* n = Pool_Alloc(lbl_804CB748);
     if (n) {
-        n->x = fn_8001E094(x);
-        n->y = fn_8001E094(y);
+        n->x = floatToFixedS16(x);
+        n->y = floatToFixedS16(y);
         n->id = id;
         n->timer = 0;
     }
 }
 
-void fn_800FC550(MUProc* q) {
+void procMuBlendEnd(MUProc* q) {
     if (!(q->flags40 & 0x100)) {
-        fn_80008B50(q->unit->model);
+        gActorBlendDelete(q->unit->model);
     }
 }
 
-void fn_800FC56C(MUProc* q) {
-    if (fn_800FAE98(q->unit)) {
-        fn_80083B78(q);
+void muTransferWaitAnimDone(MUProc* q) {
+    if (unitAnimIsIdleOrBlocked(q->unit)) {
+        nodeUnblock(q);
     }
 }

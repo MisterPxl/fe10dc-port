@@ -1,4 +1,5 @@
-/* fn_801D0D58 (round 22, agent r22b): exact.
+#include "game/names.h"
+/* scriptVmPushFrame (round 22, agent r22b): exact.
  * Event script VM: call a script function. Drops the callee's argument count
  * (fn+0xD, s8) from the stack as its locals base, reserves its local count (fn+0x12),
  * pushes the caller's pc, fn, globalsTop and locals, enters the function
@@ -76,15 +77,15 @@ static inline int Fetch32_(VM* vm) {
 extern "C" {
 extern int* lbl_804CB6A8;
 #if TARGET_PC
-FE10_PROTO void fn_800C3584(p32arg);
-FE10_PROTO u8* fn_80076F54(p32arg);
+FE10_PROTO void scriptVmSetStatus(p32arg);
+FE10_PROTO u8* residentSymbolFind(p32arg);
 #else
-void fn_800C3584(int);
-u8* fn_80076F54(int);
+void scriptVmSetStatus(int);
+u8* residentSymbolFind(int);
 #endif
-void fn_801D20D4(VM*, u8*);
-void fn_801D2378(VM*);
-void fn_801D0D58(VM*, u8*);
+void scriptVmCallNative(VM*, u8*);
+void scriptVmNopHandler(VM*);
+void scriptVmPushFrame(VM*, u8*);
 
 static inline int StrEq(const char* a, const char* b) {
     while (*a || *b) {
@@ -97,15 +98,15 @@ static inline int StrEq(const char* a, const char* b) {
 
 #define BIN(expr) { int b = Pop(); int a = Pop(); Push(expr); continue; }
 
-void fn_801D0EC0(VM* vm);
+void scriptVmRun(VM* vm);
 
 
 #if TARGET_PC
-FE10_PROTO void * fn_800C3558(void);
-FE10_PROTO void fn_800C3560(p32arg);
+FE10_PROTO void * scriptVmGetCurrent(void);
+FE10_PROTO void scriptVmSetCurrent(p32arg);
 #else
-int fn_800C3558();
-void fn_800C3560(int);
+int scriptVmGetCurrent();
+void scriptVmSetCurrent(int);
 #endif
 
 static inline long NARG(int a) { return a ? (long)fe10_p32((u32)a) : 0; }  /* low 32 bits = the int */
@@ -113,11 +114,11 @@ extern "C" int fe10_watch_on;
 extern "C" void fe10_watch_check(const void* script, const void* fn);
 #define CALLN(T, args) { int r = (int)((long (*) T)fe10_p32(F(fn, u32, 4))) args; if (fe10_watch_on) fe10_watch_check(0, fe10_p32(F(fn, u32, 4))); int* s = vm->sp; *s = r; vm->sp = s + 1; break; }
 
-void fn_801D20D4(VM* vm, u8* fn);
+void scriptVmCallNative(VM* vm, u8* fn);
 
-void fn_801D0C20(VM* vm);
+void scriptVmFrameInit(VM* vm);
 
-int fn_801D0C88(VM* vm, const char* name);
+int scriptVmLoadByName(VM* vm, const char* name);
 
 
 }
@@ -127,7 +128,7 @@ extern "C" {
 extern "C" {
 static inline void push_(VM* vm, int v) { *vm->sp++ = v; }
 #define PU(v) push_(vm, v)
-void fn_801D0D58(VM* vm, u8* fn) {
+void scriptVmPushFrame(VM* vm, u8* fn) {
     int n = F(fn, s16, 0x12);
     int* args = vm->sp - (s8)F(fn, u8, 0xD);
     vm->sp = args + n;
@@ -167,15 +168,15 @@ static inline int Fetch32_(VM* vm) {
 extern "C" {
 extern int* lbl_804CB6A8;
 #if TARGET_PC
-FE10_PROTO void fn_800C3584(p32arg);
-FE10_PROTO u8* fn_80076F54(p32arg);
+FE10_PROTO void scriptVmSetStatus(p32arg);
+FE10_PROTO u8* residentSymbolFind(p32arg);
 #else
-void fn_800C3584(int);
-u8* fn_80076F54(int);
+void scriptVmSetStatus(int);
+u8* residentSymbolFind(int);
 #endif
-void fn_801D20D4(VM*, u8*);
-void fn_801D2378(VM*);
-void fn_801D0D58(VM*, u8*);
+void scriptVmCallNative(VM*, u8*);
+void scriptVmNopHandler(VM*);
+void scriptVmPushFrame(VM*, u8*);
 
 static inline int StrEq(const char* a, const char* b) {
     while (*a || *b) {
@@ -188,24 +189,24 @@ static inline int StrEq(const char* a, const char* b) {
 
 #define BIN(expr) { int b = Pop(); int a = Pop(); Push(expr); continue; }
 
-void fn_801D0EC0(VM* vm);
+void scriptVmRun(VM* vm);
 
 
 #if TARGET_PC
-FE10_PROTO void * fn_800C3558(void);
-FE10_PROTO void fn_800C3560(p32arg);
+FE10_PROTO void * scriptVmGetCurrent(void);
+FE10_PROTO void scriptVmSetCurrent(p32arg);
 #else
-int fn_800C3558();
-void fn_800C3560(int);
+int scriptVmGetCurrent();
+void scriptVmSetCurrent(int);
 #endif
 
 #define CALLN(T, args) { int r = ((int (*) T)F(fn, void*, 4)) args; int* s = vm->sp; *s = r; vm->sp = s + 1; break; }
 
-void fn_801D20D4(VM* vm, u8* fn);
+void scriptVmCallNative(VM* vm, u8* fn);
 
-void fn_801D0C20(VM* vm);
+void scriptVmFrameInit(VM* vm);
 
-int fn_801D0C88(VM* vm, const char* name);
+int scriptVmLoadByName(VM* vm, const char* name);
 
 
 }
@@ -215,7 +216,7 @@ extern "C" {
 extern "C" {
 static inline void push_(VM* vm, int v) { *vm->sp++ = v; }
 #define PU(v) push_(vm, v)
-void fn_801D0D58(VM* vm, u8* fn) {
+void scriptVmPushFrame(VM* vm, u8* fn) {
     int n = F(fn, s16, 0x12);
     int* args = vm->sp - (s8)F(fn, u8, 0xD);
     vm->sp = args + n;

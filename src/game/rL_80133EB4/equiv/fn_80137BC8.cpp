@@ -1,15 +1,16 @@
-/* symcheck: r21 review, flag was an artefact. fn_80137BC8: (a) local `...rodata.0` is lbl_80369450 (0x78 bytes
+#include "game/names.h"
+/* symcheck: r21 review, flag was an artefact. sceneryLoadTerrainGrid: (a) local `...rodata.0` is lbl_80369450 (0x78 bytes
    equal). See docs/SCHED_REVIEW.md. */
-/* fn_80137BC8 (0x438): functionally equal at `sched` level (tools/check_regs.py, round 20). Copy of
+/* sceneryLoadTerrainGrid (0x438): functionally equal at `sched` level (tools/check_regs.py, round 20). Copy of
  * wip/r18_fn_80137BC8.cpp; the round 18 header below predates the `sched` class. Moved instructions (dd.py):
  *   - `li r22,0` one slot earlier in the original (before the `addi` of the map base);
  *   - tile copy: the address temporaries (`add`, `addis`, `addi +3`, `slwi`) and the `lha`/`sth` pair of the second
  *     corner height are interleaved differently. Each `sth` goes to a different array of lbl_803EC898 and each
  *     `lha` reads the node, so loads and stores don't overlap.
- * Caveat: the .rodata in front (six Vecs of fn_80134F90) is only there to place the string base.
+ * Caveat: the .rodata in front (six Vecs of sceneryUpdateVisibility) is only there to place the string base.
  */
-/* fn_80137BC8 (round 18): other. From wip/near3.cpp with the eight corner-height stores written back in and the real .rodata values in front (the six Vecs of fn_80134F90). Same size; 20 masked lines differ: scheduling of the address temporaries in the tile copy (volatile register dependent) and one li/addi swap. */
-/* ===== fn_80137BC8: 23 words: volatile registers in the tile copy ===== */
+/* sceneryLoadTerrainGrid (round 18): other. From wip/near3.cpp with the eight corner-height stores written back in and the real .rodata values in front (the six Vecs of sceneryUpdateVisibility). Same size; 20 masked lines differ: scheduling of the address temporaries in the tile copy (volatile register dependent) and one li/addi swap. */
+/* ===== sceneryLoadTerrainGrid: 23 words: volatile registers in the tile copy ===== */
 #include "game/rL_80133EB4/types.h"
 struct MM { u8 pad[0x4C]; u8 x4c, x4d; u8 pad4e[0x8A - 0x4E]; char name[1]; };
 #if TARGET_PC
@@ -23,19 +24,19 @@ extern const char lbl_803694D4[];
 extern u8 lbl_803EC898[];
 extern void fn_80290DDC(char*, const char*, ...);
 #if TARGET_PC
-extern FE10_PROTO void * fn_80076F54(char*);
+extern FE10_PROTO void * residentSymbolFind(char*);
 #else
-extern int fn_80076F54(char*);
+extern int residentSymbolFind(char*);
 #endif
-extern void* fn_80077064(char*);
-extern u8 fn_8011D1E4(void*);
-extern f32 fn_801146A8(void*, int, int, int);
-extern void fn_80114818(void*, int, int);
-extern void fn_80114850(void*, int, int);
+extern void* residentDataFindByName(char*);
+extern u8 databaseTerrainIdFind(void*);
+extern f32 mapGridCornerHeightChecked(void*, int, int, int);
+extern void mapFlagGridSet(void*, int, int);
+extern void mapFlagGridClear(void*, int, int);
 extern void fn_8031356C(Vec*, Vec*, Vec*);
 extern void fn_803134C4(Vec*, Vec*);
 extern f32 fn_8031354C(Vec*, Vec*);
-/* The six Vecs used by fn_80134F90 come first in this file's .rodata (real values). */
+/* The six Vecs used by sceneryUpdateVisibility come first in this file's .rodata (real values). */
 static const Vec sF0 = {10000.0f, 10000.0f, 10000.0f};
 static const Vec sF1 = {-10000.0f, -10000.0f, -10000.0f};
 static const Vec sF2 = {-0.25f, -0.25f, 0.0f};
@@ -52,7 +53,7 @@ static inline void Put(Mp* g, int idx, s16 a, s16 b) {
     *(s16*)(p + 0x15422) = a;
     *(s16*)(p + 0x1D42C) = b;
 }
-void fn_80137BC8(MM* mm) {
+void sceneryLoadTerrainGrid(MM* mm) {
     char path[0x40];
 /*P*/
     Mp* g;
@@ -74,15 +75,15 @@ void fn_80137BC8(MM* mm) {
     base = 0;
     a = 0;
     fn_80290DDC(path, lbl_803694D4 + 0x104, mm->name);
-    if (fn_80076F54(path)) base = (N*)fn_80077064(path);
+    if (residentSymbolFind(path)) base = (N*)residentDataFindByName(path);
     fn_80290DDC(path, lbl_803694D4 + 0x113, mm->name);
-    if (fn_80076F54(path)) a = (u16*)fn_80077064(path);
+    if (residentSymbolFind(path)) a = (u16*)residentDataFindByName(path);
     s = lbl_803694D4;
     fn_80290DDC(path, s + 0x121, mm->name);
-    if (fn_80076F54(path)) {
-        extra = (N*)fn_80077064(path);
+    if (residentSymbolFind(path)) {
+        extra = (N*)residentDataFindByName(path);
         fn_80290DDC(path, s + 0x12E, mm->name);
-        b = (u16*)fn_80077064(path);
+        b = (u16*)residentDataFindByName(path);
     } else {
         extra = base;
         b = a;
@@ -97,7 +98,7 @@ void fn_80137BC8(MM* mm) {
             for (x = 0; x < mm->x4c; x++) {
                 n1 = &base[*a++];
                 n2 = &extra[*bb++];
-                u8 m = fn_8011D1E4(n1->x8);
+                u8 m = databaseTerrainIdFind(n1->x8);
                 int xx = (s8)x;
                 int i;
                 u8* rr;
@@ -119,12 +120,12 @@ void fn_80137BC8(MM* mm) {
         for (y2 = 0; y2 < mm->x4d; y2++) {
             for (x2 = 0; x2 < mm->x4c; x2++) {
                 f32 h[4];
-                h[0] = fn_801146A8(lbl_803EC898, (s8)x2, (s8)y2, 0);
-                h[1] = fn_801146A8(lbl_803EC898, (s8)x2, (s8)y2, 1);
-                h[2] = fn_801146A8(lbl_803EC898, (s8)x2, (s8)y2, 2);
-                h[3] = fn_801146A8(lbl_803EC898, (s8)x2, (s8)y2, 3);
+                h[0] = mapGridCornerHeightChecked(lbl_803EC898, (s8)x2, (s8)y2, 0);
+                h[1] = mapGridCornerHeightChecked(lbl_803EC898, (s8)x2, (s8)y2, 1);
+                h[2] = mapGridCornerHeightChecked(lbl_803EC898, (s8)x2, (s8)y2, 2);
+                h[3] = mapGridCornerHeightChecked(lbl_803EC898, (s8)x2, (s8)y2, 3);
                 if (h[0] == h[1] && h[1] == h[2] && h[2] == (f32)(f64)h[3]) {
-                    fn_80114818(lbl_803EC898, (s8)x2, (s8)y2);
+                    mapFlagGridSet(lbl_803EC898, (s8)x2, (s8)y2);
                 } else {
                     Vec p0 = *(Vec*)&sA; p0.z = h[1] - h[0];
                     Vec p1 = *(Vec*)&sB; p1.z = h[2] - h[0];
@@ -138,9 +139,9 @@ void fn_80137BC8(MM* mm) {
                     fn_803134C4(&nn, &nn);
                     f32 d = fn_8031354C(&n0, &nn);
                     if (d < 1.001f && d > 0.999f) {
-                        fn_80114818(lbl_803EC898, (s8)x2, (s8)y2);
+                        mapFlagGridSet(lbl_803EC898, (s8)x2, (s8)y2);
                     } else {
-                        fn_80114850(lbl_803EC898, (s8)x2, (s8)y2);
+                        mapFlagGridClear(lbl_803EC898, (s8)x2, (s8)y2);
                     }
                 }
             }

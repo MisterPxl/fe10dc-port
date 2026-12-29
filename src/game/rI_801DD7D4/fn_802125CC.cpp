@@ -1,3 +1,4 @@
+#include "game/names.h"
 typedef unsigned char u8;
 typedef signed char s8;
 typedef unsigned short u16;
@@ -8,40 +9,40 @@ extern "C" {
 extern u32 lbl_804CB700;
 extern char lbl_803E7290[];
 extern char lbl_803C8E80[];
-void* fn_8012E3A4(void*);
-int fn_800CB0FC(int, f32);
-void fn_8007E154(void);
-void fn_8007E164(void);
+void* unitFindSupportTargetUnit(void*);
+int textLineHeightScaled(int, f32);
+void gfxStateBegin(void);
+void gfxStateEnd(void);
 #if TARGET_PC
-FE10_PROTO void fn_8007E174(p32arg, int);
+FE10_PROTO void gfxStateLoadTexture(p32arg, int);
 #else
-void fn_8007E174(int, int);
+void gfxStateLoadTexture(int, int);
 #endif
-void fn_8007E720(f32);
-void fn_80027088(void*, void*, int);
-int fn_8012E9B4(void*, void*);
-int fn_801196F0(int);
-const char* fn_80118C44(void*);
-void fn_800CB278(int, int, int, const char*, ...);
-u8 fn_8012E8BC(void*, int);
-void fn_800800D4(int);
-void fn_80080308(void);
-void fn_80176EA8(int, int, int, const char*);
-void fn_801D92D0(int, int, int, int);
-void fn_801D8ADC(int, int, int, int);
-void fn_8002FC64(void*, void*, int);
-const char* fn_800D0864(const char*);
-void fn_800CB3A8(int x, int y, int a, int b, int c, f32 s, f32 t, const char* f, ...);
+void gfxDepthAdd(f32);
+void battleInitFromTableSingle(void*, void*, int);
+int unitSupportIndexOfUnit(void*, void*);
+int affinityIconIndex(int);
+const char* personDisplayName(void*);
+void textDrawFormattedSimple(int, int, int, const char*, ...);
+u8 unitSupportRankAt(void*, int);
+void gfxDrawBegin(int);
+void gfxDrawEnd(void);
+void textDrawAligned(int, int, int, const char*);
+void unitStatusStripFrameDraw(int, int, int, int);
+void scrollListRowFrameDraw(int, int, int, int);
+void unitSupportBonusCollect(void*, void*, int);
+const char* messageTextResolve(const char*);
+void textDrawFormattedSized(int x, int y, int a, int b, int c, f32 s, f32 t, const char* f, ...);
 struct GXC { u8 r, g, b, a; };
-u8* fn_800CD204(int i);
+u8* textColourGet(int i);
 #if TARGET_PC
-FE10_PROTO void fn_80080508(fe10_rgba);  /* FE10_PROTO: argument convention of the definition (tools/port/byvalfix.py) */
-#define fn_80080508(a0) fn_80080508(*(const fe10_rgba*)(a0))  /* FE10_PROTO */
+FE10_PROTO void gfxSetColourPacked(fe10_rgba);  /* FE10_PROTO: argument convention of the definition (tools/port/byvalfix.py) */
+#define fn_80080508(a0) gfxSetColourPacked(*(const fe10_rgba*)(a0))  /* FE10_PROTO */
 #else
-void fn_80080508(GXC*);
+void gfxSetColourPacked(GXC*);
 #endif
-void fn_80176F7C(int, int, int, int, int);
-int fn_8012EA2C(void*, int);
+void textDrawNumberAligned(int, int, int, int, int);
+int unitSupportAtThreshold(void*, int);
 }
 #pragma pool_strings on
 struct DB { u8 pad[0x44]; };
@@ -92,39 +93,39 @@ struct WV { uint32_t fe10_vt; /* MWCC vptr (fe10/vcall.h, tools/port/vconv.py) *
 struct WV { virtual void v08(); virtual void v0C(); virtual void v10(); virtual void v14(); virtual void v18(); virtual void v1C(); virtual void v20(); virtual void v24(); virtual void v28(); virtual void v2C(); virtual int v30(); };
 #endif
 struct BONUS { int x; s8 v[6]; };
-#define ALPHA(f) { fn_8007E154(); fn_8007E720(f); fn_8007E164(); }
-#define ZS(o) { fn_8007E154(); fn_8007E174(0, (u16)(o->x38 | 3)); fn_8007E164(); }
-#define SEP(yy) { ALPHA(1.8f); fn_801D8ADC(x, (s16)(yy + V->v30() - 8), w, 0x10); ALPHA(-1.8f); }
+#define ALPHA(f) { gfxStateBegin(); gfxDepthAdd(f); gfxStateEnd(); }
+#define ZS(o) { gfxStateBegin(); gfxStateLoadTexture(0, (u16)(o->x38 | 3)); gfxStateEnd(); }
+#define SEP(yy) { ALPHA(1.8f); scrollListRowFrameDraw(x, (s16)(yy + V->v30() - 8), w, 0x10); ALPHA(-1.8f); }
 #define HDR(yy, s) { yy2 = (s16)yy + r30; \
-   fn_800CB3A8(x, (s16)yy2, 1, 1, 0, 1.0f, 0.0f, fn_800D0864("MD_SPT")); }
-#define VAL(i, yy) { GXC c; fn_800800D4(5); c = *(GXC*)fn_800CD204(b.v[i] > 0 ? 4 : 1); fn_80080508(&c); s8 vv = b.v[i]; fn_80176F7C((x + w), yy, 0, vv > 0, vv); fn_80080308(); }
+   textDrawFormattedSized(x, (s16)yy2, 1, 1, 0, 1.0f, 0.0f, messageTextResolve("MD_SPT")); }
+#define VAL(i, yy) { GXC c; gfxDrawBegin(5); c = *(GXC*)textColourGet(b.v[i] > 0 ? 4 : 1); gfxSetColourPacked(&c); s8 vv = b.v[i]; textDrawNumberAligned((x + w), yy, 0, vv > 0, vv); gfxDrawEnd(); }
 #define ROWV(yv, s, i, first) { yv = (s16)r25 + r30; \
-   fn_800CB3A8(x, (s16)yv, 1, 1, 0, 1.0f, 0.0f, fn_800D0864("MD_SPT")); \
+   textDrawFormattedSized(x, (s16)yv, 1, 1, 0, 1.0f, 0.0f, messageTextResolve("MD_SPT")); \
    if (first) xm = x + (w >> 1); \
-   fn_800CB3A8((s16)xm, (s16)yv, 0x1d, 1, 0, 1.0f, 0.0f, fn_800D0864(s)); \
+   textDrawFormattedSized((s16)xm, (s16)yv, 0x1d, 1, 0, 1.0f, 0.0f, messageTextResolve(s)); \
    VAL(i, yv); SEP(r25); }
 #define ROWE2(s, first) { y2e = (s16)r25e + r30; \
-   fn_800CB3A8(x, (s16)y2e, 1, 1, 0, 1.0f, 0.0f, fn_800D0864("MD_SPT")); \
+   textDrawFormattedSized(x, (s16)y2e, 1, 1, 0, 1.0f, 0.0f, messageTextResolve("MD_SPT")); \
    if (first) xme = x + (w >> 1); \
-   fn_800CB3A8((s16)xme, (s16)y2e, 0x1d, 1, 0, 1.0f, 0.0f, fn_800D0864(s)); \
-   fn_800800D4(5); fn_80176EA8(xwe, y2e, 0, "\x81\x7c\x81\x7c"); fn_80080308(); SEP(r25e); }
+   textDrawFormattedSized((s16)xme, (s16)y2e, 0x1d, 1, 0, 1.0f, 0.0f, messageTextResolve(s)); \
+   gfxDrawBegin(5); textDrawAligned(xwe, y2e, 0, "\x81\x7c\x81\x7c"); gfxDrawEnd(); SEP(r25e); }
 static inline void bon(BONUS* b) {
     u32 fl = (*(volatile u32*)&lbl_804CB700) & 0x10000;
     b->v[5] = 0; b->v[4] = 0; b->v[3] = 0; b->v[2] = 0; b->v[1] = 0; b->v[0] = 0;
     lbl_804CB700 = (*(volatile u32*)&lbl_804CB700) & ~fl;
-    fn_8002FC64(lbl_803C8E80, b, 1);
+    unitSupportBonusCollect(lbl_803C8E80, b, 1);
     lbl_804CB700 |= fl;
 }
 
 static inline int cen(s16 a, int b) { return (a - b) >> 1; }
 static inline int cen2(s16 a, const int& b) { int c = a - b; return c >> 1; }
 static inline int cen4(WV* V) { s16 a = V->v30(); return (a - ((DV*)lbl_803E7290)->v50()) >> 1; }
-static inline int cen5(WV* V) { s16 a = V->v30(); return (a - fn_800CB0FC(-1, 1.0f)) >> 1; }
-static inline int cen3(WV* V, int k) { s16 a = V->v30(); int b = k ? fn_800CB0FC(-1, 1.0f) : ((DV*)lbl_803E7290)->v50(); return (a - b) >> 1; }
+static inline int cen5(WV* V) { s16 a = V->v30(); return (a - textLineHeightScaled(-1, 1.0f)) >> 1; }
+static inline int cen3(WV* V, int k) { s16 a = V->v30(); int b = k ? textLineHeightScaled(-1, 1.0f) : ((DV*)lbl_803E7290)->v50(); return (a - b) >> 1; }
 static inline int cs(int a) { return (s16)a; }
 static inline u8 clsOf(TT* t) { u8 v = t->x118; if ((s8)v == -1) return t->xec->xe1; return v; }
 #pragma inline_max_size(4000)
-extern "C" void fn_802125CC(WO* o) {
+extern "C" void supportPartnerBonusPanelDraw(WO* o) {
     /*P*/
     int y4;
     int r31;
@@ -149,7 +150,7 @@ extern "C" void fn_802125CC(WO* o) {
     BONUS b;
     V->v18();
     u = o->x40;
-    t = (TT*)fn_8012E3A4(u);
+    t = (TT*)unitFindSupportTargetUnit(u);
     x = o->x1e;
     y = o->x20;
     r31 = cen4(V);
@@ -157,30 +158,30 @@ extern "C" void fn_802125CC(WO* o) {
     w = (s16)(o->x16 - o->x12) - o->x1e * 2;
     ALPHA(-1.1f);
     if (t != 0) {
-        fn_80027088(lbl_803C8E80, u, -1);
-        k = fn_8012E9B4(u, t);
-        ((DV*)lbl_803E7290)->v18(x, y + r31, fn_801196F0(clsOf(t)));
+        battleInitFromTableSingle(lbl_803C8E80, u, -1);
+        k = unitSupportIndexOfUnit(u, t);
+        ((DV*)lbl_803E7290)->v18(x, y + r31, affinityIconIndex(clsOf(t)));
         ZS(o);
         y2 = y + r30;
         {
-            nm = fn_80118C44(t->xec);
-            fn_800CB278((s16)(x + ((DV*)lbl_803E7290)->v4C() + 2), (s16)y2, 0x1d, "#E%s", nm);
+            nm = personDisplayName(t->xec);
+            textDrawFormattedSimple((s16)(x + ((DV*)lbl_803E7290)->v4C() + 2), (s16)y2, 0x1d, "#E%s", nm);
         }
         {
-            u8 lv = fn_8012E8BC(u, k);
+            u8 lv = unitSupportRankAt(u, k);
             switch (lv) {
             case 0:
-                fn_800800D4(5);
-                fn_80176EA8((x + w), y2, 0, "\x81\x7c\x81\x7c");
-                fn_80080308();
+                gfxDrawBegin(5);
+                textDrawAligned((x + w), y2, 0, "\x81\x7c\x81\x7c");
+                gfxDrawEnd();
                 break;
             default:
-                fn_801D92D0((s16)(x + w), (s16)(y - 8), lv, 0x10);
+                unitStatusStripFrameDraw((s16)(x + w), (s16)(y - 8), lv, 0x10);
                 break;
             }
         }
         ALPHA(1.8f);
-        fn_801D8ADC(x, (s16)(y + V->v30() - 8), w, 0x10);
+        scrollListRowFrameDraw(x, (s16)(y + V->v30() - 8), w, 0x10);
         ALPHA(-1.8f);
         r25 = y + V->v30();
         ZS(o);
@@ -194,18 +195,18 @@ extern "C" void fn_802125CC(WO* o) {
         ROWV(y2, "MP_HIT", 2, 0);
         r25 += V->v30();
         ROWV(y4, "MP_AVO", 3, 0);
-        o->x50 = fn_8012EA2C(u, k);
+        o->x50 = unitSupportAtThreshold(u, k);
         o->m44.v2C(o->x38);
     } else {
         ZS(o);
         y2e = y + r30;
-        fn_800CB278(x, (s16)y2e, 1, "\x81\x7c\x81\x7c\x81\x7c");
-        fn_800800D4(5);
+        textDrawFormattedSimple(x, (s16)y2e, 1, "\x81\x7c\x81\x7c\x81\x7c");
+        gfxDrawBegin(5);
         xwe = x + w;
-        fn_80176EA8(xwe, y2e, 0, "\x81\x7c\x81\x7c");
-        fn_80080308();
+        textDrawAligned(xwe, y2e, 0, "\x81\x7c\x81\x7c");
+        gfxDrawEnd();
         ALPHA(1.8f);
-        fn_801D8ADC(x, (s16)(y + V->v30() - 8), w, 0x10);
+        scrollListRowFrameDraw(x, (s16)(y + V->v30() - 8), w, 0x10);
         ALPHA(-1.8f);
         r25e = y + V->v30();
         ZS(o);

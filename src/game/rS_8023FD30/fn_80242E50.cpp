@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rS_8023FD30/types.h"
 
 extern "C" {
@@ -180,12 +181,12 @@ static inline void push_back(PVec* v, T const& x) {
 struct VecSet { PVec v[8]; };
 extern "C" {
 #pragma use_lmw_stmw on
-void fn_80242E50(VecSet* s, T const& x) { push_back(&s->v[0], x); }
-void fn_80243114(VecSet* s, T const& x) { push_back(&s->v[1], x); }
-void fn_802433D8(VecSet* s, T const& x) { push_back(&s->v[2], x); }
-void fn_8024369C(VecSet* s, T const& x) { push_back(&s->v[3], x); }
-void fn_80243960(VecSet* s, T const& x) { push_back(&s->v[4], x); }
-void fn_80243C24(VecSet* s, T const& x) { push_back(&s->v[5], x); }
-void fn_80243EE8(VecSet* s, T const& x) { push_back(&s->v[6], x); }
-void fn_802441AC(VecSet* s, T const& x) { push_back(&s->v[7], x); }
+void nameRegistryPushPid(VecSet* s, T const& x) { push_back(&s->v[0], x); }
+void nameRegistryPushJid(VecSet* s, T const& x) { push_back(&s->v[1], x); }
+void nameRegistryPushIid(VecSet* s, T const& x) { push_back(&s->v[2], x); }
+void nameRegistryPushSid(VecSet* s, T const& x) { push_back(&s->v[3], x); }
+void nameRegistryPushAtkSeq(VecSet* s, T const& x) { push_back(&s->v[4], x); }
+void nameRegistryPushMoveSeq(VecSet* s, T const& x) { push_back(&s->v[5], x); }
+void nameRegistryPushHealSeq(VecSet* s, T const& x) { push_back(&s->v[6], x); }
+void nameRegistryPushMoveType(VecSet* s, T const& x) { push_back(&s->v[7], x); }
 }

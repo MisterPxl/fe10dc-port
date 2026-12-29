@@ -1,8 +1,9 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 #if TARGET_PC
-FE10_PROTO int fn_8011B77C(void *, void *);
+FE10_PROTO int skillTableHasName(void *, void *);
 #else
-s32 fn_8011B77C();
+s32 skillTableHasName();
 #endif
 #if TARGET_PC
 FE10_PROTO extern void *lbl_804CA4D8;
@@ -10,8 +11,8 @@ FE10_PROTO extern void *lbl_804CA4D8;
 extern s32 lbl_804CA4D8;
 #endif
 
-void fn_80106DD0(u8 *arg0, s8 *arg1) {
-    if (fn_8011B77C(arg1 + 0x12C, lbl_804CA4D8) != 0) {
+void unitEffectiveTeam(u8 *arg0, s8 *arg1) {
+    if (skillTableHasName(arg1 + 0x12C, lbl_804CA4D8) != 0) {
         *arg0 = 1;
         return;
     }

@@ -1,17 +1,18 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 #if TARGET_PC
-FE10_PROTO int fn_80083CB4(void *);
+FE10_PROTO int nodeCountWithScript(void *);
 #else
-M2C_UNK fn_80083CB4();
+M2C_UNK nodeCountWithScript();
 #endif
 extern u8 lbl_80384278[0x50];
 
 #if TARGET_PC
-s32 fn_800E4588(void) {
-    return fn_80083CB4(lbl_80384278);
+s32 muEffectProcCount(void) {
+    return nodeCountWithScript(lbl_80384278);
 }
 #else
-void fn_800E4588(void) {
-    fn_80083CB4(lbl_80384278);
+void muEffectProcCount(void) {
+    nodeCountWithScript(lbl_80384278);
 }
 #endif

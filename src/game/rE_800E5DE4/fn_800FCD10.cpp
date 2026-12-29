@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rE_800E5DE4/mapunit.h"
 
 /* Map-unit effect processes (guessed): small processes that animate one
@@ -87,35 +88,35 @@ typedef struct NameEnt {
 
 extern "C" {
 extern u8 lbl_80367D50[];
-extern CharDesc* fn_800F43F0(MapUnit*);
-extern NameEnt* fn_800F0AA8(int);
-extern int fn_800F0994(char*);
-extern int fn_800F4628(MapUnit*, int);
-extern void fn_800F651C(MapUnit*, int);
-extern BOOL fn_800F66F8(MapUnit*, int);
+extern CharDesc* unitAnimRecordForUnit(MapUnit*);
+extern NameEnt* animModeRecordAt(int);
+extern int animModeIndexByName(char*);
+extern int unitAnimRecordHasSlot(MapUnit*, int);
+extern void unitAnimFilesPreload(MapUnit*, int);
+extern BOOL unitAnimFilesReady(MapUnit*, int);
 #if TARGET_PC
-extern FE10_PROTO void fn_80102928(MapUnit*, s32, s32, s32, p32arg);
+extern FE10_PROTO void unitAnimRecordStart(MapUnit*, s32, s32, s32, p32arg);
 #else
-extern void fn_80102928(MapUnit*, s32, s32, s32, s32);
+extern void unitAnimRecordStart(MapUnit*, s32, s32, s32, s32);
 #endif
-extern void fn_80083B78(void*);
+extern void nodeUnblock(void*);
 extern double fn_80295940(double);
-extern f32 fn_8001EF44(f32, f32, int, int);
-extern f32 fn_8001EF30(f32, f32, f32, f32);
+extern f32 lerpPingPongFloat(f32, f32, int, int);
+extern f32 lerpFloat(f32, f32, f32, f32);
 #if TARGET_PC   /* returns the colour packed r<<24|g<<16|b<<8|a (fn_80175E7C_b.cpp) */
 extern u32 fe10_lerp_rgba(GXColor, GXColor, f32) FE10_ASM_SYM("fn_80175E7C");
-static inline GXColor fn_80175E7C(GXColor a, GXColor b, f32 t) {
+static inline GXColor colourRgbaLerp(GXColor a, GXColor b, f32 t) {
     u32 v = fe10_lerp_rgba(a, b, t);
     GXColor c = {(u8)(v >> 24), (u8)(v >> 16), (u8)(v >> 8), (u8)v};
     return c;
 }
 #else
-extern GXColor fn_80175E7C(GXColor, GXColor, f32);
+extern GXColor colourRgbaLerp(GXColor, GXColor, f32);
 #endif
-extern void fn_80008F10(void*, u8, u8, u8);
-extern void fn_800F3EB0(MapUnit*, GXColor);
-extern void fn_800F3F08(MapUnit*, int);
-extern void fn_80081A90(void*);
+extern void gActorSetRgb(void*, u8, u8, u8);
+extern void unitFigureTintSet(MapUnit*, GXColor);
+extern void unitModelSetAlpha(MapUnit*, int);
+extern void nodeDestroy(void*);
 
 static inline void SetOff(MapUnit* m, f32 x, f32 y, f32 z) {
     m->offX = x;
@@ -124,7 +125,7 @@ static inline void SetOff(MapUnit* m, f32 x, f32 y, f32 z) {
 }
 
 
-void fn_800FCDD8(UProc* p) {
+void procMuFlashUpdate(UProc* p) {
     void* mdl;
     f32 t;
     GXColor c;
@@ -132,21 +133,21 @@ void fn_800FCDD8(UProc* p) {
     mdl = p->unit->model;
     if (p->s44.i >= p->s40.i) {
         p->s44.i = p->s40.i;
-        fn_80083B78(p);
+        nodeUnblock(p);
     }
-    t = fn_8001EF44(0.0f, 1.0f, p->s40.i, p->s44.i);
-    c = fn_80175E7C(p->s34.c, p->s38.c, t);
-    fn_80008F10(mdl, c.r, c.g, c.b);
+    t = lerpPingPongFloat(0.0f, 1.0f, p->s40.i, p->s44.i);
+    c = colourRgbaLerp(p->s34.c, p->s38.c, t);
+    gActorSetRgb(mdl, c.r, c.g, c.b);
 }
 
-void fn_800FCEE4(UProc* p) {
+void procUnitTintUpdate(UProc* p) {
     f32 t;
     p->s40.i++;
-    t = fn_8001EF30(0.0f, 1.0f, p->s3C.i, p->s40.i);
-    GXColor c = fn_80175E7C(p->s34.c, p->s38.c, t);
-    fn_800F3EB0(p->unit, c);
+    t = lerpFloat(0.0f, 1.0f, p->s3C.i, p->s40.i);
+    GXColor c = colourRgbaLerp(p->s34.c, p->s38.c, t);
+    unitFigureTintSet(p->unit, c);
     if (p->s40.i >= p->s3C.i) {
-        fn_80083B78(p);
+        nodeUnblock(p);
     }
 }
 }

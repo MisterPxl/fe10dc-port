@@ -1,4 +1,5 @@
-/* fn_8000D228: 21 of 331 words differ, float registers in the Hermite case only. Fixed-GQR psq via OSFastCast-style inline asm works. */
+#include "game/names.h"
+/* gAnimTrackSample: 21 of 331 words differ, float registers in the Hermite case only. Fixed-GQR psq via OSFastCast-style inline asm works. */
 #include "game/rA_800068A0/types.h"
 extern "C" {
 typedef struct TrA { u16 id; u8 shift; u8 x3; u16 x4; u16 n; int ofs; } TrA;
@@ -81,7 +82,7 @@ static inline f32 evalC(TrC* e, NAnm* o, f32 t) {
         return (v1 - v) * ((t - f0) / (f1 - f0)) + v;
     }
 }
-void fn_8000D228(f32 t, NAnm* o, NTrack* tr, u32 k, f32* out) {
+void gAnimTrackSample(f32 t, NAnm* o, NTrack* tr, u32 k, f32* out) {
 /*Q*/
     u32 a1;
     int m;

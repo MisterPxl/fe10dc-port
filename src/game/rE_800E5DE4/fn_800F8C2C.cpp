@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rE_800E5DE4/mapunit.h"
 #pragma auto_inline off
 #if TARGET_PC
@@ -12,26 +13,26 @@ extern "C" {
 extern u8 lbl_804CB73E;
 extern u8 lbl_804CB741;
 extern u8 lbl_803CAB38[];
-extern GF* fn_80060728(void*);
-extern void fn_8007E154(void);
-extern void fn_8007E164(void);
-extern void fn_8007E4E4(f32, f32, f32, f32);
+extern GF* gameDataSettingsPtr(void*);
+extern void gfxStateBegin(void);
+extern void gfxStateEnd(void);
+extern void transformSetTranslateScale(f32, f32, f32, f32);
 #if TARGET_PC
-extern FE10_PROTO void fn_8007E174(p32arg, int);
+extern FE10_PROTO void gfxStateLoadTexture(p32arg, int);
 #else
-extern void fn_8007E174(int, int);
+extern void gfxStateLoadTexture(int, int);
 #endif
-extern void fn_8007E7DC(u8);
-extern void fn_8007E7F4(void);
-extern s16 fn_801237EC(MapUnit*);
-extern void fn_800800D4(int);
-extern void fn_80080388(f32, f32, f32, f32);
-extern void fn_80080578(int);
-extern void fn_80080940(GXColor, GXColor, GXColor, GXColor);
-extern void fn_80080308(void);
-extern void fn_800804D4(int, int, int, int);
-void fn_800F8C2C(MapUnit* m) {
-    if (lbl_804CB73E && !fn_80060728(lbl_803CAB38)->b && (m->flags & 0x100)) {
+extern void gfxSetAlphaScale(u8);
+extern void gfxResetState(void);
+extern s16 unitEffectiveMaxHp(MapUnit*);
+extern void gfxDrawBegin(int);
+extern void gfxSetQuadRect(f32, f32, f32, f32);
+extern void drawStateQuadFinish(int);
+extern void gfxSetVertexColours(GXColor, GXColor, GXColor, GXColor);
+extern void gfxDrawEnd(void);
+extern void gfxSetColour(int, int, int, int);
+void unitHpBarDraw(MapUnit* m) {
+    if (lbl_804CB73E && !gameDataSettingsPtr(lbl_803CAB38)->b && (m->flags & 0x100)) {
         u8 a = m->unk33 * lbl_804CB741 / 255;
         if (a) {
             GXColor t[16] = {{0x40,0x40,0x80,0xC0}, {0x80,0x80,0xFF,0xC0}, {0x40,0x40,0x80,0xC0}, {0x80,0x80,0xFF,0xC0}, {0x80,0x20,0x20,0xC0}, {0xFF,0x40,0x40,0xC0}, {0x80,0x20,0x20,0xC0}, {0xFF,0x40,0x40,0xC0}, {0x20,0x80,0x20,0xC0}, {0x40,0xFF,0x40,0xC0}, {0x20,0x80,0x20,0xC0}, {0x40,0xFF,0x40,0xC0}, {0x80,0x80,0x00,0xC0}, {0xFF,0xFF,0x00,0xC0}, {0x80,0x80,0x00,0xC0}, {0xFF,0xFF,0x00,0xC0}};
@@ -43,27 +44,27 @@ void fn_800F8C2C(MapUnit* m) {
             case 2: c = &t[8]; break;
             case 3: c = &t[12]; break;
             }
-            fn_8007E154();
-            fn_8007E4E4(p.x - 16.0f, 16.0f + p.y, 990.0f, 1.0f);
-            fn_8007E174(0, 0x12);
-            fn_8007E7DC(a);
-            fn_8007E164();
+            gfxStateBegin();
+            transformSetTranslateScale(p.x - 16.0f, 16.0f + p.y, 990.0f, 1.0f);
+            gfxStateLoadTexture(0, 0x12);
+            gfxSetAlphaScale(a);
+            gfxStateEnd();
             {
                 int v = m->unk114;
-                int w = (v << 5) / fn_801237EC(m);
+                int w = (v << 5) / unitEffectiveMaxHp(m);
                 if (w > 0) {
-                    fn_800800D4(3);
-                    fn_80080388(0.0f, 0.0f, w, 3.0f);
-                    fn_80080578(0);
-                    fn_80080940(c[0], c[1], c[2], c[3]);
-                    fn_80080308();
+                    gfxDrawBegin(3);
+                    gfxSetQuadRect(0.0f, 0.0f, w, 3.0f);
+                    drawStateQuadFinish(0);
+                    gfxSetVertexColours(c[0], c[1], c[2], c[3]);
+                    gfxDrawEnd();
                 }
             }
-            fn_800800D4(1);
-            fn_80080388(-1.0f, -1.0f, 34.0f, 5.0f);
-            fn_800804D4(0, 0, 0, 0xC0);
-            fn_80080308();
-            fn_8007E7F4();
+            gfxDrawBegin(1);
+            gfxSetQuadRect(-1.0f, -1.0f, 34.0f, 5.0f);
+            gfxSetColour(0, 0, 0, 0xC0);
+            gfxDrawEnd();
+            gfxResetState();
         }
     }
 }

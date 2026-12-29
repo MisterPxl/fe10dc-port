@@ -1,25 +1,26 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 #pragma use_lmw_stmw on
 #if TARGET_PC
-FE10_PROTO void fn_80027088(void *, void *, char);
-FE10_PROTO void fn_800C429C(void *);
-FE10_PROTO void * fn_800C6210(char *, unsigned int);
-FE10_PROTO int fn_8011799C(char *, char, char);
-FE10_PROTO char * fn_801246A4(void *);
-FE10_PROTO void fn_801C6114(void *);
+FE10_PROTO void battleInitFromTableSingle(void *, void *, char);
+FE10_PROTO void faceReleaseAlt(void *);
+FE10_PROTO void * portraitCardCreate(char *, unsigned int);
+FE10_PROTO int mapSquareInBounds(char *, char, char);
+FE10_PROTO char * unitGetFaceId(void *);
+FE10_PROTO void unitInfoSkillListCollect(void *);
 #else
-M2C_UNK fn_80027088();
-M2C_UNK fn_800C429C();
-s32 fn_800C6210();
-s32 fn_8011799C();
-M2C_UNK fn_801246A4();
-M2C_UNK fn_801C6114();
+M2C_UNK battleInitFromTableSingle();
+M2C_UNK faceReleaseAlt();
+s32 portraitCardCreate();
+s32 mapSquareInBounds();
+M2C_UNK unitGetFaceId();
+M2C_UNK unitInfoSkillListCollect();
 #endif
 extern u8 lbl_803C8E80[0x1648];
 extern u8 lbl_803EC898[0x15867];
 extern s8 *lbl_804CB814;
 
-void fn_801C692C(s8 *arg0) {
+void unitInfoWindowStepUnit(s8 *arg0) {
     s32 temp_r0;
     s32 temp_r0_14;
     s32 temp_r0_2;
@@ -121,7 +122,7 @@ loop_7:
             if (M2C_FIELD(temp_r5, s32 *, 0x10C) & 0x100000D8) {
                 goto loop_7;
             }
-        } while (fn_8011799C(lbl_803EC898, (s8) M2C_FIELD(temp_r5, u8 *, 0x102), (s8) M2C_FIELD(temp_r5, u8 *, 0x103)) == 0);
+        } while (mapSquareInBounds(lbl_803EC898, (s8) M2C_FIELD(temp_r5, u8 *, 0x102), (s8) M2C_FIELD(temp_r5, u8 *, 0x103)) == 0);
         break;
     case 1:                                         /* switch 1 */
         temp_r0_5 = M2C_FIELD(temp_r31, s32 *, 0x10);
@@ -342,22 +343,22 @@ loop_7:
     }
     if ((s32) M2C_FIELD(temp_r31, s32 *, 0x48) != 0) {
 #if TARGET_PC
-        fn_800C429C(fe10_p32((u32)M2C_FIELD(temp_r31, s32 *, 0x48)));
+        faceReleaseAlt(fe10_p32((u32)M2C_FIELD(temp_r31, s32 *, 0x48)));
 #else
-        fn_800C429C(M2C_FIELD(temp_r31, s32 *, 0x48));
+        faceReleaseAlt(M2C_FIELD(temp_r31, s32 *, 0x48));
 #endif
     }
 #if TARGET_PC
-    M2C_FIELD(temp_r31, s32 *, 0x48) = fn_800C6210(fn_801246A4(((s8 *)fe10_p32(M2C_FIELD(temp_r31, u32 *, 0x44)))), 0);
+    M2C_FIELD(temp_r31, s32 *, 0x48) = portraitCardCreate(unitGetFaceId(((s8 *)fe10_p32(M2C_FIELD(temp_r31, u32 *, 0x44)))), 0);
 #else
-    M2C_FIELD(temp_r31, s32 *, 0x48) = fn_800C6210(fn_801246A4(M2C_FIELD(temp_r31, s8 **, 0x44)), 0);
+    M2C_FIELD(temp_r31, s32 *, 0x48) = portraitCardCreate(unitGetFaceId(M2C_FIELD(temp_r31, s8 **, 0x44)), 0);
 #endif
 #if TARGET_PC
-    fn_80027088(lbl_803C8E80, ((s8 *)fe10_p32(M2C_FIELD(temp_r31, u32 *, 0x44))), -1);
+    battleInitFromTableSingle(lbl_803C8E80, ((s8 *)fe10_p32(M2C_FIELD(temp_r31, u32 *, 0x44))), -1);
 #else
-    fn_80027088(lbl_803C8E80, M2C_FIELD(temp_r31, s8 **, 0x44), -1);
+    battleInitFromTableSingle(lbl_803C8E80, M2C_FIELD(temp_r31, s8 **, 0x44), -1);
 #endif
-    fn_801C6114(temp_r31);
+    unitInfoSkillListCollect(temp_r31);
     M2C_FIELD(temp_r31, s16 *, 8) = 7;
 }
 

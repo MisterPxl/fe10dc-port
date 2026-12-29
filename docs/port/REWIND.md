@@ -3,7 +3,7 @@
 Step back through your own actions in the current chapter, like Divine Pulse / the Turnwheel of
 later Fire Emblem games. Code: `port/rvl-extra/rewind.cpp` (snapshots, restore, counter),
 `port/rvl-extra/rewind_ui.cpp` (overlay, map menu entry, mod menu section), header
-`port/include/fe10/rewind.h`. One game hook: `rT fn_80044588` (map resumed from a suspend save).
+`port/include/fe10/rewind.h`. One game hook: `rT mapMainResumeFromSuspend` (map resumed from a suspend save).
 
 ## Use
 
@@ -37,7 +37,7 @@ rng = same            ; same (default): the RNG goes back too, the same action g
 
 **Snapshot.** The game already has an in-memory copy of the whole chapter state: the tutorial
 demo saves the chapter with it before the demo battle and restores it afterwards
-(`rD fn_8009999C` / `fn_80099A90`). `rS fn_8024C2B4` writes the stream, `fn_8024C434` reads it.
+(`rD scriptAllPush` / `scriptAllPop`). `rS gameSnapshotWrite` writes the stream, `gameSnapshotRead` reads it.
 It is the suspend-save layout without the ID tables (only valid in the same boot) plus the AI
 block `MIND`: save header, BMST (game data, flags, turn, gold, play time), UNIP (all 254 units:
 tile, HP, EXP, level, stats, items with uses, flags), SOKO (convoy), FGPT, tile table (doors,
@@ -64,32 +64,32 @@ cleared a few frames later, which made empty extra steps before (found on 3-P, 2
 restores, but their 3D objects (door leaf, cell roof, chest lid) and the passability they set
 are not part of it. The restore compares the open entries before and after reading the stream
 and puts each changed one right with the game's own commands: InstantDoorOpen/Close
-(`rK fn_800DD7C4` / `fn_800DD940`, which also open/close the roof on the door and refresh the
-terrain), InstantRoofOpen/Close (`fn_800DDE60` / `fn_800DDF54`) and, for a chest, the lid
-animation set to its start or end (`fn_801CAA24(obj, 0, 3|4)`, object from `fn_80135800(map,
+(`rK scriptInstantDoorOpen` / `scriptInstantDoorClose`, which also open/close the roof on the door and refresh the
+terrain), InstantRoofOpen/Close (`scriptInstantRoofOpen` / `scriptInstantRoofClose`) and, for a chest, the lid
+animation set to its start or end (`sceneryEntryApplyAction(obj, 0, 3|4)`, object from `sceneryFindEntryByFlags(map,
 x, y, 0x200, 0x410)`). Without it a door opened and rewound stayed open with its cell roof gone.
 
 **Restore** (same place, same conditions), as the demo's restore plus its unit rebuild
-(`fn_80099A90`, `fn_80099898`) minus its flag trim: remove all unit map
-objects (`fn_8012D78C`), read the stream (`fn_8024C434`), apply the options
-(`fn_801097FC`), rebuild the map layers (`fn_80114D00`: unit grid, ranges, danger-zone marks),
-create and place the unit map objects (`fn_8012D620`, `fn_8012D908`), put the cursor and camera
-back on the tile they were on (`fn_800620A8` takes the tile, it adds 0.5 itself) and
-`fn_8012FF30`. The save header in memory (`lbl_80429400`, save-slot metadata) is kept as it was.
+(`scriptAllPop`, `scriptUnitsPop`) minus its flag trim: remove all unit map
+objects (`unitsStopModelsAllArmies`), read the stream (`gameSnapshotRead`), apply the options
+(`optionsApplyAll`), rebuild the map layers (`mapUnitsAndFogRefresh`: unit grid, ranges, danger-zone marks),
+create and place the unit map objects (`unitsStartModelsActiveArmies`, `unitsRefreshMapPositionsActiveArmies`), put the cursor and camera
+back on the tile they were on (`mapCursorSetTilePos` takes the tile, it adds 0.5 itself) and
+`cameraSnapFocusAndEye`. The save header in memory (`lbl_80429400`, save-slot metadata) is kept as it was.
 `E_BMapPlph` stays at its free cursor and simply continues with the older state.
 
 **Named flags.** The stream holds only the value bits of GameData's named-flag set (`+0x144`:
 0x80 names, 0x80 hashes, `+0x544` bits); the names are what the chapter script registered when
 the map started (event conditions such as the talk flag `ブラッド仲間` of Laura -> Aran in 1-3).
-The demo's restore trims the top block of names (`fn_80063C30`) because its demo map added
-them; on the running chapter that trim removed every chapter flag name, and `fn_8009FC94`
+The demo's restore trims the top block of names (`gameDataFlagArraysClear`) because its demo map added
+them; on the running chapter that trim removed every chapter flag name, and `nodePairFlagsMatch`
 (talk condition: name not in the set -> run it as a script function, none -> no Talk) then hid
 every recruit talk until the map was reloaded. The snapshot keeps the 0x400 bytes of names and
 hashes and the restore writes them back after reading the stream.
 
 **Uses per chapter.** `$FE10_USER_DIR/rewind_uses.txt`, one line per (playthrough id = save header
 `+0x10`, chapter = GameData `+0x10`). A battle map that appears without a suspend having been
-resumed counts as a fresh chapter start and sets the count to 0; `fn_80044588` (resume) calls
+resumed counts as a fresh chapter start and sets the count to 0; `mapMainResumeFromSuspend` (resume) calls
 `fe10_rewind_map_start(1)`, which keeps it. So reloading a Battle Save does not give uses back;
 restarting the chapter from its start save or with Restart (RESTART.md) does reset them (as a new attempt). Snapshots
 themselves are not saved: after loading a Battle Save the list starts again at that point.
@@ -163,7 +163,7 @@ player of the next turn.
 
 **Bug fixed: tutorial demonstration inside a chapter.** 1-8 (internal chapter 8) offers Anna's
 "doors" demonstration at the start of turn 2. The game stores the chapter in memory
-(`fn_8009999C`, buffer `lbl_804CB618`), plays a demo map inside the same E_BMapMain (turn 1) and
+(`scriptAllPush`, buffer `lbl_804CB618`), plays a demo map inside the same E_BMapMain (turn 1) and
 restores the chapter afterwards. Rewind took snapshots of the demo map and appended them to the
 chapter's list ("Turn 1 · after action 4..7" after "Turn 2 · start"); choosing one would have
 loaded the demo state into the chapter. Now no snapshot is taken and no rewind is possible while
@@ -188,14 +188,14 @@ loaded the demo state into the chapter. Now no snapshot is taken and no rewind i
   previous snapshot: the unit whose acted bit went on is the actor, then "X attacked Y" /
   "X defeated Y" (a target lost HP / died), "X healed Y", "X traded with Y", "X used an item",
   "X picked up an item", "X moved", "X waited"; a new turn is "Turn ended, enemy phase". Names
-  are the game's own (person +4 MPID -> `fn_800D0864`). `fe10_rewind_what(i)`.
+  are the game's own (person +4 MPID -> `messageTextResolve`). `fe10_rewind_what(i)`.
 - **Window.** `fe10_gamemenu_popup` (gamemenu.cpp) draws a small list in the mod menu's style
   (window frame, font, highlight bar, gauntlet, button glyphs; 300 game pixels wide instead of 520):
   newest step on top with its turn on the right, "Undoes N steps - U of 3 uses left" and "Back
   to: ..." below. Up/Down (or left/right) select with auto-repeat, Confirm rewinds, Cancel closes;
   mouse: click selects, second click rewinds, wheel scrolls. Messages ("Rewind is off", "Game
   Over averted") use `fe10_gamemenu_message`.
-- **Game Over.** `rD fn_800A1D40` (the map script's flag check, run after actions and phases)
+- **Game Over.** `rD gameEndFlagsDispatch` (the map script's flag check, run after actions and phases)
   asks `fe10_rewind_gameover()` when `gf_gameover` is set. With rewind on, `rewind.gameover = on`
   (default, mod menu "Rewind on Game Over"), a snapshot and a use left, it clears the flag and
   returns; the game goes on (rest of the phase) and at the next free cursor in the player phase the
@@ -212,14 +212,14 @@ loaded the demo state into the chapter. Now no snapshot is taken and no rewind i
 Bug: after a unit died (death theme) and the step was rewound, the death theme kept playing over
 the map theme. The music players are not part of the state stream. Pool A of the sound manager
 holds the music: slot 0 the map theme, slot 1 phase jingles, death themes and event themes, slot 3
-the battle theme (held paused until the phase ends). rD fn_80092D04 plays `BGM_DEAD1` (a lord's
+the battle theme (held paused until the phase ends). rD chapterVictoryConditionGet plays `BGM_DEAD1` (a lord's
 death, it keeps looping into the Game Over) or `BGM_DEAD2` into slot 1 and fades channel fader B 6
 to 0 meanwhile.
 
-Slot 0 heals itself: the map music keeper rT fn_80043E50 runs every frame, plays the theme the
-chapter table gives for the current state and phase side (rO fn_80068398; table conditions read
+Slot 0 heals itself: the map music keeper rT mapMusicStep runs every frame, plays the theme the
+chapter table gives for the current state and phase side (rO soundMapBgmLookup; table conditions read
 GameData, which the rewind restores) and pauses it while the chapter's event theme
-(fn_80068424) plays. A label pushed into slot 0 by hand is replaced the next frame.
+(soundMapBgmSlotFind) plays. A label pushed into slot 0 by hand is replaced the next frame.
 
 Fix (rewind.cpp `captureMusic` / `restoreMusic`): each snapshot keeps the labels playing in pool A
 and the channel 6 fader target. A restore stops slots 1..3 when they play a label the step did not

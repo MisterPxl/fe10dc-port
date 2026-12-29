@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rS_8023FD30/sndmgr.h"
 
 static inline BOOL chanValid(s8 i) {
@@ -15,7 +16,7 @@ static inline SndFader& chanFader(SndFader* arr, s8 i) {
 #pragma use_lmw_stmw on
 extern "C" {
 
-f32 fn_802510B4(s8 i) {
+f32 soundBgmRampValue(s8 i) {
     SndLockable& m = sMutex;
     f32 v;
     m.lock();
@@ -28,7 +29,7 @@ f32 fn_802510B4(s8 i) {
     return v;
 }
 
-SndFader* fn_80251174(s8 i) {
+SndFader* soundBgmRampGet(s8 i) {
     SndLockable& m = sMutex;
     SndFader* v;
     m.lock();
@@ -37,7 +38,7 @@ SndFader* fn_80251174(s8 i) {
     return v;
 }
 
-SndFader* fn_8025121C(s8 i) {
+SndFader* soundEnvRampGet(s8 i) {
     SndLockable& m = sMutex;
     SndFader* v;
     m.lock();
@@ -47,7 +48,7 @@ SndFader* fn_8025121C(s8 i) {
 }
 
 /* Register allocation note: the declaration order below came from a hill climb. */
-void fn_802512C4(f32 t) {
+void soundFinishAllVoices(f32 t) {
     s32 i4;
     s32 i2;
     SndPlayer* s1;

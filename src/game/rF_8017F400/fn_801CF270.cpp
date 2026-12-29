@@ -1,4 +1,5 @@
-/* fn_801CF270 (0x174): exact (round m22). From equiv/fn_801CF270.cpp; levers: the Ev25 inline with `int k;`
+#include "game/names.h"
+/* battleEventNextSectionSameFighter (0x174): exact (round m22). From equiv/fn_801CF270.cpp; levers: the Ev25 inline with `int k;`
    declared first (as Ev25b in fn_801CE800.cpp, m21), and the x6 == 0x28 case written with the sibling's
    Theirs() inline (`s8 v = s->x0; if (v < 0) return -1; return 1 - v;`) instead of an in-place ternary,
    which fixes the prologue colours and schedule. */
@@ -39,11 +40,11 @@ int NAME(SK* s) { \
     return 0; \
 }
 
-int fn_801CFA90(SK* s);
+int battleEventListFirstSkill(SK* s);
 
-int fn_801CFB10(SK* s);
+int battleEventListFindSkillCode(SK* s);
 
-int fn_801CFB7C(SK* s);
+int battleEventListHasSkillCode(SK* s);
 
 static inline BOOL Has(SK* s, int v) {
     int n = s->xC;
@@ -54,42 +55,42 @@ static inline BOOL Has(SK* s, int v) {
     }
     return 0;
 }
-EQ* fn_801D0784(SK* s, int i);
+EQ* battleFighterSlotAddress(SK* s, int i);
 static inline EQ* EqAt(SK* s, int i) {
     if (i < 0) return 0;
     return (EQ*)((u8*)s + (i << 5) + 0x50);
 }
-BOOL fn_801CFC58(SK* s);
+BOOL battleEventHasCode67WithRecord(SK* s);
 
-BOOL fn_801CFD50(SK* s);
-BOOL fn_801CFCE0(SK* s);
+BOOL battleEventListHasCode7eTo87(SK* s);
+BOOL battleEventHasCode6dWithoutExtra(SK* s);
 
-BOOL fn_801CFD50(SK* s);
+BOOL battleEventListHasCode7eTo87(SK* s);
 
-BOOL fn_801CFDEC(SK* s, int k);
+BOOL battleEventCodeIsSkill(SK* s, int k);
 
-BOOL fn_801CFE3C(SK* s, int k);
+BOOL battleEventCodeInSetA(SK* s, int k);
 
-BOOL fn_801CFE78(SK* s, int k);
+BOOL battleEventCodeInSetB(SK* s, int k);
 
-BOOL fn_801CFED8(SK* s, int k);
+BOOL battleEventListContainsCode(SK* s, int k);
 
-EQ* fn_801D0784(SK* s, int i);
+EQ* battleFighterSlotAddress(SK* s, int i);
 
 typedef struct BQ { s16 i; u8 pad[2]; struct { u8 k; u8 p[3]; } e[1]; } BQ;
 extern u8 lbl_803C8E80[0x1648];
 #define Q ((BQ*)(lbl_803C8E80 + 0xDE0))
 
-int fn_801D02FC(void);
+int battleEventSeqPeekKind(void);
 
-int fn_801D038C(void);
+int battleEventSeqScanA(void);
 
 extern u8 lbl_804CB9F0;
 extern const f32 lbl_804CF770;
 extern u32 fn_803080DC(u32, u32, u32, u32);
-void fn_801D0940(u32 x, u32 y, u32 w, u32 h);
+void gfxSetScissorScaled(u32 x, u32 y, u32 w, u32 h);
 
-extern void* fn_8010B23C(u32);
+extern void* skillRecordByName(u32);
 extern u32 lbl_804CA5DC;
 extern u32 lbl_804CA5E4;
 extern u32 lbl_804CA5E8;
@@ -129,11 +130,11 @@ extern u32 lbl_804CA6A8;
 extern u32 lbl_804CA6E0;
 extern u32 lbl_804CA6F0;
 extern u32 lbl_804CA6F4;
-void* fn_801CFF0C(SK* self, int k);
+void* battleEventSkillRecordForCode(SK* self, int k);
 
-int fn_801D0214(SK* s, int k);
+int battleEventCodeFighterSide(SK* s, int k);
 
-int fn_801D040C(void);
+int battleEventSeqScanB(void);
 
 typedef struct UQ { u8 pad[0x48B]; u8 x48B; } UQ;
 static inline EQ* At(u8* e, int i) {
@@ -147,23 +148,23 @@ static inline int Side(UQ* u, int i) {
     }
     return i;
 }
-int fn_801D0674(SK* s, int k);
+int battleSlotIndexForSide(SK* s, int k);
 
 
 #pragma use_lmw_stmw on
 typedef struct EC { u32 x0; u8 x4, x5; s16 x6, x8, xA, xC, xE, x10, x12, x14, x16, x18, x1A, x1C, x1E; } EC;
-void fn_801CE760(EC* d, const EC* s);
+void battleEventRecordCopy(EC* d, const EC* s);
 
 typedef struct SKC {
     u8 x0, x1; s16 x2, x4, x6; u8 x8, x9, xA, xB, xC; u8 padD; u16 xE[32]; EC x50[3]; s16 xB0;
 } SKC;
-SKC* fn_801D0518(SKC* d, const SKC* s);
+SKC* battleEventRecordCopyFull(SKC* d, const SKC* s);
 
 #pragma use_lmw_stmw off
-extern int* fn_80030CF4(void*);
-extern BOOL fn_8011B77C(void*, u32);
+extern int* battleUnitSecondSlotPtr(void*);
+extern BOOL skillTableHasName(void*, u32);
 extern u32 lbl_804CA4E8, lbl_804CA4EC;
-extern u32* fn_801116B8(void*);
+extern u32* itemSlotAttrsPtr(void*);
 typedef struct UA { u8 pad[0x3F0]; u8* x3F0; } UA;
 typedef struct ItemT { u8 pad[0x12]; u8 x12; } ItemT;
 typedef struct EW { UA* u; } EW;
@@ -175,9 +176,9 @@ static inline EQ* At2(SK* s, int i) {
 }
 static inline void* Wpn(EW* e) {
     if (e->u) {
-        void* w = fn_80030CF4(e->u);
+        void* w = battleUnitSecondSlotPtr(e->u);
         u8* v = e->u ? e->u->x3F0 : 0;
-        if (w && v && fn_8011B77C(v + 0x12C, lbl_804CA4E8) && !fn_8011B77C(v + 0x12C, lbl_804CA4EC)) {
+        if (w && v && skillTableHasName(v + 0x12C, lbl_804CA4E8) && !skillTableHasName(v + 0x12C, lbl_804CA4EC)) {
             if (ItT(*(ItemT**)w) == 5) return 0;
         }
         return w;
@@ -222,7 +223,7 @@ extern "C" {
 
 
 static inline int Theirs9(SKV* s) { s8 v = s->x0; if (v < 0) return -1; return 1 - v; }
-void fn_801CF270(SKV* s) {
+void battleEventNextSectionSameFighter(SKV* s) {
     BQ* q;
     s16 save;
     int v;

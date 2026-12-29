@@ -1,11 +1,12 @@
+#include "game/names.h"
 #include "game/rI_801DD7D4/types.h"
 #include "game/rI_801DD7D4/rlist.h"
 #pragma auto_inline off
 extern "C" {
 extern char lbl_8041EB20[];
-int fn_801A2224(void*);
-void fn_801A1CFC(void*);
-void fn_801A1F64(void*, void*, f32, f32);
+int helpWindowIsOpen(void*);
+void helpWindowClose(void*);
+void helpWindowShowItem(void*, void*, f32, f32);
 #if TARGET_PC
 typedef struct LN { FE10_P32(struct LN) prev; FE10_P32(struct LN) next; FE10_P32(void) val; } LN;
 #else
@@ -80,7 +81,7 @@ void fn(Tw* o) { \
     ptr32<void>* v; \
     o->x40 = 0; \
     back(o)->v30(o->x44); \
-    if (fn_801A2224(lbl_8041EB20) != 0) { \
+    if (helpWindowIsOpen(lbl_8041EB20) != 0) { \
         VF* w; \
         if (o->list.size != 0) w = (VF*)o->list.prev->val; else w = NULL; \
         { \
@@ -88,9 +89,9 @@ void fn(Tw* o) { \
         } \
         if (v != NULL) { \
             Pt q = mk(back(o)->v48()); \
-            fn_801A1F64(lbl_8041EB20, *v, q.x, q.y); \
+            helpWindowShowItem(lbl_8041EB20, *v, q.x, q.y); \
         } else { \
-            fn_801A1CFC(lbl_8041EB20); \
+            helpWindowClose(lbl_8041EB20); \
         } \
     } \
 }
@@ -100,7 +101,7 @@ void fn(Tw* o) { \
     void** v; \
     o->x40 = 0; \
     back(o)->v30(o->x44); \
-    if (fn_801A2224(lbl_8041EB20) != 0) { \
+    if (helpWindowIsOpen(lbl_8041EB20) != 0) { \
         VF* w; \
         if (o->list.size != 0) w = (VF*)o->list.prev->val; else w = NULL; \
         { \
@@ -108,9 +109,9 @@ void fn(Tw* o) { \
         } \
         if (v != NULL) { \
             Pt q = mk(back(o)->v48()); \
-            fn_801A1F64(lbl_8041EB20, *v, q.x, q.y); \
+            helpWindowShowItem(lbl_8041EB20, *v, q.x, q.y); \
         } else { \
-            fn_801A1CFC(lbl_8041EB20); \
+            helpWindowClose(lbl_8041EB20); \
         } \
     } \
 }
@@ -119,8 +120,8 @@ ATS(at0, 0x88, 0x68)
 ATS(at1, 0x74, 0x5e)
 ATS(at2, 0x80, 0x64)
 ATS(at3, 0x98, 0x70)
-PICK(fn_801F0178, at0)
-PICK(fn_801F0908, at1)
-PICK(fn_801F1098, at2)
-PICK(fn_8020029C, at3)
+PICK(procBaseItemListPageFlipInput, at0)
+PICK(procBaseTabListPageFlipInput, at1)
+PICK(procBasePageListPageFlipSwapPage, at2)
+PICK(procBaseOutfitListPageFlipSwapPage, at3)
 }

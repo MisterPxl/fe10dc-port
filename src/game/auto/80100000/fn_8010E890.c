@@ -1,14 +1,15 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 #if TARGET_PC
-FE10_PROTO void fn_8008A5AC(char *, char);
+FE10_PROTO void streamWriteU8(char *, char);
 #else
-M2C_UNK fn_8008A5AC();
+M2C_UNK streamWriteU8();
 #endif
 
 #if TARGET_PC
-void fn_8010E890(s8 *arg0, s8 *arg1) /* host: stream pointer (tools/port/streamarg.py) */
+void unitLinkWrite(s8 *arg0, s8 *arg1) /* host: stream pointer (tools/port/streamarg.py) */
 #else
-void fn_8010E890(s8 *arg0, s32 arg1)
+void unitLinkWrite(s8 *arg0, s32 arg1)
 #endif
 {
     u8 var_r4;
@@ -24,9 +25,9 @@ void fn_8010E890(s8 *arg0, s32 arg1)
     } else {
         var_r4 = 0;
     }
-    fn_8008A5AC(arg1, var_r4);
-    fn_8008A5AC(arg1, M2C_FIELD(arg0, u8 *, 4));
-    fn_8008A5AC(arg1, M2C_FIELD(arg0, u8 *, 5));
-    fn_8008A5AC(arg1, M2C_FIELD(arg0, u8 *, 6));
-    fn_8008A5AC(arg1, M2C_FIELD(arg0, u8 *, 7));
+    streamWriteU8(arg1, var_r4);
+    streamWriteU8(arg1, M2C_FIELD(arg0, u8 *, 4));
+    streamWriteU8(arg1, M2C_FIELD(arg0, u8 *, 5));
+    streamWriteU8(arg1, M2C_FIELD(arg0, u8 *, 6));
+    streamWriteU8(arg1, M2C_FIELD(arg0, u8 *, 7));
 }

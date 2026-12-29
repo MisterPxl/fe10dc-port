@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rG_800A3D88/types.h"
 
 #pragma auto_inline off
@@ -24,29 +25,29 @@ struct NameRec {
 };
 #endif
 
-int fn_800A7C28(const char*);
-NameRec* fn_800A7CE8(int);
+int battleSkyIndexByName(const char*);
+NameRec* battleSkyAt(int);
 void fn_80290DDC(char*, const char*, ...);
-u32 fn_8023F9F4(char*);
-void fn_8023F1A0(char*, s32);
+u32 fileTableFlagsOfName(char*);
+void filePreloadByName(char*, s32);
 struct Cam { u8 pad[0xD4]; f32 d4; u8 pad2[4]; f32 dc; };
-Cam* fn_8000F470();
+Cam* gCameraGetActive();
 void fn_8031292C(void*, f32, f32, f32);
 void fn_803128AC(void*, f32, f32, f32);
 void fn_80312378(void*, void*, void*);
 void fn_80312344(void*, void*);
-void fn_800081D4(void*);
-void fn_80007C58(void*);
-void fn_800180F0(void*);
-void fn_8001AFE0(void*);
-int fn_80007630(void*, const char*);
-Vec fn_800076E8(void*, int);
-void fn_800AFDFC(void*);
-void fn_80021FE8(int);
-void fn_800E2170(void*, void*);
-void fn_80078E24(void*);
-int fn_80008E5C(void*, int, int);
-int fn_80008E88(void*, int, int);
+void gAnimClockAdvance(void*);
+void gActorPoseUpdate(void*);
+void gModelQueueLayers(void*);
+void gModelCaptureMaterialsQueue(void*);
+int gActorFindBoneByName(void*, const char*);
+Vec gActorBoneWorldPosition(void*, int);
+void procBParticleGroundFxStep(void*);
+void gfxSetAlphaUpdateThunk(int);
+void effectFileEntryRelease(void*, void*);
+void gameHeapFree(void*);
+int gAnimChainPrevEventTime(void*, int, int);
+int gAnimChainNextEventTime(void*, int, int);
 
 struct Sub40 {
     u8 pad[0x30];
@@ -79,14 +80,14 @@ struct PicP {
 };
 #endif
 
-void fn_800AEC8C(PicP*);
+void battleSkySunFaceLight(PicP*);
 
-BOOL fn_800AEE68(void* p, const char* name) {
+BOOL battleSkyPreloadByKey(void* p, const char* name) {
     char buf[0x40];
     if (name == NULL) {
         return 0;
     }
-    NameRec* r = fn_800A7CE8(fn_800A7C28(name));
+    NameRec* r = battleSkyAt(battleSkyIndexByName(name));
     if (r->name == NULL) {
         return 0;
     }
@@ -95,16 +96,16 @@ BOOL fn_800AEE68(void* p, const char* name) {
 #else
     fn_80290DDC(buf, lbl_803656F8 + 0x35, r->name, r->name);
 #endif
-    if (fn_8023F9F4(buf) == 0x40000) {
+    if (fileTableFlagsOfName(buf) == 0x40000) {
         return 0;
     }
-    fn_8023F1A0(buf, 0x2040);
+    filePreloadByName(buf, 0x2040);
     return 1;
 }
 
 static inline int FindNode(u8* m) {
     if (m != NULL) {
-        int i = fn_80007630(m, lbl_803656F8 + 0x31);
+        int i = gActorFindBoneByName(m, lbl_803656F8 + 0x31);
         if (i >= 0) {
             return i;
         }
@@ -116,22 +117,22 @@ static inline void SetPos(Sub40* o, Vec v) {
     o->m34 = v;
 }
 
-void fn_800AEEFC(PicP* p) {
+void battleSkyUpdate(PicP* p) {
     f32 m3[12], m2[12], m1[12];
     if (p->m3c != NULL && p->m30 != 0) {
-        Cam* c = fn_8000F470();
+        Cam* c = gCameraGetActive();
         fn_8031292C(m2, p->m34, p->m34, p->m34);
         fn_803128AC(m3, c->d4, lbl_804CD3B0, c->dc);
         fn_80312378(m3, m2, m1);
         fn_80312344(m1, p->m3c + 0x10);
-        fn_800081D4(p->m3c);
-        fn_80007C58(p->m3c);
-        fn_800180F0(p->m3c);
-        fn_8001AFE0(p->m3c);
-        fn_800AEC8C(p);
+        gAnimClockAdvance(p->m3c);
+        gActorPoseUpdate(p->m3c);
+        gModelQueueLayers(p->m3c);
+        gModelCaptureMaterialsQueue(p->m3c);
+        battleSkySunFaceLight(p);
         int i = FindNode(p->m3c);
         if (i >= 0) {
-            Vec v = fn_800076E8(p->m3c, i);
+            Vec v = gActorBoneWorldPosition(p->m3c, i);
             if (p->m40 != NULL) {
                 SetPos(p->m40, v);
                 p->m40->m30 = 1;
@@ -166,7 +167,7 @@ struct Anim2 {
 };
 #endif
 
-void fn_800B0244(Anim2* a) {
+void procBParticleInit(Anim2* a) {
     a->m30 = NULL;
     a->m34 = NULL;
     a->m40 = lbl_804CD3B8;
@@ -179,33 +180,33 @@ void fn_800B0244(Anim2* a) {
     a->m58 = NULL;
 }
 
-void fn_800B027C(Anim2* a) {
+void procBParticleEnd(Anim2* a) {
     if (a->m58 != NULL) {
         int i = 0;
         int off = 0;
 #if TARGET_PC   /* m58 points at two 32-bit slots */
         u32* t = (u32*)(void*)a->m58;
         for (; i < a->m54; off += 0xA4, i++) {
-            fn_800E2170(a->m38, (u8*)fe10_p32(t[0]) + off + 8);
+            effectFileEntryRelease(a->m38, (u8*)fe10_p32(t[0]) + off + 8);
         }
-        fn_80078E24(fe10_p32(t[0]));
+        gameHeapFree(fe10_p32(t[0]));
         t[0] = 0;
-        fn_80078E24(fe10_p32(t[1]));
+        gameHeapFree(fe10_p32(t[1]));
         t[1] = 0;
-        fn_80078E24(t);
+        gameHeapFree(t);
         a->m58 = NULL;
 #else
         for (; i < a->m54; off += 0xA4, i++) {
-            fn_800E2170(a->m38, (u8*)a->m58[0] + off + 8);
+            effectFileEntryRelease(a->m38, (u8*)a->m58[0] + off + 8);
         }
         void** t = a->m58;
         if (t != NULL) {
             if (t != NULL) {
-                fn_80078E24(t[0]);
+                gameHeapFree(t[0]);
                 t[0] = NULL;
-                fn_80078E24(t[1]);
+                gameHeapFree(t[1]);
                 t[1] = NULL;
-                fn_80078E24(t);
+                gameHeapFree(t);
             }
             a->m58 = NULL;
         }
@@ -214,8 +215,8 @@ void fn_800B027C(Anim2* a) {
     }
 }
 
-void fn_800B033C(void* p) {
-    fn_800AFDFC(p);
+void procBParticleUpdate(void* p) {
+    procBParticleGroundFxStep(p);
 }
 
 struct Flag8 {
@@ -223,15 +224,15 @@ struct Flag8 {
     u16 f;
 };
 
-void fn_800B053C(void* a, Flag8* b) {
+void fxAlphaUpdateOnIfFlag2000(void* a, Flag8* b) {
     if (b->f & 0x2000) {
-        fn_80021FE8(1);
+        gfxSetAlphaUpdateThunk(1);
     }
 }
 
-void fn_800B0554(void* a, Flag8* b) {
+void fxAlphaUpdateOffIfFlag2000(void* a, Flag8* b) {
     if (b->f & 0x2000) {
-        fn_80021FE8(0);
+        gfxSetAlphaUpdateThunk(0);
     }
 }
 
@@ -253,7 +254,7 @@ struct Chr {
 };
 #endif
 
-void fn_800B0BF4(Chr* c, int on) {
+void fxEntitySetFlag8(Chr* c, int on) {
     Mdl* m = c->m;
     if (m != NULL) {
         if (on) {
@@ -264,7 +265,7 @@ void fn_800B0BF4(Chr* c, int on) {
     }
 }
 
-BOOL fn_800B0C28(Chr* c) {
+BOOL fxActorAnimNearEnd(Chr* c) {
     Mdl* m = c->m;
     if (m == NULL) {
         return 0;
@@ -273,8 +274,8 @@ BOOL fn_800B0C28(Chr* c) {
         return 0;
     }
     int f = m->m58;
-    int a = fn_80008E5C(m, f, 3);
-    int b = fn_80008E88(c->m, f, 4);
+    int a = gAnimChainPrevEventTime(m, f, 3);
+    int b = gAnimChainNextEventTime(c->m, f, 4);
     if (a < 0) {
         return 0;
     }

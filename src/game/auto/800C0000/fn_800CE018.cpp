@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 #pragma use_lmw_stmw on
 struct PadBase { u8 pad[0x44]; };
@@ -19,11 +20,11 @@ public:
 #endif
 extern "C" {
 #if TARGET_PC
-FE10_PROTO void fn_8023F1A0(p32arg, s32);
+FE10_PROTO void filePreloadByName(p32arg, s32);
 #else
-void fn_8023F1A0(s32, s32);
+void filePreloadByName(s32, s32);
 #endif
-void fn_800CE018(VObj *arg0) {
-    fn_8023F1A0(arg0->vcall(), 0x400);
+void iconSheetPreload(VObj *arg0) {
+    filePreloadByName(arg0->vcall(), 0x400);
 }
 }

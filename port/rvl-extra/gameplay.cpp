@@ -1,7 +1,7 @@
 /* Gameplay rules of the mod menu (settings.ini [rules], docs/port/MODS.md "Level-ups").
 
    levelups = original | fixed | max
-     original  the game's own roll (fn_8006D2C8: one 0..99 roll per stat below its growth,
+     original  the game's own roll (statGrowthRollCount: one 0..99 roll per stat below its growth,
                Blossom rolls twice; growths of 100+ give whole points first)
      fixed     no randomness: each stat gains what its growth adds up to over the levels, as if a
                counter started at 50 and grew by the growth every level-up, one point per 100
@@ -9,17 +9,18 @@
                stats). Blossom counts as its doubled chance.
      max       every roll succeeds: each stat with a growth above 0 rises (the maximum the
                original roll can give).
-   The game's own rules stay in place around it: caps (fn_8006D380 limits each gain to the
-   room left), the "at least one stat" fallback and the BEXP three-stat rule (fn_8006D790).
+   The game's own rules stay in place around it: caps (levelUpGainsRoll limits each gain to the
+   room left), the "at least one stat" fallback and the BEXP three-stat rule (levelUpGainsApply).
 
    unlock_hard = on | off   (default on)
      Hard, the third choice of the new-game difficulty window, normally needs a game cleared
-     on Normal (system data +0x20 bit 2, set by fn_80245614). On: it can be picked anyway. */
+     on Normal (system data +0x20 bit 2, set by saveEntryAddRecord). On: it can be picked anyway. */
 #include "fe10/mods.h"
 
 #include <cstring>
+#include "fe10/names.h"
 
-extern "C" int fn_8006D2C8(short growth, int blossom);
+extern "C" int statGrowthRollCount(short growth, int blossom);
 
 extern "C" int fe10_levelup_mode(void) {
     const char* v = fe10_setting("rules.levelups", "original");
@@ -29,14 +30,14 @@ extern "C" int fe10_levelup_mode(void) {
 }
 
 /* rules.unlock_hard (default on): Hard can be picked in the new-game difficulty window
-   (fn_80194D58 input, fn_8019A82C draw) without a game cleared on Normal. The original locks
+   (procRankSeleWinUpdate input, fileMenuDrawRankPrompt draw) without a game cleared on Normal. The original locks
    it until system flags bit 2 is set; the save is not changed. */
 extern "C" int fe10_unlock_hard(void) { return fe10_setting_bool("rules.unlock_hard", 1); }
 
 extern "C" int fe10_levelup_gain(int growth, int blossom, int level, int stat) {
     (void)stat;
     int mode = fe10_levelup_mode();
-    if (mode == FE10_LEVELUP_ORIGINAL) return fn_8006D2C8((short)growth, blossom);
+    if (mode == FE10_LEVELUP_ORIGINAL) return statGrowthRollCount((short)growth, blossom);
     if (growth <= 0) return 0;
     int whole = 0, rest = growth;
     while (rest >= 100 && whole < 2) {   /* as the original: at most two whole points */
@@ -65,7 +66,7 @@ extern "C" int fe10_levelup_gain(int growth, int blossom, int level, int stat) {
                                                    At 3x and more only every 3rd/5th
                                                    frame is drawn.
    [battle] anims = game | map | off    game       Attack Animations, overriding the game option
-                                                   (fn_801220A0 through FE10_ANIMOPT)
+                                                   (unitSideFromFlags through FE10_ANIMOPT)
    [text] instant = on | off            off        whole pages at once, no [W] pauses (as the
                                                    game's Message Speed "Max")
           auto = off | slow | normal | fast  off   a page waiting for a button turns itself
@@ -141,7 +142,7 @@ extern "C" uint8_t lbl_803CAB38[];
 extern "C" uint8_t lbl_804181AC[];
 extern "C" uint8_t lbl_803EC898[];   /* the map grids */
 extern "C" uint32_t lbl_804CB700;    /* map/talk flags; 0x400 = a unit's move range is shown */
-extern "C" void fn_80114D00(void* map);   /* rebuild the unit layers and the marked danger area */   /* Talk state; +0 its proc (32-bit slot, 0 = no conversation) */   /* +0x11: side of the army in its phase (0 = player) */
+extern "C" void mapUnitsAndFogRefresh(void* map);   /* rebuild the unit layers and the marked danger area */   /* Talk state; +0 its proc (32-bit slot, 0 = no conversation) */   /* +0x11: side of the army in its phase (0 = player) */
 bool procRunning(const uint32_t* scripts, int n) {
     const uint8_t* pool = lbl_803D9A58;
     for (int i = 0; i < 0x100; i++) {
@@ -198,16 +199,16 @@ long long nowMs() {
 /* ---- standing map units keep their normal tempo while the game is sped up ----
    Turbo and the scene tempos run the console clock faster, so the game computes more frames per
    second and every animation speeds up with it. The idle motions of the map units (original map
-   models and battle models alike: both are stepped by rE fn_800F7D04) are advanced by real time
+   models and battle models alike: both are stepped by rE unitModelAnimAdvance) are advanced by real time
    instead: gIdleStep is the part of a normal 1/59.94 s frame that passed on the host since the
    last game frame. Measured, not 1 / factor, so it also fits "Max" and a computer that does not
    reach the chosen factor. Exactly 1 at normal speed and in FE10_FAST runs. */
-extern "C" uint8_t* fn_800F0AA8(int kind);   /* map motion record: +0 name, +4 file name (big-endian file data) */
+extern "C" uint8_t* animModeRecordAt(int kind);   /* map motion record: +0 name, +4 file name (big-endian file data) */
 extern "C" long long OSGetTime(void);
-extern "C" int fn_8017FA1C(void);            /* frame counter */
-extern "C" float fn_80006CF8(void);          /* frame step of all model animations */
-extern "C" void fn_80006D00(float);
-extern "C" void fn_800081D4(void* actor);
+extern "C" int gameTimeCounterGet(void);            /* frame counter */
+extern "C" float animTimeScaleGet(void);          /* frame step of all model animations */
+extern "C" void animTimeScaleSet(float);
+extern "C" void gAnimClockAdvance(void* actor);
 namespace {
 /* the same for decoration (fe10/calm.h): cursor, treasure veils, menu hand, pulses, map props */
 long long gCalmLag;      /* OSGetTime ticks the decoration's clock is behind */
@@ -266,12 +267,12 @@ void idleFrame() {
         }
     }
 }
-/* standing: wait_N (kind 0) or twait_N (kind 2, the wounded stance of fn_800F760C) */
+/* standing: wait_N (kind 0) or twait_N (kind 2, the wounded stance of unitAnimLowHpModeCheck) */
 bool idleKind(int kind) {
     static signed char sIdle[0x30];   /* 0 = not looked up yet, 1 = idle, -1 = other */
     if (kind < 0 || kind >= 0x30) return false;
     if (!sIdle[kind]) {
-        const uint8_t* e = fn_800F0AA8(kind);
+        const uint8_t* e = animModeRecordAt(kind);
         const char* ga = e ? (const char*)fe10_p32(fe10_ld32(e + 4)) : nullptr;
         bool idle = kind == 0 || kind == 2 || (ga && (strncmp(ga, "wait", 4) == 0 || strncmp(ga, "twait", 5) == 0));
         sIdle[kind] = idle ? 1 : -1;
@@ -285,21 +286,21 @@ extern "C" float fe10_map_idle_step(int kind) {
     return gIdleStep != 1.f && idleKind(kind) ? gIdleStep : 1.f;
 }
 extern "C" long long fe10_calm_time(void) { return OSGetTime() - gCalmLag; }
-extern "C" int fe10_calm_frames(void) { return fn_8017FA1C() - gCalmLagFrames; }
+extern "C" int fe10_calm_frames(void) { return gameTimeCounterGet() - gCalmLagFrames; }
 extern "C" int fe10_calm_tick(void) { return gCalmTick; }
 static float gCalmRate = 1.f;
 extern "C" float fe10_calm_rate(void) { return gCalmRate; }
 extern "C" void fe10_calm_step(void* actor) {
     if (gIdleStep == 1.f || gBattleScene) {
-        fn_800081D4(actor);
+        gAnimClockAdvance(actor);
         return;
     }
-    float dt = fn_80006CF8();
-    fn_80006D00(dt * gIdleStep);
+    float dt = animTimeScaleGet();
+    animTimeScaleSet(dt * gIdleStep);
     gCalmRate = gIdleStep;
-    fn_800081D4(actor);
+    gAnimClockAdvance(actor);
     gCalmRate = 1.f;
-    fn_80006D00(dt);
+    animTimeScaleSet(dt);
 }
 
 extern "C" {
@@ -326,7 +327,7 @@ float fe10_gameplay_frame(void) {
     refresh();
     const Cfg& c = gCfg;
     /* danger zone switched: redraw the marked area as the game does after marking a unit
-       (fn_80052B64), but only on the free map cursor of the player phase (the rebuild reuses
+       (inputDispatchForNode), but only on the free map cursor of the player phase (the rebuild reuses
        the range layers of a selected unit) */
     static bool sDangerDirty;
     if (!first && c.danger != dangerBefore) sDangerDirty = true;
@@ -334,7 +335,7 @@ float fe10_gameplay_frame(void) {
         static const uint32_t kMain[] = {0x80379FA8}, kBusy[] = {0x8037AF80, 0x8037A1E8};  /* E_BMapMain; E_BattleSeq, E_BMapMenuSeq */
         if (!procRunning(kMain, 1)) sDangerDirty = false;   /* no map: the next map builds it anyway */
         else if (lbl_803CAB38[0x11] == 0 && !(lbl_804CB700 & 0x400) && !gTalkHash && !procRunning(kBusy, 2)) {
-            fn_80114D00(lbl_803EC898);
+            mapUnitsAndFogRefresh(lbl_803EC898);
             sDangerDirty = false;
         }
     }
@@ -368,14 +369,14 @@ int fe10_animopt(int mode) {
 }
 int fe10_text_instant(void) { return cfg().instant; }
 int fe10_danger_zone(void) { return cfg().danger; }
-/* rL fn_8013F238 / fn_8013F3D8: colour register 4 of the marked-area pass (game: 0xFF6000) */
+/* rL mapTerrainOverlayDrawSetup / mapTerrainOverlayDraw: colour register 4 of the marked-area pass (game: 0xFF6000) */
 int fe10_danger_rgb(unsigned char* rgb) {
     const Cfg& c = cfg();
     if (!c.danger || !c.dangerRgb) return 0;
     rgb[0] = c.dangerRgb >> 16; rgb[1] = c.dangerRgb >> 8; rgb[2] = c.dangerRgb;
     return 1;
 }
-/* free map cursor, Wii B (Y) tapped alone (rC2 fn_80052B64): switch the global danger zone like
+/* free map cursor, Wii B (Y) tapped alone (rC2 inputDispatchForNode): switch the global danger zone like
    the mod menu does (saved; fe10_gameplay_frame redraws the marked area next frame) */
 int fe10_map_danger_toggle(void) {
     int on = !fe10_setting_bool("map.danger_zone", 0);
@@ -391,7 +392,7 @@ int fe10_treasure_sure(void) {
     return r;
 }
 
-/* a conversation starts (fn_8014BC80 / fn_8014BED4) or continues with a new text (fn_8014C148) */
+/* a conversation starts (talkOpenByName / talkOpenById) or continues with a new text (talkTextSetById) */
 void fe10_talk_begin(const char* text) {
     std::lock_guard lk{gReadMu};
     loadRead();
@@ -403,7 +404,7 @@ void fe10_talk_begin(const char* text) {
         fprintf(stderr, "fe10: talk %016llx %s (%zu read)\n", (unsigned long long)gTalkHash,
                 gTalkWasRead ? "read" : "new", gRead.size());
 }
-/* the conversation ends (TalkEnd, fn_80148B90) */
+/* the conversation ends (TalkEnd, procTalkDtor) */
 void fe10_talk_end(void) {
     std::lock_guard lk{gReadMu};
     loadRead();
@@ -411,11 +412,11 @@ void fe10_talk_end(void) {
     gTalkHash = 0;
     gTalkWasRead = false;
 }
-/* fn_8014D220: skip the conversation as if the skip button was pressed */
+/* messageSkipReadyUpdate: skip the conversation as if the skip button was pressed */
 int fe10_talk_autoskip(void) { return cfg().skipRead && gTalkWasRead; }
 
 void fe10_text_char(void) { gPageChars++; }
-/* fn_80151AA0 ([A] button wait): the wait proc's timeout (0 = wait for the button) */
+/* messageCmdKeyWaitFade ([A] button wait): the wait proc's timeout (0 = wait for the button) */
 int fe10_text_auto_wait(int timeout) {
     int n = gPageChars;
     gPageChars = 0;
@@ -432,16 +433,16 @@ int fe10_text_auto_wait(int timeout) {
    Buried treasures are script events: kind 4 (area x0,y0,x1,y1,army,flag) whose flag name starts
    with the Shift-JIS text "埋宝" (e.g. 埋宝１); the body calls GetRndTreasure(item, flag), which
    sets the flag. An event fires only while its flag is not set, so the tiles of every such event
-   whose flag is unset are the ones still holding a treasure. fn_8013F3D8 (marked tiles)
+   whose flag is unset are the ones still holding a treasure. mapTerrainOverlayDraw (marked tiles)
    asks per tile through fe10_hidden_tile(). */
-extern "C" void* fn_800C3BC8(void*);
-extern "C" const char* fn_8009D948(void*, int);
-extern "C" uint32_t fn_80076D18(const char*);
+extern "C" void* scriptNodeNext(void*);
+extern "C" const char* scriptNodeStringAt(void*, int);
+extern "C" uint32_t stringHash(const char*);
 extern "C" uint8_t* lbl_804CB6A0;
-extern "C" int fn_8009317C(const char* name);   /* script command "set" */   /* first loaded script (CmbFile, +0x1c next as 32-bit) */
+extern "C" int scriptSet(const char* name);   /* script command "set" */   /* first loaded script (CmbFile, +0x1c next as 32-bit) */
 namespace {
 bool flagSet(const char* name) {
-    uint32_t h = fn_80076D18(name);
+    uint32_t h = stringHash(name);
     const uint8_t* t = lbl_803CAB38;
     for (int i = 0; i < 0x80; i++) {
         if (*(const uint32_t*)(t + 0x344 + i * 4) != h) continue;
@@ -458,11 +459,11 @@ int fe10_hidden_begin(uint8_t mask[64 * 64]) {
     static int sCnt;
     sCnt++;
     bool sTrace = getenv("FE10_TRACE_HIDDEN") && sCnt % 600 == 1;
-    /* test: FE10_HID_TEST_SET=N sets the flag 埋宝２ through the script command "set" (fn_8009317C,
+    /* test: FE10_HID_TEST_SET=N sets the flag 埋宝２ through the script command "set" (scriptSet,
        what GetRndTreasure calls on a successful dig) at the N-th marked-tile draw */
     static const char* sTest = getenv("FE10_HID_TEST_SET");
     if (sTest && sCnt == atoi(sTest)) {
-        fn_8009317C("\x96\x84\x95\xf3\x82\x51");
+        scriptSet("\x96\x84\x95\xf3\x82\x51");
         fprintf(stderr, "fe10: hidden: test set 埋宝２ at draw %d\n", sCnt);
     }
     if (sTrace) {
@@ -470,9 +471,9 @@ int fe10_hidden_begin(uint8_t mask[64 * 64]) {
             fprintf(stderr, "fe10: hidden: script %.4s %.24s\n", (const char*)f, (const char*)f + 4);
     }
     int n = 0, w = *(int*)lbl_803EC898, h = *(int*)(lbl_803EC898 + 4);
-    for (uint8_t* e = (uint8_t*)fn_800C3BC8(NULL); e; e = (uint8_t*)fn_800C3BC8(e)) {
+    for (uint8_t* e = (uint8_t*)scriptNodeNext(NULL); e; e = (uint8_t*)scriptNodeNext(e)) {
         if (e[0xC] != 4) continue;
-        const char* name = fn_8009D948(e, *(uint16_t*)(e + 0x1e));
+        const char* name = scriptNodeStringAt(e, *(uint16_t*)(e + 0x1e));
         if (!name || memcmp(name, "\x96\x84\x95\xf3", 4) != 0) continue;
         if (sTrace) fprintf(stderr, "fe10: hidden ev %d,%d-%d,%d army %d set %d\n", *(int16_t*)(e + 0x14), *(int16_t*)(e + 0x16), *(int16_t*)(e + 0x18), *(int16_t*)(e + 0x1a), *(int16_t*)(e + 0x1c), flagSet(name));
         if (flagSet(name)) continue;
@@ -491,28 +492,28 @@ int fe10_hidden_begin(uint8_t mask[64 * 64]) {
 }
 
 /* ---- mod option ui.prep_portraits (default on, 2026-11-25): the unit panel of the base
-   Items / Skills screens (rI fn_801EA5E4) shows the unit's portrait instead of the turning 3D
+   Items / Skills screens (rI unitInfoPanelDraw) shows the unit's portrait instead of the turning 3D
    map model. Called inside the panel's draw (widget transform set, after its texts); the
    portrait is clipped to the left part of the panel (the diamond), head and shoulders.
    Returns 1 when it drew (the caller then skips the model). ---- */
 #include "fe10/host.h"
 extern "C" {
-const char* fn_8012486C(void* unit);                     /* face name of a unit */
-void* fn_800C6210(const char* name, unsigned flags);     /* face object (one of 8 slots) */
-void fn_800C4DDC(int x, int y, int alpha, void* face);   /* draw it, (x, y) = bottom centre */
-void fn_800C429C(void* face);                            /* release the slot */
-uint32_t* fn_801E2204(void* widget, int16_t* in, int16_t* out);   /* widget -> screen point */
-void fn_801E2104(void* p, void* rect);                   /* clip callback: rect = 2 screen points */
-void fn_8007E74C(int fn, int arg);
-void fn_8007E7B4(void);
-void fn_8007E154(void);
-void fn_8007E164(void);
-void fn_8007E720(float);
+const char* unitPortraitNameByPerson(void* unit);                     /* face name of a unit */
+void* portraitCardCreate(const char* name, unsigned flags);     /* face object (one of 8 slots) */
+void faceDrawWithMouthAndEyes(int x, int y, int alpha, void* face);   /* draw it, (x, y) = bottom centre */
+void faceReleaseAlt(void* face);                            /* release the slot */
+uint32_t* uiNodeMapPoint(void* widget, int16_t* in, int16_t* out);   /* widget -> screen point */
+void uiWindowApplyScissor(void* p, void* rect);                   /* clip callback: rect = 2 screen points */
+void gfxSetStateCallback(int fn, int arg);
+void gfxClearStateCallback(void);
+void gfxStateBegin(void);
+void gfxStateEnd(void);
+void gfxDepthAdd(float);
 int fe10_prep_portrait(void* unit, void* widget, int w, int h) {
     if (!fe10_setting_bool("ui.prep_portraits", 1) || !unit) return 0;
-    const char* name = fn_8012486C(unit);
+    const char* name = unitPortraitNameByPerson(unit);
     if (!name) return 0;
-    void* f = fn_800C6210(name, 0);
+    void* f = portraitCardCreate(name, 0);
     if (!f) return 0;
     static const int cw = getenv("FE10_PP_W") ? atoi(getenv("FE10_PP_W")) : 0x78;   /* clip width */
     static const int dy = getenv("FE10_PP_Y") ? atoi(getenv("FE10_PP_Y")) : 0x4C;   /* bottom below the panel (plus the face offset) */
@@ -520,23 +521,23 @@ int fe10_prep_portrait(void* unit, void* widget, int w, int h) {
     /* clip rect in game memory: the 2D queue reads it when the frame is drawn */
     static int16_t* rect = (int16_t*)fe10_alloc(16, 16);
     rect[0] = 4; rect[1] = 2; rect[2] = (int16_t)cw; rect[3] = (int16_t)(h - 2);
-    fn_801E2204(widget, &rect[0], &rect[0]);
-    fn_801E2204(widget, &rect[2], &rect[2]);
-    fn_8007E154();
-    fn_8007E74C((int)fe10_c32((const void*)fn_801E2104), (int)fe10_c32(rect));
-    fn_8007E720(-0.5f);
-    fn_8007E164();
+    uiNodeMapPoint(widget, &rect[0], &rect[0]);
+    uiNodeMapPoint(widget, &rect[2], &rect[2]);
+    gfxStateBegin();
+    gfxSetStateCallback((int)fe10_c32((const void*)uiWindowApplyScissor), (int)fe10_c32(rect));
+    gfxDepthAdd(-0.5f);
+    gfxStateEnd();
     /* per-face vertical offset of the face record (+0x26, big-endian file data), as the
-       game's own list panel uses it (rI fn_80222E34) */
+       game's own list panel uses it (rI baseUnitSkillListDraw) */
     const uint8_t* fr = (const uint8_t*)fe10_p32(*(const uint32_t*)((const uint8_t*)f + 0x34));
     int16_t off = fr ? (int16_t)((fr[0x26] << 8) | fr[0x27]) : 0;
     if (getenv("FE10_PP_TRACE")) fprintf(stderr, "fe10: portrait %s off %d (native %d)\n", name, off, fr ? *(const int16_t*)(fr + 0x26) : 0);
-    fn_800C4DDC(cw / 2, h + dy + off, 0xFF, f);
-    fn_8007E154();
-    fn_8007E720(0.5f);
-    fn_8007E7B4();
-    fn_8007E164();
-    fn_800C429C(f);
+    faceDrawWithMouthAndEyes(cw / 2, h + dy + off, 0xFF, f);
+    gfxStateBegin();
+    gfxDepthAdd(0.5f);
+    gfxClearStateCallback();
+    gfxStateEnd();
+    faceReleaseAlt(f);
     return 1;
 }
 }

@@ -1,3 +1,4 @@
+#include "game/names.h"
 #ifndef RC_8004BE18_TYPES_H
 #define RC_8004BE18_TYPES_H
 
@@ -275,16 +276,16 @@ typedef struct UnitCmdState {
 
 extern UnitCmdState lbl_803CA870;
 
-extern "C" ItemData* fn_801116B8(ItemSlot* slot);
-extern "C" ItemSlot* fn_80044FD0(UnitCmdState* st);
-extern "C" void fn_800453B4(UnitCmdState* st, int arg);
-extern "C" void* fn_800D5448(void* proc, void* parent, int arg);
-extern "C" const char* fn_800D0864(const char* key);
-extern "C" void fn_801A23E0(int x, int y, const char* str, Menu* m);
-extern "C" void fn_80253EE4(const char* name, f32 vol);
+extern "C" ItemData* itemSlotAttrsPtr(ItemSlot* slot);
+extern "C" ItemSlot* selectedItemSlotAddress(UnitCmdState* st);
+extern "C" void actionStateSet(UnitCmdState* st, int arg);
+extern "C" void* menuNodeCreate(void* proc, void* parent, int arg);
+extern "C" const char* messageTextResolve(const char* key);
+extern "C" void helpWindowOpenForMessage(int x, int y, const char* str, Menu* m);
+extern "C" void soundSfxStart(const char* name, f32 vol);
 
-static inline u32 dataFlagA(ItemSlot* s) { return fn_801116B8(s)->flags0 & 0x01000000; }
-static inline u32 dataFlagB(ItemSlot* s) { return fn_801116B8(s)->flags0 & 0x20000; }
+static inline u32 dataFlagA(ItemSlot* s) { return itemSlotAttrsPtr(s)->flags0 & 0x01000000; }
+static inline u32 dataFlagB(ItemSlot* s) { return itemSlotAttrsPtr(s)->flags0 & 0x20000; }
 static inline bool slotF2(ItemSlot* s) { return s->f2; }
 static inline bool slotF4(ItemSlot* s) { return s->f4; }
 static inline bool slotF7(ItemSlot* s) { return s->f7; }

@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rF_8017F400/types.h"
 
 #pragma auto_inline off
@@ -116,36 +117,36 @@ extern HelpWin lbl_8041EB20;
 extern u8 lbl_80388A70[0x20];
 extern u8 lbl_80388A90[0x10];
 extern const char lbl_8036CA00[0xC0];
-extern void fn_80006A2C(void* handle); /* release resource handle */
-extern void fn_800068A0(void* handle, const char* path);
+extern void tplRelease(void* handle); /* release resource handle */
+extern void tplLoadAndBind(void* handle, const char* path);
 extern void* memset(void* p, int c, u32 n);
-extern void* fn_80083B84(void* cls);
-extern void* fn_80081050(void* cls, void* parent);
-extern void* fn_80081194(void* cls, void* parent);
-extern void fn_80083B78(void* proc);
-extern void fn_80253EE4(f32 vol, const char* name); /* play SFX */
-extern int fn_800CA3DC(const char* s, int n, f32 scale);
-extern char* fn_800D0864(const char* id);
-extern void fn_801C6EAC(const char* a, const char* b, char* out);
-extern void fn_801A1DCC(HelpWin* h, char* msg, f32 x, f32 y);
+extern void* procFindByScript(void* cls);
+extern void* procCreate(void* cls, void* parent);
+extern void* spriteCreateActive(void* cls, void* parent);
+extern void nodeUnblock(void* proc);
+extern void soundSfxStart(f32 vol, const char* name); /* play SFX */
+extern int textWidthEscaped(const char* s, int n, f32 scale);
+extern char* messageTextResolve(const char* id);
+extern void pathBuildLanguage(const char* a, const char* b, char* out);
+extern void helpWindowShowText(HelpWin* h, char* msg, f32 x, f32 y);
 extern void fn_803080DC(int x0, int y0, int x1, int y1);
 
-void fn_801A1A80(void)
+void procHelpDtor(void)
 {
-    fn_80006A2C(&lbl_8041EB20.res);
+    tplRelease(&lbl_8041EB20.res);
     memset(&lbl_8041EB20, 0, 0x124);
 }
 
 static inline BOOL Help_IsIdle(void)
 {
-    HelpProc* p = (HelpProc*)fn_80083B84(lbl_80388A70);
+    HelpProc* p = (HelpProc*)procFindByScript(lbl_80388A70);
     if (p == NULL) {
         return FALSE;
     }
     return p->busy == 0;
 }
 
-void fn_801A1CFC(HelpWin* h)
+void helpWindowClose(HelpWin* h)
 {
     if (Help_IsIdle() && !(h->flags & 1)) {
         h->flags |= 1;
@@ -158,31 +159,31 @@ void fn_801A1CFC(HelpWin* h)
         h->x11c = 0.0f;
         h->x120 = 0.0f;
         h->xcc = 8;
-        fn_80253EE4(0.0f, lbl_8036CA00 + 0x9F /* "SFX_SYS_HELP_WINDOW_CLOSE1" */);
+        soundSfxStart(0.0f, lbl_8036CA00 + 0x9F /* "SFX_SYS_HELP_WINDOW_CLOSE1" */);
     }
 }
 
-BOOL fn_801A2224(void)
+BOOL helpWindowIsOpen(void)
 {
     return Help_IsIdle();
 }
 
-void fn_801A2384(void* p)
+void procHelpWindowWaitStep(void* p)
 {
     if (lbl_804CB5B8->getHeld() & 0xF0FFFF) {
-        fn_801A1CFC(&lbl_8041EB20);
-        fn_80083B78(p);
+        helpWindowClose(&lbl_8041EB20);
+        nodeUnblock(p);
     }
 }
 
-void fn_801A23E0(int x, int y, const char* id, void* parent)
+void helpWindowOpenForMessage(int x, int y, const char* id, void* parent)
 {
     char path[0x60];
     char* msg;
-    fn_80081194(lbl_80388A90, parent);
-    msg = fn_800D0864(id);
+    spriteCreateActive(lbl_80388A90, parent);
+    msg = messageTextResolve(id);
     if (!Help_IsIdle()) {
-        fn_80081050(lbl_80388A70, parent);
+        procCreate(lbl_80388A70, parent);
         memset(&lbl_8041EB20, 0, 0x124);
         lbl_8041EB20.xdc = x;
         lbl_8041EB20.xe0 = y;
@@ -190,16 +191,16 @@ void fn_801A23E0(int x, int y, const char* id, void* parent)
         lbl_8041EB20.xf8 = y;
         lbl_8041EB20.x10c = 0.0f;
         lbl_8041EB20.x110 = 0.0f;
-        fn_801C6EAC(lbl_8036CA00 + 0x6F /* "window/help/help" */, lbl_8036CA00 + 0x80 /* ".cms" */, path);
-        fn_800068A0(&lbl_8041EB20.res, path);
-        fn_80253EE4(0.0f, lbl_8036CA00 + 0x85 /* "SFX_SYS_HELP_WINDOW_OPEN1" */);
-        fn_801A1DCC(&lbl_8041EB20, msg, x, y);
+        pathBuildLanguage(lbl_8036CA00 + 0x6F /* "window/help/help" */, lbl_8036CA00 + 0x80 /* ".cms" */, path);
+        tplLoadAndBind(&lbl_8041EB20.res, path);
+        soundSfxStart(0.0f, lbl_8036CA00 + 0x85 /* "SFX_SYS_HELP_WINDOW_OPEN1" */);
+        helpWindowShowText(&lbl_8041EB20, msg, x, y);
     }
     lbl_8041EB20.xd8 = 1;
     lbl_8041EB20.flags |= 2;
 }
 
-void fn_801A2570(void* unused, s16* r)
+void illustRoomScissorSetRect(void* unused, s16* r)
 {
     fn_803080DC(r[0], r[1], r[2], r[3]);
 }

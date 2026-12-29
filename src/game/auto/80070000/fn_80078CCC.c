@@ -1,8 +1,9 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 #if TARGET_PC
-FE10_PROTO void * fn_80077F98(void *, int);
+FE10_PROTO void * heapAllocBestFit(void *, int);
 #else
-s32 fn_80077F98();
+s32 heapAllocBestFit();
 #endif
 #if TARGET_PC
 FE10_PROTO void fn_8031DD44(void *);
@@ -22,7 +23,7 @@ s32
 #if TARGET_PC
 *
 #endif
-fn_80078CCC(s32 arg0) {
+heapAllocActive(s32 arg0) {
 #if TARGET_PC
     u8 *temp_r31;
 #else
@@ -30,7 +31,7 @@ fn_80078CCC(s32 arg0) {
 #endif
 
     fn_8031DD44(lbl_803CD8A8 + 4);
-    temp_r31 = fn_80077F98(lbl_804CB5B0, arg0);
+    temp_r31 = heapAllocBestFit(lbl_804CB5B0, arg0);
     fn_8031DE20(lbl_803CD8A8 + 4);
     return temp_r31 + 0x20;
 }

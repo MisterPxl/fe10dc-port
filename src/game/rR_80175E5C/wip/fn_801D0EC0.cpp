@@ -1,5 +1,6 @@
-/* fn_801D0D58: 28 of 48 words differ */
-void fn_801D0D58(VM* vm, u8* fn) {
+#include "game/names.h"
+/* scriptVmPushFrame: 28 of 48 words differ */
+void scriptVmPushFrame(VM* vm, u8* fn) {
     int n = F(fn, s16, 0x12);
     int* args = vm->sp - (s8)F(fn, u8, 0xD);
     vm->sp = args + n;

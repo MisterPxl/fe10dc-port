@@ -1,9 +1,10 @@
-/* NOT MATCHING, not compiled. fn_8012EEFC: 30 of 93 words, saved registers only: the hoisted 0 wants r28 and the unit r29 (ours 0 on top). Structure matches; SupIdxU reads o->person on every SupAt, which the volatile SupN makes possible. */
+#include "game/names.h"
+/* NOT MATCHING, not compiled. unitClearAllSupports: 30 of 93 words, saved registers only: the hoisted 0 wants r28 and the unit r29 (ours 0 on top). Structure matches; SupIdxU reads o->person on every SupAt, which the volatile SupN makes possible. */
 #pragma inline_max_size(4000)
 /* Support links: index of a person in a unit's support list, 8012E944 and 8012E9B4. */
 #include "game/rH_80112B48/types.h"
 extern "C" {
-#if TARGET_PC   /* RelianceData: big-endian FE10Data records (person +0xdc, set by fn_801198C8; as fn_8012E944.cpp) */
+#if TARGET_PC   /* RelianceData: big-endian FE10Data records (person +0xdc, set by supportResolvePartners; as fn_8012E944.cpp) */
 struct SupEnt {
     FE10_BP32(void) person;
     u8 pad4[4];
@@ -52,7 +53,7 @@ struct SUnit {
     u8 sup[0x48];
 };
 #endif
-extern SUnit* fn_8012CECC(void*);
+extern SUnit* unitFindByPersonId(void*);
 /* The volatile read keeps the original's reload of the list pointer on every test;
    the original probably reached it some other way. */
 static inline u8 SupN(volatile SPer* p) {
@@ -105,7 +106,7 @@ static inline void Brk(SUnit* u) {
         int i;
         u->pair = 0;
         for (i = 0; i < SupN2(u->person); i++) {
-            SUnit* o = fn_8012CECC(SupPid2(u->person, i));
+            SUnit* o = unitFindByPersonId(SupPid2(u->person, i));
             if (o) {
                 s8 b = SupIdxU(o, u->person);
                 if (b >= 0) {
@@ -117,5 +118,5 @@ static inline void Brk(SUnit* u) {
         }
     }
 }
-void fn_8012EEFC(SUnit* u) { Brk(u); }
+void unitClearAllSupports(SUnit* u) { Brk(u); }
 }

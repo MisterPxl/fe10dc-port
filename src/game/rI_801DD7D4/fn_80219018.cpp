@@ -1,51 +1,52 @@
+#include "game/names.h"
 #include "game/rI_801DD7D4/types.h"
 #include "game/rI_801DD7D4/rlist.h"
 #pragma auto_inline off
 #pragma pool_strings on
 extern "C" {
 struct C4 { u8 r, g, b, a; };
-void fn_8007E154(void);
-void fn_8007E164(void);
+void gfxStateBegin(void);
+void gfxStateEnd(void);
 #if TARGET_PC
-FE10_PROTO void fn_8007E174(p32arg, u32);
+FE10_PROTO void gfxStateLoadTexture(p32arg, u32);
 #else
-void fn_8007E174(int, u32);
+void gfxStateLoadTexture(int, u32);
 #endif
-void fn_8007E720(f32);
-void fn_8007E7E8(int);
-void fn_8007E7DC(int);
-int fn_800CB0FC(f32, int);
-const char* fn_800D0864(const char*);
-int fn_800CA3DC(f32, const char*, int);
-void fn_800800D4(int);
-void fn_80080308(void);
-void fn_80080330(f32, f32);
-void fn_80080508(C4);
+void gfxDepthAdd(f32);
+void gfxSetRgbScale(int);
+void gfxSetAlphaScale(int);
+int textLineHeightScaled(f32, int);
+const char* messageTextResolve(const char*);
+int textWidthEscaped(f32, const char*, int);
+void gfxDrawBegin(int);
+void gfxDrawEnd(void);
+void gfxSetQuadPos(f32, f32);
+void gfxSetColourPacked(C4);
 #if TARGET_PC
-void fn_80080910(const void*, const void*);   /* host definition takes pointers (rJ fn_8007DEE4.cpp) */
+void drawStateCallbackSet(const void*, const void*);   /* host definition takes pointers (rJ fn_8007DEE4.cpp) */
 #else
-void fn_80080910(void*, void*);
+void drawStateCallbackSet(void*, void*);
 #endif
-void fn_80080ABC(int, f32);
-void fn_80080C24(const char*);
-C4* fn_800CD204(int);
-void fn_80176EA8(int, int, int, const char*);
+void gfxTextSetOffsetX(int, f32);
+void gfxAppendText(const char*);
+C4* textColourGet(int);
+void textDrawAligned(int, int, int, const char*);
 void fn_8031292C(void*, f32, f32, f32);
 void fn_803128E0(void*, void*, f32, f32, f32);
-void fn_80008F10(void*, int, int, int);
-void fn_80008F20(void*, u8);
-void fn_80007C58(void*);
-f32 fn_801E33B4(void*);
-f32 fn_801E3468(void*);
-void fn_802170E8(void* p);
-int fn_801120C0(void*, int);
-int fn_8011215C(void*, int);
-int fn_80112214(void*, int);
-int fn_801122C8(void*, int);
-void fn_801DA184(s16, s16, s16, int);
-void fn_801DA230(int, int, int);
-void fn_801DA2C0(int, int, int);
-void fn_801DBA68(s16, s16, s16, s16, u8, int);
+void gActorSetRgb(void*, int, int, int);
+void gActorSetAlpha(void*, u8);
+void gActorPoseUpdate(void*);
+f32 uiWindowChainAlpha(void*);
+f32 uiWindowChainBrightness(void*);
+void shopPreviewModelDraw(void* p);
+int itemForgeMightCost(void*, int);
+int itemForgeHitCost(void*, int);
+int itemForgeCritCost(void*, int);
+int itemForgeWeightCost(void*, int);
+void forgeOptionWindowCoinRowDraw(s16, s16, s16, int);
+void forgeCaptionRuleDraw(int, int, int);
+void forgeCaptionRuleAltDraw(int, int, int);
+void shopInfoPanelFrameDraw(s16, s16, s16, s16, u8, int);
 extern f32 lbl_804CBF00;
 typedef void (RObj::*MF)(void*);
 #if TARGET_PC
@@ -105,8 +106,8 @@ static inline FnT forEach(LNode*& n, LNode* e, FnT f) {
     if (p) { v1 = p->fld; q = p->parent; if (q) { v2 = q->fld; r = q->parent; if (r) { v3 = r->fld; t = r->parent; if (t) { v3 *= fn(t); } v2 *= v3; } v1 *= v2; } v0 *= v1; } \
 }
 #define GET(p, f) ((p)->fl ? (p)->f : 0)
-#define SCALE(k) fn_8007E154(); fn_8007E720(k); fn_8007E164();
-#define FLAGS(o, m) fn_8007E154(); fn_8007E174(0, (u16)(o->flags | m)); fn_8007E164();
+#define SCALE(k) gfxStateBegin(); gfxDepthAdd(k); gfxStateEnd();
+#define FLAGS(o, m) gfxStateBegin(); gfxStateLoadTexture(0, (u16)(o->flags | m)); gfxStateEnd();
 static const C4 kCol = {0x60, 0x64, 0x6b, 0xff};
 void dummy1(const char** p) {
     *p = "FSHOP_ITEMS_%s";
@@ -132,7 +133,7 @@ void dummy1(const char** p) {
     *p = "MMM_DECIDE";
     *p = "MMM_GOBACK";
 }
-void fn_80219018(MV* o, void* a) {
+void forgeOptionWindowDraw(MV* o, void* a) {
     f32 c, b, d, e;
 /*P*/
     int v1;
@@ -158,53 +159,53 @@ void fn_80219018(MV* o, void* a) {
     x = o->tx;
     y = o->ty;
     h = o->a54;
-    ty = (h - fn_800CB0FC(1.0f, -1)) >> 1;
-    fn_800CA3DC(1.0f, fn_800D0864("MESS_SHOPINFO_GOLD"), -1);
+    ty = (h - textLineHeightScaled(1.0f, -1)) >> 1;
+    textWidthEscaped(1.0f, messageTextResolve("MESS_SHOPINFO_GOLD"), -1);
     u = o->a70;
     if (u->fl) v1 = u->a1e; else v1 = 0;
     b1 = u->s->a1c;
-    o->v68(x, y, 0, "MP_POW", b1, v1, (s16)fn_801120C0(u, -1));
+    o->v68(x, y, 0, "MP_POW", b1, v1, (s16)itemForgeMightCost(u, -1));
     y += o->a54;
     if (u->fl) v2 = u->a1f; else v2 = 0;
     b2 = u->s->a1d;
-    o->v68(x, (s16)y, 1, "MP_HIT", b2, v2, (s16)fn_8011215C(u, -1));
+    o->v68(x, (s16)y, 1, "MP_HIT", b2, v2, (s16)itemForgeHitCost(u, -1));
     y += o->a54;
     if (u->fl) v3 = u->a20; else v3 = 0;
     b3 = u->s->a1f;
-    o->v68(x, (s16)y, 2, "MP_CRIT", b3, v3, (s16)fn_80112214(u, -1));
+    o->v68(x, (s16)y, 2, "MP_CRIT", b3, v3, (s16)itemForgeCritCost(u, -1));
     y += o->a54;
     if (u->fl) v4 = u->a21; else v4 = 0;
     b4 = u->s->a1e;
-    o->v68(x, (s16)y, 3, "MP_WGT", b4, v4, (s16)fn_801122C8(u, -1));
+    o->v68(x, (s16)y, 3, "MP_WGT", b4, v4, (s16)itemForgeWeightCost(u, -1));
     FLAGS(o, 3)
-    fn_800800D4(5);
-    fn_80080330(x, ty + 0x98);
-    fn_80080508(kCol);
-    fn_80080ABC(1, 2.0f);
-    fn_80080C24(fn_800D0864("MESS_FORGE_COLOR"));
-    fn_80080308();
-    {int v = o->v64(); fn_801DA184(x + 0x48, ((h - 0x13) >> 1) + 0x98, v, 0x10);}
+    gfxDrawBegin(5);
+    gfxSetQuadPos(x, ty + 0x98);
+    gfxSetColourPacked(kCol);
+    gfxTextSetOffsetX(1, 2.0f);
+    gfxAppendText(messageTextResolve("MESS_FORGE_COLOR"));
+    gfxDrawEnd();
+    {int v = o->v64(); forgeOptionWindowCoinRowDraw(x + 0x48, ((h - 0x13) >> 1) + 0x98, v, 0x10);}
     SCALE(-1.0f)
-    t1 = (0x20 - fn_800CB0FC(1.0f, -1)) >> 1;
-    fn_801DA2C0(x, 0xc4, 0x10);
+    t1 = (0x20 - textLineHeightScaled(1.0f, -1)) >> 1;
+    forgeCaptionRuleAltDraw(x, 0xc4, 0x10);
     FLAGS(o, 3)
     SCALE(-0.5f)
-    fn_800800D4(5);
-    fn_80080508(*fn_800CD204(6));
-    fn_80080ABC(1, 2.0f);
+    gfxDrawBegin(5);
+    gfxSetColourPacked(*textColourGet(6));
+    gfxTextSetOffsetX(1, 2.0f);
     x2 = x + 0x33;
-    fn_80176EA8(x2, t1 + 0xc4, 2, fn_800D0864("MMM_DECIDE"));
-    fn_80080308();
+    textDrawAligned(x2, t1 + 0xc4, 2, messageTextResolve("MMM_DECIDE"));
+    gfxDrawEnd();
     SCALE(0.5f)
-    t1 = (0x20 - fn_800CB0FC(1.0f, -1)) >> 1;
-    fn_801DA230(x, 0xe5, 0x10);
+    t1 = (0x20 - textLineHeightScaled(1.0f, -1)) >> 1;
+    forgeCaptionRuleDraw(x, 0xe5, 0x10);
     FLAGS(o, 3)
     SCALE(-0.5f)
-    fn_800800D4(5);
-    fn_80080508(*fn_800CD204(1));
-    fn_80080ABC(1, 2.0f);
-    fn_80176EA8(x2, t1 + 0xe5, 2, fn_800D0864("MMM_GOBACK"));
-    fn_80080308();
+    gfxDrawBegin(5);
+    gfxSetColourPacked(*textColourGet(1));
+    gfxTextSetOffsetX(1, 2.0f);
+    textDrawAligned(x2, t1 + 0xe5, 2, messageTextResolve("MMM_GOBACK"));
+    gfxDrawEnd();
     SCALE(0.5f)
     o->e[0].v2C(o->flags);
     o->e[1].v2C(o->flags);
@@ -229,24 +230,24 @@ void fn_80219018(MV* o, void* a) {
             fn_8031292C(m, 1.0f, 1.0f, 1.0f);
             fn_803128E0(m, o->a64 + 0x10, 0.0f, 0.0f, -18.0f);
         }
-        fn_80008F10(o->a64, 0x80, 0x80, 0x80);
-        CHAIN(o, sy, fn_801E33B4, c, b, d, e)
-        fn_80008F20(o->a64, 255.9f * lbl_804CBF00 * c);
-        fn_80007C58(o->a64);
-        fn_8007E154();
-        fn_8007E174(0, (u16)(o->flags | 0x410));
-        CHAIN(o, sy, fn_801E33B4, e, d, b, c)
-        fn_8007E7DC((u8)(255.99f * e));
-        CHAIN(o, sz, fn_801E3468, e, d, b, c)
-        fn_8007E7E8((u8)(128.99f * e));
-        fn_8007E164();
-        fn_800800D4(0xb);
-        fn_80080910(fn_802170E8, o->a60);
-        fn_80080308();
+        gActorSetRgb(o->a64, 0x80, 0x80, 0x80);
+        CHAIN(o, sy, uiWindowChainAlpha, c, b, d, e)
+        gActorSetAlpha(o->a64, 255.9f * lbl_804CBF00 * c);
+        gActorPoseUpdate(o->a64);
+        gfxStateBegin();
+        gfxStateLoadTexture(0, (u16)(o->flags | 0x410));
+        CHAIN(o, sy, uiWindowChainAlpha, e, d, b, c)
+        gfxSetAlphaScale((u8)(255.99f * e));
+        CHAIN(o, sz, uiWindowChainBrightness, e, d, b, c)
+        gfxSetRgbScale((u8)(128.99f * e));
+        gfxStateEnd();
+        gfxDrawBegin(0xb);
+        drawStateCallbackSet(shopPreviewModelDraw, o->a60);
+        gfxDrawEnd();
         SCALE(5.0f)
     }
     SCALE(-2.0f)
-    fn_801DBA68(o->tx >> 1, o->ty >> 1, (s16)(o->ix1 - o->ix0) - 0x58 - o->tx, 0x98 - o->ty, 255.9f * lbl_804CBF00, 0x10);
+    shopInfoPanelFrameDraw(o->tx >> 1, o->ty >> 1, (s16)(o->ix1 - o->ix0) - 0x58 - o->tx, 0x98 - o->ty, 255.9f * lbl_804CBF00, 0x10);
     SCALE(2.0f)
     {
         FnT ft;

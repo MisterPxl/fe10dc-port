@@ -1,8 +1,9 @@
+#include "game/names.h"
 #include "game/rA_800068A0/types.h"
 
-/* GAnim.c: resource acquire/release wrappers (fn_8023F1A4 = resource get,
- * fn_8023F1A8 = release, fn_8023F7B8/fn_8023F7EC = get/set resource flags;
- * flag 0x400000 marks the data as already relocated by fn_8000BC20). */
+/* GAnim.c: resource acquire/release wrappers (fileLoadByName = resource get,
+ * fileTableReleaseByHandle = release, fileTableGetFlags/fn_8023F7EC = get/set resource flags;
+ * flag 0x400000 marks the data as already relocated by gAnimClipRelocate). */
 
 typedef struct GAnim GAnim;
 
@@ -83,63 +84,63 @@ struct GAnim {
 };
 #endif
 
-extern GAnim* fn_8023F1A4(void* res, u32 x);
+extern GAnim* fileLoadByName(void* res, u32 x);
 #if TARGET_PC
-extern FE10_PROTO void fn_8023F1A8(unsigned int);
+extern FE10_PROTO void fileTableReleaseByHandle(unsigned int);
 #else
-extern void fn_8023F1A8(void* res);
+extern void fileTableReleaseByHandle(void* res);
 #endif
-extern u32 fn_8023F7B8(void* res);
-extern void fn_8023F7EC(void* res, u32 flags);
-extern void fn_8000BC20(GAnim* an); /* GAnim_Relocate, see wip/ */
-extern GAnim* fn_80007F10(GActor* a);
+extern u32 fileTableGetFlags(void* res);
+extern void fileTableSetFlags(void* res, u32 flags);
+extern void gAnimClipRelocate(GAnim* an); /* GAnim_Relocate, see wip/ */
+extern GAnim* gActorOwnerClip(GActor* a);
 extern char lbl_80360B08[];
-extern void fn_8001E008(const char* file, int line, const char* msg);
+extern void gAssertStub(const char* file, int line, const char* msg);
 
 /* GAnim_Get */
-GAnim* fn_8000BD3C(void* res) {
+GAnim* gAnimClipOpenDefault(void* res) {
     GAnim* an;
     if (res == NULL) {
         an = NULL;
     } else {
-        an = fn_8023F1A4(res, 0);
-        if (!(fn_8023F7B8(res) & 0x400000)) {
-            fn_8000BC20(an);
-            fn_8023F7EC(res, 0x400000);
+        an = fileLoadByName(res, 0);
+        if (!(fileTableGetFlags(res) & 0x400000)) {
+            gAnimClipRelocate(an);
+            fileTableSetFlags(res, 0x400000);
         }
     }
     return an;
 }
 
 /* GAnim_GetEx */
-GAnim* fn_8000BDB0(void* res, u32 x) {
+GAnim* gAnimClipOpen(void* res, u32 x) {
     GAnim* an;
     if (res == NULL) {
         return NULL;
     }
-    an = fn_8023F1A4(res, x);
-    if (!(fn_8023F7B8(res) & 0x400000)) {
-        fn_8000BC20(an);
-        fn_8023F7EC(res, 0x400000);
+    an = fileLoadByName(res, x);
+    if (!(fileTableGetFlags(res) & 0x400000)) {
+        gAnimClipRelocate(an);
+        fileTableSetFlags(res, 0x400000);
     }
     return an;
 }
 
 /* GAnim_Release */
-void fn_8000BE20(GAnim* an) {
+void gAnimClipClose(GAnim* an) {
 #if TARGET_PC
-    fn_8023F1A8(fe10_c32(an));
+    fileTableReleaseByHandle(fe10_c32(an));
 #else
-    fn_8023F1A8(an);
+    fileTableReleaseByHandle(an);
 #endif
 }
 
 /* GActor_GetAnimLayers */
-s32 fn_8000BE24(GActor* a, GLayer* out) {
+s32 gAnimBlendTrackCursorsInit(GActor* a, GLayer* out) {
     s32 n = 0;
     for (; a != NULL; a = a->child) {
         out[n].actor = a;
-        out[n].anim = fn_80007F10(a);
+        out[n].anim = gActorOwnerClip(a);
         out[n].cur = out[n].anim->events;
         out[n].idx = 0;
         n++;
@@ -149,7 +150,7 @@ s32 fn_8000BE24(GActor* a, GLayer* out) {
 
 /* GAnim_PopNextEvents: finds the earliest pending event frame over all layers
  * and pops the events at that frame into out[]. Returns the frame or -1. */
-s32 fn_8000BEA8(s32 n, GLayer* layers, GEvent** out) {
+s32 gAnimBlendTrackCursorsNext(s32 n, GLayer* layers, GEvent** out) {
     s32 i;
     GLayer* l;
     GEvent* e;

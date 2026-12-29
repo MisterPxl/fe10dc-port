@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rG_800A3D88/types.h"
 
 // Face portrait frame: draws the texture as six slices with optional fading edges and a scissor for wide screens.
@@ -9,41 +10,41 @@ struct Face { u8 p[0x30]; FE10_P32(void) m30; u8 p34[0xC]; u8 m40, m41; u8 p42[6
 #else
 struct Face { u8 p[0x30]; void* m30; u8 p34[0xC]; u8 m40, m41; u8 p42[6]; u32 m48; };
 #endif
-Dim** fn_80006A0C(void*, int);
-void fn_8007E154();
-void fn_8007E164();
-void fn_8007E4E4(f32, f32, f32, f32);
+Dim** tplGetEntry(void*, int);
+void gfxStateBegin();
+void gfxStateEnd();
+void transformSetTranslateScale(f32, f32, f32, f32);
 #if TARGET_PC
-FE10_PROTO void fn_8007E41C(void*, p32arg, int, int);
+FE10_PROTO void renderTextureLoadFromTable(void*, p32arg, int, int);
 #else
-void fn_8007E41C(void*, int, int, int);
+void renderTextureLoadFromTable(void*, int, int, int);
 #endif
-int fn_801D09F0();
+int widescreenFlagGet();
 #if TARGET_PC
-FE10_PROTO void fn_8007E74C(ptr32<const void>, u32);
+FE10_PROTO void gfxSetStateCallback(ptr32<const void>, u32);
 #else
-void fn_8007E74C(void*, u32);
+void gfxSetStateCallback(void*, u32);
 #endif
-void fn_800C43B0(void*, u32);
-void fn_800800D4(int);
-void fn_80080348(f32, f32, f32, f32);
-void fn_80080538(f32, f32, f32, f32);
-void fn_80080558(f32, f32, f32, f32);
-void fn_80080368(f32, f32, f32, f32);
+void scissorFromPackedRange(void*, u32);
+void gfxDrawBegin(int);
+void gfxSetQuadCorner0(f32, f32, f32, f32);
+void gfxSetQuadCorner2(f32, f32, f32, f32);
+void gfxSetQuadCorner3(f32, f32, f32, f32);
+void gfxSetQuadCorner1(f32, f32, f32, f32);
 #if TARGET_PC
-FE10_PROTO void fn_80080940(fe10_rgba, fe10_rgba, fe10_rgba, fe10_rgba);  /* FE10_PROTO: argument convention of the definition (tools/port/byvalfix.py) */
-#define fn_80080940(a0, a1, a2, a3) fn_80080940(*(const fe10_rgba*)(a0), *(const fe10_rgba*)(a1), *(const fe10_rgba*)(a2), *(const fe10_rgba*)(a3))  /* FE10_PROTO */
+FE10_PROTO void gfxSetVertexColours(fe10_rgba, fe10_rgba, fe10_rgba, fe10_rgba);  /* FE10_PROTO: argument convention of the definition (tools/port/byvalfix.py) */
+#define fn_80080940(a0, a1, a2, a3) gfxSetVertexColours(*(const fe10_rgba*)(a0), *(const fe10_rgba*)(a1), *(const fe10_rgba*)(a2), *(const fe10_rgba*)(a3))  /* FE10_PROTO */
 #else
-void fn_80080940(GXC*, GXC*, GXC*, GXC*);
+void gfxSetVertexColours(GXC*, GXC*, GXC*, GXC*);
 #endif
-void fn_80080308();
-void fn_8007E7B4();
+void gfxDrawEnd();
+void gfxClearStateCallback();
 static inline Dim** Tex(Face* f) {
-    if (f->m48 & 0x1000) return fn_80006A0C(f->m30, 1);
-    return fn_80006A0C(f->m30, 0);
+    if (f->m48 & 0x1000) return tplGetEntry(f->m30, 1);
+    return tplGetEntry(f->m30, 0);
 }
-static inline void Col(GXC a, GXC b, GXC c, GXC d) { fn_80080940(&a, &b, &c, &d); }
-void fn_800C4EDC(Face* f, int x, int y, int a, int flag, f32 z) {
+static inline void Col(GXC a, GXC b, GXC c, GXC d) { gfxSetVertexColours(&a, &b, &c, &d); }
+void faceImageDraw(Face* f, int x, int y, int a, int flag, f32 z) {
 /*P*/
 const GXC* qd;
 u8 g;
@@ -83,14 +84,14 @@ const GXC* qc;
     th = t->m0;
     x0 = x - (tw >> 1);
     y0 = y - th;
-    fn_8007E154();
-    if (flag != 0) fn_8007E4E4(0.0f, 0.0f, 96.0f + z, 1.0f);
-    if ((f->m48 & 0x1000) == 0) fn_8007E41C(f->m30, 0, f->m40, 0x11);
-    else fn_8007E41C(f->m30, 1, f->m40, 0x11);
+    gfxStateBegin();
+    if (flag != 0) transformSetTranslateScale(0.0f, 0.0f, 96.0f + z, 1.0f);
+    if ((f->m48 & 0x1000) == 0) renderTextureLoadFromTable(f->m30, 0, f->m40, 0x11);
+    else renderTextureLoadFromTable(f->m30, 1, f->m40, 0x11);
     if (f->m48 & 0x8000) {
         ca = 0x4C;
         cb = 0x58;
-        if (fn_801D09F0()) {
+        if (widescreenFlagGet()) {
             ca = (int)(608.0f * ca / 796.0f);
             cb = (int)(608.0f * cb / 796.0f);
         }
@@ -99,9 +100,9 @@ const GXC* qc;
         int w = ca + cb;
         if (l < 0) w = (int)((u8*)cb + (l + ca));
         if (l < 0) l = 0;
-        fn_8007E74C((void*)fn_800C43B0, (l << 16) | w);
+        gfxSetStateCallback((void*)scissorFromPackedRange, (l << 16) | w);
     }
-    fn_8007E164();
+    gfxStateEnd();
     GXC k;
     GXC n;
     zero = 0;
@@ -137,34 +138,34 @@ const GXC* qc;
         u3 = t0;
         u2 = t1;
     }
-    fn_800800D4(3);
-    fn_80080348(px0, py0, u0, v0);
-    fn_80080538(px1, py0, u1, v0);
-    fn_80080558(px0, py1, u0, v1);
-    fn_80080368(px1, py1, u1, v1);
+    gfxDrawBegin(3);
+    gfxSetQuadCorner0(px0, py0, u0, v0);
+    gfxSetQuadCorner2(px1, py0, u1, v0);
+    gfxSetQuadCorner3(px0, py1, u0, v1);
+    gfxSetQuadCorner1(px1, py1, u1, v1);
     if (f->m48 & 0x4000) Col(n, k, n, k);
     else Col(k, k, k, k);
-    fn_80080308();
-    fn_800800D4(3);
-    fn_80080348(px1, py0, u1, v0);
-    fn_80080538(px2, py0, u2, v0);
-    fn_80080558(px1, py1, u1, v1);
-    fn_80080368(px2, py1, u2, v1);
+    gfxDrawEnd();
+    gfxDrawBegin(3);
+    gfxSetQuadCorner0(px1, py0, u1, v0);
+    gfxSetQuadCorner2(px2, py0, u2, v0);
+    gfxSetQuadCorner3(px1, py1, u1, v1);
+    gfxSetQuadCorner1(px2, py1, u2, v1);
     Col(k, k, k, k);
-    fn_80080308();
-    fn_800800D4(3);
-    fn_80080348(px2, py0, u2, v0);
-    fn_80080538(px3, py0, u3, v0);
-    fn_80080558(px2, py1, u2, v1);
-    fn_80080368(px3, py1, u3, v1);
+    gfxDrawEnd();
+    gfxDrawBegin(3);
+    gfxSetQuadCorner0(px2, py0, u2, v0);
+    gfxSetQuadCorner2(px3, py0, u3, v0);
+    gfxSetQuadCorner3(px2, py1, u2, v1);
+    gfxSetQuadCorner1(px3, py1, u3, v1);
     if (f->m48 & 0x4000) Col(k, n, k, n);
     else Col(k, k, k, k);
-    fn_80080308();
-    fn_800800D4(3);
-    fn_80080348(px0, py1, u0, v1);
-    fn_80080538(px1, py1, u1, v1);
-    fn_80080558(px0, py2, u0, v2);
-    fn_80080368(px1, py2, u1, v2);
+    gfxDrawEnd();
+    gfxDrawBegin(3);
+    gfxSetQuadCorner0(px0, py1, u0, v1);
+    gfxSetQuadCorner2(px1, py1, u1, v1);
+    gfxSetQuadCorner3(px0, py2, u0, v2);
+    gfxSetQuadCorner1(px1, py2, u1, v2);
     {
         pd = &k;
         pc = &k;
@@ -181,20 +182,20 @@ const GXC* qc;
         Col(*(const GXC*)x, *pb, *pc, *pd);
 #endif
     }
-    fn_80080308();
-    fn_800800D4(3);
-    fn_80080348(px1, py1, u1, v1);
-    fn_80080538(px2, py1, u2, v1);
-    fn_80080558(px1, py2, u1, v2);
-    fn_80080368(px2, py2, u2, v2);
+    gfxDrawEnd();
+    gfxDrawBegin(3);
+    gfxSetQuadCorner0(px1, py1, u1, v1);
+    gfxSetQuadCorner2(px2, py1, u2, v1);
+    gfxSetQuadCorner3(px1, py2, u1, v2);
+    gfxSetQuadCorner1(px2, py2, u2, v2);
     if (f->m48 & 0x2000) Col(k, k, n, n);
     else Col(k, k, k, k);
-    fn_80080308();
-    fn_800800D4(3);
-    fn_80080558(px2, py1, u2, v1);
-    fn_80080348(px3, py1, u3, v1);
-    fn_80080368(px2, py2, u2, v2);
-    fn_80080538(px3, py2, u3, v2);
+    gfxDrawEnd();
+    gfxDrawBegin(3);
+    gfxSetQuadCorner3(px2, py1, u2, v1);
+    gfxSetQuadCorner0(px3, py1, u3, v1);
+    gfxSetQuadCorner1(px2, py2, u2, v2);
+    gfxSetQuadCorner2(px3, py2, u3, v2);
     {
         qd = &k;
         qc = qd;
@@ -204,11 +205,11 @@ const GXC* qc;
         if (f->m48 & 0x2000) { qd = &n; qb = qd; }
         Col(*qa, *qb, *qc, *qd);
     }
-    fn_80080308();
+    gfxDrawEnd();
     if (f->m48 & 0x8000) {
-        fn_8007E154();
-        fn_8007E7B4();
-        fn_8007E164();
+        gfxStateBegin();
+        gfxClearStateCallback();
+        gfxStateEnd();
     }
 }
 }

@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rA_800068A0/types.h"
 extern "C" {
 typedef f32 Mtx[3][4];
@@ -9,7 +10,7 @@ extern void fn_80312344(const void* a, void* b);
 extern void fn_8031292C(void* m, f32 x, f32 y, f32 z);
 extern void fn_803128AC(void* m, f32 x, f32 y, f32 z);
 extern void fn_803135A8(const void* q, void* m);
-void fn_8001D44C(GXf* k, Mtx out) {
+void objectLocalMatrixBuild(GXf* k, Mtx out) {
     Mtx sc, tr, rx, ry, rz;
     switch (k->mode) {
     case 1:
@@ -103,7 +104,7 @@ extern u32 fn_8028C1A0(f32 v);
             made = 1; \
         } \
     }
-void fn_8001D748(Mtx m, int mode, f32 x, f32 y, f32 z) {
+void matrixFromEulerDegrees(Mtx m, int mode, f32 x, f32 y, f32 z) {
     BOOL made;
     Mtx t;
     made = 0;

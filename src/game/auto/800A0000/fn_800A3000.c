@@ -1,7 +1,8 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
-M2C_UNK fn_80058604();
+M2C_UNK procBMapSallyDestroy();
 
-s32 fn_800A3000(void) {
-    fn_80058604();
+s32 scriptTutorialSallyDelete(void) {
+    procBMapSallyDestroy();
     return 1;
 }

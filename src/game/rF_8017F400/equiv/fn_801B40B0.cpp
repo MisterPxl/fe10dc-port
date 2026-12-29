@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* r20: std::list merge, two-key comparison (byte 1, then byte 3). */
 #include "game/rF_8017F400/types.h"
 #pragma auto_inline off
@@ -17,11 +18,11 @@ typedef struct LList { u32 n; LNode* last; LNode* first; } LList;
 struct Cmp { Cmp() {} Cmp(const Cmp& o) : c(o.c) {} char c; };
 extern void fn_80079210(void*);
 
-extern void fn_801B3B3C(LList* l, Cmp c);
-extern void fn_801B3E68(LList* l, Cmp c);
-extern void fn_801B40B0(LList* a, LList* b, Cmp c);
-extern void fn_801B4280(LList* l, Cmp c);
-extern void fn_801B4480(LList* a, LList* b, Cmp c);
+extern void listSortBySignedId(LList* l, Cmp c);
+extern void listSortBySlotThenByte3(LList* l, Cmp c);
+extern void listMergeBySlotThenByte3(LList* a, LList* b, Cmp c);
+extern void listSortByByteAt3(LList* l, Cmp c);
+extern void listMergeByByteAt3(LList* a, LList* b, Cmp c);
 
 static inline void Sw(LNode*& x, LNode*& y) { LNode* t = x; x = y; y = t; }
 static inline LNode* End(LList* l) { return (LNode*)&l->last; }
@@ -30,7 +31,7 @@ static inline LNode* End(LList* l) { return (LNode*)&l->last; }
 #define LT1(a, b) (KEYA(a) < KEYA(b))
 #define LT3(a, b) ((a)[3] < (b)[3])
 static inline BOOL LT2(s8* a, s8* b) { if (a[1] == b[1]) return a[3] < b[3]; return a[1] < b[1]; }
-void fn_801B40B0(LList* a, LList* b, Cmp c) {
+void listMergeBySlotThenByte3(LList* a, LList* b, Cmp c) {
 /*P*/
     LNode* e1;
     LNode* e2;

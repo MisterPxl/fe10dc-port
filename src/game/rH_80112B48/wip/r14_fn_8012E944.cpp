@@ -1,9 +1,10 @@
-/* NOT MATCHING, not compiled. fn_8012E944 (7), fn_8012E9B4 (15): volatile read keeps the original's reload; pointer, offset and counter still rotate. */
+#include "game/names.h"
+/* NOT MATCHING, not compiled. unitSupportIndexOfPerson (7), unitSupportIndexOfUnit (15): volatile read keeps the original's reload; pointer, offset and counter still rotate. */
 /* Support links: index of a person in a support list, breaking links, 8012E944..8012F050. */
 #include "game/rH_80112B48/unit.h"
 #pragma auto_inline off
 extern "C" {
-extern Unit* fn_8012CECC(void*);
+extern Unit* unitFindByPersonId(void*);
 #if TARGET_PC
 struct SupEnt {
     FE10_P32(void) person;
@@ -34,10 +35,10 @@ static inline s8 SupIdx(Person* p, void* who) {
     }
     return r;
 }
-s8 fn_8012E944(Unit* u, void* pid) {
+s8 unitSupportIndexOfPerson(Unit* u, void* pid) {
     return SupIdx(u->person, pid);
 }
-s8 fn_8012E9B4(Unit* a, Unit* b) {
+s8 unitSupportIndexOfUnit(Unit* a, Unit* b) {
     return SupIdx(a->person, b->person);
 }
 }

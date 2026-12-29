@@ -1,4 +1,5 @@
-/* NOT MATCHING, not compiled. fn_80116680: wrong parameter registers and 8 words short; fn_80116294 is the sibling, not attempted. */
+#include "game/names.h"
+/* NOT MATCHING, not compiled. mapPathDownhillWalkBounded: wrong parameter registers and 8 words short; mapPathDownhillWalk is the sibling, not attempted. */
 /* Walk the flood-fill cost grid back to a move path, 80116294, 80116680. */
 #include "game/rH_80112B48/unit.h"
 #include "game/rH_80112B48/map.h"
@@ -6,7 +7,7 @@
 extern "C" {
 extern u8 lbl_804CA4D0[4];
 extern u8 lbl_804CA4CC[4];
-extern int fn_80089C88(int);
+extern int scriptGetRnd(int);
 
 static inline void PathEnd(u8* e, u8* start) {
     u8 buf[0x100];
@@ -26,7 +27,7 @@ static inline void PathEnd(u8* e, u8* start) {
 
 #pragma push
 #pragma use_lmw_stmw on
-u8* fn_80116680(Map* m, u8* out, int x, int y) {
+u8* mapPathDownhillWalkBounded(Map* m, u8* out, int x, int y) {
     u8* p = out;
     u8 tmp[8];
     int mv;
@@ -91,7 +92,7 @@ u8* fn_80116680(Map* m, u8* out, int x, int y) {
         case 2:
         case 3:
         case 4:
-            mv = tmp[fn_80089C88((u8)n)];
+            mv = tmp[scriptGetRnd((u8)n)];
             break;
         }
         *p++ = mv;

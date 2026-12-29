@@ -1,5 +1,6 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
-s32 fn_800E45F8(s8 *arg0, u16 *arg1) {
+s32 effectTaskClearIdIfMatch(s8 *arg0, u16 *arg1) {
     s8 *temp_r5;
 
 #if TARGET_PC

@@ -1,4 +1,5 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
-s32 fn_8001E008(void) {
+s32 gAssertStub(void) {
     return 0;
 }

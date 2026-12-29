@@ -1,5 +1,6 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
-s8 *fn_801D07D8(u8 *arg0) {
+s8 *battleOtherFighterSlot(u8 *arg0) {
     s32 var_r4;
     u8 temp_r0;
 

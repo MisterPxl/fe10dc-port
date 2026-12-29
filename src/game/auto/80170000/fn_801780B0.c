@@ -1,17 +1,18 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 #pragma use_lmw_stmw on
 #if TARGET_PC
-FE10_PROTO void fn_80083DC4(void *, int);
+FE10_PROTO void procScriptGotoState(void *, int);
 #else
-void fn_80083DC4(int, int);
+void procScriptGotoState(int, int);
 #endif
 
-void fn_801780B0(
+void trailProcStop(
 #if TARGET_PC
 void *a
 #else
 int a
 #endif
 ) {
-    fn_80083DC4(a, 0x63);
+    procScriptGotoState(a, 0x63);
 }

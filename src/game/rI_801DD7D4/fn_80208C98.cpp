@@ -1,3 +1,4 @@
+#include "game/names.h"
 #pragma auto_inline off
 #pragma inline_max_size(20000)
 extern "C" {
@@ -6,7 +7,7 @@ extern "C" {
 #define FE10_SLOT(T, lv) *(T**)&lv
 #endif
 extern u8 lbl_8038CDE8[], lbl_8038C9C8[], lbl_8038E758[], lbl_8038F494[], lbl_8038CEA8[];
-void* fn_800CD204(int);
+void* textColourGet(int);
 #if TARGET_PC
 struct LS2 { FE10_P32(void) a; FE10_P32(void) b; };
 #else
@@ -114,34 +115,34 @@ void FN(Sc* o) { \
     addAll((VA*)l, (u8*)lbl_804CB814[0]); \
     addAll((VA*)l, (u8*)lbl_804CB814[0xf]); \
     l->a50 = 0; \
-    fn_801E5448(o, l); \
+    uiSlideTaskInsertEntry(o, l); \
     n = newN(s3); \
     n->w.id = 4; \
     n->w.a28 = 8; \
-    ((VA*)n)->v34(fn_801E7A28(l)); \
+    ((VA*)n)->v34(unitListWindowEntryAtCursor(l)); \
     n->a4c = 0; \
     n->a68 = 0; \
     n->a4e = 1; \
-    fn_801E5448(o, n); \
-    if (fn_80060754(lbl_803CAB38) != 0) { \
+    uiSlideTaskInsertEntry(o, n); \
+    if (gameDataHasConvoy(lbl_803CAB38) != 0) { \
         c = newC(); \
         c->w.id = 6; \
         { \
             C4 k; \
-            C4* p = (C4*)fn_800CD204(0x1d); \
+            C4* p = (C4*)textColourGet(0x1d); \
             k.r = p->r; k.g = p->g; k.b = p->b; k.a = p->a; \
             ((VA*)c)->v30(&k); \
         } \
         c->w.a28 = 8; \
-        fn_801E5448(o, c); \
+        uiSlideTaskInsertEntry(o, c); \
     } \
     c = newD(); \
     c->w.id = 5; \
     c->w.a28 = 8; \
-    fn_801EA538(c, fn_801E7A28(l)); \
-    fn_801E5448(o, c); \
+    unitPanelModelAttach(c, unitListWindowEntryAtCursor(l)); \
+    uiSlideTaskInsertEntry(o, c); \
     HELP(o, x68); \
 }
-BODY_fn_80208C98(fn_80208C98, atA)
-BODY_fn_80208C98(fn_8020E250, atB)
+BODY_fn_80208C98(shopRecipientWindowsBuild, atA)
+BODY_fn_80208C98(shopRecipientWindowsBuildSecond, atB)
 }

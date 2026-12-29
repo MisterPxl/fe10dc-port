@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rG_800A3D88/types.h"
 
 extern "C" {
@@ -16,30 +17,30 @@ extern u8 lbl_8038210C[];
 extern u8 lbl_80382118[];
 extern u8 lbl_80382138[];
 
-void fn_80253EE4(void*, f32);
-void* fn_800D0864(void*);
-s32 fn_8017F990(s32, s32);
+void soundSfxStart(void*, f32);
+void* messageTextResolve(void*);
+s32 timeCycleMs(s32, s32);
 double fn_80295940(double);
-f32 fn_800D3DA8(void*, s32);
-void* fn_800D4228(void*);
-void* fn_80081050(void*, void*);
-void* fn_80083B84(void*);
-void fn_80081A90(void*);
-void fn_80006EE0(void*);
-u32 fn_80089ED0();
-void fn_8027E4B8(void*);
+f32 rectFloatGet(void*, s32);
+void* rectNodeFindByName(void*);
+void* procCreate(void*, void*);
+void* procFindByScript(void*);
+void nodeDestroy(void*);
+void gActorDestroy(void*);
+u32 randStir();
+void cameraAnglesFromDirection(void*);
 #if TARGET_PC
-FE10_PROTO ptr32<void> fn_800A8208(void*);
+FE10_PROTO ptr32<void> battleMotionIndexByName(void*);
 #else
-void* fn_800A8208(void*);
+void* battleMotionIndexByName(void*);
 #endif
 #if TARGET_PC
-FE10_PROTO void fn_800A5F08(void*, void*, ptr32<const void>);
+FE10_PROTO void fxSeqReplaceEntry(void*, void*, ptr32<const void>);
 #else
-void fn_800A5F08(void*, void*, void*);
+void fxSeqReplaceEntry(void*, void*, void*);
 #endif
-void fn_800A5B84(void*, void*, void*);
-void fn_802573EC(void*);
+void fxSeqActorCreate(void*, void*, void*);
+void soundRequestsFlushOne(void*);
 
 struct Target {
     u8 pad[0x40];
@@ -100,37 +101,37 @@ struct Arg3A {
     u8 b;
 };
 
-s32 fn_800A3EFC(void* self, Holder* h, Arg3A* a) {
+s32 tutorialMenuRowOnConfirm(void* self, Holder* h, Arg3A* a) {
     lbl_804CB630 = a->b;
     if (h->obj->getModel()) {
-        fn_80253EE4(h->obj->getModel(), lbl_804CD264);
+        soundSfxStart(h->obj->getModel(), lbl_804CD264);
     }
     return 5;
 }
 
-void* fn_800A3F68() { return fn_800D0864(lbl_80382100); }
-void* fn_800A3F74() { return fn_800D0864(lbl_8038210C); }
-void* fn_800A3F80() { return fn_800D0864(lbl_80382118); }
+void* tutorialMenuReplayText() { return messageTextResolve(lbl_80382100); }
+void* tutorialMenuQuitText() { return messageTextResolve(lbl_8038210C); }
+void* tutorialMenuContinueText() { return messageTextResolve(lbl_80382118); }
 
 struct Flags {
     u8 pad[0xC];
     u8 c, d;
 };
 
-void fn_800A3F8C(Flags* f, u8 v) { f->c = v; }
-void fn_800A3F94(Flags* f, u8 m) { f->d &= ~m; }
+void answerItemSetStyle(Flags* f, u8 v) { f->c = v; }
+void styleClearFlags(Flags* f, u8 m) { f->d &= ~m; }
 
-void fn_800A4048(WobbleProc* p) {
+void tutorialArrowBobRestore(WobbleProc* p) {
     Target* t = p->target;
     f32 y = p->y;
     t->x = p->x;
     t->y = y;
 }
 
-void fn_800A4060(WobbleProc* p) {
+void tutorialArrowBobStep(WobbleProc* p) {
     Target* t = p->target;
-    p->x = fn_800D3DA8(t, 0);
-    p->y = fn_800D3DA8(t, 1);
+    p->x = rectFloatGet(t, 0);
+    p->y = rectFloatGet(t, 1);
 }
 
 struct WobbleProc2 {
@@ -139,28 +140,28 @@ struct WobbleProc2 {
     f32 b, c, d;
 };
 
-void fn_800A41AC(void* x, s32 a, s32 b) {
-    void* o = fn_800D4228(x);
+void scriptTut3SArrowUAnim(void* x, s32 a, s32 b) {
+    void* o = rectNodeFindByName(x);
     if (o != NULL) {
-        WobbleProc2* p = (WobbleProc2*)fn_80081050(lbl_80381E58, o);
+        WobbleProc2* p = (WobbleProc2*)procCreate(lbl_80381E58, o);
         p->a = a;
         p->b = -b;
     }
 }
 
-void fn_800A4224(void* x, s32 a, s32 b) {
-    void* o = fn_800D4228(x);
+void scriptTut3SArrowDAnim(void* x, s32 a, s32 b) {
+    void* o = rectNodeFindByName(x);
     if (o != NULL) {
-        WobbleProc2* p = (WobbleProc2*)fn_80081050(lbl_80381E58, o);
+        WobbleProc2* p = (WobbleProc2*)procCreate(lbl_80381E58, o);
         p->a = a;
         p->b = b;
     }
 }
 
-void fn_800A4298(void* x, s32 a, s32 b) {
-    void* o = fn_800D4228(x);
+void scriptTut3SArrowABAnim(void* x, s32 a, s32 b) {
+    void* o = rectNodeFindByName(x);
     if (o != NULL) {
-        WobbleProc2* p = (WobbleProc2*)fn_80081050(lbl_80381E80, o);
+        WobbleProc2* p = (WobbleProc2*)procCreate(lbl_80381E80, o);
         p->a = a;
         p->b = b;
         p->c = lbl_804CD284;
@@ -168,10 +169,10 @@ void fn_800A4298(void* x, s32 a, s32 b) {
     }
 }
 
-void fn_800A4318(void* x, s32 a, s32 b) {
-    void* o = fn_800D4228(x);
+void scriptTut3SArrowBCAnim(void* x, s32 a, s32 b) {
+    void* o = rectNodeFindByName(x);
     if (o != NULL) {
-        WobbleProc2* p = (WobbleProc2*)fn_80081050(lbl_80381E80, o);
+        WobbleProc2* p = (WobbleProc2*)procCreate(lbl_80381E80, o);
         p->a = a;
         p->b = b;
         p->c = lbl_804CD288;
@@ -179,10 +180,10 @@ void fn_800A4318(void* x, s32 a, s32 b) {
     }
 }
 
-void fn_800A439C(void* x, s32 a, s32 b) {
-    void* o = fn_800D4228(x);
+void scriptTut3SArrowCAAnim(void* x, s32 a, s32 b) {
+    void* o = rectNodeFindByName(x);
     if (o != NULL) {
-        WobbleProc2* p = (WobbleProc2*)fn_80081050(lbl_80381E80, o);
+        WobbleProc2* p = (WobbleProc2*)procCreate(lbl_80381E80, o);
         p->a = a;
         p->b = b;
         p->c = lbl_804CD284;

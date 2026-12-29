@@ -7,7 +7,7 @@
    native order. Vertex arrays, display lists and matrix palettes stay big-endian: GX reads
    them as on the Wii (Aurora GXSetArray with le = false, display lists as GX streams).
    Of the envelope block (header +0x48, CPU skinning) only the header is converted for now.
-   Called once per file from rA fn_80017FD0 (the first load, before the game's own fixups). */
+   Called once per file from rA gModelResourceOpenMode (the first load, before the game's own fixups). */
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -55,7 +55,7 @@ extern "C" void fe10_gs_native(void* model) {
     sw32s(h + 0x24, 10);          /* array and list pointers, envelope */
     sw16s(h + 0x4C, 8);           /* counts */
     sw32(h + 0x60);
-    /* envelope block header: the game relocates its two offsets natively (fn_80017FD0); the
+    /* envelope block header: the game relocates its two offsets natively (gModelResourceOpenMode); the
        batches and records stay big-endian (the skinning kernels are not ported yet) */
     if (env) {
         uint8_t* e = W(env);
@@ -104,7 +104,7 @@ extern "C" void fe10_gs_native(void* model) {
 
 /* `.g` node hierarchy (graphics.md section 3): header {flags, strtab_off, node_count,
    nodes_off} and 0xF4-byte nodes, all 32-bit fields: every word to native order. Called from
-   rA fn_8000E9DC before the game relocates the file (once per load). */
+   rA gAnimSkeletonRelocate before the game relocates the file (once per load). */
 extern "C" void fe10_g_native(void* g) {
     uint8_t* h = (uint8_t*)g;
     if (!h || be32(h + 0x0C) != 0x10) return;   /* nodes_off is always 0x10 in the file */
@@ -129,7 +129,7 @@ static void blockInfo(const char* what, const void* p, uint32_t used) {
    interp, {u16 frame, s16 value}[n]}; the material count is where the first curve starts.
    Type 0 (node visibility), 1 (camera tracks) and 0xD (particles, convertParticles) are
    converted too; 2 and 3 have no known reader and stay big-endian. */
-/* `.ga` sub-block 0xD: particle emitters (rA fn_8001528C / fn_800158FC, GParticle.c).
+/* `.ga` sub-block 0xD: particle emitters (rA gParticleSystemBuild / gParticleAnimStep, GParticle.c).
    Header {u32 magic 0x12345678, u16 flags (0x8000 = relocated), u16 segment count}, then
    0x34-byte segments: u32 name offset, u16 x4, u16 flags, s16/u16 fields up to +0x1C (mat
    +0x0A, sizes +0x0E..+0x1A), u16 node +0x1C, u16 count +0x1E, offsets (relative to the .ga
@@ -137,7 +137,7 @@ static void blockInfo(const char* what, const void* p, uint32_t used) {
    Emit records: 0xC bytes = 6 x s16 {?, t0, t1, x, y, z}; entries 8 bytes = 4 x u16 {index,
    ?, first track, track count}; tracks 0xC bytes {u16 id, u8 shift, u8, u16, u16 key count,
    u32 first key}; keys 4 bytes {s16 frame, s16 value}. Records may sit at odd offsets.
-   All to native order; the offsets stay offsets (the game's fn_800151EC relocates them). */
+   All to native order; the offsets stay offsets (the game's gParticleResourceRelocate relocates them). */
 static void convertParticles(uint8_t* b, uint8_t* ga) {
     auto u16be = [](const uint8_t* p) { return (uint16_t)(p[0] << 8 | p[1]); };
     if (be32(b) != 0x12345678) return;   /* converted already, or not this layout */
@@ -306,9 +306,9 @@ extern "C" void fe10_ga_native(void* anim) {
     fe10_heapcheck(-2);   /* FE10_HEAPCHECK: right after the conversion */
 }
 
-/* TPL archive pairs (rA fn_80006A0C): {texture header, palette header} as two 32-bit window
+/* TPL archive pairs (rA tplGetEntry): {texture header, palette header} as two 32-bit window
    addresses in the archive. The game's callers read the pair as `T**` (73 files: `(*t)->x2`,
-   `d = *fn_80006A0C(...)`), i.e. 8-byte pointers on the host. fn_80006A0C returns a host slot
+   `d = *tplGetEntry(...)`), i.e. 8-byte pointers on the host. tplGetEntry returns a host slot
    per pair holding both as native pointers, rewritten on every call (archives are freed and
    reloaded at the same addresses). Slots are never freed (one per distinct pair address). */
 #include <mutex>

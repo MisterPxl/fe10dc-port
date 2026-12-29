@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rF_8017F400/types.h"
 
 #pragma auto_inline off
@@ -57,47 +58,47 @@ typedef struct TText {
 extern char lbl_8036D57C[];
 extern u8 lbl_803891A4[];
 extern u32 lbl_804CB700;
-extern void fn_801C6EAC(const char* a, const char* b, char* out);
-extern void* fn_8001D3B4(const char* path);
+extern void pathBuildLanguage(const char* a, const char* b, char* out);
+extern void* sheetLoad(const char* path);
 #if TARGET_PC
-extern FE10_PROTO void fn_8017DAD4(const char* path, ptr32<const void>, void* arg, int z);
-extern FE10_PROTO void* fn_80177284(ptr32<const void>, void* arg);
+extern FE10_PROTO void procPreLoadSpawn(const char* path, ptr32<const void>, void* arg, int z);
+extern FE10_PROTO void* procAutoSpawn(ptr32<const void>, void* arg);
 #else
-extern void fn_8017DAD4(const char* path, void* cb, void* arg, int z);
-extern void* fn_80177284(void* cb, void* arg);
+extern void procPreLoadSpawn(const char* path, void* cb, void* arg, int z);
+extern void* procAutoSpawn(void* cb, void* arg);
 #endif
 #if TARGET_PC
-extern FE10_PROTO void * fn_80076F54(const char* s);
+extern FE10_PROTO void * residentSymbolFind(const char* s);
 #else
-extern int fn_80076F54(const char* s);
+extern int residentSymbolFind(const char* s);
 #endif
-extern s16 fn_8009A9A8(const char* s);
-extern void fn_801ACD98(void* p);
-extern void fn_8001D424(void* p);
-extern f32 fn_8001EF30(f32 a, f32 b, f32 c, f32 d);
-extern f32 fn_8001EBC8(int m, f32 a, f32 b, f32 c, f32 d);
-extern void fn_80083B78(void* p);
-extern void* fn_80081050(void* cls, void* parent);
-extern void fn_800846BC(void* cls);
-extern void* fn_80083B84(void* cls);
-extern void fn_80083DC4(void* p, int r);
-extern const char* fn_800D0864(const char* id);
-extern int fn_800CA3DC(const char* s, int n, f32 scale);
+extern s16 scriptCallFunctionByName(const char* s);
+extern void statusOverlayDraw(void* p);
+extern void sheetHandleRelease(void* p);
+extern f32 lerpFloat(f32 a, f32 b, f32 c, f32 d);
+extern f32 easeOutCurve(int m, f32 a, f32 b, f32 c, f32 d);
+extern void nodeUnblock(void* p);
+extern void* procCreate(void* cls, void* parent);
+extern void nodeTableDestroyByScript(void* cls);
+extern void* procFindByScript(void* cls);
+extern void procScriptGotoState(void* p, int r);
+extern const char* messageTextResolve(const char* id);
+extern int textWidthEscaped(const char* s, int n, f32 scale);
 extern void fn_803080DC(int a, int b, int c, int d);
-extern void fn_8007E154(void);
-extern void fn_8007E164(void);
-extern void fn_8007E4E4(f32 x, f32 y, f32 z, f32 w);
-extern void fn_8007E7DC(int a);
-extern void fn_80074718(int x, int y, u32 t);
-extern f32 fn_8017F68C(int a, f32 x, f32 y, f32 t, f32 d);
+extern void gfxStateBegin(void);
+extern void gfxStateEnd(void);
+extern void transformSetTranslateScale(f32 x, f32 y, f32 z, f32 w);
+extern void gfxSetAlphaScale(int a);
+extern void plateStackDraw(int x, int y, u32 t);
+extern f32 easeValue(int a, f32 x, f32 y, f32 t, f32 d);
 
-void fn_801AD0D0(LBox* p) {
+void terrainInfoSheetLoad(LBox* p) {
     char path[0x60];
-    fn_801C6EAC(lbl_8036D57C + 0xBE, lbl_8036D57C + 0xD5, path);
-    p->tex = fn_8001D3B4(path);
+    pathBuildLanguage(lbl_8036D57C + 0xBE, lbl_8036D57C + 0xD5, path);
+    p->tex = sheetLoad(path);
 }
 
-void fn_801AD11C(LBox* p) {
+void terrainWindowLoadSheet(LBox* p) {
     char path[0x60];
     p->y = 0.0f;
     p->x34 = 0.0f;
@@ -115,130 +116,130 @@ void fn_801AD11C(LBox* p) {
     p->a[3] = 0;
     p->b[3] = 0;
     p->tex = NULL;
-    fn_801C6EAC(lbl_8036D57C + 0xBE, lbl_8036D57C + 0xD5, path);
-    fn_8017DAD4(path, (void*)fn_801AD0D0, p, 0);
-    fn_80177284((void*)fn_801ACD98, p);
-    if (fn_80076F54(lbl_8036D57C + 0xDA) != 0) {
-        p->x42 = fn_8009A9A8(lbl_8036D57C + 0xDA);
+    pathBuildLanguage(lbl_8036D57C + 0xBE, lbl_8036D57C + 0xD5, path);
+    procPreLoadSpawn(path, (void*)terrainInfoSheetLoad, p, 0);
+    procAutoSpawn((void*)statusOverlayDraw, p);
+    if (residentSymbolFind(lbl_8036D57C + 0xDA) != 0) {
+        p->x42 = scriptCallFunctionByName(lbl_8036D57C + 0xDA);
     } else {
         p->x42 = 0;
     }
 }
 
-void fn_801AD208(LBox* p) {
+void procTerInfoDtor(LBox* p) {
     if (p->tex != NULL) {
-        fn_8001D424(p->tex);
+        sheetHandleRelease(p->tex);
     }
 }
 
-void fn_801AD21C(LBox* p) {
+void terInfoSlideInUpdate(LBox* p) {
     if (p->t < p->dur) {
         p->t++;
     }
-    p->alpha = fn_8001EF30(0.0f, p->maxAlpha, p->dur, p->t);
-    p->y = fn_8001EBC8(2, -200.0f, 0.0f, p->dur, p->t);
+    p->alpha = lerpFloat(0.0f, p->maxAlpha, p->dur, p->t);
+    p->y = easeOutCurve(2, -200.0f, 0.0f, p->dur, p->t);
     if (p->t == p->dur) {
-        fn_80083B78(p);
+        nodeUnblock(p);
     }
 }
 
-void fn_801AD304(LBox* p) {
+void terInfoSlideOutUpdate(LBox* p) {
     if (p->t != 0) {
         p->t--;
     }
-    p->alpha = fn_8001EF30(0.0f, p->maxAlpha, p->dur, p->t);
-    p->y = fn_8001EBC8(2, -200.0f, 0.0f, p->dur, p->t);
+    p->alpha = lerpFloat(0.0f, p->maxAlpha, p->dur, p->t);
+    p->y = easeOutCurve(2, -200.0f, 0.0f, p->dur, p->t);
     if (p->t == 0) {
-        fn_80083B78(p);
+        nodeUnblock(p);
     }
 }
 
-void fn_801AD3E4(LBox* p) {
+void terInfoShowNow(LBox* p) {
     p->t = p->dur;
     p->y = 0.0f;
     p->alpha = p->maxAlpha;
 }
 
-void fn_801AD400(LBox* p) {
+void terInfoHideNow(LBox* p) {
     p->t = 0;
     p->y = -255.0f;
     p->alpha = 0;
 }
 
-void fn_801AD418(void* parent) {
-    fn_80081050(lbl_803891A4, parent);
+void procTerInfoSpawn(void* parent) {
+    procCreate(lbl_803891A4, parent);
 }
 
-void fn_801AD428(void) {
-    fn_800846BC(lbl_803891A4);
+void procTerInfoKill(void) {
+    nodeTableDestroyByScript(lbl_803891A4);
 }
 
-void fn_801AD434(void) {
-    void* p = fn_80083B84(lbl_803891A4);
+void terInfoFadeIn(void) {
+    void* p = procFindByScript(lbl_803891A4);
     if (p != NULL) {
-        fn_80083DC4(p, 1);
+        procScriptGotoState(p, 1);
     }
 }
 
-void fn_801AD46C(void) {
-    void* p = fn_80083B84(lbl_803891A4);
+void terInfoFadeOut(void) {
+    void* p = procFindByScript(lbl_803891A4);
     if (p != NULL) {
-        fn_80083DC4(p, 2);
+        procScriptGotoState(p, 2);
     }
 }
 
-void fn_801AD4A4(void) {
-    void* p = fn_80083B84(lbl_803891A4);
+void terInfoShow(void) {
+    void* p = procFindByScript(lbl_803891A4);
     if (p != NULL) {
-        fn_80083DC4(p, 3);
+        procScriptGotoState(p, 3);
     }
 }
 
-void fn_801AD4DC(void) {
-    void* p = fn_80083B84(lbl_803891A4);
+void terInfoHide(void) {
+    void* p = procFindByScript(lbl_803891A4);
     if (p != NULL) {
-        fn_80083DC4(p, 4);
+        procScriptGotoState(p, 4);
     }
 }
 
-void fn_801AD514(TText* p) {
+void timeiCaptionDraw(TText* p) {
 #if TARGET_PC
-    f32 w = fn_800CA3DC(fn_800D0864((const char*)fe10_p32(p->text)), -1, 1.0f);
+    f32 w = textWidthEscaped(messageTextResolve((const char*)fe10_p32(p->text)), -1, 1.0f);
 #else
-    f32 w = fn_800CA3DC(fn_800D0864((const char*)p->text), -1, 1.0f);
+    f32 w = textWidthEscaped(messageTextResolve((const char*)p->text), -1, 1.0f);
 #endif
-    fn_8007E154();
-    fn_8007E4E4(0.0f, 0.0f, 930.0f, 1.0f);
-    fn_8007E7DC(p->alpha);
-    fn_8007E164();
-    fn_80074718(p->x, p->y, p->text);
-    fn_8007E154();
-    fn_8007E7DC(0xFF);
-    fn_8007E164();
+    gfxStateBegin();
+    transformSetTranslateScale(0.0f, 0.0f, 930.0f, 1.0f);
+    gfxSetAlphaScale(p->alpha);
+    gfxStateEnd();
+    plateStackDraw(p->x, p->y, p->text);
+    gfxStateBegin();
+    gfxSetAlphaScale(0xFF);
+    gfxStateEnd();
 }
 
-void fn_801AD5A4(TText* p) {
+void popupCaptionBoxInit(TText* p) {
     if (p != NULL) {
         p->state = 0;
         p->t = 0;
         if (p->x33 == 2) {
 #if TARGET_PC
-            p->x -= fn_800CA3DC(fn_800D0864((const char*)fe10_p32(p->text)), -1, 1.0f);
+            p->x -= textWidthEscaped(messageTextResolve((const char*)fe10_p32(p->text)), -1, 1.0f);
 #else
-            p->x -= fn_800CA3DC(fn_800D0864((const char*)p->text), -1, 1.0f);
+            p->x -= textWidthEscaped(messageTextResolve((const char*)p->text), -1, 1.0f);
 #endif
         }
-        fn_80083B78(p);
+        nodeUnblock(p);
     }
 }
 
-void fn_801AD614(TText* p) {
+void popupCaptionBoxStep(TText* p) {
     u32 f;
     s16 w = p->wait;
     if (w != -1) {
         f = lbl_804CB700;
         if (*(volatile u32*)&lbl_804CB700 & 0x8001) {
-            fn_80083B78(p);
+            nodeUnblock(p);
             return;
         }
         if (f & 2) {
@@ -250,7 +251,7 @@ void fn_801AD614(TText* p) {
     switch ((s8)p->state) {
     case 0:
         p->t++;
-        p->alpha = fn_8017F68C(0, 0.0f, 255.0f, p->t, p->fadeIn);
+        p->alpha = easeValue(0, 0.0f, 255.0f, p->t, p->fadeIn);
         if (p->t >= p->fadeIn) {
             p->state = 5;
             p->t = 0;
@@ -267,9 +268,9 @@ void fn_801AD614(TText* p) {
         break;
     case 10:
         p->t++;
-        p->alpha = fn_8017F68C(0, 255.0f, 0.0f, p->t, p->fadeOut);
+        p->alpha = easeValue(0, 255.0f, 0.0f, p->t, p->fadeOut);
         if (p->t >= p->fadeOut) {
-            fn_80083B78(p);
+            nodeUnblock(p);
         }
         break;
     }
@@ -283,7 +284,7 @@ typedef struct FadeArg {
     int v;
 } FadeArg;
 extern FadeArg lbl_804CB9B0;
-extern void fn_800893E4(void* cls, void* cb, void* arg);
+extern void nodeTableFirstResultForScript(void* cls, void* cb, void* arg);
 extern void* memcpy(void* d, const void* s, u32 n);
 
 typedef struct TText2 {
@@ -303,8 +304,8 @@ typedef struct TText2 {
     u8 x48;       /* 0x48 */
 } TText2;
 
-void fn_801ADA54(s16 x, s16 y, u32 text, int fade, int wait) {
-    TText2* p = (TText2*)fn_80081050(lbl_80389234, (void*)3);
+void tutorialPopupCreate(s16 x, s16 y, u32 text, int fade, int wait) {
+    TText2* p = (TText2*)procCreate(lbl_80389234, (void*)3);
     p->x = x;
     p->y = y;
     p->text = text;
@@ -314,8 +315,8 @@ void fn_801ADA54(s16 x, s16 y, u32 text, int fade, int wait) {
     p->x33 = 1;
 }
 
-void fn_801ADB38(s16 x, s16 y, u8 mode, u32 text, int fade, int wait, int out, void* parent) {
-    TText2* p = (TText2*)fn_80081050(lbl_80389210, parent);
+void timeiTextCreate(s16 x, s16 y, u8 mode, u32 text, int fade, int wait, int out, void* parent) {
+    TText2* p = (TText2*)procCreate(lbl_80389210, parent);
     p->x = x;
     p->y = y;
     p->text = text;
@@ -327,8 +328,8 @@ void fn_801ADB38(s16 x, s16 y, u8 mode, u32 text, int fade, int wait, int out, v
     p->x33 = mode;
 }
 
-void fn_801ADC34(s8 id, s16 x, s16 y, u32 text, int fade, void* parent) {
-    TText2* p = (TText2*)fn_80081050(lbl_80389210, parent);
+void procTimeiSpawn(s8 id, s16 x, s16 y, u32 text, int fade, void* parent) {
+    TText2* p = (TText2*)procCreate(lbl_80389210, parent);
     p->x = x;
     p->y = y;
     p->text = text;
@@ -340,7 +341,7 @@ void fn_801ADC34(s8 id, s16 x, s16 y, u32 text, int fade, void* parent) {
     p->x33 = 1;
 }
 
-int fn_801ADCE4(TText2* p, FadeArg* a) {
+int timeiHoldMatchNode(TText2* p, FadeArg* a) {
     s8 id = a->id;
     if ((s8)p->id == id || id == -1) {
         p->state = 10;
@@ -349,16 +350,16 @@ int fn_801ADCE4(TText2* p, FadeArg* a) {
     return 0;
 }
 
-void fn_801ADD1C(s8 id, int ms) {
+void timeiHoldOff(s8 id, int ms) {
     lbl_804CB9B0.id = id;
     lbl_804CB9B0.v = ms / (1000.0f / 60.0f);
-    fn_800893E4(lbl_80389210, (void*)fn_801ADCE4, &lbl_804CB9B0);
+    nodeTableFirstResultForScript(lbl_80389210, (void*)timeiHoldMatchNode, &lbl_804CB9B0);
 }
 
-void fn_801ADD8C(int ms) {
+void timeiHoldOffAll(int ms) {
     lbl_804CB9B0.id = -1;
     lbl_804CB9B0.v = ms / (1000.0f / 60.0f);
-    fn_800893E4(lbl_80389210, (void*)fn_801ADCE4, &lbl_804CB9B0);
+    nodeTableFirstResultForScript(lbl_80389210, (void*)timeiHoldMatchNode, &lbl_804CB9B0);
 }
 
 /* confirmation-prompt text screen, 0x210 bytes */
@@ -457,30 +458,30 @@ extern Pad* lbl_804CB5B8;
 extern char lbl_8036D68C[];
 extern u8 lbl_803CAB38[];
 extern void memset(void* p, int v, u32 n);
-extern void fn_800068A0(void* res, const char* path);
+extern void tplLoadAndBind(void* res, const char* path);
 #if TARGET_PC
-extern FE10_PROTO char * fn_800CEC24(void);
-extern FE10_PROTO char * fn_800CEB4C(void);
-extern FE10_PROTO char * fn_800CF3A4(void);
-extern FE10_PROTO char * fn_800CF470(void);
+extern FE10_PROTO char * controlGlyphB(void);
+extern FE10_PROTO char * controlGlyphA(void);
+extern FE10_PROTO char * controlGlyphBar(void);
+extern FE10_PROTO char * controlGlyphMinus(void);
 #else
-extern int fn_800CEC24(const char* s);
-extern int fn_800CEB4C(const char* s);
-extern int fn_800CF3A4(const char* s);
-extern int fn_800CF470(const char* s);
+extern int controlGlyphB(const char* s);
+extern int controlGlyphA(const char* s);
+extern int controlGlyphBar(const char* s);
+extern int controlGlyphMinus(const char* s);
 #endif
 extern void fn_80290DDC(char* out, const char* fmt, ...);
-extern void fn_80253EE4(const char* s, f32 v);
-extern void fn_800CD4A4(int a);
-extern void fn_800CD548(int a);
-extern void fn_80006A2C(void* p);
-extern void fn_80078E24(void* p);
-extern void fn_802512C4(f32 v);
-extern void fn_801D5DFC(void);
+extern void soundSfxStart(const char* s, f32 v);
+extern void gameControllerSetWord60(int a);
+extern void gameControllerSetStartChapter(int a);
+extern void tplRelease(void* p);
+extern void gameHeapFree(void* p);
+extern void soundFinishAllVoices(f32 v);
+extern void baseCardLoadSheets(void);
 
 #pragma push
 #pragma use_lmw_stmw on
-void fn_801ADE00(CData* d) {
+void trialMenuBuildEntryRows(CData* d) {
     int z = 0;
     int i;
     int n;
@@ -491,7 +492,7 @@ void fn_801ADE00(CData* d) {
     d->line[2][0] = z;
     d->line[3][0] = z;
     d->line[4][0] = z;
-    q = fn_800D0864(d->b[d->x6]);
+    q = messageTextResolve(d->b[d->x6]);
     start = q;
     n = 0;
     i = 0;
@@ -516,7 +517,7 @@ void fn_801ADE00(CData* d) {
     d->x95 = i;
 }
 
-void fn_801AEA74(CProc* p) {
+void trialMenuLoadSheet(CProc* p) {
     CData* d = p->d;
     char* s;
     memset(d, 0, 0x210);
@@ -543,7 +544,7 @@ void fn_801AEA74(CProc* p) {
     d->x94 = 6;
     d->x8A = -1;
     d->x89 = d->c[d->x6];
-    fn_800068A0(d, s + 0xD9);
+    tplLoadAndBind(d, s + 0xD9);
 }
 
 #pragma pop
@@ -556,20 +557,20 @@ static inline void Cur(CData* d, s16 y) {
     d->x14 = y;
 }
 
-void fn_801AEC38(CProc* p) {
+void trialMenuCursorUpdate(CProc* p) {
     CData* d = p->d;
     u32 held = lbl_804CB5B8->held();
     u32 rep = lbl_804CB5B8->rep();
     s16 sel = d->x6;
     if (held & 0x400) {
-        fn_80253EE4(lbl_8036D68C + 0x11E, 0.0f);
-        fn_80083DC4(p, 1);
+        soundSfxStart(lbl_8036D68C + 0x11E, 0.0f);
+        procScriptGotoState(p, 1);
         return;
     }
     if (held & 0x800) {
-        fn_80253EE4(lbl_8036D68C + 0x12E, 0.0f);
-        fn_800CD4A4(8);
-        fn_80083DC4(p, 2);
+        soundSfxStart(lbl_8036D68C + 0x12E, 0.0f);
+        gameControllerSetWord60(8);
+        procScriptGotoState(p, 2);
         return;
     }
     if (rep & 0x800008) {
@@ -586,33 +587,33 @@ void fn_801AEC38(CProc* p) {
     }
     if (sel != d->x6) {
         Cur(d, d->x6 * 0x18 + 0x78);
-        fn_80253EE4(lbl_8036D68C + 0x13E, 0.0f);
+        soundSfxStart(lbl_8036D68C + 0x13E, 0.0f);
         d->x8A = d->x89;
         d->x89 = d->c[d->x6];
         d->x8C = 0;
     }
 }
 
-void fn_801AEE9C(CProc* p) {
+void trialMenuConfirmInput(CProc* p) {
     CData* d = p->d;
     u32 held = lbl_804CB5B8->held();
     u32 rep = lbl_804CB5B8->rep();
     s16 sel = d->x18;
     if (held & 0x400) {
         if (sel == 0) {
-            fn_80253EE4(lbl_8036D68C + 0x17E, 0.0f);
-            fn_800CD548(d->c[d->x6] + 0x5B);
-            fn_800CD4A4(0x23);
-            fn_80083DC4(p, 2);
+            soundSfxStart(lbl_8036D68C + 0x17E, 0.0f);
+            gameControllerSetStartChapter(d->c[d->x6] + 0x5B);
+            gameControllerSetWord60(0x23);
+            procScriptGotoState(p, 2);
         } else {
-            fn_80253EE4(lbl_8036D68C + 0x11E, 0.0f);
-            fn_80083DC4(p, 0);
+            soundSfxStart(lbl_8036D68C + 0x11E, 0.0f);
+            procScriptGotoState(p, 0);
         }
         return;
     }
     if (held & 0x800) {
-        fn_80253EE4(lbl_8036D68C + 0x12E, 0.0f);
-        fn_80083DC4(p, 0);
+        soundSfxStart(lbl_8036D68C + 0x12E, 0.0f);
+        procScriptGotoState(p, 0);
         return;
     }
     if (rep & 0x100001) {
@@ -632,14 +633,14 @@ void fn_801AEE9C(CProc* p) {
         d->x26 = 0x3D;
     }
     if (sel != d->x18) {
-        fn_80253EE4(lbl_8036D68C + 0x18E, 0.0f);
+        soundSfxStart(lbl_8036D68C + 0x18E, 0.0f);
     }
 }
 
-void fn_801AF040(CProc* p) {
+void trialMenuTearDown(CProc* p) {
     CData* d = p->d;
-    fn_80006A2C(d);
-    fn_80078E24(d);
+    tplRelease(d);
+    gameHeapFree(d);
 }
 
 #if TARGET_PC
@@ -671,49 +672,49 @@ typedef struct PProc {
 } PProc;
 #endif
 
-extern void fn_801BCA5C(f32 v);
+extern void gfxDepthAddInState(f32 v);
 #if TARGET_PC
-extern FE10_PROTO void fn_8007E374(void* a, p32arg, int c);
+extern FE10_PROTO void gfxStateLoadSheetTexture(void* a, p32arg, int c);
 #else
-extern void fn_8007E374(void* a, int b, int c);
+extern void gfxStateLoadSheetTexture(void* a, int b, int c);
 #endif
-extern void fn_800800D4(int a);
-extern void fn_80080348(f32 a, f32 b, f32 c, f32 d);
-extern void fn_80080368(f32 a, f32 b, f32 c, f32 d);
-extern void fn_80080578(int a);
-extern void fn_80080308(void);
-extern void fn_801BCA94(void);
-extern void fn_800CB3A8(f32 a, f32 b, int x, int y, int c, int d, int e, const char* fmt, ...);
+extern void gfxDrawBegin(int a);
+extern void gfxSetQuadCorner0(f32 a, f32 b, f32 c, f32 d);
+extern void gfxSetQuadCorner1(f32 a, f32 b, f32 c, f32 d);
+extern void drawStateQuadFinish(int a);
+extern void gfxDrawEnd(void);
+extern void gfxSelectScreenMatrix(void);
+extern void textDrawFormattedSized(f32 a, f32 b, int x, int y, int c, int d, int e, const char* fmt, ...);
 
 
 
-void fn_801AFEB0(PProc* p);
+void trialResultDrawAll(PProc* p);
 
-void fn_801AF078(PProc* p) {
+void procTrialResultStep(PProc* p) {
     PData* d = p->d;
-    fn_802512C4(1000.0f);
+    soundFinishAllVoices(1000.0f);
     d->x0 = 0;
     d->x4 = 0;
     d->t = *(s64*)(lbl_803CAB38 + 0xA8);
-    fn_800068A0(&d->x10, lbl_8036D68C + 0x1AA);
-    fn_801D5DFC();
-    p->x34 = fn_80177284((void*)fn_801AFEB0, p);
+    tplLoadAndBind(&d->x10, lbl_8036D68C + 0x1AA);
+    baseCardLoadSheets();
+    p->x34 = procAutoSpawn((void*)trialResultDrawAll, p);
 }
 
-extern void fn_801AF104(PData* d);
+extern void trialResultDrawTitle(PData* d);
 
-extern void fn_801AF2A8(PData* d, f32 a, f32 b);
+extern void trialResultDrawStats(PData* d, f32 a, f32 b);
 
-void fn_801AFEB0(PProc* p) {
+void trialResultDrawAll(PProc* p) {
     PData* d = p->d;
-    fn_8007E154();
-    fn_8007E4E4(0.0f, 0.0f, 30.0f, 1.0f);
-    fn_8007E164();
-    fn_801AF104(d);
-    fn_801AF2A8(d, 64.0f, 128.0f);
+    gfxStateBegin();
+    transformSetTranslateScale(0.0f, 0.0f, 30.0f, 1.0f);
+    gfxStateEnd();
+    trialResultDrawTitle(d);
+    trialResultDrawStats(d, 64.0f, 128.0f);
 }
 
-void fn_801AFF0C(PProc* p) {
+void procTrialResultUpdate(PProc* p) {
     PData* d = p->d;
     u32 held = lbl_804CB5B8->held();
     switch (d->x0) {
@@ -723,42 +724,42 @@ void fn_801AFF0C(PProc* p) {
         break;
     case 1:
         if ((held & 0x400) || (held & 0x800)) {
-            fn_80083B78(p);
+            nodeUnblock(p);
         }
         break;
     }
 }
 
-extern void fn_801D607C(void);
-extern void fn_80081A90(void* p);
-extern CProc* fn_80081194(void* cls, void* parent);
-extern void* fn_80078CCC(u32 size, const char* tag, int arg);
+extern void baseCardSheetsRelease(void);
+extern void nodeDestroy(void* p);
+extern CProc* spriteCreateActive(void* cls, void* parent);
+extern void* heapAllocActive(u32 size, const char* tag, int arg);
 extern u8 lbl_80389258[];
 extern u8 lbl_803892D4[];
 
-void fn_801AFF9C(PProc* p) {
+void trialResultTearDown(PProc* p) {
     PData* d = p->d;
-    fn_801D607C();
+    baseCardSheetsRelease();
     if (p->x34 != NULL) {
-        fn_80081A90(p->x34);
+        nodeDestroy(p->x34);
     }
     if (d->x10 != NULL) {
-        fn_80006A2C(&d->x10);
+        tplRelease(&d->x10);
     }
-    fn_80078E24(d);
+    gameHeapFree(d);
 }
 
-void fn_801B0000(void* parent) {
-    CProc* p = fn_80081194(lbl_80389258, parent);
-    p->d = (CData*)fn_80078CCC(0x210, lbl_8036D68C + 0x2A5, 0);
+void trialMenuSpawn(void* parent) {
+    CProc* p = spriteCreateActive(lbl_80389258, parent);
+    p->d = (CData*)heapAllocActive(0x210, lbl_8036D68C + 0x2A5, 0);
 }
 
-void fn_801B0054(void* parent) {
-    PProc* p = (PProc*)fn_80081194(lbl_803892D4, parent);
-    p->d = (PData*)fn_80078CCC(0x18, lbl_8036D68C + 0x2A5, 0);
+void trialResultSpawn(void* parent) {
+    PProc* p = (PProc*)spriteCreateActive(lbl_803892D4, parent);
+    p->d = (PData*)heapAllocActive(0x18, lbl_8036D68C + 0x2A5, 0);
 }
 
-void fn_801B00A8(void* unused, s16* r) {
+void tutorialMenuScissorSetRect(void* unused, s16* r) {
     fn_803080DC(r[0], r[1], r[2], r[3]);
 }
 

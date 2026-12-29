@@ -1,4 +1,5 @@
-/* fn_801DA800: 9 of 399 words differ: the sel * 0x1C temporary wants r18 and one yb sum wants other volatile registers. Behind a one-line wrapper the temporary gets r18, but the loop counter and stack slots then change. Compiles on its own. */
+#include "game/names.h"
+/* colourListFrameDraw: 9 of 399 words differ: the sel * 0x1C temporary wants r18 and one yb sum wants other volatile registers. Behind a one-line wrapper the temporary gets r18, but the loop counter and stack slots then change. Compiles on its own. */
 /* Tabbed window parts. */
 #include "game/rR_80175E5C/types.h"
 #include "game/rR_80175E5C/rects.h"
@@ -6,28 +7,28 @@
 extern "C" {
 extern u8 lbl_8041EF60[0x20];
 extern void* lbl_804CBDF8;
-void fn_801D60D0(s16 x, s16 y, s16 w, s16 h, int fl, Rect* src, int flip);
-void fn_801D620C(s16 x, s16 y, s16 w, s16 h, int fl, Rect* src, int flip);
-void fn_801D68E4(s16 x, s16 y, s16 w, s16 h, int fl, Rect* src, const Color& c, int flip);
-void fn_800808F8(f32, f32);
-void fn_801D6388(s16 x, s16 y, s16 w, s16 h, int fl, const Color& c, int flip);
+void spriteQuadDrawRect(s16 x, s16 y, s16 w, s16 h, int fl, Rect* src, int flip);
+void spriteQuadDrawRectAlt(s16 x, s16 y, s16 w, s16 h, int fl, Rect* src, int flip);
+void spriteQuadDrawTinted(s16 x, s16 y, s16 w, s16 h, int fl, Rect* src, const Color& c, int flip);
+void gfxSetQuadCorner2Pos(f32, f32);
+void frameQuadDrawStyled(s16 x, s16 y, s16 w, s16 h, int fl, const Color& c, int flip);
 
-#define SPR(i) fn_80006A64(lbl_804CBDF8, lbl_8041EF60, i)
-static inline void Alpha(f32 v) { fn_8007E154(); fn_8007E720(v); fn_8007E164(); }
+#define SPR(i) tplGetTextureObject(lbl_804CBDF8, lbl_8041EF60, i)
+static inline void Alpha(f32 v) { gfxStateBegin(); gfxDepthAdd(v); gfxStateEnd(); }
 static inline int Add(int a, int b) { return a + b; }
 static inline s16 RectH(const Rect& r) { return r.y1 - r.y0; }
 struct PC { u8 r, g, b, a; };
 static inline void Fill(s16 x, s16 y, s16 w, s16 h, u16 fl, const PC& c) {
-    fn_801D6388(x, y, w, h, fl, Color(c.r, c.g, c.b, c.a), 0);
+    frameQuadDrawStyled(x, y, w, h, fl, Color(c.r, c.g, c.b, c.a), 0);
 }
 
 static inline void Tex(void* tex, u16 f) {
-    fn_8007E154();
-    fn_8007E174(tex, f);
-    fn_8007E164();
+    gfxStateBegin();
+    gfxStateLoadTexture(tex, f);
+    gfxStateEnd();
 }
 
-void fn_801DA800(s16 x, s16 y, s16 h, int sel, int n, int fl) {
+void colourListFrameDraw(s16 x, s16 y, s16 h, int sel, int n, int fl) {
     /*P*/
     Rect* d;
     Rect* b;
@@ -44,15 +45,15 @@ void fn_801DA800(s16 x, s16 y, s16 h, int sel, int n, int fl) {
     s.y1 = 0x1F;
     Alpha(0.1f);
     SPR(0x5D);
-    fn_801D60D0(x, y - RH(*a) + 4, RW(*a), RH(*a), fl, a, 0);
+    spriteQuadDrawRect(x, y - RH(*a) + 4, RW(*a), RH(*a), fl, a, 0);
     SPR(0x5E);
-    fn_801D60D0(x, y + h - 4, RW(lbl_804CBCC8), RH(lbl_804CBCC8), fl, &lbl_804CBCC8, 0);
+    spriteQuadDrawRect(x, y + h - 4, RW(lbl_804CBCC8), RH(lbl_804CBCC8), fl, &lbl_804CBCC8, 0);
     Alpha(-0.1f);
     b = &lbl_804CBC40;
     SPR(0x42);
-    fn_801D620C(x + RW(*a) - RW(lbl_804CBC40), y, RW(lbl_804CBC40), h, fl, &lbl_804CBC40, 0);
+    spriteQuadDrawRectAlt(x + RW(*a) - RW(lbl_804CBC40), y, RW(lbl_804CBC40), h, fl, &lbl_804CBC40, 0);
     if (sel < n) {
-        fn_801D620C(x, y, RW(*b), s.y0 + sel * 0x1C, fl, b, 0);
+        spriteQuadDrawRectAlt(x, y, RW(*b), s.y0 + sel * 0x1C, fl, b, 0);
         s16 sh;
         int yb;
         int top;
@@ -62,11 +63,11 @@ void fn_801DA800(s16 x, s16 y, s16 h, int sel, int n, int fl) {
         yb = y + sh;
         yb = yb + top;
         h2 = sh + top;
-        fn_801D620C(x, yb, RW(*b), h - h2, fl, b, 0);
+        spriteQuadDrawRectAlt(x, yb, RW(*b), h - h2, fl, b, 0);
     } else {
-        fn_801D620C(x, y, RW(*b), h, fl, b, 0);
+        spriteQuadDrawRectAlt(x, y, RW(*b), h, fl, b, 0);
     }
-    st = fn_8007E4C4(&sv);
+    st = drawStateMatrixGet(&sv);
     yy = y + 3;
     /*Q*/d = &lbl_804CBC90;
     xx = x - RW(lbl_804CBC90) + 4;
@@ -74,36 +75,36 @@ void fn_801DA800(s16 x, s16 y, s16 h, int sel, int n, int fl) {
         if (sel == i) {
             Alpha(-0.5f);
             SPR(0x4C);
-            fn_801D60D0(xx, yy, RW(*d), RH(*d), fl, d, 0);
+            spriteQuadDrawRect(xx, yy, RW(*d), RH(*d), fl, d, 0);
             Alpha(0.5f);
             Alpha(0.1f);
             SPR(0x62);
-            fn_801D620C(xx + 2, yy + 2, RW(*d) - 2, RH(s), fl, &s, 0);
+            spriteQuadDrawRectAlt(xx + 2, yy + 2, RW(*d) - 2, RH(s), fl, &s, 0);
             Alpha(-0.1f);
         } else {
             Alpha(0.1f * i + 0.1f);
             SPR(0x4C);
-            fn_801D60D0(xx, yy, RW(*d), RH(*d), fl, d, 0);
+            spriteQuadDrawRect(xx, yy, RW(*d), RH(*d), fl, d, 0);
             Alpha(0.1f);
             SPR(0x62);
             PC q = {0x80, 0x80, 0x80, 0xFF};
-            fn_801D68E4(xx + 2, yy + 2, RW(*d) - 2, RH(s), fl, &s, Color(q.r, q.g, q.b, q.a), 0);
+            spriteQuadDrawTinted(xx + 2, yy + 2, RW(*d) - 2, RH(s), fl, &s, Color(q.r, q.g, q.b, q.a), 0);
             Alpha(-0.1f);
             Alpha(-(0.1f * i + 0.1f));
         }
         yy = yy + 0x1C;
     }
-    fn_8007E478(st, sv);
+    drawStateMatrixSetDepth(st, sv);
     Alpha(3.0f);
     SPR(0x62);
     s16 w = RW(lbl_804CBCC0);
     if (w != 0 && h != 0) {
         Tex(lbl_8041EF60, fl | 1);
-        fn_800800D4(10);
-        fn_80080388(x, y, w, h);
-        fn_800803C8(lbl_804CBCD0.x0, lbl_804CBCD0.y0, RW(lbl_804CBCD0), RH(lbl_804CBCD0));
-        fn_800808F8(0.0f, 0.0f);
-        fn_80080308();
+        gfxDrawBegin(10);
+        gfxSetQuadRect(x, y, w, h);
+        gfxSetQuadUvRect(lbl_804CBCD0.x0, lbl_804CBCD0.y0, RW(lbl_804CBCD0), RH(lbl_804CBCD0));
+        gfxSetQuadCorner2Pos(0.0f, 0.0f);
+        gfxDrawEnd();
     }
     Alpha(-3.0f);
 }

@@ -12,7 +12,7 @@ struct SndFader {
 extern "C" {
 
 #if TARGET_PC
-/* views of the sound manager block (audio.h SND_AT): fn_80257CC8 and fn_802510B4 read
+/* views of the sound manager block (audio.h SND_AT): soundParamsRampUpdate and soundBgmRampValue read
    these faders at lbl_8042E798 + 0x6E0.. (sndmgr.h) */
 typedef SndFader fe10_t_sndChan[8];
 #define lbl_8042EE78 SND_AT(SndFader, 0x6E0)

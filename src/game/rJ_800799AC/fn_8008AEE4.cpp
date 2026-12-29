@@ -1,4 +1,5 @@
-/* Width in pixels of the widest line of s, from the glyph cache (see fn_8008A868, fn_8008B19C). Names guessed. */
+#include "game/names.h"
+/* Width in pixels of the widest line of s, from the glyph cache (see glyphWidthTableBuild, dvdErrorTextBlit). Names guessed. */
 #include "game/rJ_800799AC/types.h"
 
 struct Glyph {
@@ -60,7 +61,7 @@ static inline Glyph* find(GlyphCache* gc, u16 code) {
 
 extern "C" {
 #pragma use_lmw_stmw on
-int fn_8008AEE4(const u8* s) {
+int textWidestLine(const u8* s) {
     int max = 0;
     int cur = 0;
     while ((s8)*s != 0) {

@@ -1,4 +1,5 @@
-/* fn_80059B18: deployment-phase map cursor handler (help text, unit panel, select/toggle/cancel). Round 16. */
+#include "game/names.h"
+/* prepRepositionPickUnit: deployment-phase map cursor handler (help text, unit panel, select/toggle/cancel). Round 16. */
 #include "game/rC2_8005259C/base.h"
 #if TARGET_PC
 class Pad { public:
@@ -52,22 +53,22 @@ extern const char** lbl_804CB554;
 extern GCur lbl_803CAB38;
 extern FU* lbl_804CB810;
 extern int lbl_803E7320[];
-Sel* fn_800CFD18(void*, int);
+Sel* recordListAt(void*, int);
 extern Cc lbl_803CA870;
 extern Map lbl_803EC898;
 extern char lbl_80361F9C[316];
-UX* fn_800677E4(void);
-u8 fn_8010E314(int, u8);
-Spr* fn_801E5640(void*, int, int);
-Opt* fn_80060728(GCur*);
-void fn_8013F204(void);
-void fn_8013F1C4(void);
-void fn_80067168(UX*);
-void fn_80185720(void);
-void fn_800451D4(Cc*, UX*);
-void fn_80253EE4(const char*, f32);
-void fn_80083DC4(void*, int);
-void fn_80114D00(Map*);
+UX* unitAtCursor(void);
+u8 armyRelationById(int, u8);
+Spr* uiTaskWindowFindById(void*, int, int);
+Opt* gameDataSettingsPtr(GCur*);
+void moveLimitViewStop(void);
+void moveLimitViewStart(void);
+void unitMoveRangeComputeWithExtras(UX*);
+void infoPanelsHide(void);
+void moveSessionStartForUnitView(Cc*, UX*);
+void soundSfxStart(const char*, f32);
+void procScriptGotoState(void*, int);
+void mapUnitsAndFogRefresh(Map*);
 }
 static inline int inputBlocked(void) {
     u32 f1 = *(volatile u32*)&lbl_804CB700;
@@ -80,9 +81,9 @@ static inline int inputBlocked(void) {
 }
 #define HELP(p, n) \
     { const char* s = lbl_804CB554[n]; \
-    Spr* q = fn_801E5640(p, -0x1000, 0); \
+    Spr* q = uiTaskWindowFindById(p, -0x1000, 0); \
     if (q) { q->s = s; } }
-#define PANEL_OFF() if (lbl_804CB700 & 0x400) { fn_8013F204(); }
+#define PANEL_OFF() if (lbl_804CB700 & 0x400) { moveLimitViewStop(); }
 
 static inline FU* idUnit(int id) {
     if (id) {
@@ -101,7 +102,7 @@ static inline void deployTile(int x, int y, int& ok) {
     {
         int i;
         for (i = 0; i < lbl_803E7320[0]; i++) {
-            Sel* s = fn_800CFD18(lbl_803E7320, i);
+            Sel* s = recordListAt(lbl_803E7320, i);
             if ((s8)x == s->x && (s8)y == s->y) {
                 ok = 1;
                 return;
@@ -120,23 +121,23 @@ static inline void panel(UX* v) {
             if (!v || v->f4->b8 == 0) {
                 PANEL_OFF()
             } else {
-                fn_80067168(v);
-                fn_8013F1C4();
+                unitMoveRangeComputeWithExtras(v);
+                moveLimitViewStart();
             }
         }
     }
 }
-extern "C" void fn_80059B18(Pr* p) {
+extern "C" void prepRepositionPickUnit(Pr* p) {
     int ok;
     int x;
     int y;
     UX* v;
-    UX* c = fn_800677E4();
+    UX* c = unitAtCursor();
     x = (int)lbl_803CAB38.x;
     y = (int)lbl_803CAB38.y;
     u32 m;
     if (c) {
-        if (fn_8010E314(0, c->f4->b8) == 1) {
+        if (armyRelationById(0, c->f4->b8) == 1) {
             if (!(c->flags & 0x800)) {
                 HELP(p, 2)
             } else {
@@ -167,39 +168,39 @@ extern "C" void fn_80059B18(Pr* p) {
             HELP(p, 6)
         }
     }
-    if (fn_80060728(&lbl_803CAB38)->b11 != 2 && fn_80060728(&lbl_803CAB38)->f != 1) {
-        panel(fn_800677E4());
+    if (gameDataSettingsPtr(&lbl_803CAB38)->b11 != 2 && gameDataSettingsPtr(&lbl_803CAB38)->f != 1) {
+        panel(unitAtCursor());
     }
     if (inputBlocked()) {
         return;
     }
     m = lbl_804CB5B8->v48();
     if (c && (m & 0x2000)) {
-        fn_80185720();
+        infoPanelsHide();
         PANEL_OFF()
-        fn_800451D4(&lbl_803CA870, c);
+        moveSessionStartForUnitView(&lbl_803CA870, c);
         p->b50 = 7;
-        fn_80083DC4(p, 0x24);
+        procScriptGotoState(p, 0x24);
         return;
     }
     if (m & 0x400) {
         if (c) {
             deployTile(x, y, ok);
             if (!ok) {
-                if (fn_8010E314(0, c->f4->b8) == 1) {
-                    if (fn_80060728(&lbl_803CAB38)->b11 == 2) {
+                if (armyRelationById(0, c->f4->b8) == 1) {
+                    if (gameDataSettingsPtr(&lbl_803CAB38)->b11 == 2) {
                         return;
                     }
                     if (c->flags & 0x800) {
                         return;
                     }
                     c->flags |= 0x800;
-                    fn_80114D00(&lbl_803EC898);
-                    fn_80067168(c);
-                    fn_80253EE4(lbl_80361F9C + 0x7c, 0.0f);
+                    mapUnitsAndFogRefresh(&lbl_803EC898);
+                    unitMoveRangeComputeWithExtras(c);
+                    soundSfxStart(lbl_80361F9C + 0x7c, 0.0f);
                     return;
                 }
-                fn_80253EE4(lbl_80361F9C + 0x97, 0.0f);
+                soundSfxStart(lbl_80361F9C + 0x97, 0.0f);
                 return;
             }
         }
@@ -208,21 +209,21 @@ extern "C" void fn_80059B18(Pr* p) {
             PANEL_OFF()
             lbl_803CA870.b11 = x;
             lbl_803CA870.b12 = y;
-            fn_80083DC4(p, 0xb);
-            fn_80253EE4(lbl_80361F9C + 0xa5, 0.0f);
+            procScriptGotoState(p, 0xb);
+            soundSfxStart(lbl_80361F9C + 0xa5, 0.0f);
             return;
         }
     } else if (m & 0x800) {
         if (c) {
             deployTile(x, y, ok);
-            if (!ok && fn_8010E314(0, c->f4->b8) == 1) {
+            if (!ok && armyRelationById(0, c->f4->b8) == 1) {
                 if (!(c->flags & 0x800)) {
                     return;
                 }
                 c->flags &= ~0x800ULL;
-                fn_80114D00(&lbl_803EC898);
-                fn_80067168(c);
-                fn_80253EE4(lbl_80361F9C + 0xba, 0.0f);
+                mapUnitsAndFogRefresh(&lbl_803EC898);
+                unitMoveRangeComputeWithExtras(c);
+                soundSfxStart(lbl_80361F9C + 0xba, 0.0f);
                 return;
             }
         }
@@ -241,8 +242,8 @@ extern "C" void fn_80059B18(Pr* p) {
                 u = n;
             }
             if (any) {
-                fn_80253EE4(lbl_80361F9C + 0xba, 0.0f);
-                fn_80114D00(&lbl_803EC898);
+                soundSfxStart(lbl_80361F9C + 0xba, 0.0f);
+                mapUnitsAndFogRefresh(&lbl_803EC898);
             }
         }
         return;
@@ -250,13 +251,13 @@ extern "C" void fn_80059B18(Pr* p) {
         goto other;
     }
     PANEL_OFF()
-    fn_80253EE4(lbl_80361F9C + 0xd5, 0.0f);
-    fn_80083DC4(p, 1);
+    soundSfxStart(lbl_80361F9C + 0xd5, 0.0f);
+    procScriptGotoState(p, 1);
     return;
 other:
     if (m & 0x4000) {
         PANEL_OFF()
         p->b50 = 7;
-        fn_80083DC4(p, 0x1c);
+        procScriptGotoState(p, 0x1c);
     }
 }

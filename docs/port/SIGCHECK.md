@@ -131,41 +131,41 @@ C++-mangled symbols (some declaration has C++ linkage): 449; linkage mismatches:
 | lbl_803EC898 | 268 | struct-raw 146, struct-size-diff 120, arr-ptr 2 | src/game/rJ_800799AC/fn_8008E1B0.cpp | `struct MapInfo` |
 | lbl_804CB5B8 | 214 | struct 210, struct-size-diff 3, struct-layout-diff 1 | src/game/rI_801DD7D4/fn_801DE85C.cpp | `struct IN*` |
 | lbl_803C8E80 | 205 | struct-raw 167, struct-size-diff 37, struct-opaque 1 | src/game/rG_800A3D88/battle.h | `struct SceneGlobal` |
-| fn_80080508 | 144 | struct 91, struct-byval 53 | src/game/rJ_800799AC/fn_8007DEE4.cpp | `void(struct fe10_rgba)` |
-| fn_801116B8 | 100 | struct-layout-diff 65, struct-size-diff 27, struct 8 | src/game/rP_80105B04/fn_801116B8.cpp | `struct Flags2*(struct FSlot*)` |
+| gfxSetColourPacked | 144 | struct 91, struct-byval 53 | src/game/rJ_800799AC/fn_8007DEE4.cpp | `void(struct fe10_rgba)` |
+| itemSlotAttrsPtr | 100 | struct-layout-diff 65, struct-size-diff 27, struct 8 | src/game/rP_80105B04/fn_801116B8.cpp | `struct Flags2*(struct FSlot*)` |
 | lbl_803CA870 | 96 | struct-raw 85, ptr-int 11 | asm:bss | `u8[304]` |
 | lbl_803E7290 | 91 | struct-raw 84, struct 5, struct-layout-diff 2 | src/game/rI_801DD7D4/fn_801DE450.cpp | `struct Icons` |
-| fn_8007E174 | 84 | ptr-int 73, struct-size-diff 6, struct 4, struct-layout-diff 1 | src/game/rJ_800799AC/fn_8007DEE4.cpp | `void(struct Mat8*, u16)` |
-| fn_80060728 | 83 | struct-size-diff 65, struct-layout-diff 16, ptr-int 2 | src/game/rC2_8005259C/fn_80060728.cpp | `struct Opt44*(struct GameData*)` |
-| fn_80081050 | 62 | struct-size-diff 46, ptr-int 16 | src/game/rJ_800799AC/fn_80081050.cpp | `struct Proc*(void*, struct Proc*)` |
-| fn_8007E74C | 54 | ptr-int 53, fnptr-int 1 | src/game/rJ_800799AC/fn_8007DEE4.cpp | `void(s32, s32)` |
-| fn_801BC88C | 49 | struct-byval 32, struct 17 | src/game/rF_8017F400/equiv/fn_801BC88C.cpp | `void(void*, s32, struct GXColor2, s32, u32, f32, f32, f32, f32, f32, f32, f32, f` |
-| fn_80080940 | 44 | struct 18, struct-byval 17, struct-layout-diff 9 | src/game/rJ_800799AC/fn_8007DEE4.cpp | `void(struct fe10_rgba, struct fe10_rgba, struct fe10_rgba, struct fe10_rgba)` |
+| gfxStateLoadTexture | 84 | ptr-int 73, struct-size-diff 6, struct 4, struct-layout-diff 1 | src/game/rJ_800799AC/fn_8007DEE4.cpp | `void(struct Mat8*, u16)` |
+| gameDataSettingsPtr | 83 | struct-size-diff 65, struct-layout-diff 16, ptr-int 2 | src/game/rC2_8005259C/fn_80060728.cpp | `struct Opt44*(struct GameData*)` |
+| procCreate | 62 | struct-size-diff 46, ptr-int 16 | src/game/rJ_800799AC/fn_80081050.cpp | `struct Proc*(void*, struct Proc*)` |
+| gfxSetStateCallback | 54 | ptr-int 53, fnptr-int 1 | src/game/rJ_800799AC/fn_8007DEE4.cpp | `void(s32, s32)` |
+| tplEntryQuadDraw | 49 | struct-byval 32, struct 17 | src/game/rF_8017F400/equiv/fn_801BC88C.cpp | `void(void*, s32, struct GXColor2, s32, u32, f32, f32, f32, f32, f32, f32, f32, f` |
+| gfxSetVertexColours | 44 | struct 18, struct-byval 17, struct-layout-diff 9 | src/game/rJ_800799AC/fn_8007DEE4.cpp | `void(struct fe10_rgba, struct fe10_rgba, struct fe10_rgba, struct fe10_rgba)` |
 | lbl_804CB810 | 42 | struct-size-diff 35, struct-layout-diff 7 | src/game/rI_801DD7D4/fn_801E7218.cpp | `struct Un*` |
-| fn_8001EBC8 | 41 | float-int 41 | src/game/rA_800068A0/wip/fn_8001EBC8.c | `s32(s32, s32, s32, s32, s32)` |
-| fn_80007F10 | 39 | struct-size-diff 34, struct-layout-diff 5 | src/game/rA_800068A0/fn_80006CF8.c | `struct GRes44*(struct GActor*)` |
-| fn_800CFD18 | 38 | struct-size-diff 38 | src/game/rK_800CF8BC/fn_800CF8BC.cpp | `struct TileEntry*(struct TileList*, s32)` |
-| fn_801237EC | 37 | struct-size-diff 36, ptr-int 1 | src/game/rH_80112B48/fn_80122460.cpp | `s16(struct Unit*)` |
-| fn_800F39DC | 36 | struct-size-diff 36 | src/game/rE_800E5DE4/fn_800F3360.c | `void(struct MapUnit*)` |
-| fn_8013B9A8 | 34 | struct-size-diff 31, struct-layout-diff 3 | src/game/rL_80133EB4/fn_small.cpp | `struct Sc*()` |
-| fn_80083B84 | 32 | struct-size-diff 32 | src/game/rJ_800799AC/fn_80083174.cpp | `struct Proc*(void*)` |
-| fn_80007630 | 30 | struct-size-diff 27, ptr-int 3 | src/game/rA_800068A0/fn_80006CF8.c | `s32(struct GActor*, s8*)` |
-| fn_80045120 | 30 | struct-layout-diff 21, struct-size-diff 9 | src/game/rT_80026898/fn_80044284.cpp | `void(struct CmdState*, struct Unit*)` |
-| fn_80076F54 | 29 | ptr-int 29 | src/game/rO_80065D64/fn_80075AC0.cpp | `void*(s8*)` |
-| fn_80081194 | 29 | struct-size-diff 24, ptr-int 5 | src/game/rJ_800799AC/fn_80081050.cpp | `struct Proc*(void*, struct Proc*)` |
-| fn_800B4000 | 29 | struct-size-diff 29 | src/game/rG_800A3D88/fn_800B4000.cpp | `s32(struct ChP*, s32, struct Vec*, s32, s32)` |
-| fn_80110D38 | 28 | struct-layout-diff 23, struct 5 | src/game/rP_80105B04/fn_80110D38.cpp | `void(struct CSlot*)` |
-| fn_8011B77C | 27 | ptr-int 27 | src/game/rH_80112B48/fn_8011B32C.cpp | `s32(struct Slot*, void*)` |
-| fn_80021958 | 26 | struct 19, struct-byval 7 | src/game/rA_800068A0/fn_80021754.c | `void(s32, struct GXColor8)` |
-| fn_8012C9BC | 26 | ptr-int 26 | src/game/auto/80120000/fn_8012C9BC.c | `s32(s8*, u32)` |
-| fn_800E49AC | 25 | struct-size-diff 24, struct-opaque 1 | src/game/rK_800CF8BC/fn_800E1E00.cpp | `void(struct ModelProc*, f32)` |
-| fn_8012CE54 | 25 | ptr-int 21, struct-size-diff 4 | src/game/rH_80112B48/fn_8012BA20.cpp | `struct Unit*(void*)` |
-| fn_800E3810 | 24 | struct-size-diff 17, ptr-int 6, struct-opaque 1 | src/game/rK_800CF8BC/fn_800E1E00.cpp | `struct ModelProc*(s8*, void*)` |
-| fn_800E3C04 | 24 | struct-size-diff 19, ptr-int 5 | src/game/rK_800CF8BC/fn_800E1E00.cpp | `struct ModelProc*(s8*, void*)` |
-| fn_8012E9B4 | 24 | struct-size-diff 23, linkage 1 | src/game/rH_80112B48/fn_8012E944.cpp | `s8(struct SUnit*, struct SUnit*)` |
-| fn_801D0784 | 24 | struct-size-diff 24 | src/game/rF_8017F400/fn_801CFA90.cpp | `struct EQ*(struct SK*, s32)` |
-| fn_800620A8 | 23 | struct-size-diff 19, ret 3, struct-opaque 1 | src/game/rC2_8005259C/fn_800620A8.cpp | `void(struct GD*, f32, f32)` |
-| fn_800E48C8 | 23 | struct-size-diff 14, struct-byval 5, struct 4 | src/game/rK_800CF8BC/fn_800E1E00.cpp | `void(struct ModelProc*, struct Vec*)` |
+| easeOutCurve | 41 | float-int 41 | src/game/rA_800068A0/wip/fn_8001EBC8.c | `s32(s32, s32, s32, s32, s32)` |
+| gActorOwnerClip | 39 | struct-size-diff 34, struct-layout-diff 5 | src/game/rA_800068A0/fn_80006CF8.c | `struct GRes44*(struct GActor*)` |
+| recordListAt | 38 | struct-size-diff 38 | src/game/rK_800CF8BC/fn_800CF8BC.cpp | `struct TileEntry*(struct TileList*, s32)` |
+| unitEffectiveMaxHp | 37 | struct-size-diff 36, ptr-int 1 | src/game/rH_80112B48/fn_80122460.cpp | `s16(struct Unit*)` |
+| unitMapPositionRefresh | 36 | struct-size-diff 36 | src/game/rE_800E5DE4/fn_800F3360.c | `void(struct MapUnit*)` |
+| sceneryRootGet | 34 | struct-size-diff 31, struct-layout-diff 3 | src/game/rL_80133EB4/fn_small.cpp | `struct Sc*()` |
+| procFindByScript | 32 | struct-size-diff 32 | src/game/rJ_800799AC/fn_80083174.cpp | `struct Proc*(void*)` |
+| gActorFindBoneByName | 30 | struct-size-diff 27, ptr-int 3 | src/game/rA_800068A0/fn_80006CF8.c | `s32(struct GActor*, s8*)` |
+| moveSessionStartForUnit | 30 | struct-layout-diff 21, struct-size-diff 9 | src/game/rT_80026898/fn_80044284.cpp | `void(struct CmdState*, struct Unit*)` |
+| residentSymbolFind | 29 | ptr-int 29 | src/game/rO_80065D64/fn_80075AC0.cpp | `void*(s8*)` |
+| spriteCreateActive | 29 | struct-size-diff 24, ptr-int 5 | src/game/rJ_800799AC/fn_80081050.cpp | `struct Proc*(void*, struct Proc*)` |
+| fxEntityJointPosition | 29 | struct-size-diff 29 | src/game/rG_800A3D88/fn_800B4000.cpp | `s32(struct ChP*, s32, struct Vec*, s32, s32)` |
+| itemSlotClear | 28 | struct-layout-diff 23, struct 5 | src/game/rP_80105B04/fn_80110D38.cpp | `void(struct CSlot*)` |
+| skillTableHasName | 27 | ptr-int 27 | src/game/rH_80112B48/fn_8011B32C.cpp | `s32(struct Slot*, void*)` |
+| gfxSetChannelMaterialColorCached | 26 | struct 19, struct-byval 7 | src/game/rA_800068A0/fn_80021754.c | `void(s32, struct GXColor8)` |
+| unitIndexOfItem | 26 | ptr-int 26 | src/game/auto/80120000/fn_8012C9BC.c | `s32(s8*, u32)` |
+| effectSetAngleYOrRandom | 25 | struct-size-diff 24, struct-opaque 1 | src/game/rK_800CF8BC/fn_800E1E00.cpp | `void(struct ModelProc*, f32)` |
+| unitFindByPersonName | 25 | ptr-int 21, struct-size-diff 4 | src/game/rH_80112B48/fn_8012BA20.cpp | `struct Unit*(void*)` |
+| effectNodeCreateByName | 24 | struct-size-diff 17, ptr-int 6, struct-opaque 1 | src/game/rK_800CF8BC/fn_800E1E00.cpp | `struct ModelProc*(s8*, void*)` |
+| effectNodeCreateByNameOnScreen | 24 | struct-size-diff 19, ptr-int 5 | src/game/rK_800CF8BC/fn_800E1E00.cpp | `struct ModelProc*(s8*, void*)` |
+| unitSupportIndexOfUnit | 24 | struct-size-diff 23, linkage 1 | src/game/rH_80112B48/fn_8012E944.cpp | `s8(struct SUnit*, struct SUnit*)` |
+| battleFighterSlotAddress | 24 | struct-size-diff 24 | src/game/rF_8017F400/fn_801CFA90.cpp | `struct EQ*(struct SK*, s32)` |
+| mapCursorSetTilePos | 23 | struct-size-diff 19, ret 3, struct-opaque 1 | src/game/rC2_8005259C/fn_800620A8.cpp | `void(struct GD*, f32, f32)` |
+| effectSetPositionFromVec | 23 | struct-size-diff 14, struct-byval 5, struct 4 | src/game/rK_800CF8BC/fn_800E1E00.cpp | `void(struct ModelProc*, struct Vec*)` |
 | lbl_803C8DA0 | 23 | struct-raw 10, struct-size-diff 6, struct 6, struct-layout-diff 1 | asm:bss | `struct Roll` |
 
 ### Definitions that look wrong (integer parameter used as pointer, pointer returned as int)
@@ -238,23 +238,23 @@ unreliable. Full list with first error: `build/port/sigcheck/errors-pc.tsv`.
 3. **Other widely copied structs**: `GActor` (rA graphics actor, 233 rows), `Proc` (process,
    147; 12 layouts / 184 files), `FSlot`/`Slot` (skill slots, 165; `Slot` 20 layouts / 146 files,
    the M1 `Slot` problem everywhere), `ModelProc` 118, `MapInfo`/`Map` 214, `CmdState` 97,
-   `GameData`/`Opt44` (`fn_80060728`, 85), `Item` (16 layouts / 169 files), `TileList` 49.
+   `GameData`/`Opt44` (`gameDataSettingsPtr`, 85), `Item` (16 layouts / 169 files), `TileList` 49.
 4. **Input/pad pointer `lbl_804CB5B8`**: one `IN*` global declared as 10+ different struct
    pointer types (`Pad*` 101, `VO0N*` 34, `Pad5B8*` 24, ...): 215 `struct` rows.
 5. **m2c definitions that take pointers as `s32`** (or drop a returned pointer): 112 definitions
-   in `auto/` by majority vote, e.g. `fn_8010B228 void(s32)` (91 decls, the M1 pattern),
-   `fn_80078CCC s32(s32)` (87), `fn_80111C24` (71), `fn_80111B34` (53), `fn_80078D9C` (49),
-   `fn_800E45B0` (38), `fn_8009E898 void()` whose callers use a result (36). Fixing the
+   in `auto/` by majority vote, e.g. `itemRecordByName void(s32)` (91 decls, the M1 pattern),
+   `heapAllocActive s32(s32)` (87), `itemSlotDtor` (71), `itemSlotClearReturnSelf` (53), `heapAllocFileCacheMode` (49),
+   `effectTaskFindById` (38), `eventParentGet void()` whose callers use a result (36). Fixing the
    definition removes all rows of the symbol at once.
-6. **Hand-written definitions with integer slots for pointers**: e.g. rJ `fn_8007E74C(int, int)`
+6. **Hand-written definitions with integer slots for pointers**: e.g. rJ `gfxSetStateCallback(int, int)`
    stores a callback and its data pointer into a struct (102 of 102 declarations pass
-   pointers/function pointers), rJ GX helpers `fn_8007E174`/`fn_8007E374` (called with `s32`
-   from m2c files: 165 + 58 rows), `fn_8023F1A0` (84), `fn_8023F1A8 void(u32)` (43). 266
+   pointers/function pointers), rJ GX helpers `gfxStateLoadTexture`/`gfxStateLoadSheetTexture` (called with `s32`
+   from m2c files: 165 + 58 rows), `filePreloadByName` (84), `fileTableReleaseByHandle void(u32)` (43). 266
    definitions in all carry `fix=def` (241 non-draft).
 7. **Colour/vector structs passed by value vs pointer** (`struct-byval`, 346 rows, 54 symbols):
-   `fn_80080508 void(u8*)` is declared `void(struct C4)`/`void(struct Color)` in 91 files,
-   `fn_80080940`, `fn_80175E7C(GXColor, GXColor, f32)` vs `(C4*, C4*, f32)`,
-   `fn_800EE1BC(Vec, ...)` vs `(Vec*, ...)`. PPC EABI passes structs by reference, so this works
+   `gfxSetColourPacked void(u8*)` is declared `void(struct C4)`/`void(struct Color)` in 91 files,
+   `gfxSetVertexColours`, `colourRgbaLerp(GXColor, GXColor, f32)` vs `(C4*, C4*, f32)`,
+   `missIconSpawn(Vec, ...)` vs `(Vec*, ...)`. PPC EABI passes structs by reference, so this works
    on the Wii and breaks on arm64 (and a 4-byte colour in a register is byte-swapped against a
    `u32`). Needs one `GXColor`-style header and a decision per function.
 8. **LP64 `long`**: `src/game/rC2_8005259C/base.h` still has `typedef unsigned long u32;
@@ -265,7 +265,7 @@ unreliable. Full list with first error: `build/port/sigcheck/errors-pc.tsv`.
 9. **Unprototyped m2c calls**: 1,766 declarations `M2C_UNK fn_X();` in 613 files (`fix=call`): 534
    critical rows (pointer passed as `s32`, result of a `void` function used, wrong argument
    count) and 37 `float-promo` rows where an `f32` argument travels as `double`
-   (e.g. `fn_800620A8(GD*, f32, f32)` from `auto/80040000/fn_800432A4.c`): works on PPC
+   (e.g. `mapCursorSetTilePos(GD*, f32, f32)` from `auto/80040000/fn_800432A4.c`): works on PPC
    (FPRs hold doubles), garbage on arm64. Every `auto/` file needs real prototypes.
 10. **Asm-only pointer globals declared `u32`**: `lbl_804CA4EC` (22), `lbl_804CA5C0` (19),
     `lbl_804CA5A8` (16); 456 `nodef` ptr-int rows in all: the asm object holds a relocation
@@ -274,7 +274,7 @@ unreliable. Full list with first error: `build/port/sigcheck/errors-pc.tsv`.
 
 Also seen: 483 linkage mismatches (C vs C++ symbol; 453 of them in drafts, which declare
 outside `extern "C"`), 43 symbols with several C definitions that disagree critically (mostly
-an exact file vs a `wip/` draft, e.g. `fn_8001EBC8` whose only C definition is an all-`s32`
+an exact file vs a `wip/` draft, e.g. `easeOutCurve` whose only C definition is an all-`s32`
 wip draft while 41 callers pass floats), 54 functions declared as byte arrays to take their
 address (`fn-as-data`, harmless on the host but they need the function-pointer handle table
 when stored in 32-bit slots).
@@ -319,13 +319,13 @@ Each is a small `#if TARGET_PC` edit or a compat-header macro (`__alloca` -> `__
 `--validate-m1` analyses the 27 source files with `#if TARGET_PC` blocks twice: as they are and
 with TARGET_PC undefined (a copy of `mwcc_compat.h` without the define first on the include
 path). The symbols whose declarations differ between the two runs are the ones M1 retyped.
-In the original code 24 of them are flagged (the M1 prototype fixes: `fn_8011AEA0`,
-`fn_80109A88`, `fn_8010B1D8`, `fn_8023F1A4`, `fn_80079940`, ...); with TARGET_PC=1, 18 of
+In the original code 24 of them are flagged (the M1 prototype fixes: `skillTableAddByName`,
+`bufReadBE32`, `personRecordByName`, `fileLoadByName`, `heapAllocAligned`, ...); with TARGET_PC=1, 18 of
 those are ok. The 6 still flagged are real leftovers outside the M1 path, not tool errors:
-`fn_8023BF78` returns `u32` in the game's definition (M1 replaced it host-side), `fn_8030E344`/
+`fileTableLoad` returns `u32` in the game's definition (M1 replaced it host-side), `fn_8030E344`/
 `fn_8030E3F4`/`fn_80320548` are SDK functions without a C definition (M1 implements them in
 `port/rvl-extra`, the game's declarations still disagree with each other), and
-`fn_80077064`/`fn_8023DCC0` are declared `(u32)` in M1 files (`rD fn_80089AA8.cpp:243`,
+`residentDataFindByName`/`fileTableFindByName` are declared `(u32)` in M1 files (`rD fn_80089AA8.cpp:243`,
 `rI fn_802383F4.cpp:176`) for functions that take a `char*` -- code M1 does not execute.
 
 <!-- AUTOGEN M1 BEGIN -->
@@ -335,39 +335,39 @@ M1 validation: 27 files with TARGET_PC blocks, 47 symbols whose declarations dif
 
 | symbol | original: classes | TARGET_PC=1: classes |
 |---|---|---|
-| fn_800226A0 | ok | ok |
-| fn_80076D48 | ptr-int 4 | ok |
-| fn_80076F54 | ptr-int 2 | ok |
-| fn_80077064 | ok | ptr-int 1 |
-| fn_8007857C | ok | ok |
-| fn_800785FC | ok | ok |
+| mainThreadGet | ok | ok |
+| residentSymbolAdd | ptr-int 4 | ok |
+| residentSymbolFind | ptr-int 2 | ok |
+| residentDataFindByName | ok | ptr-int 1 |
+| heapArenaFreeSize | ok | ok |
+| heapCreate | ok | ok |
 | fn_80079150 | ok | ok |
-| fn_800791B0 | ok | ok |
-| fn_80079940 | ret 3 | ok |
-| fn_80079958 | ok | ok |
-| fn_80089AA8 | ok | ok |
-| fn_80089ED0 | ok | ok |
-| fn_8008A48C | ptr-int 1 | ok |
-| fn_8008A4B0 | ok | ok |
-| fn_8008A5E4 | ok | ok |
-| fn_800C7B14 | ok | ok |
-| fn_80109A88 | ptr-int 1 | ok |
-| fn_8010B1D8 | ptr-int 2 | ok |
-| fn_8010B23C | ptr-int 3 | ok |
-| fn_8010B240 | ptr-int 2 | ok |
-| fn_8010F73C | ptr-int 2 | ok |
-| fn_8010F988 | ptr-int 1 | ok |
-| fn_8010FFFC | ptr-int 1 | ok |
-| fn_8011097C | ok | ok |
-| fn_801109FC | ptr-int 1 | ok |
-| fn_801112A8 | ptr-int 1 | ok |
-| fn_801115A8 | ptr-int 3 | ok |
-| fn_801194FC | ptr-int 1 | ok |
-| fn_8011AEA0 | ptr-int 3 | ok |
-| fn_8023BF78 | ptr-int 1 | ptr-int 1 |
-| fn_8023DCC0 | ptr-int 2 | ptr-int 1 |
-| fn_8023F1A4 | ptr-int 2 | ok |
-| fn_8023F7EC | ptr-int 2 | ok |
+| heapAllocMain | ok | ok |
+| heapAllocAligned | ret 3 | ok |
+| heapAllocAlignedTail | ok | ok |
+| randomSeedFromTick | ok | ok |
+| randStir | ok | ok |
+| streamInitRead | ptr-int 1 | ok |
+| streamInitFile | ok | ok |
+| streamWriteU32Be | ok | ok |
+| heapReleaseHookNop | ok | ok |
+| bufReadBE32 | ptr-int 1 | ok |
+| personRecordByName | ptr-int 2 | ok |
+| skillRecordByName | ptr-int 3 | ok |
+| terrainRecordById | ptr-int 2 | ok |
+| weaponTypeFromName | ptr-int 2 | ok |
+| itemUseKindFromId | ptr-int 1 | ok |
+| itemFlagKeywordParse | ptr-int 1 | ok |
+| classTagsAddByName | ok | ok |
+| classTagBitFromName | ptr-int 1 | ok |
+| weaponRankFromName | ptr-int 1 | ok |
+| itemWeaponRankArrayFromName | ptr-int 3 | ok |
+| affinityIndexFromName | ptr-int 1 | ok |
+| skillTableAddByName | ptr-int 3 | ok |
+| fileTableLoad | ptr-int 1 | ptr-int 1 |
+| fileTableFindByName | ptr-int 2 | ptr-int 1 |
+| fileLoadByName | ptr-int 2 | ok |
+| fileTableSetFlags | ptr-int 2 | ok |
 | fn_8030E344 | ptr-int 1 | ptr-int 3 |
 | fn_8030E3F4 | ptr-int 2 | ptr-int 2 |
 | fn_8031C044 | ok | ok |
@@ -481,8 +481,8 @@ through former unprototyped declarations are now compared slot by slot (struct p
 names, integer widths); `noproto` drops from 501 to 42.
 
 Parse failures fixed (all small TARGET_PC edits): 7 asm files (GQR setup/fast-cast helpers ->
-gekko.h, `fn_8007E06C` word sum and GQR setters as C; the three paired-single skinning
-routines `fn_8001D024`/`fn_8001D144`/`fn_8001D2FC` are left undefined on the host, so the
+gekko.h, `wordsChecksum28` word sum and GQR setters as C; the three paired-single skinning
+routines `positionsTransformByBlend`/`normalsTransformByBlend`/`gModelBlendBoneMatrices` are left undefined on the host, so the
 generated stub aborts if they are reached), 2 WGPIPE files (`x : 0xCC008000` -> a static
 dummy: GX FIFO writes are dropped until P3), 5 template-in-extern-"C" files (`extern "C++"`),
 3 `__builtin_va_info` files (host `va_list`; `fn_80290C84` gets its address, so the host
@@ -499,7 +499,7 @@ prototype dropped on the host).
   `void` definition (mostly definitions that drop a tail call's result: fix the definition),
   4 pass a `u32*` where the definition writes a pointer (caller variable must change), 16
   other. Plus 23 rows skipped: 6 data declarations, 6 with a wip/ definition, 9 unusual
-  declarators, 1 struct by value, 1 M1 hand-written prototype (`fn_8023BF78`, intentional).
+  declarators, 1 struct by value, 1 M1 hand-written prototype (`fileTableLoad`, intentional).
 * Out of scope, unchanged (critical, non-draft): `def` 1,367 rows (241 definitions, mostly
   m2c `s32` pointer parameters and dropped tail-call results), `nodef` 299 (asm-only data,
   SDK functions), `struct-byval` 187, `conflict` 78, `draft-def` 61 (incl. 30 linkage rows:
@@ -551,28 +551,28 @@ disagreeing declarations become `auto` rows and sigfix rewrites them.
 ### 1. `fix=def` (1,367 rows, 240 definitions)
 
 * m2c pointer parameters typed `s32`/`u32` and pointer returns typed `s32` (table accessors
-  `fn_8010B0CC`..`fn_8010B250` + their `lbl_804CB7xx` bases, allocators `fn_80078CCC`/`D28`/`D9C`,
-  `fn_8001D3B4`/`3EC`, `fn_8023F7B8`/`838`/`8EC`/`AF0`, ...) and the dropped returns below:
+  `chapterRecordAt`..`divineRecordAt` + their `lbl_804CB7xx` bases, allocators `heapAllocActive`/`D28`/`D9C`,
+  `sheetLoad`/`3EC`, `fileTableGetFlags`/`838`/`8EC`/`AF0`, ...) and the dropped returns below:
   166 definitions (118 auto/, 48 region; specs a1-a3, r1-r6).
 * dropped tail-call results (asm: `b fn_X`, or `bl fn_X` followed only by the epilogue):
-  `fn_8010B228`/`B200` (-> `fn_80076F54`), `fn_8009E898`, `fn_800A237C`, `fn_8017C2B0`,
-  `fn_801773BC`, `fn_80079958`, `fn_80217ABC`, `fn_800F0B04`, `fn_800F4544`, `fn_80116658`/`A30`,
-  `fn_800CD4A4`, `fn_800F446C`, `fn_8008DB4C`, `fn_800E2408`, `fn_8010E9A4`, `fn_80151414`,
-  objects returned in r3 (`fn_80077348`, `fn_80103684`, `fn_801B45C0`, `fn_80177284`,
-  `fn_801772EC`, `fn_8017E3B4`, `fn_801E5890`), and `void` -> `int` as duplicates
-  (`fn_800E4588`, `fn_8023F87C`, `fn_8016E29C`, `fn_80171988`, `fn_80171A20`, `fn_801723A8`,
-  `fn_801CA138`, `fn_8012C250`, `fn_80135F88`, `fn_8002C84C`, `fn_8001C8EC`, `fn_800C3F64`,
-  `fn_8009A9A8`).
+  `itemRecordByName`/`B200` (-> `residentSymbolFind`), `eventParentGet`, `procTutEventFind`, `postEffectFindByTagNumber`,
+  `procTreeSpawn`, `heapAllocAlignedTail`, `shopGridCellItem`, `residentRecordFindByName`, `unitAnimFilePathLookupByName`, `mapPathDownhillWalkFrom`/`A30`,
+  `gameControllerSetWord60`, `unitAnimFilePathLookup`, `achieveEntryTextAt`, `residentRecordFindThunk`, `armyRecordNameText`, `procTalkWindowSpawn`,
+  objects returned in r3 (`fontTplEntryClear`, `muRescueSpawnAlt`, `listIterCopy`, `procAutoSpawn`,
+  `procDelaySpawn`, `procPointLightSpawn`, `procLockDec`), and `void` -> `int` as duplicates
+  (`muEffectProcCount`, `fileTableIsReadyThunk`, `aiFindEventMoveTileForDefaultKey`, `aiFindDoorKeyTile`, `aiFindLooterMoveTile`, `aiCheckInvadeWithMoveScale`,
+  `entryNodeOverrideSetByName`, `unitWeaponRankFor`, `sceneryCollectAdjacentFresh`, `battleBlowCountOfSide`, `gSceneWarpTextureSize`, `faceImageNameBuild`,
+  `scriptCallFunctionByName`).
 * confirmed right (76): plain-table/index/flag/count parameters the majority vote misread
-  (`fn_80011F0C`.., `fn_801C3AB4`: `r3` converted to float, `fn_8023BD70`: `cmpwi r3,0`,
-  `fn_8024B978`: r5 is the parent), and the "32-bit slot" definitions that only store or
-  compare a pointer in a 32-bit field (`fn_8007E74C` GX callbacks, `fn_801ADA54` text,
-  `fn_8023F1A8`, `fn_8027D700`.. readers): their callers now pass `ptr32<const void>`/`i32arg`
+  (`gMaterialTexMapLastTaken`.., `capacityRingGaugeDraw`: `r3` converted to float, `fileReadDoneCallback`: `cmpwi r3,0`,
+  `saveStartReadSlotHeaderA`: r5 is the parent), and the "32-bit slot" definitions that only store or
+  compare a pointer in a 32-bit field (`gfxSetStateCallback` GX callbacks, `tutorialPopupCreate` text,
+  `fileTableReleaseByHandle`, `entryPickerGetWord20`.. readers): their callers now pass `ptr32<const void>`/`i32arg`
   (window offset) or receive `ptr32<T>`, consistent with the compressed-pointer model; the
   slots themselves are layout work (code pointers need the handle table).
-* left (19 rows, 5 symbols): `fn_801681E0` (equiv sort over `u32*` while callers sort
-  `Unit**`: element size differs on the host), `fn_80092D04` (ModeArrays tables, unknown if
-  pointers), `fn_800CC8AC` (macro-generated), `fn_8006E098` (Tex struct return), `fn_8003DD6C` (wip).
+* left (19 rows, 5 symbols): `sortWordRangeByFunction` (equiv sort over `u32*` while callers sort
+  `Unit**`: element size differs on the host), `chapterVictoryConditionGet` (ModeArrays tables, unknown if
+  pointers), `textDrawInFont2` (macro-generated), `frameEdgeSegmentDraw` (Tex struct return), `battleForecastWindowDraw` (wip).
 
 ### 2. Declarations sigfix could not fix (105 at the start, 141 after the def fixes)
 
@@ -581,31 +581,31 @@ disagreeing declarations become `auto` rows and sigfix rewrites them.
   offset or to any pointer; one pointer member, returned in x0) and `i32arg` (parameter for a
   definition that keeps a 32-bit slot value, accepts pointers and integers). sigfix tries them
   as fallback variants: 52 + 7 declarations fixed.
-* by hand (specs m1-m5): missing m2c arguments taken from the asm (`fn_8012CA88` x3,
-  `fn_800E48AC`, `fn_800FB100`), float/int order of unprototyped calls (`fn_80102E10`,
-  `fn_8007E478`), callers passing extra arguments (`...`), the PPC `u64` register-pair pad
-  (`fn_8008A628(MemStream*, int pad, u64)` -> no pad on the host: `r4` is never read),
-  wrappers that forward r3/r4 (`fn_80219C64`, `fn_800A2A20`, `fn_801D9428` drops its stack
-  arg), `fn_801D04AC` (returns a bool, no parameter).
+* by hand (specs m1-m5): missing m2c arguments taken from the asm (`unitHoldsTransformItem` x3,
+  `effectSetPosition`, `unitHeadingToPoint`), float/int order of unprototyped calls (`unitTurnAnimStart`,
+  `drawStateMatrixSetDepth`), callers passing extra arguments (`...`), the PPC `u64` register-pair pad
+  (`streamWriteU64Be(MemStream*, int pad, u64)` -> no pad on the host: `r4` is never read),
+  wrappers that forward r3/r4 (`forgeOptionWindowMoveCursor`, `scriptTutShow`, `supportUnitRowFrameDraw` drops its stack
+  arg), `battleRoundCountAtMostOne` (returns a bool, no parameter).
 * left (51 sigfix `manual`, ~70 critical rows), by kind:
   - struct returned by value vs. caller-side hidden pointer (`void f(Vec* out, ...)` vs
-    `Vec f(...)`): `fn_800076E8`, `fn_800B377C`, `fn_800B38F0`, `fn_800B3A1C`, `fn_80107864`,
-    `fn_8006E098`, `fn_8012C5D8` -- on arm64 the result comes back in s0-s2 / via x8, not
+    `Vec f(...)`): `gActorBoneWorldPosition`, `fxEntityJointPosFromName`, `fxEntityHitPoint`, `fxEntityCameraPoint`, `bioParamRowPick`,
+    `frameEdgeSegmentDraw`, `unitUnlockFlags` -- on arm64 the result comes back in s0-s2 / via x8, not
     through the first argument: call sites must change.
   - out-parameters of the wrong width (`u32*` / `s32*` where the callee writes a pointer):
-    `fn_800068EC` (`fn_801A6F54.cpp`), `fn_80124A4C`/`fn_80124BC0`, `fn_8014B0C8`.
+    `tplLoadAndBindFlags` (`fn_801A6F54.cpp`), `unitAdjacentAlliesWithSkill`/`unitFindNearbyDaunters`, `messageCmdRemoveSlot`.
   - `void` definitions whose result is used but whose r3 is not a clear value in the asm
-    (`fn_801FBEB0`, `fn_801856C8`, `fn_801930DC`, `fn_801FBF08`, `fn_801D5EC8`, `fn_8012A088`,
-    `fn_8009E554`, `fn_800C2DFC`, `fn_8002E3D4`, `fn_801288D4`, `fn_801379F8`, `fn_80068E00`
-    -> `fn_800846BC` is itself `void`): callers are wrong or the definitions are incomplete.
-  - functions passed as callbacks whose host type would change (`fn_8023F1A8` to
-    `fn_80011CBC`, `fn_802056E4` to `setCB`, `fn_80022CB8` as a DVD callback whose first
+    (`outfitModelStash`, `infoPanelsFadeIn`, `ctrlInfoStripHideNow`, `outfitModelRestore`, `baseCardSheetsPreload`, `unitEquipItem`,
+    `eventStartFromResident`, `statCardPanelsSpawn`, `battleFieldsReset`, `unitSwapToAlternateClass`, `sceneryRefreshTerrainAfterChange`, `procBMapVisualizeKill`
+    -> `nodeTableDestroyByScript` is itself `void`): callers are wrong or the definitions are incomplete.
+  - functions passed as callbacks whose host type would change (`fileTableReleaseByHandle` to
+    `gSceneDeferredCallAdd`, `shopRecipientCanReceiveItem` to `setCB`, `discErrorRequestComplete` as a DVD callback whose first
     parameter is really the s32 result), macro-generated wrappers in rD `fn_80092D04.cpp`
-    (`WIN_CALL1`.. forward a string as `int`: `fn_8018277C`, `fn_80182820`, `fn_801828B8`,
-    `fn_8018295C`, `fn_801829F0`, `fn_80182A9C`), shared-header declarations with
+    (`WIN_CALL1`.. forward a string as `int`: `worldMapLoadCurve`, `worldMapCurveStartDraw`, `worldMapCurveShowInstant`,
+    `worldMapCurveReset`, `worldMapCurveSetVisible`, `worldMapCurveSetDark`), shared-header declarations with
     incompatible includers (`rC2 decls.h` x10, `rC decls.h` x3, `rI fn_shop.h` x1),
-    argument meaning unclear (`fn_80102E10` from rK passes a flag where `b` is a pointer,
-    `fn_80118B20`, `fn_8017659C`, `fn_8012B120` BOOL used as a pointer, `fn_801D0214`).
+    argument meaning unclear (`unitTurnAnimStart` from rK passes a flag where `b` is a pointer,
+    `mapNormalAtPoint`, `textureRectBlurDraw`, `unitItemUseGateWithPrecheck` BOOL used as a pointer, `battleEventCodeFighterSide`).
 
 ### 3. `nodef` (299 rows): asm-only data and SDK functions
 
@@ -621,7 +621,7 @@ extern T name;`, C++ fallback `extern p32ret name;` for read-only integer uses) 
 172 data declarations; 8 multi-declarator lines by hand. Left on purpose (40 rows): arrays,
 vtables and mixed objects (`lbl_803CA870`, `lbl_8038C294`, ...: retyping `u8 x[48]` as
 `void *x[12]` would silently change offset arithmetic; their host layout belongs to
-gen_data.py / shared headers), `fn_8000DD0C`, `fn_8028C1A0`, `fn_8032D644`, `fn_80348D9C`
+gen_data.py / shared headers), `gAnimNodePoseSample`, `fn_8028C1A0`, `fn_8032D644`, `fn_80348D9C`
 (unknown).
 
 ### 4. `struct-byval` (187 rows / 54 symbols)
@@ -631,48 +631,48 @@ PPC passes every struct argument by reference, so `void f(const u8* col)` and ca
 3-float `Vec` in s-registers. Decision per symbol by the majority of call sites: where the
 callers pass by value, the host definition takes a value type (`fe10_rgba`, `fe10_vec3`, new
 `port/include/fe10/abi.h`) or the game's struct and uses its address inside, so the body is
-unchanged (`fn_80080508`, `fn_80080940`, `fn_800F3EB0`, `fn_80134E98`, `fn_8023721C`,
-`fn_800EE1BC`, `fn_800EDEC8`, `fn_8013EE5C`, `fn_80183944`, `fn_80235FF4`, `fn_80177FCC`,
-`fn_801CA388`, `fn_80175E7C`, `fn_8004B03C`); where the callers pass pointers, the definition
-takes a pointer (`fn_800EE61C`). GX SDK colour arguments (`fn_80304C74`, `fn_80306DDC`,
+unchanged (`gfxSetColourPacked`, `gfxSetVertexColours`, `unitFigureTintSet`, `mapHazeSet`, `moviePlayerDrawFrame`,
+`missIconSpawn`, `effectIconSpawnActive`, `mapTileQuadDrawUniform`, `worldMapPointEffectCreate`, `movieFrameQuadDraw`, `trailColourSet`,
+`scenerySetRGBA`, `colourRgbaLerp`, `skillTableStoreIfRoom`); where the callers pass pointers, the definition
+takes a pointer (`numberPopupSpawn`). GX SDK colour arguments (`fn_80304C74`, `fn_80306DDC`,
 `fn_80306EA0`) are pointers in host_decls.h (most game declarations say so; the P3 shim
-dereferences). 4-byte colours returned as `u32` vs as a struct (`fn_800F201C`,
-`fn_80175E7C`, `fn_8002177C`) carry the same bytes in w0 on arm64 (the values are built in
+dereferences). 4-byte colours returned as `u32` vs as a struct (`unitTintColourAt`,
+`colourRgbaLerp`, `gfxClearColourGet`) carry the same bytes in w0 on arm64 (the values are built in
 memory): harmless unless a caller shifts the u32. Left (117 rows): pointer-passing callers of
-by-value definitions and vice versa (call sites must change: `fn_80080508` 29 C++
-`C4*`/`Color4*` declarations, `fn_80080940` 10, `fn_80021754`/`218A8`/`21958` (mixed 50/50),
-GX colours passed by value 9), the sound `PLAY_ARG` macro family (`fn_80254F28`,
-`fn_802549C4`), conflicts `fn_800250B0`/`fn_801BC88C` (22), singles (`fn_800C0478`,
-`fn_80103374`, `fn_801CB920`, `fn_8012F1F4`, `fn_801125B4`, `fn_80010B54`/`B8C`, `fn_800482F8`).
-Tried and reverted (more rows after than before): by-value `fn_80080B00`, `fn_800E48C8`,
-`fn_800EDE14`, `fn_80179A58` (their callers mostly pass pointers).
+by-value definitions and vice versa (call sites must change: `gfxSetColourPacked` 29 C++
+`C4*`/`Color4*` declarations, `gfxSetVertexColours` 10, `gfxClearColourSet`/`218A8`/`21958` (mixed 50/50),
+GX colours passed by value 9), the sound `PLAY_ARG` macro family (`soundSfxStartWithArgAndLevels`,
+`soundSfxStartAt`), conflicts `stringReplaceRange`/`tplEntryQuadDraw` (22), singles (`fxWeaponFlightStart`,
+`unitTraceSpawn`, `procBuildFlashSpawn`, `cameraClampToMapBounds`, `itemSlotColour`, `gFogRecordColour`/`B8C`, `actionDoorChestChoiceStore`).
+Tried and reverted (more rows after than before): by-value `gfxTextSetOffsetXColour`, `effectSetPositionFromVec`,
+`noDamageIconSpawn`, `scrollbarSetColour` (their callers mostly pass pointers).
 
 ### 5. `conflict` (78 -> 75 rows) and `draft-def` (61 -> 58 rows)
 
 | symbol | rows | assessment |
 |---|---|---|
-| fn_8001EBC8 | 28 float-int | only C definition is an all-`s32` wip draft; 41 callers pass floats: the draft signature is wrong (f32 args, f32 return) |
-| fn_800250B0 | 12 | wip `MslString` helper vs region copies; struct-by-value `Empty` tag argument: decide with the asm when the draft is promoted |
-| fn_8012C9BC | 11 ptr-int | auto/ m2c copy `(s8*, u32)` vs rH `(Unit*, void* it)`: item pointer compared with 32-bit fields; promote the rH version |
-| fn_801BC88C | 11 struct-byval | equiv takes `GXColor2` by value, callers pass `GXC*`: pointer is the PPC view; fix with the shared colour header |
-| fn_801C0638 | 7 | wip guess `(s8*, s32 x4, void*, s32, s32)` vs callers with 2 floats (fn_801C6E64): draft wrong |
-| fn_801AC7AC | 2 -> 0 | **fixed**: auto/ copy now takes the texture pointer like the rF copy |
-| fn_800AE774 | 1 -> 0 | **fixed**: auto/ copy `void*` like rG |
-| fn_800C6118 | 1 | rG exact `(name, x, y, flags, int parent)` vs wip all-pointer draft; parent should be `void*` (asm check pending) |
-| fn_80107DC4 | 1 | wip `(Slot*, int, ...)` vs caller `(void*, void*, ...)` |
-| fn_801DBD98 | 1 | rR exact `(x, y, void*)` vs wip `(x, y, a)` that calls fn_801C6D98 with different argument order: needs the asm |
-| fn_80238FB0 | 1 | auto/ returns a 32-bit field; a caller wants `FE*` (slot model: caller should use ptr32) |
-| fn_8027247C | 1 | sound: caller passes Vec/float where rN takes `Vec3i*`; order differs |
-| fn_801AF2A8 | 1 | wip `(s32*, s32, s32)` vs caller `(PData*, f32, f32)`: draft wrong |
+| easeOutCurve | 28 float-int | only C definition is an all-`s32` wip draft; 41 callers pass floats: the draft signature is wrong (f32 args, f32 return) |
+| stringReplaceRange | 12 | wip `MslString` helper vs region copies; struct-by-value `Empty` tag argument: decide with the asm when the draft is promoted |
+| unitIndexOfItem | 11 ptr-int | auto/ m2c copy `(s8*, u32)` vs rH `(Unit*, void* it)`: item pointer compared with 32-bit fields; promote the rH version |
+| tplEntryQuadDraw | 11 struct-byval | equiv takes `GXColor2` by value, callers pass `GXC*`: pointer is the PPC view; fix with the shared colour header |
+| unitInfoStatBarDraw | 7 | wip guess `(s8*, s32 x4, void*, s32, s32)` vs callers with 2 floats (unitInfoStatBarDrawThunk): draft wrong |
+| statusOverlayDrawIcon | 2 -> 0 | **fixed**: auto/ copy now takes the texture pointer like the rF copy |
+| mapBattleExitApplyResult | 1 -> 0 | **fixed**: auto/ copy `void*` like rG |
+| faceCreateInFreeSlot | 1 | rG exact `(name, x, y, flags, int parent)` vs wip all-pointer draft; parent should be `void*` (asm check pending) |
+| itemRowDrawScrolling | 1 | wip `(Slot*, int, ...)` vs caller `(void*, void*, ...)` |
+| unitParamNumberDraw | 1 | rR exact `(x, y, void*)` vs wip `(x, y, a)` that calls numberReadoutDrawThunk with different argument order: needs the asm |
+| fileNodeParent | 1 | auto/ returns a 32-bit field; a caller wants `FE*` (slot model: caller should use ptr32) |
+| sceneryEntrySoundStart | 1 | sound: caller passes Vec/float where rN takes `Vec3i*`; order differs |
+| trialResultDrawStats | 1 | wip `(s32*, s32, s32)` vs caller `(PData*, f32, f32)`: draft wrong |
 
 draft-def (the only definition is a wip/ draft): 26 symbols. 30 rows are `linkage` (drafts
-define outside `extern "C"`: `fn_80120378`, `fn_8006D19C`, `fn_8006CE30`, `fn_800C358C`,
-`fn_80134814`, `fn_800D6D10`, `fn_800DFD3C`, `fn_801CE2F4`, `fn_800DC824`, `fn_800DC9D4`,
-`fn_801478F4`, `fn_801B7004`; fix when promoted); the pointer rows mean the draft's signature
-is a guess that disagrees with exact callers (`fn_801CE2F4`, `fn_80139A7C`, `fn_800F1C30`,
-`fn_80116294`, `fn_8006D19C`, `fn_80021EF8`, `fn_8011A36C`, `fn_80120F50`, `fn_80121080`,
-`fn_8012EDA0`, `fn_8016FEE8` (4th arg `Filter*`: callers updated on the host), `fn_8017D428`,
-`fn_801FB050`, `fn_8023BB70`, `fn_80150B20`, `fn_80246ADC`). Not fixed: drafts are out of scope.
+define outside `extern "C"`: `unitExpUntilLevelCap`, `unitExperienceAddWithLevelUp`, `battleClassChangeRecordSetup`, `scriptTableRegister`,
+`sceneryStateReset`, `onBtTileOverlayDraw`, `scriptPointMarkerDraw`, `effectNameBannerSpawn`, `scriptPastMapCamera`, `scriptInstantPastMapCamera`,
+`shadeBufferToTexture4bpp`, `unitListRowsDraw`; fix when promoted); the pointer rows mean the draft's signature
+is a guess that disagrees with exact callers (`effectNameBannerSpawn`, `zmapLoadResources`, `animEventPointLightSpawn`,
+`mapPathDownhillWalk`, `unitExperienceAddWithLevelUp`, `gfxSetCombinerOpCached`, `skillTableCompact`, `unitHeronBlissEffectId`, `unitHeronSorrowEffectId`,
+`unitBreakSupportPair`, `aiDoRouteMoveClearOfBlockers` (4th arg `Filter*`: callers updated on the host), `waveWaterUpdate`,
+`itemSlotCanBeDiscarded`, `fileReadChunkCallback`, `talkWindowSetColour`, `saveJobVerifyBanner`). Not fixed: drafts are out of scope.
 
 ### Results
 
@@ -729,8 +729,8 @@ definition now returns the pointer that callers ignore, `arity-extra`).
   `abi.h` (`fe10_rgba`, `fe10_vec3`, included by `mwcc_compat.h`), new `host_decls.h`.
 * ppcheck: 605 edited files / 826 preprocessed units, **all identical** (TARGET_PC undefined).
 * gen_tu chunk check (WARN-CHUNKS) relative to HEAD: 0 before, **13 after**, all whole-function
-  `void` -> `int` duplicates (auto `fn_8001C8EC`, `fn_800E4588`, `fn_8016E29C`, `fn_80171988`,
-  `fn_80171A20`, `fn_801723A8`, `fn_8023F87C`; rD `fn_8009A720.cpp`, rF `fn_801CA138.cpp`,
+  `void` -> `int` duplicates (auto `gSceneWarpTextureSize`, `muEffectProcCount`, `aiFindEventMoveTileForDefaultKey`, `aiFindDoorKeyTile`,
+  `aiFindLooterMoveTile`, `aiCheckInvadeWithMoveScale`, `fileTableIsReadyThunk`; rD `fn_8009A720.cpp`, rF `fn_801CA138.cpp`,
   rG `fn_800C358C.cpp`, rH `fn_8012BA20.cpp`, rL `fn_small.cpp`, rT `fn_80026950.cpp`); the 20
   of M1/step 2 are unchanged. All other definition edits keep one function chunk.
 * check_func: 32 edited exact files (17 auto/, 15 region incl. the M1 files
@@ -743,13 +743,13 @@ definition now returns the pointer that callers ignore, `arity-extra`).
 
 * Critical rows left (353): struct-byval 117 (call sites, colour/vector header), ptr-int 147
   (nodef arrays/vtables 38, draft-def 26, conflict 18, def 19, call-site/header 46), float-int
-  35 (wip `fn_8001EBC8`, `fn_801C0638`), linkage 30 (drafts), ret 16, arity 6, arr-ptr 2.
+  35 (wip `easeOutCurve`, `unitInfoStatBarDraw`), linkage 30 (drafts), ret 16, arity 6, arr-ptr 2.
 * Struct returns through a caller-side hidden pointer (list in item 2) are an arm64 ABI break,
   not just a type mismatch: fix together with the `Vec`/`Tex`/`Bonus` headers.
 * Layout rows: struct-size-diff 2,351, struct-raw 693, struct 551, struct-layout-diff 267,
   struct-opaque 41 (3,903 non-draft rows).
 * Body-level leftovers seen while fixing definitions: m2c `M2C_FIELD(x, s32 *, off)` reads
   of pointer fields (need `fe10_p32` or Wii-layout structs), the MemStream helpers
-  (`fn_8008A3D8`, `fn_8008A43C`, `fn_8008A5AC`.. use the Wii offset 4 for `cur`, M1's host
-  layout has it at 8), code pointers stored in 32-bit slots (`fn_8007E74C`: handle table),
-  the MEM1/MEM2 address test in `fn_8023F1A8`.
+  (`streamReadStringCopy`, `streamReadBytes`, `streamWriteU8`.. use the Wii offset 4 for `cur`, M1's host
+  layout has it at 8), code pointers stored in 32-bit slots (`gfxSetStateCallback`: handle table),
+  the MEM1/MEM2 address test in `fileTableReleaseByHandle`.

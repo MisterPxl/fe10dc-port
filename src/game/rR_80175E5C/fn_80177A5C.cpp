@@ -1,9 +1,10 @@
-/* fn_80177A5C (0x570): exact (round m23). From equiv/fn_80177A5C.cpp. The nine preset colours are read as the
+#include "game/names.h"
+/* trailTintEventsApply (0x570): exact (round m23). From equiv/fn_80177A5C.cpp. The nine preset colours are read as the
  * .sdata2 words lbl_804CE470+4..+0x24 (declared here as extern C4 objects at those addresses, like fn_8017794C.cpp
  * reads entry 0 as lbl_804CE470); `static const` copies get their loads hoisted to the function top, an extern
  * array gets its base hoisted. Register lever: `void* anim; int end;` declared before `int f = (int)h->frame;`
  * (f r25, h/anim r26 like the original). */
-/* Trail events: scans the animation events between the current frame and the frame fn_80008E88 returns,
+/* Trail events: scans the animation events between the current frame and the frame gAnimChainNextEventTime returns,
    and applies the trail commands 0xC8..0xD3 (alpha 0 / 0x80 / 0xFF, then nine preset colours from lbl_804CE470). */
 #include "game/rR_80175E5C/types.h"
 struct C4 { u8 r, g, b, a; };
@@ -40,11 +41,11 @@ struct EvList {
     EvEnt e[1];
 };
 extern "C" {
-int fn_80008E88(TrHost*, int, int);
-void* fn_80007F10(TrHost*);
-EvList* fn_80009CD0(void*, int);
+int gAnimChainNextEventTime(TrHost*, int, int);
+void* gActorOwnerClip(TrHost*);
+EvList* gAnimEventEntryAtTime(void*, int);
 }
-/* Preset trail colours: lbl_804CE470+4 .. +0x24 in .sdata2 (entry 0, the default, is read by fn_8017794C). */
+/* Preset trail colours: lbl_804CE470+4 .. +0x24 in .sdata2 (entry 0, the default, is read by trailRecordInit). */
 extern "C" {
 extern C4 lbl_804CE474;
 extern C4 lbl_804CE478;
@@ -67,14 +68,14 @@ static inline void SetCol(Trail* t, C4 c) {
         t->flags |= 1;
     }
 }
-extern "C" void fn_80177A5C(Trail* t, TrHost* h) {
+extern "C" void trailTintEventsApply(Trail* t, TrHost* h) {
     void* anim;
     int end;
     int f = (int)h->frame;
-    end = fn_80008E88(h, f, 0x51);
-    anim = fn_80007F10(h);
+    end = gAnimChainNextEventTime(h, f, 0x51);
+    anim = gActorOwnerClip(h);
     for (; f < end; f++) {
-        EvList* l = fn_80009CD0(anim, f);
+        EvList* l = gAnimEventEntryAtTime(anim, f);
         if (l) {
             int i;
             for (i = 0; i < l->n; i++) {

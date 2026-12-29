@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rB_8002E1C4/types.h"
 
 struct Sprite { u8 pad[0x18]; u32 flags; };
@@ -38,10 +39,10 @@ public:
 
 extern "C" {
 extern u8 lbl_803CA7C0[];
-MapUnit* fn_800CFB0C(void* p);
-void fn_8003DD6C(void* p, MapUnit* u, int a, int b, int c);
+MapUnit* armyUnitRecordFromIndex(void* p);
+void battleForecastWindowDraw(void* p, MapUnit* u, int a, int b, int c);
 
-void fn_800405A4(Win* self, Ctx* c)
+void forecastWindowBoxesRefresh(Win* self, Ctx* c)
 {
     int x, y, col;
     self->x8->x30->flags |= 0x10;
@@ -50,8 +51,8 @@ void fn_800405A4(Win* self, Ctx* c)
     self->x14->x30->flags |= 0x10;
     if (c == 0) return;
     if (c->x40 == 0) return;
-    if (fn_800CFB0C(c->x40) == 0) return;
+    if (armyUnitRecordFromIndex(c->x40) == 0) return;
     self->getPos(&x, &y, &col);
-    fn_8003DD6C(lbl_803CA7C0, fn_800CFB0C(c->x40), x, y, col);
+    battleForecastWindowDraw(lbl_803CA7C0, armyUnitRecordFromIndex(c->x40), x, y, col);
 }
 }

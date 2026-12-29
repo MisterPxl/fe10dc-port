@@ -1,27 +1,28 @@
+#include "game/names.h"
 #include "game/rI_801DD7D4/types.h"
 #pragma auto_inline off
 extern "C" {
-void fn_8007E154(void);
-void fn_8007E164(void);
+void gfxStateBegin(void);
+void gfxStateEnd(void);
 #if TARGET_PC
-FE10_PROTO void fn_8007E174(p32arg, u32);
+FE10_PROTO void gfxStateLoadTexture(p32arg, u32);
 #else
-void fn_8007E174(int, u32);
+void gfxStateLoadTexture(int, u32);
 #endif
-void fn_8007E720(f32);
-int fn_800CB0FC(f32, int);
-int fn_800CA3DC(f32, const char*, int);
-void fn_801E6DA0(int, int, int, const char*, ...);
-const char* fn_80118C44(void*);
+void gfxDepthAdd(f32);
+int textLineHeightScaled(f32, int);
+int textWidthEscaped(f32, const char*, int);
+void uiTextDrawColour(int, int, int, const char*, ...);
+const char* personDisplayName(void*);
 #if TARGET_PC
-FE10_PROTO ptr32<void> fn_801196F0(u8);
+FE10_PROTO ptr32<void> affinityIconIndex(u8);
 #else
-void* fn_801196F0(u8);
+void* affinityIconIndex(u8);
 #endif
-void* fn_801246A4(void*);
-u8* fn_800C6210(void*, int);
-void fn_800C4DDC(int, int, int, void*);
-void fn_800C429C(void*);
+void* unitGetFaceId(void*);
+u8* portraitCardCreate(void*, int);
+void faceDrawWithMouthAndEyes(int, int, int, void*);
+void faceReleaseAlt(void*);
 extern u8 lbl_803E7290[];
 struct D44 { u8 p[0x44]; };
 #if TARGET_PC
@@ -61,7 +62,7 @@ static inline BOOL lf4(MV* o) { int d = o->x1 - o->x0; s16 cx = o->x0 + ((s16)d 
 static inline BOOL lf5(MV* o) { s16 d = o->x1 - o->x0; s16 cx = o->x0 + (d >> 1); return cx < 0x130; }
 static inline BOOL lf6(MV* o, s16 x0, s16 x1) { int d = x1 - x0; s16 cx = x0 + ((s16)d >> 1); return cx < 0x130; }
 static inline BOOL lf3(s16 cx) { return cx < 0x130; }
-void fn_802133F8(MV* o, void* a) {
+void supportUnitRowDrawContent(MV* o, void* a) {
 /*P*/
     int w;
     int t2;
@@ -75,25 +76,25 @@ void fn_802133F8(MV* o, void* a) {
     w = (s16)(o->ix1 - o->ix0) >> 1;
     u = o->a40;
     t1 = (0x1c - FONT->v50()) >> 1;
-    t2 = (0x1c - fn_800CB0FC(1.0f, -1)) >> 1;
-    nw = (s16)fn_800CA3DC(1.0f, fn_80118C44(u->aec), -1);
-    fn_8007E154();
-    fn_8007E720(-1.0f);
-    fn_8007E164();
+    t2 = (0x1c - textLineHeightScaled(1.0f, -1)) >> 1;
+    nw = (s16)textWidthEscaped(1.0f, personDisplayName(u->aec), -1);
+    gfxStateBegin();
+    gfxDepthAdd(-1.0f);
+    gfxStateEnd();
     {
         u8 v = ic(u);
         nw = w - (nw >> 1);
-        sp = fn_801196F0(v);
+        sp = affinityIconIndex(v);
     }
     FONT->v18(nw - FONT->v4c(), t1 - 2, sp);
-    fn_8007E154();
-    fn_8007E174(0, (u16)(o->flags | 3));
-    fn_8007E164();
-    fn_801E6DA0((s16)(nw + 2), t2, 0x1f, fn_80118C44(u->aec));
-    g = (G*)fn_800C6210(fn_801246A4(u), 0x200);
+    gfxStateBegin();
+    gfxStateLoadTexture(0, (u16)(o->flags | 3));
+    gfxStateEnd();
+    uiTextDrawColour((s16)(nw + 2), t2, 0x1f, personDisplayName(u->aec));
+    g = (G*)portraitCardCreate(unitGetFaceId(u), 0x200);
     g->a48 = (g->a48 & ~1) | (s16)lf(o);
-    fn_800C4DDC(w, 0x99, 0xff, g);
-    fn_800C429C(g);
+    faceDrawWithMouthAndEyes(w, 0x99, 0xff, g);
+    faceReleaseAlt(g);
     o->v38(a);
 }
 }

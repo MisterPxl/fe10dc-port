@@ -1,11 +1,12 @@
-/* fn_800CB69C (0x1080): functionally equal at `sched` level (tools/check_regs.py, round 21; 1056 of 1056
+#include "game/names.h"
+/* textDrawGlyphRun (0x1080): functionally equal at `sched` level (tools/check_regs.py, round 21; 1056 of 1056
  * instructions, 18 integer and 18 float saved registers as in the original). New this round, written from the
- * disassembly. Needs fn_800CB69C.symbols.json (the function-local static `dirs` is lbl_80382E68, its guard
+ * disassembly. Needs textDrawGlyphRun.symbols.json (the function-local static `dirs` is lbl_80382E68, its guard
  * lbl_804CB6F8; the four constant rows were compared with the DOL, the four diagonal rows are filled at run time
  * with cos/sin as in the original).
  * Moved instructions (tools/equiv/dd.py): in the entry block the `lbz` of colBot b/a and the stores of
  * lbl_804CB6F0 (0x110) and 0 (0x118) are in another order; before the main loop `subf` and two `lis` swap; in
- * the glyph set-up block before `bl fn_80077D18` the glyph byte loads, int-to-float scratch stores and float
+ * the glyph set-up block before `bl fontGlyphLookupCurrent` the glyph byte loads, int-to-float scratch stores and float
  * operations are interleaved differently.
  * symcheck.py --anon flags 7 of 113 blocks:
  *   - block 2 (entry): "stack bytes differ at 0x110..0x113". Both store the word loaded from lbl_804CB6F0 there;
@@ -13,20 +14,20 @@
  *     different load versions. No aliasing: 0x118 is a local.
  *   - block 8: the loop-invariant set-up (`lis`/`subf` order, anonymous float names); same values.
  *   - block 14 (#C colour): r4/r6 hold the two palette bytes the other way round; stores are the same.
- *   - block 77 (glyph set-up): the checker sees a different leftover in f1 at `bl fn_80077D18`, which takes only
+ *   - block 77 (glyph set-up): the checker sees a different leftover in f1 at `bl fontGlyphLookupCurrent`, which takes only
  *     integer arguments (r3..r7 are equal); live-out floats are the same values computed in another order.
  *   - blocks 92, 101, 103: the names `dirs$NN` / `@GUARD@dirs$NN` against lbl_80382E68 / lbl_804CB6F8 (mapped by
  *     the symbols.json), plus `lis; li; addi` order in 103.
  * Notes for a port:
  *   - WGPIPE is the GX FIFO at 0xCC008000; Pos3/Col4/Tex2 are GXPosition3f32/GXColor4u8/GXTexCoord2f32.
  *   - Res is a local view of the class of lbl_804CB6E0/lbl_804CB6E8/lbl_804CB6F0 (only slots 5, 15, 16 named);
- *     Glyph8/FontHdr8 are local views of the font structures (see fn_800CA3DC for the width function).
+ *     Glyph8/FontHdr8 are local views of the font structures (see textWidthEscaped for the width function).
  *   - Val(), the top/bot save copies and the per-quad `C4 ct, cb` copies reproduce the original's stack copies.
  *   - check_func.py --strict-references prints three "wrong reference" lines; they come from the one-slot
  *     shifts and the static's local name, not from wrong targets.
  */
-/* fn_800CB69C: draws a string at (x, y, z) with the current font, glyph by glyph as textured quads through the
- * GX FIFO. Handles the same '#' escapes as the width function fn_800CA3DC: #Cnn palette colour, #Rnn #Gnn #Bnn
+/* textDrawGlyphRun: draws a string at (x, y, z) with the current font, glyph by glyph as textured quads through the
+ * GX FIFO. Handles the same '#' escapes as the width function textWidthEscaped: #Cnn palette colour, #Rnn #Gnn #Bnn
  * #Ann colour channels, #c restore colour, #Snn #Xnn #Ynn scale (nn/64) and #s #x #y reset, #Inn slant (nn/16)
  * and #i reset, #E/#e shadow on/off, #O/#o outline on/off, #D reset all, ## literal '#', #Pnnn ruby/icon nnn
  * drawn by the resource object lbl_804CB6F0, #K/#k switch that object, #Fnn switch font. Names guessed. */
@@ -62,31 +63,31 @@ extern u8 lbl_804CB6E8[8];
 extern Res* lbl_804CB6F0;
 #define RA ((Res*)lbl_804CB6E0)
 #define RB ((Res*)lbl_804CB6E8)
-FontHdr8* fn_80077F5C(void);
-Glyph8* fn_80077DDC(const u8* s);
+FontHdr8* fontCurrentDataGet(void);
+Glyph8* fontGlyphEntry(const u8* s);
 #if TARGET_PC
-char* fn_80077D18(char* s, void** tex, int* u, int* v, int* adv);   /* tex: the glyph sheet's pixels */
+char* fontGlyphLookupCurrent(char* s, void** tex, int* u, int* v, int* adv);   /* tex: the glyph sheet's pixels */
 #else
-char* fn_80077D18(char* s, int* tex, int* u, int* v, int* adv);
+char* fontGlyphLookupCurrent(char* s, int* tex, int* u, int* v, int* adv);
 #endif
-int fn_80077BF0();
-void* fn_80077DB0(void*);
-int fn_800CA1B4(char**, u32);
-u8* fn_800CD204(int);
+int fontCurrentLineAdvance();
+void* textSourceSwap(void*);
+int hexDigitsParse(char**, u32);
+u8* textColourGet(int);
 void fn_8031292C(void*, f32, f32, f32);
 void fn_80307F10(void*, int, int);
 void fn_80305A40(void*, void*, u16, u16, int, int, int, int);
 int fn_80305E4C(void*);
 void fn_80305DB4(void*, int, int);
-void fn_80022254(void*, int);
+void gfxLoadTextureObjectCached(void*, int);
 void fn_80304314(int, int, int);
 f64 fn_80295534(f64);   /* cos */
 f64 fn_80295940(f64);   /* sin */
-void fn_800CB69C(f32 x, f32 y, f32 z, f32 scale, f32 slant, s16 sw, s16 sh, int alpha, C4* colTop, C4* colBot,
+void textDrawGlyphRun(f32 x, f32 y, f32 z, f32 scale, f32 slant, s16 sw, s16 sh, int alpha, C4* colTop, C4* colBot,
                  C4* colShadow, C4* colOutline, char* s);
 }
 static inline int SwapMode(int idx) {
-    void* old = fn_80077DB0(lbl_803E7260[idx]);
+    void* old = textSourceSwap(lbl_803E7260[idx]);
     int i;
     for (i = 0; i < 6; i++) {
         if (lbl_803E7260[i] == old) return i;
@@ -109,12 +110,12 @@ static inline void FontMtx(FontHdr8* f, f32 (*m)[4]) {
     Pos3(w + (x0 + slBot), y0 + h, z); Col4(br, bg, bb, ba); Tex2(u1, v1); \
     Pos3(x0 + slBot, y0 + h, z); Col4(br, bg, bb, ba); Tex2(u0, v1)
 
-void fn_800CB69C(f32 x, f32 y, f32 z, f32 scale, f32 slant, s16 sw, s16 sh, int alpha, C4* colTop, C4* colBot,
+void textDrawGlyphRun(f32 x, f32 y, f32 z, f32 scale, f32 slant, s16 sw, s16 sh, int alpha, C4* colTop, C4* colBot,
                  C4* colShadow, C4* colOutline, char* s) {
     f32 mtx[3][4];
     u8 texobj[0x20];
     void* texId;
-    FontHdr8* font = fn_80077F5C();
+    FontHdr8* font = fontCurrentDataGet();
     bool shadow = sw != 0;
     bool outline = sh != 0;
     f32 sx = 1.0f;
@@ -143,7 +144,7 @@ void fn_800CB69C(f32 x, f32 y, f32 z, f32 scale, f32 slant, s16 sw, s16 sh, int 
                 u8* q;
                 topSave = top;
                 botSave = bot;
-                q = fn_800CD204((u8)fn_800CA1B4(&s, 2));
+                q = textColourGet((u8)hexDigitsParse(&s, 2));
                 bot.r = q[0]; bot.g = q[1]; bot.b = q[2];
                 top.r = q[0]; top.g = q[1]; top.b = q[2];
                 top.a = topSave.a;
@@ -151,23 +152,23 @@ void fn_800CB69C(f32 x, f32 y, f32 z, f32 scale, f32 slant, s16 sw, s16 sh, int 
                 continue;
             }
             case 'R':
-                top.r = bot.r = fn_800CA1B4(&s, 2);
+                top.r = bot.r = hexDigitsParse(&s, 2);
                 continue;
             case 'G':
-                top.g = bot.g = fn_800CA1B4(&s, 2);
+                top.g = bot.g = hexDigitsParse(&s, 2);
                 continue;
             case 'B':
-                top.b = bot.b = fn_800CA1B4(&s, 2);
+                top.b = bot.b = hexDigitsParse(&s, 2);
                 continue;
             case 'A':
-                top.a = bot.a = fn_800CA1B4(&s, 2);
+                top.a = bot.a = hexDigitsParse(&s, 2);
                 continue;
             case 'c':
                 top = topSave;
                 bot = botSave;
                 continue;
             case 'S':
-                sy = (u32)fn_800CA1B4(&s, 2) / 64.0f;
+                sy = (u32)hexDigitsParse(&s, 2) / 64.0f;
                 sx = sy;
                 continue;
             case 's':
@@ -175,19 +176,19 @@ void fn_800CB69C(f32 x, f32 y, f32 z, f32 scale, f32 slant, s16 sw, s16 sh, int 
                 sx = sy;
                 continue;
             case 'X':
-                sx = (u32)fn_800CA1B4(&s, 2) / 64.0f;
+                sx = (u32)hexDigitsParse(&s, 2) / 64.0f;
                 continue;
             case 'x':
                 sx = 1.0f;
                 continue;
             case 'Y':
-                sy = (u32)fn_800CA1B4(&s, 2) / 64.0f;
+                sy = (u32)hexDigitsParse(&s, 2) / 64.0f;
                 continue;
             case 'y':
                 sy = 1.0f;
                 continue;
             case 'I':
-                slant = (u32)fn_800CA1B4(&s, 2) / 16.0f;
+                slant = (u32)hexDigitsParse(&s, 2) / 16.0f;
                 continue;
             case 'i':
                 slant = 0.0f;
@@ -217,7 +218,7 @@ void fn_800CB69C(f32 x, f32 y, f32 z, f32 scale, f32 slant, s16 sw, s16 sh, int 
                 s--;
                 break;
             case 'P':
-                ruby = fn_800CA1B4(&s, 3);
+                ruby = hexDigitsParse(&s, 3);
                 break;
             case 'K':
                 saveRes = lbl_804CB6F0;
@@ -227,10 +228,10 @@ void fn_800CB69C(f32 x, f32 y, f32 z, f32 scale, f32 slant, s16 sw, s16 sh, int 
                 lbl_804CB6F0 = saveRes ? saveRes : RA;
                 continue;
             case 'F': {
-                int n = fn_800CA1B4(&s, 2);
+                int n = hexDigitsParse(&s, 2);
                 if (n == -1) n = 0;
                 SwapMode(n);
-                font = fn_80077F5C();
+                font = fontCurrentDataGet();
                 FontMtx(font, mtx);
                 continue;
             }
@@ -251,7 +252,7 @@ void fn_800CB69C(f32 x, f32 y, f32 z, f32 scale, f32 slant, s16 sw, s16 sh, int 
                     r->v3();
                     r->v4();
                     r->v1();
-                    lh = sys * fn_80077BF0();
+                    lh = sys * fontCurrentLineAdvance();
                     lh = 0.5f * (lh - r->v16());
                     rc.b = half; rc.g = half; rc.r = half;
                     rc.a = (ta + ba + 1) >> 1;
@@ -260,7 +261,7 @@ void fn_800CB69C(f32 x, f32 y, f32 z, f32 scale, f32 slant, s16 sw, s16 sh, int 
                     adv = r->v15();
                 }
             } else {
-                Glyph8* g = fn_80077DDC((const u8*)s);
+                Glyph8* g = fontGlyphEntry((const u8*)s);
                 f32 gw = g->w;
                 f32 gh = g->h;
                 f32 w = gw * sxs;
@@ -277,7 +278,7 @@ void fn_800CB69C(f32 x, f32 y, f32 z, f32 scale, f32 slant, s16 sw, s16 sh, int 
                 int tex, tu, tv, ta4;
 #endif
                 f32 u0, v0, u1, v1;
-                s = fn_80077D18(s, &tex, &tu, &tv, &ta4);
+                s = fontGlyphLookupCurrent(s, &tex, &tu, &tv, &ta4);
                 u0 = tu;
                 v0 = tv;
                 u1 = u0 + gw;
@@ -292,7 +293,7 @@ void fn_800CB69C(f32 x, f32 y, f32 z, f32 scale, f32 slant, s16 sw, s16 sh, int 
                     fn_80305DB4(texobj, 1, 1);
                     dirty = 1;
                 }
-                if (dirty) fn_80022254(texobj, 0);
+                if (dirty) gfxLoadTextureObjectCached(texobj, 0);
                 if (shadow) {
                     C4 ct = Val(colShadow);
                     f32 ox = sw / 256.0f * sxs;

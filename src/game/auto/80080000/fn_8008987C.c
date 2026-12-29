@@ -1,12 +1,13 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 #pragma use_lmw_stmw on
 #if TARGET_PC
-FE10_PROTO void fn_80177284(int, void *, ...);
+FE10_PROTO void procAutoSpawn(int, void *, ...);
 #else
-M2C_UNK fn_80177284();
+M2C_UNK procAutoSpawn();
 #endif
 
-s32 fn_8008987C(s8 *arg0) {
+s32 nodeOpSpawnAuto(s8 *arg0) {
     s8 *temp_r5;
     s32 v;
 
@@ -21,7 +22,7 @@ s32 fn_8008987C(s8 *arg0) {
 #else
     M2C_FIELD(arg0, s8 **, 4) = (s8 *) (temp_r5 + 8);
 #endif
-    fn_80177284(v, arg0, temp_r5);
+    procAutoSpawn(v, arg0, temp_r5);
     return 1;
 }
 

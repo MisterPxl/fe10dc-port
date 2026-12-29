@@ -1,4 +1,5 @@
-/* EQUIVALENT (regs, round 19b): fn_800650DC: swaps the two chosen items of the item exchange screen, closes the gaps in both columns, recomputes which slots can be picked and moves the cursor to the nearest usable slot. */
+#include "game/names.h"
+/* EQUIVALENT (regs, round 19b): tradeSwapStep: swaps the two chosen items of the item exchange screen, closes the gaps in both columns, recomputes which slots can be picked and moves the cursor to the nearest usable slot. */
 #pragma use_lmw_stmw on
 extern "C" {
 typedef unsigned char u8;
@@ -25,16 +26,16 @@ struct O {
 };
 #endif
 extern Slot lbl_803CB4D0[2][7];
-void fn_80111B34(Item*);
-void fn_80111C24(Item*, int);
-void fn_80111C78(Item*, Item*);
-void fn_80110D38(Item*);
-F* fn_801116B8(Item*);
+void itemSlotClearReturnSelf(Item*);
+void itemSlotDtor(Item*, int);
+void itemSlotAssign(Item*, Item*);
+void itemSlotClear(Item*);
+F* itemSlotAttrsPtr(Item*);
 
-/* Item with its constructor and destructor (fn_80111B34 / fn_80111C24) as a local object. */
+/* Item with its constructor and destructor (itemSlotClearReturnSelf / itemSlotDtor) as a local object. */
 struct ItemL : Item {
-    ItemL() { fn_80111B34(this); }
-    ~ItemL() { fn_80111C24(this, -1); }
+    ItemL() { itemSlotClearReturnSelf(this); }
+    ~ItemL() { itemSlotDtor(this, -1); }
 };
 
 static inline void compact(int row) {
@@ -43,21 +44,21 @@ static inline void compact(int row) {
     Slot* p;
     int i, n, k;
     for (i = 0, q = t; i < 7; i++, q++) {
-        fn_80110D38(q);
+        itemSlotClear(q);
     }
     n = 0;
     for (i = 0; i < 7; i++) {
         if (lbl_803CB4D0[row][i].item.p) {
-            fn_80111C78(&t[n++], &lbl_803CB4D0[row][i].item);
+            itemSlotAssign(&t[n++], &lbl_803CB4D0[row][i].item);
         }
-        fn_80110D38(&lbl_803CB4D0[row][i].item);
+        itemSlotClear(&lbl_803CB4D0[row][i].item);
     }
     for (k = 0, q = t, p = lbl_803CB4D0[row]; k < n; q++, p++, k++) {
-        fn_80111C78(&p->item, q);
+        itemSlotAssign(&p->item, q);
     }
 }
 
-void fn_800650DC(O* o) {
+void tradeSwapStep(O* o) {
     Slot* row;
     Slot* p;
     int i, j, v;
@@ -65,9 +66,9 @@ void fn_800650DC(O* o) {
     lbl_803CB4D0[o->side][o->index].item.mark = 0;
     lbl_803CB4D0[o->oldSide][o->oldIndex].item.mark = 0;
     ItemL tmp;
-    fn_80111C78(&tmp, &lbl_803CB4D0[o->side][o->index].item);
-    fn_80111C78(&lbl_803CB4D0[o->side][o->index].item, &lbl_803CB4D0[o->oldSide][o->oldIndex].item);
-    fn_80111C78(&lbl_803CB4D0[o->oldSide][o->oldIndex].item, &tmp);
+    itemSlotAssign(&tmp, &lbl_803CB4D0[o->side][o->index].item);
+    itemSlotAssign(&lbl_803CB4D0[o->side][o->index].item, &lbl_803CB4D0[o->oldSide][o->oldIndex].item);
+    itemSlotAssign(&lbl_803CB4D0[o->oldSide][o->oldIndex].item, &tmp);
     compact(0);
     compact(1);
     for (i = 0, row = lbl_803CB4D0[0]; i < 2; i++, row += 7) {
@@ -75,7 +76,7 @@ void fn_800650DC(O* o) {
             if (o->filter) {
                 v = 0;
                 if (p->item.p) {
-                    if (fn_801116B8(&p->item)->flags & 0x60) v = 1;
+                    if (itemSlotAttrsPtr(&p->item)->flags & 0x60) v = 1;
                 }
                 p->enabled = v;
             } else {

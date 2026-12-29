@@ -1,10 +1,11 @@
+#include "game/names.h"
 #include "game/rG_800A3D88/types.h"
 
 // Particle-model pool for a weapon trail process.
 extern "C" {
 #if !TARGET_PC
-/* Bone names of fn_800B1120's table lbl_80382538 (.data). The original keeps them as const
-   arrays in this TU's .sdata2, after fn_800AF12C's literals (lbl_804CD3CC..lbl_804CD3F4);
+/* Bone names of fxEntityLoad's table lbl_80382538 (.data). The original keeps them as const
+   arrays in this TU's .sdata2, after procBFadeActorUpdate's literals (lbl_804CD3CC..lbl_804CD3F4);
    defined here so the unit's pool has them in place. */
 extern const char lbl_804CD3CC[] = "lfoot";
 extern const char lbl_804CD3D4[] = "rfoot";
@@ -30,22 +31,22 @@ struct TrailP { u8 p[0x30]; FE10_P32(EvI) m30; u8 p34[4]; FE10_P32(void) m38; u8
 struct TrailP { u8 p[0x30]; EvI* m30; u8 p34[4]; void* m38; u8 p3c[0x4C - 0x3C]; f32 m4c; u8 p50[4]; u16 m54; u8 p56[2]; Pool* m58; };
 #endif
 extern char lbl_804CA450[4], lbl_804CA454[4], lbl_804CA458[4];
-int fn_800AAC3C(EvI*);
-f32 fn_800AAAF8(EvI*);
-void* fn_800AABB4(EvI*);
-void* fn_800A6578(void*, int);
+int battleMapActorHasFootprints(EvI*);
+f32 battleMapActorGroundHeight(EvI*);
+void* battleMapActorGetTableEntry(EvI*);
+void* fxEntryPtrAt(void*, int);
 #if TARGET_PC
-FE10_PROTO void* fn_800E2408(p32arg);
+FE10_PROTO void* residentRecordFindThunk(p32arg);
 #else
-void* fn_800E2408(void*);
+void* residentRecordFindThunk(void*);
 #endif
-void* fn_80078CCC(int, const char*, int);
+void* heapAllocActive(int, const char*, int);
 void DCFlushRange(void*, u32);
-void fn_80006E94(void*);
-void fn_80008F54(void*, int);
-void fn_800E1FE0(void*, void*);
+void gActorReset(void*);
+void gActorSetDrawPriority(void*, int);
+void entryFilesLoad(void*, void*);
 static inline Pool* Pool_New(int n) {
-    Pool* l = (Pool*)fn_80078CCC(0x1C, lbl_804CA458, 0);
+    Pool* l = (Pool*)heapAllocActive(0x1C, lbl_804CA458, 0);
     if (l != NULL) {
         l->items = NULL;
         l->free0 = NULL;
@@ -76,8 +77,8 @@ int i;
 #else
     fs = (n + 1) * 4;
 #endif
-    l->items = (PNode*)fn_80078CCC(bytes, lbl_804CA454, 0);
-    l->free0 = (PNode**)fn_80078CCC(fs, lbl_804CA450, 0);
+    l->items = (PNode*)heapAllocActive(bytes, lbl_804CA454, 0);
+    l->free0 = (PNode**)heapAllocActive(fs, lbl_804CA450, 0);
     DCFlushRange(l->items, bytes);
     DCFlushRange(l->free0, fs);
     l->used = 0;
@@ -93,18 +94,18 @@ int i;
     l->tail = NULL;
     for (j = 0, o = 0; j < t->m54; o += 0xA4, j++) {
         m = (u8*)t->m58->items + o + 8;
-        fn_80006E94(m);
-        fn_80008F54(m, 0x96);
-        fn_800E1FE0(t->m38, m);
+        gActorReset(m);
+        gActorSetDrawPriority(m, 0x96);
+        entryFilesLoad(t->m38, m);
     }
 }
 #pragma use_lmw_stmw on
-void fn_800AFC3C(TrailP* t) {
-    if (!fn_800AAC3C(t->m30)) return;
-    t->m4c = fn_800AAAF8(t->m30);
-    void* a = fn_800A6578(fn_800AABB4(t->m30), 4);
+void fxFootprintPoolCreate(TrailP* t) {
+    if (!battleMapActorHasFootprints(t->m30)) return;
+    t->m4c = battleMapActorGroundHeight(t->m30);
+    void* a = fxEntryPtrAt(battleMapActorGetTableEntry(t->m30), 4);
     if (a == NULL) return;
-    void* g = fn_800E2408(a);
+    void* g = residentRecordFindThunk(a);
     t->m38 = g;
     if (g == NULL) return;
     Pool_Setup(t);

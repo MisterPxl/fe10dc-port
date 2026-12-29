@@ -1,4 +1,5 @@
-/* Round 20, exact (check_regs.py: exact): fn_800FD65C. Self-contained. check_func.py --strict-references: MATCH. fn_800FC5D8.c with exported bodies removed plus the function (new, written from the asm). Same li; srawi idiom as fn_80101EEC: inline with a local constant under #pragma opt_propagation off. */
+#include "game/names.h"
+/* Round 20, exact (check_regs.py: exact): procUnitAwayUpdate. Self-contained. check_func.py --strict-references: MATCH. fn_800FC5D8.c with exported bodies removed plus the function (new, written from the asm). Same li; srawi idiom as transformEffectFlashStart: inline with a local constant under #pragma opt_propagation off. */
 #include "game/rE_800E5DE4/mapunit.h"
 #pragma auto_inline off
 
@@ -104,71 +105,71 @@ typedef struct Mtx34 { f32 m[3][4]; } Mtx34;
 extern s32 lbl_803EC898[];
 extern u8 lbl_8038536C[];
 extern void* lbl_80367CA4[];
-extern f32 fn_8001EDF8(int, f32, f32, f32, f32);
-extern f32 fn_8001EF30(f32, f32, f32, f32);
-extern f32 fn_8001EBC8(int, f32, f32, f32, f32);
-extern f32 fn_8001ECE4(int, f32, f32, f32, f32);
-extern void fn_80081A90(void*);
-extern void fn_80083B78(void*);
-extern void fn_800F3F08(MapUnit*, int);
-extern int fn_80008C98(void*, int);
-extern int fn_80008CF0(void*, int);
+extern f32 easeInOutCurve(int, f32, f32, f32, f32);
+extern f32 lerpFloat(f32, f32, f32, f32);
+extern f32 easeOutCurve(int, f32, f32, f32, f32);
+extern f32 easeInCurve(int, f32, f32, f32, f32);
+extern void nodeDestroy(void*);
+extern void nodeUnblock(void*);
+extern void unitModelSetAlpha(MapUnit*, int);
+extern int gActorHasEventId(void*, int);
+extern int gActorEventSlotValue(void*, int);
 #if TARGET_PC
-extern FE10_PROTO int fn_800F43B0(MapUnit*);
+extern FE10_PROTO int unitWeaponAnimSlot(MapUnit*);
 #else
-extern void* fn_800F43B0(MapUnit*);
+extern void* unitWeaponAnimSlot(MapUnit*);
 #if TARGET_PC && defined(__cplusplus)
-#define fn_800F43B0(a0) (fe10_anyptr{fn_800F43B0(a0)})   /* C file compiled as C++ */
+#define fn_800F43B0(a0) (fe10_anyptr{unitWeaponAnimSlot(a0)})   /* C file compiled as C++ */
 #endif
 #endif
 #if TARGET_PC
-extern FE10_PROTO void* fn_800F08DC(unsigned int);
+extern FE10_PROTO void* weaponAnimCodeOf(unsigned int);
 #else
-extern void* fn_800F08DC(void*);
+extern void* weaponAnimCodeOf(void*);
 #if TARGET_PC && defined(__cplusplus)
-#define fn_800F08DC(a0) (fe10_anyptr{fn_800F08DC(a0)})   /* C file compiled as C++ */
+#define fn_800F08DC(a0) (fe10_anyptr{weaponAnimCodeOf(a0)})   /* C file compiled as C++ */
 #endif
 #endif
 #if TARGET_PC
-extern FE10_PROTO unsigned char * fn_80068DE4(void);
+extern FE10_PROTO unsigned char * procBMapVisualizeFind(void);
 #else
-extern int fn_80068DE4(void);
+extern int procBMapVisualizeFind(void);
 #endif
 #if TARGET_PC
-extern FE10_PROTO void* fn_80179040(void*, int, int, void *);
+extern FE10_PROTO void* trailCreateFromBonePair(void*, int, int, void *);
 #else
-extern void* fn_80179040(void*, void*, int, int);
+extern void* trailCreateFromBonePair(void*, void*, int, int);
 #if TARGET_PC && defined(__cplusplus)
-#define fn_80179040(a0, a1, a2, a3) (fe10_anyptr{fn_80179040(a0, a1, a2, a3)})   /* C file compiled as C++ */
+#define fn_80179040(a0, a1, a2, a3) (fe10_anyptr{trailCreateFromBonePair(a0, a1, a2, a3)})   /* C file compiled as C++ */
 #endif
 #endif
-extern void fn_80177FCC(void*, GXColor);
+extern void trailColourSet(void*, GXColor);
 #if TARGET_PC
-extern FE10_PROTO void * fn_80007F10(void*);
+extern FE10_PROTO void * gActorOwnerClip(void*);
 #else
-extern int fn_80007F10(void*);
+extern int gActorOwnerClip(void*);
 #endif
-extern void fn_801780B0(void*);
+extern void trailProcStop(void*);
 extern void fn_80312654(Mtx34*, int, f32);
 extern void fn_80312DB4(Mtx34*, Vec*, Vec*);
-void fn_800FCBFC(Turn* p);
+void procUnitHeadingEaseUpdate(Turn* p);
 
-void fn_800FD108(Hop* p);
+void procMuThrowUpdate(Hop* p);
 
 
 #pragma use_lmw_stmw on
 static inline void KillFx(Fxp* p) {
     if (p->e) {
-        fn_801780B0(p->e);
+        trailProcStop(p->e);
         p->e = 0;
         p->e2 = 0;
     }
 }
-void fn_800FD368(Fxp* p);
+void procMuTraceUpdate(Fxp* p);
 
 #pragma use_lmw_stmw off
 
-void fn_800FD51C(Knock* p);
+void procUnitAwayInit(Knock* p);
 
 
 static inline int Half(int v) { return v >> 1; }
@@ -178,7 +179,7 @@ static inline int Half(int v) { return v >> 1; }
 #pragma opt_propagation off
 static inline int Half12(void) { int x = 0xC; return x >> 1; }
 /* Knock-back slide: 12 frames (6 when p->b6C), offset eased from (sx,sy) to (tx,ty). */
-void fn_800FD65C(Knock* p) {
+void procUnitAwayUpdate(Knock* p) {
     int n = 0xC;
     f32 a;
     f32 b;
@@ -188,10 +189,10 @@ void fn_800FD65C(Knock* p) {
     }
     if (++p->t >= n) {
         p->t = n;
-        fn_80083B78(p);
+        nodeUnblock(p);
     }
-    a = fn_8001EDF8(2, p->sx, p->tx, (f32)n, (f32)p->t);
-    b = fn_8001EDF8(2, p->sy, p->ty, (f32)n, (f32)p->t);
+    a = easeInOutCurve(2, p->sx, p->tx, (f32)n, (f32)p->t);
+    b = easeInOutCurve(2, p->sy, p->ty, (f32)n, (f32)p->t);
     o = (f32*)p->u;
     o[4] = a;
     o[5] = b;

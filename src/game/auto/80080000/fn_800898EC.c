@@ -1,8 +1,9 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 #pragma use_lmw_stmw on
-M2C_UNK fn_800CDF7C();
+M2C_UNK gameControllerTimeStampStoreAlt();
 
-s32 fn_800898EC(s8 *arg0) {
+s32 nodeOpStoreTimeStampAlt(s8 *arg0) {
     s8 *temp_r4;
     s32 v;
 
@@ -17,7 +18,7 @@ s32 fn_800898EC(s8 *arg0) {
 #else
     M2C_FIELD(arg0, s8 **, 4) = (s8 *) (temp_r4 + 8);
 #endif
-    fn_800CDF7C(v, temp_r4, arg0);
+    gameControllerTimeStampStoreAlt(v, temp_r4, arg0);
     return 1;
 }
 

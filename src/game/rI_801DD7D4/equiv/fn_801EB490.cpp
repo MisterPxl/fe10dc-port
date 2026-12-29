@@ -1,14 +1,15 @@
-/* fn_801EB490 (round 22, agent r22b): class `sched`, 1 masked word differs.
- * Unit status window panel: three labelled stat rows (fn_8012401C, fn_80124144,
- * fn_8012408C) and up to four non-zero entries out of 12 (fn_8012C250) drawn in a 2x2 grid
- * with an icon (font glyph fn_800CEABC(i)) and the value text (fn_801113DC), coloured 0x27
+#include "game/names.h"
+/* unitStatListDraw (round 22, agent r22b): class `sched`, 1 masked word differs.
+ * Unit status window panel: three labelled stat rows (unitWeightBase, unitWeightEffective,
+ * unitEffectiveMovement) and up to four non-zero entries out of 12 (unitWeaponRankFor) drawn in a 2x2 grid
+ * with an icon (font glyph buttonKindToGlyphIndex(i)) and the value text (weaponRankTextFromExp), coloured 0x27
  * when the entry reaches the cap in u->xf0->a[i], else colour 1.
  *
  * Rebuilt from the round-13 fragment (wip/r13a/fn_801EB490.cpp, which included a lost
  * hdr.h) with the declarations of the exact sibling fn_801EAF64.cpp; prototypes of
- * fn_800CB3A8 and fn_800CB0FC follow docs/signatures/CATALOG.tsv (floats first; the old
- * fragment put them later, which uses the same registers). fn_8012C250 is declared as
- * returning int: its code tail-calls fn_8012C0A8 and the value is used here, although the
+ * textDrawFormattedSized and textLineHeightScaled follow docs/signatures/CATALOG.tsv (floats first; the old
+ * fragment put them later, which uses the same registers). unitWeaponRankFor is declared as
+ * returning int: its code tail-calls unitWeaponRankAdjust and the value is used here, although the
  * CATALOG lists the rH definition as void.
  *
  * Differences: register allocation throughout (about 40 words), and the scheduler puts
@@ -32,36 +33,36 @@ extern u32 lbl_804CB700;
 extern char lbl_803E7290[];
 extern char lbl_803C8E80[];
 struct C4 { u8 r, g, b, a; };
-int fn_800CB0FC(f32 f, int idx);
-void fn_8007E154(void);
-void fn_8007E164(void);
+int textLineHeightScaled(f32 f, int idx);
+void gfxStateBegin(void);
+void gfxStateEnd(void);
 #if TARGET_PC
-FE10_PROTO void fn_8007E174(p32arg, int);
+FE10_PROTO void gfxStateLoadTexture(p32arg, int);
 #else
-void fn_8007E174(int, int);
+void gfxStateLoadTexture(int, int);
 #endif
-void fn_8007E720(f32);
+void gfxDepthAdd(f32);
 #if TARGET_PC
-FE10_PROTO void fn_8007E74C(ptr32<const void>, ptr32<const void>);
+FE10_PROTO void gfxSetStateCallback(ptr32<const void>, ptr32<const void>);
 #else
-void fn_8007E74C(void*, void*);
+void gfxSetStateCallback(void*, void*);
 #endif
-void fn_8007E7B4(void);
-void fn_800800D4(int);
-void fn_80080308(void);
-void fn_80080330(f32, f32);
-void fn_80080ABC(int, f32);
-void fn_80080C24(const char*);
-void fn_80176EA8(int, int, int, const char*);
-void fn_801D8ADC(int, int, int, int);
-const char* fn_800D0864(const char*);
-void fn_800CB3A8(f32 a, f32 b, int x, int y, int col, int k1, int k2, const char* fmt, ...);
-void fn_800CB278(int, int, int, const char*, ...);
-C4* fn_800CD204(int i);
-void fn_80080508(C4);
-void fn_80176F7C(int, int, int, int, int);
-u32* fn_801E2204(void*, void*, void*);
-void fn_801E2104(void* p, void* arg);
+void gfxClearStateCallback(void);
+void gfxDrawBegin(int);
+void gfxDrawEnd(void);
+void gfxSetQuadPos(f32, f32);
+void gfxTextSetOffsetX(int, f32);
+void gfxAppendText(const char*);
+void textDrawAligned(int, int, int, const char*);
+void scrollListRowFrameDraw(int, int, int, int);
+const char* messageTextResolve(const char*);
+void textDrawFormattedSized(f32 a, f32 b, int x, int y, int col, int k1, int k2, const char* fmt, ...);
+void textDrawFormattedSimple(int, int, int, const char*, ...);
+C4* textColourGet(int i);
+void gfxSetColourPacked(C4);
+void textDrawNumberAligned(int, int, int, int, int);
+u32* uiNodeMapPoint(void*, void*, void*);
+void uiWindowApplyScissor(void* p, void* arg);
 }
 struct DB { u8 pad[0x44]; };
 #if TARGET_PC
@@ -91,20 +92,20 @@ class WV { public: uint32_t fe10_vt; /* MWCC vptr (fe10/vcall.h, tools/port/vcon
 #else
 class WV { public: virtual void v08(); virtual void v0C(); virtual void v10(); virtual void v14(); virtual void v18(); virtual void v1C(); virtual void v20(); virtual void v24(); virtual void v28(); virtual void v2C(); virtual int v30(); virtual int v34(); };
 #endif
-static inline void ALPHA(f32 f) { fn_8007E154(); fn_8007E720(f); fn_8007E164(); }
+static inline void ALPHA(f32 f) { gfxStateBegin(); gfxDepthAdd(f); gfxStateEnd(); }
 
 extern "C" {
-void fn_80080508(C4);
+void gfxSetColourPacked(C4);
 }
 extern "C" {
 extern char lbl_8036EF28[];
 extern C4 lbl_804CF9CC;
-s8 fn_8012401C(void*);
-s8 fn_80124144(void*);
-s8 fn_8012408C(void*);
-int fn_8012C250(void*, u8);
-int fn_800CEABC(u8);
-const char* fn_801113DC(s16);
+s8 unitWeightBase(void*);
+s8 unitWeightEffective(void*);
+s8 unitEffectiveMovement(void*);
+int unitWeaponRankFor(void*, u8);
+int buttonKindToGlyphIndex(u8);
+const char* weaponRankTextFromExp(s16);
 }
 struct UF { u8 p[0xd0]; s16 a[12]; };
 #if TARGET_PC
@@ -120,17 +121,17 @@ class WO { public: uint32_t fe10_vt; /* MWCC vptr (fe10/vcall.h, tools/port/vcon
 class WO { public: virtual void v08(); virtual void v0C(); virtual void v10(); virtual void v14(); virtual void v18(void*); virtual void v1C(); virtual void v20(); virtual void v24(); virtual void v28(); virtual void v2C(); virtual int v30(); virtual int v34();
   u32 x4; u8 p8[0xa]; s16 x12, x14, x16, x18; u8 p1a[4]; s16 x1e, x20; u8 p22[0x38 - 0x22]; u32 x38; u8 p3c[4]; UO* x40; u8 p44[2]; s16 x46, x48, x4a, x4c; };
 #endif
-static inline void ZS(WO* o) { fn_8007E154(); fn_8007E174(0, (u16)(o->x38 | 3)); fn_8007E164(); }
-#define TXT(x, y, s) fn_800CB3A8(1.0f, 0.0f, (s16)(x), (s16)(y), 0x1d, 1, 0, fn_800D0864(s))
+static inline void ZS(WO* o) { gfxStateBegin(); gfxStateLoadTexture(0, (u16)(o->x38 | 3)); gfxStateEnd(); }
+#define TXT(x, y, s) textDrawFormattedSized(1.0f, 0.0f, (s16)(x), (s16)(y), 0x1d, 1, 0, messageTextResolve(s))
 static inline void row(s16 x, int y0, const char* s, s8 (*f)(void*), UO* u) {
     int y = y0 - 2;
     TXT(x + 0x8e, y, s);
-    fn_800800D4(5);
-    fn_80080ABC(1, 2.0f);
-    fn_80176F7C(x + 0xee, y, 0, 0, f(u));
-    fn_80080308();
+    gfxDrawBegin(5);
+    gfxTextSetOffsetX(1, 2.0f);
+    textDrawNumberAligned(x + 0xee, y, 0, 0, f(u));
+    gfxDrawEnd();
 }
-extern "C" void fn_801EB490(WO* o, void* a) {
+extern "C" void unitStatListDraw(WO* o, void* a) {
 /*P*/
     int yb;
     int w;
@@ -159,54 +160,54 @@ extern "C" void fn_801EB490(WO* o, void* a) {
     o->x4a = ww;
     o->x4c = hh;
     }
-    fn_801E2204(o, &o->x46, &o->x46);
-    fn_801E2204(o, &o->x4a, &o->x4a);
-    fn_8007E154();
-    fn_8007E74C(fn_801E2104, &o->x46);
-    fn_8007E164();
+    uiNodeMapPoint(o, &o->x46, &o->x46);
+    uiNodeMapPoint(o, &o->x4a, &o->x4a);
+    gfxStateBegin();
+    gfxSetStateCallback(uiWindowApplyScissor, &o->x46);
+    gfxStateEnd();
     ALPHA(-1.0f);
     x = o->x1e;
     yb = o->x20;
     h = o->v30();
-    dy = ((s16)h - fn_800CB0FC(1.0f, -1)) >> 1;
+    dy = ((s16)h - textLineHeightScaled(1.0f, -1)) >> 1;
     dy2 = ((s16)h - FONT->v50()) >> 1;
     ZS(o);
-    fn_800800D4(5);
+    gfxDrawBegin(5);
     y1 = yb + dy;
-    fn_80080330(x, y1);
-    fn_80080508(lbl_804CF9CC);
-    fn_80080ABC(1, 2.0f);
+    gfxSetQuadPos(x, y1);
+    gfxSetColourPacked(lbl_804CF9CC);
+    gfxTextSetOffsetX(1, 2.0f);
     base = lbl_8036EF28;
-    fn_80080C24(fn_800D0864(base + 0x55));
-    fn_80080308();
-    row(x, y1, base + 0x5e, fn_8012401C, u);
+    gfxAppendText(messageTextResolve(base + 0x55));
+    gfxDrawEnd();
+    row(x, y1, base + 0x5e, unitWeightBase, u);
     yy = yb + h;
-    row(x, (s16)yy + dy, base + 0x67, fn_80124144, u);
+    row(x, (s16)yy + dy, base + 0x67, unitWeightEffective, u);
     yy += h;
-    row(x, (s16)yy + dy, base + 0x6e, fn_8012408C, u);
+    row(x, (s16)yy + dy, base + 0x6e, unitEffectiveMovement, u);
     yy = (s16)(h + o->x20);
     n = 0;
     for (i = 0; i < 12; i++) {
-        w = fn_8012C250(u, i);
+        w = unitWeaponRankFor(u, i);
         if ((s16)w == 0) continue;
         if (n >= 4) break;
         ry = (s16)(yy + h * (n >> 1));
         rx = (s16)(x + (n & 1) * 0x39);
         e = u->xf0->a[(u8)i];
-        FONT->v18(rx + 4, ry + dy2, (u16)fn_800CEABC(i));
+        FONT->v18(rx + 4, ry + dy2, (u16)buttonKindToGlyphIndex(i));
         ZS(o);
-        fn_800800D4(5);
-        fn_80080ABC(1, 2.0f);
+        gfxDrawBegin(5);
+        gfxTextSetOffsetX(1, 2.0f);
         {
             int ci = 1;
             if (e <= (s16)w) ci = 0x27;
-            fn_80080508(*fn_800CD204(ci));
+            gfxSetColourPacked(*textColourGet(ci));
         }
-        fn_80176EA8(rx + 0x2c, ry + dy, 2, fn_801113DC(w));
-        fn_80080308();
+        textDrawAligned(rx + 0x2c, ry + dy, 2, weaponRankTextFromExp(w));
+        gfxDrawEnd();
         n++;
     }
-    fn_8007E154();
-    fn_8007E7B4();
-    fn_8007E164();
+    gfxStateBegin();
+    gfxClearStateCallback();
+    gfxStateEnd();
 }

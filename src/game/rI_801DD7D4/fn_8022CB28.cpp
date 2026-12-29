@@ -1,16 +1,17 @@
+#include "game/names.h"
 #include "game/rI_801DD7D4/types.h"
 #include "game/rI_801DD7D4/rlist.h"
 #pragma auto_inline off
 extern "C" {
-void fn_8007E154(void);
-void fn_8007E164(void);
-void fn_8007E720(f32);
+void gfxStateBegin(void);
+void gfxStateEnd(void);
+void gfxDepthAdd(f32);
 #if TARGET_PC
-FE10_PROTO void fn_8007E174(p32arg, u32);
+FE10_PROTO void gfxStateLoadTexture(p32arg, u32);
 #else
-void fn_8007E174(int, u32);
+void gfxStateLoadTexture(int, u32);
 #endif
-int fn_800CB0FC(f32, int);
+int textLineHeightScaled(f32, int);
 typedef void (RObj::*MF)(void*);
 #if TARGET_PC
 struct FnT { MF f; FE10_P32(void) arg; };
@@ -24,11 +25,11 @@ static inline FnT forEach2(LNode* n, LNode* e, FnT f) {
     }
     return f;
 }
-const char* fn_800D0864(const char*);
-int fn_800CA3DC(f32, const char*, int);
-void fn_800CB278(int, int, int, const char*, ...);
-void fn_801DA230(int, int, int);
-void fn_801DA2C0(int, int, int);
+const char* messageTextResolve(const char*);
+int textWidthEscaped(f32, const char*, int);
+void textDrawFormattedSimple(int, int, int, const char*, ...);
+void forgeCaptionRuleDraw(int, int, int);
+void forgeCaptionRuleAltDraw(int, int, int);
 extern const char* lbl_803904A8[];
 extern char lbl_80372034[];
 extern MF lbl_803904B8;
@@ -55,9 +56,9 @@ struct KX { FE10_P32(void) vt; u8 p4[0x58]; f32 x5c; };
 #else
 struct KX { void* vt; u8 p4[0x58]; f32 x5c; };
 #endif
-#define SCALE(k) fn_8007E154(); fn_8007E720(k); fn_8007E164();
-#define FLAGS(o) fn_8007E154(); fn_8007E174(0, (u16)(o->flags | 3)); fn_8007E164();
-void fn_8022CB28(KB* o, void* a) {
+#define SCALE(k) gfxStateBegin(); gfxDepthAdd(k); gfxStateEnd();
+#define FLAGS(o) gfxStateBegin(); gfxStateLoadTexture(0, (u16)(o->flags | 3)); gfxStateEnd();
+void nameEntryCommandListDraw(KB* o, void* a) {
 /*P*/
     int x0;
     s16 w2;
@@ -84,7 +85,7 @@ void fn_8022CB28(KB* o, void* a) {
     ((KV*)o)->v18(a);
     x0 = o->x1e;
     ly = o->x20;
-    yo = (0x20 - fn_800CB0FC(1.0f, -1)) >> 1;
+    yo = (0x20 - textLineHeightScaled(1.0f, -1)) >> 1;
     x = x0 - 0x5f;
     tp = lbl_803904A8;
     y0 = yo + 0x78;
@@ -92,8 +93,8 @@ void fn_8022CB28(KB* o, void* a) {
     y2 = yo + 0xba;
     for (i = 0; i < 4; i++, tp++) {
         if (i < 1) {
-            s = fn_800D0864(*tp);
-            w = (s16)fn_800CA3DC(1.0f, s, -1);
+            s = messageTextResolve(*tp);
+            w = (s16)textWidthEscaped(1.0f, s, -1);
             {
                 s16 c = ((KV*)o)->v34();
                 col = 0;
@@ -101,36 +102,36 @@ void fn_8022CB28(KB* o, void* a) {
             }
             FLAGS(o)
             SCALE(-0.5f)
-            fn_800CB278((s16)(x + ((0x5f - w) >> 1)), (s16)(ly + yo), col, lbl_80372034, s);
+            textDrawFormattedSimple((s16)(x + ((0x5f - w) >> 1)), (s16)(ly + yo), col, lbl_80372034, s);
             SCALE(0.5f)
             ly = (s16)(ly + 0x1c);
         } else {
-            s2 = fn_800D0864(*tp);
-            w2 = (s16)fn_800CA3DC(1.0f, s2, -1);
+            s2 = messageTextResolve(*tp);
+            w2 = (s16)textWidthEscaped(1.0f, s2, -1);
             SCALE(-1.5f)
             switch (i) {
             case 1:
                 ly = 0x78;
-                fn_801DA230((s16)x, 0x78, 0x10);
+                forgeCaptionRuleDraw((s16)x, 0x78, 0x10);
                 FLAGS(o)
                 SCALE(-0.5f)
-                fn_800CB278((s16)(x + ((0x66 - w2) >> 1)), (s16)y0, 1, lbl_80372034, s2);
+                textDrawFormattedSimple((s16)(x + ((0x66 - w2) >> 1)), (s16)y0, 1, lbl_80372034, s2);
                 SCALE(0.5f)
                 break;
             case 2:
                 ly = 0x99;
-                fn_801DA230((s16)x, 0x99, 0x10);
+                forgeCaptionRuleDraw((s16)x, 0x99, 0x10);
                 FLAGS(o)
                 SCALE(-0.5f)
-                fn_800CB278((s16)(x + ((0x66 - w2) >> 1)), (s16)y1, 1, lbl_80372034, s2);
+                textDrawFormattedSimple((s16)(x + ((0x66 - w2) >> 1)), (s16)y1, 1, lbl_80372034, s2);
                 SCALE(0.5f)
                 break;
             case 3:
                 ly = 0xba;
-                fn_801DA2C0((s16)x, 0xba, 0x10);
+                forgeCaptionRuleAltDraw((s16)x, 0xba, 0x10);
                 FLAGS(o)
                 SCALE(-0.5f)
-                fn_800CB278((s16)(x + ((0x66 - w2) >> 1)), (s16)y2, 6, lbl_80372034, s2);
+                textDrawFormattedSimple((s16)(x + ((0x66 - w2) >> 1)), (s16)y2, 6, lbl_80372034, s2);
                 SCALE(0.5f)
                 break;
             }

@@ -1,7 +1,8 @@
+#include "game/names.h"
 /* WIP (round 18): class `other`, 144 of 144 instructions, 18 words: only the audio-buffer block
    differs. The original keeps the rounded size in r0 and the zero in r4 and writes validSample of
    buffers 1..4 after the fifth `add`; ours stores each zero in place. */
-/* fn_80236738: THPPlayerSetBuffer (DolphinSDK THPPlayer sample): hands out the caller's buffer to the
+/* moviePlayerSetBuffer: THPPlayerSetBuffer (DolphinSDK THPPlayer sample): hands out the caller's buffer to the
    read buffers (or the in-memory movie), the three Y/U/V texture sets and the audio buffers. */
 #include "game/rI_801DD7D4/fn_thp.h"
 extern "C" {
@@ -36,7 +37,7 @@ struct THPAll { THPPlayerS p; THPReadBuffer rb[10]; THPTextureSet ts[3]; THPAudi
 #define OSRoundUp32B(x) (((u32)(x) + 0x1f) & ~0x1f)
 #pragma push
 #pragma use_lmw_stmw on
-BOOL fn_80236738(u8* buffer) {
+BOOL moviePlayerSetBuffer(u8* buffer) {
     u32 i;
     u8* ptr;
     u32 ysize, uvsize;

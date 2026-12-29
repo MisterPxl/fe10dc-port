@@ -1,4 +1,5 @@
-/* fn_8017B040: 12 of 72 words differ, all volatile register numbers around the wait countdown and the fn_8001EBC8 arguments. Uses the declarations of fn_8017B160.cpp. */
+#include "game/names.h"
+/* postEffectTransitionUpdate: 12 of 72 words differ, all volatile register numbers around the wait countdown and the easeOutCurve arguments. Uses the declarations of fn_8017B160.cpp. */
 struct FadeIn {
     u8 pad0[0x30];
     Filter* f;
@@ -11,8 +12,8 @@ struct FadeIn {
     s16 wait;
 };
 
-void fn_8017B040(FadeIn* o) {
-    fn_80010788(3, 0x9C, fn_8017B638, o->f);
+void postEffectTransitionUpdate(FadeIn* o) {
+    sceneCallbackRegister(3, 0x9C, transitionEffectDraw, o->f);
     if (o->wait > 0) {
         s16 w = o->wait - 1;
         o->wait = w;
@@ -26,9 +27,9 @@ void fn_8017B040(FadeIn* o) {
     if (o->t < o->dur) {
         u16 nt = o->t + 1;
         o->t = nt;
-        o->f->a2 = fn_8001EBC8(o->from, o->to, o->dur, nt, 2);
+        o->f->a2 = easeOutCurve(o->from, o->to, o->dur, nt, 2);
     } else {
         o->f->a2 = o->to;
-        if (o->to == 0) fn_80083B78(o);
+        if (o->to == 0) nodeUnblock(o);
     }
 }

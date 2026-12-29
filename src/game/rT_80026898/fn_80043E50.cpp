@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Map music selection per frame (names guessed). */
 #include "game/rT_80026898/types.h"
 #if TARGET_PC
@@ -70,30 +71,30 @@ extern "C" {
 extern FlagTable lbl_803CAB38;
 extern char lbl_80361684[0xbc];
 extern int lbl_804CB2D0;
-u32 fn_80076D18(const char*);
+u32 stringHash(const char*);
 int fn_80291188(const char*, const char*);
-u8* fn_8006074C(void*);
-int fn_80068A64();
+u8* gameDataCurrentChapterRecord(void*);
+int bgmMuteFlagGet();
 #if TARGET_PC
-FE10_PROTO ptr32<const char> fn_80068424(u8*, u8);
-FE10_PROTO ptr32<const char> fn_80068398(u8*, u8);
+FE10_PROTO ptr32<const char> soundMapBgmSlotFind(u8*, u8);
+FE10_PROTO ptr32<const char> soundMapBgmLookup(u8*, u8);
 #else
-const char* fn_80068424(u8*, u8);
-const char* fn_80068398(u8*, u8);
+const char* soundMapBgmSlotFind(u8*, u8);
+const char* soundMapBgmLookup(u8*, u8);
 #endif
-void fn_80252418(const char*, f32);
+void soundBgmStopByName(const char*, f32);
 #if TARGET_PC
-FE10_PROTO struct Proc * fn_80085708(const char*);
+FE10_PROTO struct Proc * nodeTableFindByName(const char*);
 #else
-int fn_80085708(const char*);
+int nodeTableFindByName(const char*);
 #endif
-Bgm* fn_8024F3FC(int);
-void fn_80251838(int, const char*, f32);
-int fn_8024F7EC(const char*);
-int fn_8024F92C(const char*);
+Bgm* soundBgmSlotGet(int);
+void soundBgmStartInSlot(int, const char*, f32);
+int soundBgmFindByName(const char*);
+int soundSfxFindByName(const char*);
 
 static inline int flagFind(FlagTable* t, const char* name) {
-    u32 h = fn_80076D18(name);
+    u32 h = stringHash(name);
     int i;
     for (i = 0; i < 0x80; i++) {
         if (h == t->hashes[i] && fn_80291188(t->names[i], name) == 0) {
@@ -120,21 +121,21 @@ static inline bool flagGet(FlagTable* t, const char* const& name) {
     }
     return flagGetBit(t, flagFind(t, name));
 }
-static inline bool Has(const char* s) { return (s8)fn_8024F7EC(s) != -1; }
+static inline bool Has(const char* s) { return (s8)soundBgmFindByName(s) != -1; }
 
-void fn_80043E50() {
+void mapMusicStep() {
     /*P*/
     const char* name;
     u8* ch;
     Bgm* o;
     /*E*/
-    ch = fn_8006074C(&lbl_803CAB38);
-    if (fn_80068A64()) {
-        name = fn_80068424(fn_8006074C(&lbl_803CAB38), lbl_803CAB38.b11);
-        fn_80252418(name, 400.0f);
+    ch = gameDataCurrentChapterRecord(&lbl_803CAB38);
+    if (bgmMuteFlagGet()) {
+        name = soundMapBgmSlotFind(gameDataCurrentChapterRecord(&lbl_803CAB38), lbl_803CAB38.b11);
+        soundBgmStopByName(name, 400.0f);
         return;
     }
-    if (fn_80085708(lbl_80361684 + 8)) {
+    if (nodeTableFindByName(lbl_80361684 + 8)) {
         name = lbl_80361684 + 0x13;
         lbl_804CB2D0 = 10;
     } else {
@@ -142,12 +143,12 @@ void fn_80043E50() {
             lbl_804CB2D0--;
             return;
         }
-        name = fn_80068398(ch, lbl_803CAB38.b11);
+        name = soundMapBgmLookup(ch, lbl_803CAB38.b11);
     }
     if (!flagGet(&lbl_803CAB38, lbl_80361684 + 0x1E)) {
-        o = fn_8024F3FC(0);
+        o = soundBgmSlotGet(0);
         if (!o || !o->v10()) {
-            fn_80251838(0, name, 0.0f);
+            soundBgmStartInSlot(0, name, 0.0f);
             return;
         }
         if (fn_80291188(o->c->name, name)) {
@@ -157,11 +158,11 @@ void fn_80043E50() {
         }
     }
     {
-        int k = (s8)fn_8024F7EC(name);
+        int k = (s8)soundBgmFindByName(name);
         if (k == -1) return;
-        o = fn_8024F3FC(k);
+        o = soundBgmSlotGet(k);
     }
-    if (Has(fn_80068424(fn_8006074C(&lbl_803CAB38), lbl_803CAB38.b11)) == 1 || (s8)fn_8024F92C(lbl_80361684 + 0x2A) != -1 || (s8)fn_8024F92C(lbl_80361684 + 0x3B) != -1) {
+    if (Has(soundMapBgmSlotFind(gameDataCurrentChapterRecord(&lbl_803CAB38), lbl_803CAB38.b11)) == 1 || (s8)soundSfxFindByName(lbl_80361684 + 0x2A) != -1 || (s8)soundSfxFindByName(lbl_80361684 + 0x3B) != -1) {
         if (o && !o->v34()) {
             o->v28(200);
         }

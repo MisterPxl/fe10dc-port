@@ -1,8 +1,9 @@
-/* fn_801F9030 (0x74C), zero-idiom family, round 20: complete draft, class `other`.
+#include "game/names.h"
+/* convoyScreenOpen (0x74C), zero-idiom family, round 20: complete draft, class `other`.
  * Builds the convoy list screen: hides the top bar entry, slides widget 0x100 off screen, creates the
  * 12-category item list (0x13c bytes, id 0x105) with its header row, fills it from the convoy, sorts the
  * twelve category lists, then adds a title strip (0x40, id 0x10a) and an info panel (0x48, id 0x109).
- * Sibling of fn_80202344 (8 categories). 467 of 467 instructions.
+ * Sibling of sellShopSellListBuild (8 categories). 467 of 467 instructions.
  * Differences from the original (tools/equiv/dd.py, registers masked):
  *   1. the zero idiom before the sort loop: original `li r28,0; mr r31,r28; li r30,0`, ours three `li`;
  *   2. ours saves one more register (r25): the constant 0x110 for ix1 sits in a saved register where the
@@ -15,32 +16,32 @@
  * still writes through the null pointer and so does this. lbl_8038D738 is a constant {0, 0x60, 0}. */
 #include "game/rI_801DD7D4/fn_wf.h"
 extern "C" {
-void* fn_801E5640(void*, int, int);
-void fn_801E5734(void*, void*);
+void* uiTaskWindowFindById(void*, int, int);
+void uiSlideTaskMoveEntryToEnd(void*, void*);
 void fn_8028BFD8(void*, void*, void*, int, int);
-void fn_80204454(void* p);
-void fn_801ECD88(void* p, void* arg);
+void sellShopRowListInit(void* p);
+void scrollListNodesFreeDtor(void* p, void* arg);
 void* memset(void*, int, u32);
 extern u8 lbl_8038DD34[], lbl_8038DCD0[], lbl_8038DCA0[], lbl_8038DC70[], lbl_8038DC10[], lbl_8038DC40[];
 extern u8 lbl_803CA870[];
-void fn_801FDAE0(void* p);
+void outfitScrollListInit(void* p);
 #if TARGET_PC
-FE10_PROTO void fn_801FDAF8(void* p, ptr32<const void>);
+FE10_PROTO void outfitScrollListNodesFreeDtor(void* p, ptr32<const void>);
 #else
-void fn_801FDAF8(void* p, void* arg);
+void outfitScrollListNodesFreeDtor(void* p, void* arg);
 #endif
-void fn_801F28C0(void* p, void* arg);
-void fn_801FDC38(void*, void*);
-void fn_801E495C(void*, void*, void*, int);
+void outfitItemUsable(void* p, void* arg);
+void rowListMergeSort(void*, void*);
+void uiSlideTaskCreateModeC(void*, void*, void*, int);
 extern char lbl_8036FBC0[];
 extern u8 lbl_803CAB38[];
-int fn_80060754(void*);
-void* fn_801059B0(void);
-void fn_8014BED4(void*, void*);
-void* fn_800D4188(const char*, void*);
-void fn_800D3BCC(void*, int);
+int gameDataHasConvoy(void*);
+void* convoyListForCurrentArmy(void);
+void talkOpenById(void*, void*);
+void* menuObjectSpawn(const char*, void*);
+void rectFadeProcSpawnIn(void*, int);
 struct Z8 { u8 v; };
-void fn_802044F4(void*, Z8*);
+void sellShopRowListMergeSort(void*, Z8*);
 }
 struct El { void f(); u8 p[0xc]; };
 typedef void (El::*MF)();
@@ -106,11 +107,11 @@ struct EC { u8 c; EC() { c = 0; } };
 static inline void setXr(WF* w, s16 x) { w->x1 = x + (s16)(w->x1 - w->x0); w->x0 = x; }
 static inline void setYr(WF* w, s16 y) { w->y1 = y + (s16)(w->y1 - w->y0); w->y0 = y; }
 static inline int hgt(WF* w) { return (s16)(w->y1 - w->y0); }
-static inline void mv(void* s, WF* w, s16 x, s16 y, int f) { XY p; p.x = x; p.y = y; fn_801E459C(s, w, &p, f); }
-static inline void mv3(void* s, WF* w, s16 x, s16 y, int f) { XY p; p.x = x; p.y = y; fn_801E495C(s, w, &p, f); }
+static inline void mv(void* s, WF* w, s16 x, s16 y, int f) { XY p; p.x = x; p.y = y; uiSlideTaskCreateModeB(s, w, &p, f); }
+static inline void mv3(void* s, WF* w, s16 x, s16 y, int f) { XY p; p.x = x; p.y = y; uiSlideTaskCreateModeC(s, w, &p, f); }
 static inline void setB(N48* b, void* a, void* c) { b->a40 = a; b->a44 = c; if (!b->a44) b->a40 = 0; }
 static inline void setCB(BB* b, void (*f)(void*, void*), void* k) { b->x130 = (void*)f; b->x134 = k; }
-template <class T> static inline void mvR(void* s, T*& w, s16 x) { XY p; s16 y = ((WF*)w)->y0; p.x = x; p.y = y; fn_801E459C(s, w, &p, 0); }
+template <class T> static inline void mvR(void* s, T*& w, s16 x) { XY p; s16 y = ((WF*)w)->y0; p.x = x; p.y = y; uiSlideTaskCreateModeB(s, w, &p, 0); }
 #if TARGET_PC   /* the window slots are 32-bit (FE10_P32) */
 template <class T> static inline void mvR(void* s, ptr32<T>& w, s16 x) { T* q = w; mvR(s, q, x); }
 #endif
@@ -131,7 +132,7 @@ static inline BB* mkB() {
         b->x90 = 0.0f;
         b->x94 = 0;
         b->x96 = 0;
-        fn_8028BFD8(b->arr, fn_801FDAE0, fn_801FDAF8, 0xc, 0xc);
+        fn_8028BFD8(b->arr, outfitScrollListInit, outfitScrollListNodesFreeDtor, 0xc, 0xc);
         b->x130 = 0;
         memset(b->x58, 0, 0x18);
         memset(b->x70, 0, 0x18);
@@ -160,7 +161,7 @@ static inline BB* mkB() {
             b->x138->x1 = b->x138->x0 + (s16)(b->w.x1 - b->w.x0);
             b->x138->flags |= 0x10;
             ((VA*)b->x138)->v2C(lbl_8038D738);
-            fn_801E2F40(b, b->x138);
+            uiWindowAddChild(b, b->x138);
             b->w.tx = 0x12;
             b->w.ty = 8;
             b->x8e = 7;
@@ -187,10 +188,10 @@ static inline N48* mk48() {
     }
     return n;
 }
-extern "C" void fn_801F9030(Sc* o) {
+extern "C" void convoyScreenOpen(Sc* o) {
     { Top* t = o->x4c; t->x68 = 1; t->x4e = 0; }
     {
-        WF* w = (WF*)fn_801E5640(o, 0x100, 0);
+        WF* w = (WF*)uiTaskWindowFindById(o, 0x100, 0);
         if (w) mv3(o, w, w->x0, -0x24, 0);
     }
     {
@@ -202,7 +203,7 @@ extern "C" void fn_801F9030(Sc* o) {
     o->x54->w.a28 = 8;
     o->x54->x51 = 0;
     {
-        Bk* c = (Bk*)fn_801059B0();
+        Bk* c = (Bk*)convoyListForCurrentArmy();
         VL* l = (VL*)o->x54;
         int k = 0;
         for (int i = 0; i < c->n; i++) {
@@ -214,23 +215,23 @@ extern "C" void fn_801F9030(Sc* o) {
     {
         BB* q = o->x54;
         int i = 0;
-        while (1) { EC e; fn_801FDC38((u8*)q + i * 0xc + 0x98, &e); if (++i == 12) break; }
+        while (1) { EC e; rowListMergeSort((u8*)q + i * 0xc + 0x98, &e); if (++i == 12) break; }
     }
     {
 #if TARGET_PC
-        setCB(o->x54, fn_801F28C0, ((void*)fe10_p32(*(u32*)(lbl_803CA870))));
+        setCB(o->x54, outfitItemUsable, ((void*)fe10_p32(*(u32*)(lbl_803CA870))));
 #else
-        setCB(o->x54, fn_801F28C0, *(void**)lbl_803CA870);
+        setCB(o->x54, outfitItemUsable, *(void**)lbl_803CA870);
 #endif
     }
     ((VM*)o->x54)->v38();
-    fn_801E5448(o, o->x54);
+    uiSlideTaskInsertEntry(o, o->x54);
     mvR(o, o->x54, 0x135);
     {
         N40* n = mk40();
         n->w.id = 0x10a;
         n->w.a28 = 8;
-        fn_801E5448(o, n);
+        uiSlideTaskInsertEntry(o, n);
     }
     {
         N48* n = mk48();
@@ -241,6 +242,6 @@ extern "C" void fn_801F9030(Sc* o) {
     o->x58->w.a28 = 8;
     o->x58->a40 = 0;
     { N48* b = o->x58; b->a44 = 0; b->a40 = 0; }
-    fn_801E5448(o, o->x58);
+    uiSlideTaskInsertEntry(o, o->x58);
     mvR(o, o->x58, 0x143);
 }

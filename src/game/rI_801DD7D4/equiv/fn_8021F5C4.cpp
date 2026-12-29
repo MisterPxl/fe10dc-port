@@ -1,12 +1,13 @@
-/* fn_8021F5C4: class `sched` (round 19): same instructions per basic block as the original, a few of them
+#include "game/names.h"
+/* eduExpHeaderAndHelpBuild: class `sched` (round 19): same instructions per basic block as the original, a few of them
    (independent loads, constants or stores) in another order; checked with tools/equiv/dd.py. */
 #include "game/rI_801DD7D4/fn_wf.h"
 #pragma auto_inline off
 extern "C" {
 extern u8 lbl_8038CA50[], lbl_8038CA18[], lbl_8038C1C0[];
-int fn_80058718(void);
-int fn_8002460C(void);
-void* fn_801E5640(void*, int, int);
+int sallyProcIsRunning(void);
+int reinforceProcIsRunning(void);
+void* uiTaskWindowFindById(void*, int, int);
 extern char lbl_80371CCC[];
 extern char lbl_80371E1C[];
 extern char lbl_803712F8[];
@@ -55,11 +56,11 @@ static inline WB* newB(void) {
     return b;
 }
 static inline void setHelp(void* s, const char* const& t) {
-    WB* h = (WB*)fn_801E5640(s, -0x1000, 0);
+    WB* h = (WB*)uiTaskWindowFindById(s, -0x1000, 0);
     if (h != NULL) h->a64 = t;
 }
 extern "C" {
-void fn_8021F5C4(Sc* s) {
+void eduExpHeaderAndHelpBuild(Sc* s) {
     {
         WA* r = newA();
         s->a54 = r;
@@ -68,7 +69,7 @@ void fn_8021F5C4(Sc* s) {
     s->a54->w.id = 0x80;
     s->a54->w.a28 = 8;
     s->a54->a40 = lbl_80371CCC;
-    fn_801E5448(s, s->a54);
+    uiSlideTaskInsertEntry(s, s->a54);
     {
         WB* b = newB();
         int one = 1;
@@ -78,9 +79,9 @@ void fn_8021F5C4(Sc* s) {
         b->w.flags |= 0x10;
         b->a60 = 0;
         b->w.a28 = 8;
-        fn_801E5448(s, b);
-        if (fn_80058718() != 0 && fn_8002460C() != 0) {
-            WB* h = (WB*)fn_801E5640(s, -0x1000, 0);
+        uiSlideTaskInsertEntry(s, b);
+        if (sallyProcIsRunning() != 0 && reinforceProcIsRunning() != 0) {
+            WB* h = (WB*)uiTaskWindowFindById(s, -0x1000, 0);
             if (h != NULL) h->a60 = one;
         }
     }

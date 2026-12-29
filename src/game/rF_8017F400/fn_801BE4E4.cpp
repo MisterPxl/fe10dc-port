@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rF_8017F400/drawinl.h"
 #pragma auto_inline off
 #pragma pool_strings on
@@ -83,19 +84,19 @@ void StringPool(const char** p) {
 }
 typedef struct C4 { union { u32 v; struct { u8 r, g, b, a; } c; } u; } C4;
 struct C5 { union { u32 v; struct { u8 r, g, b, a; } c; } u; C5(u32 x) { u.v = x; } C5(u32 x, u8 a) { u.v = x; u.c.a = a; } };
-extern void fn_80080940(C5, C5, C5, C5);
-extern void* fn_800E48AC(void*, f32, f32, f32);
-extern void fn_801BE4E4(u8*);
-extern void fn_801BFB58(u8*);
-extern const char* fn_800CF3A4(void);
-extern const char* fn_800CEC24(void);
-extern const char* fn_800CEDD4(void);
-extern const char* fn_800CF470(void);
-extern const char* fn_800CEB4C(void);
+extern void gfxSetVertexColours(C5, C5, C5, C5);
+extern void* effectSetPosition(void*, f32, f32, f32);
+extern void unitInfoTopPanelDraw(u8*);
+extern void unitInfoPagesDraw(u8*);
+extern const char* controlGlyphBar(void);
+extern const char* controlGlyphB(void);
+extern const char* controlGlyphY(void);
+extern const char* controlGlyphMinus(void);
+extern const char* controlGlyphA(void);
 
-extern void fn_801BDF20(const char* s, int col, int a, int top);
+extern void textDrawWithShadow(const char* s, int col, int a, int top);
 
-extern void fn_801BE2A4(void* proc);
+extern void unitInfoWindowDraw(void* proc);
 
 
 typedef struct RNode { u8 pad[0x64]; GXColor2 col; } RNode;
@@ -108,31 +109,31 @@ typedef struct Rect16s { s16 x, y, w, h; } Rect16s;
 extern u8 lbl_803C8E80[];
 extern s8 lbl_804CB9D8;
 extern Rect16s lbl_804CB9E0;
-extern void* fn_80030CF4(void*);
-extern void** fn_80030CBC(void*);
-extern int fn_8012BA20(void*, void*);
-extern void fn_801BE28C(void* p, void* arg);
+extern void* battleUnitSecondSlotPtr(void*);
+extern void** battleUnitUsableWeaponSlotOrDefault(void*);
+extern int unitCanUseWeaponItem(void*, void*);
+extern void unitInfoScissorSetRect(void* p, void* arg);
 #if TARGET_PC
-extern FE10_PROTO void fn_8007E74C(ptr32<const void>, ptr32<const void>);
+extern FE10_PROTO void gfxSetStateCallback(ptr32<const void>, ptr32<const void>);
 #else
-extern void fn_8007E74C(void*, Rect16s*);
+extern void gfxSetStateCallback(void*, Rect16s*);
 #endif
-extern void fn_8007E7B4(void);
-extern void fn_800C4DDC(int, int, int, void*);
-extern void fn_80106F98(f32*, f32);
-extern f32 fn_80127868(void*);
-extern const char* fn_80118C44(void*);
-extern const char* fn_80118F00(void*);
-extern u32 fn_80126B0C(void*);
-extern int fn_801237EC(void*);
-extern u32 fn_801107C0(void*, void*);
-extern u32 fn_801107A0(void*, void*);
-extern void fn_801BF50C(const char* name, int a, int b, int mode, f32 x, f32 y);
-extern void fn_801BF80C(const char* name, void* p, f32 x, f32 y);
-void fn_801BF50C(const char* name, int a, int b, int mode, f32 x, f32 y);
-extern void fn_801BF80C(const char* name, void* p, f32 x, f32 y);
+extern void gfxClearStateCallback(void);
+extern void faceDrawWithMouthAndEyes(int, int, int, void*);
+extern void biorhythmThresholdsScaled(f32*, f32);
+extern f32 unitBiorhythmValue(void*);
+extern const char* personDisplayName(void*);
+extern const char* recordDisplayName(void*);
+extern u32 unitGetExperience(void*);
+extern int unitEffectiveMaxHp(void*);
+extern u32 itemMaxRangeWithSkill(void*, void*);
+extern u32 itemMinRangeBase(void*, void*);
+extern void unitInfoBattleValueDraw(const char* name, int a, int b, int mode, f32 x, f32 y);
+extern void unitInfoWeaponEffectIconsDraw(const char* name, void* p, f32 x, f32 y);
+void unitInfoBattleValueDraw(const char* name, int a, int b, int mode, f32 x, f32 y);
+extern void unitInfoWeaponEffectIconsDraw(const char* name, void* p, f32 x, f32 y);
 static inline void TileC(int tile, GXColor2 c, u32 fl, f32 x, f32 y, f32 sc) {
-    TexH** t = (TexH**)fn_80006A0C(lbl_804CB588, tile);
+    TexH** t = (TexH**)tplGetEntry(lbl_804CB588, tile);
     f32 w = (*t)->x2;
     f32 h = (*t)->x0;
     DrawC(lbl_804CB588, tile, c, fl, x, y, w * sc, h * sc);
@@ -144,13 +145,13 @@ static inline void TextW(f32 x, f32 y, int col, const char* s) {
 static inline BOOL Chk(void* b) {
     BOOL r = 0;
 #if TARGET_PC   /* battle item record: item data pointer is a 32-bit slot */
-    if (*(u32*)fn_80030CBC(b) != 0 && fn_8012BA20(b, fe10_p32(*(u32*)fn_80030CBC(b))) != 0) r = 1;
+    if (*(u32*)battleUnitUsableWeaponSlotOrDefault(b) != 0 && unitCanUseWeaponItem(b, fe10_p32(*(u32*)battleUnitUsableWeaponSlotOrDefault(b))) != 0) r = 1;
 #else
-    if (*fn_80030CBC(b) != 0 && fn_8012BA20(b, *fn_80030CBC(b)) != 0) r = 1;
+    if (*battleUnitUsableWeaponSlotOrDefault(b) != 0 && unitCanUseWeaponItem(b, *battleUnitUsableWeaponSlotOrDefault(b)) != 0) r = 1;
 #endif
     return r;
 }
-#define CX(s, cx) ((cx) - fn_800CA3DC(s, -1, 1.0f) / 2)
+#define CX(s, cx) ((cx) - textWidthEscaped(s, -1, 1.0f) / 2)
 
 static inline GXColor2 mk7F(u8 a) { GXColor2 c = {0x7F, 0x7F, 0x7F, a}; return c; }
 static inline GXColor2 G0a(void){ GXColor2 c = {0x04, 0xA4, 0x04, 0xFF}; return c; }
@@ -160,7 +161,7 @@ static inline GXColor2 G1b(void){ return G1a(); }
 static inline GXColor2 G0(void){ return G0b(); }
 static inline GXColor2 G1(void){ return G1b(); }
 
-extern void fn_801BF50C(const char* name, int a, int b, int mode, f32 x, f32 y);
+extern void unitInfoBattleValueDraw(const char* name, int a, int b, int mode, f32 x, f32 y);
 
 #if TARGET_PC
 class IconFont {
@@ -186,57 +187,57 @@ static inline BOOL IconIf(u16* p, u32 m, int id, f32 x, f32 y) {
     }
     return 0;
 }
-extern void fn_801BF80C(const char* name, void* vp, f32 x, f32 y);
+extern void unitInfoWeaponEffectIconsDraw(const char* name, void* vp, f32 x, f32 y);
 
-extern void fn_801BD780(u8 a, f32 x, f32 y, f32 w, f32 h, f32 s);
-extern void fn_801C0220(u8*);
-extern void fn_801C0E94(u8*);
-extern void fn_801C13D0(u8*);
-extern void fn_801C25D8(u8*);
-extern void fn_801C2ED8(u8*);
-extern void fn_801C336C(u8*);
-extern void fn_801C4268(u8*);
-extern void fn_801C4F0C(u8*);
-extern void fn_801C5874(u8*);
-extern void* fn_8012E3A4(void*);
-extern int fn_8012E9B4(void*, void*);
-extern u32 fn_8012E8BC(void*, int);
+extern void windowFrameDraw(u8 a, f32 x, f32 y, f32 w, f32 h, f32 s);
+extern void unitInfoDrawStatsPage(u8*);
+extern void unitInfoDrawItemPanel(u8*);
+extern void unitInfoDrawBuildPage(u8*);
+extern void weaponRankPanelDraw(u8*);
+extern void unitInfoDrawTransformGauge(u8*);
+extern void unitInfoCapacityPanelDraw(u8*);
+extern void unitInfoDrawSupportBonusPanel(u8*);
+extern void unitInfoDrawAffiliationPage(u8*);
+extern void unitInfoDrawBiorhythm(u8*);
+extern void* unitFindSupportTargetUnit(void*);
+extern int unitSupportIndexOfUnit(void*, void*);
+extern u32 unitSupportRankAt(void*, int);
 
 #if TARGET_PC
-extern FE10_PROTO ptr32<void> fn_8011B77C(void*, void*);
+extern FE10_PROTO ptr32<void> skillTableHasName(void*, void*);
 #else
-extern void* fn_8011B77C(void*, void*);
+extern void* skillTableHasName(void*, void*);
 #endif
 extern void* lbl_804CA4EC;
-extern int fn_8012386C(void*);
-extern int fn_80123998(void*);
-extern int fn_80123AC4(void*);
-extern int fn_80123BF0(void*);
-extern int fn_80123D1C(void*);
-extern int fn_80123DC4(void*);
-extern int fn_80123EF0(void*);
-extern int fn_80122770(void*);
-extern int fn_80122880(void*);
-extern int fn_80122990(void*);
-extern int fn_80122AA0(void*);
-extern int fn_80122BB0(void*);
-extern int fn_80122C20(void*);
-extern int fn_80122D30(void*);
-extern int fn_801224BC(void*);
-extern int fn_8012250C(void*);
-extern int fn_8012255C(void*);
-extern int fn_801225AC(void*);
-extern int fn_801225FC(void*);
-extern int fn_8012264C(void*);
-extern int fn_8012269C(void*);
-extern void fn_801C0638(const char* name, s8 a, s8 b, s8 c, s8 e, void* p, f32 x, f32 y);
-extern void fn_801BD420(int v, int plus, f32 x, f32 y);
+extern int unitEffectiveStrength(void*);
+extern int unitEffectiveMagic(void*);
+extern int unitEffectiveSkill(void*);
+extern int unitEffectiveSpeed(void*);
+extern int unitEffectiveLuck(void*);
+extern int unitEffectiveDefense(void*);
+extern int unitEffectiveResistance(void*);
+extern int unitLaguzStrength(void*);
+extern int unitLaguzMagic(void*);
+extern int unitLaguzSkill(void*);
+extern int unitLaguzSpeed(void*);
+extern int unitLaguzLuck(void*);
+extern int unitLaguzDefense(void*);
+extern int unitLaguzResistance(void*);
+extern int unitBaseStrength(void*);
+extern int unitBaseMagic(void*);
+extern int unitBaseSkill(void*);
+extern int unitBaseSpeed(void*);
+extern int unitBaseLuck(void*);
+extern int unitBaseDefense(void*);
+extern int unitBaseResistance(void*);
+extern void unitInfoStatBarDraw(const char* name, s8 a, s8 b, s8 c, s8 e, void* p, f32 x, f32 y);
+extern void numberReadoutDraw(int v, int plus, f32 x, f32 y);
 #if TARGET_PC
 #define UF(o) (*(s8*)(((u8*)fe10_p32(*(uint32_t*)(u + 0xF0))) + (o)))
 #else
 #define UF(o) (*(s8*)(*(u8**)(u + 0xF0) + (o)))
 #endif
-extern void fn_801C0220(u8* d);
+extern void unitInfoDrawStatsPage(u8* d);
 
 static inline void GaugeBg(f32 x, f32 y, f32 w) {
     Tile1(1, 0xFF, 0xF, 0, x, y, 1.0f);
@@ -246,19 +247,19 @@ static inline void GaugeBg(f32 x, f32 y, f32 w) {
 }
 
 extern int fn_8028DB44(int);
-extern int fn_8017F990(int, int);
+extern int timeCycleMs(int, int);
 extern double fn_80295940(double);
 extern u32 strlen(const char*);
 static inline void Digit(void* arch, GXColor2 c, int fl, s16 x, s16 y, s16 u, s16 v) {
-    fn_801BC88C(arch, 0x22, c, fl, 0, x, y, x + 0xD, y + 0x14, u, v, 0xD + u, v + 0x14);
+    tplEntryQuadDraw(arch, 0x22, c, fl, 0, x, y, x + 0xD, y + 0x14, u, v, 0xD + u, v + 0x14);
 }
 
-extern int fn_8012401C(void*);
-extern int fn_80124144(void*);
-extern int fn_80122E40(void*);
-extern int fn_8012408C(void*);
-extern int fn_801196F0(u8);
-extern const char* fn_80119640(u8);
+extern int unitWeightBase(void*);
+extern int unitWeightEffective(void*);
+extern int unitMovementClamped(void*);
+extern int unitEffectiveMovement(void*);
+extern int affinityIconIndex(u8);
+extern const char* affinityName(u8);
 extern char* fn_800D0864_(const char*);
 #if TARGET_PC
 typedef struct UFl { u16 f : 1; u16 e : 3; u16 d : 3; u16 c : 3; u16 b : 3; u16 a : 3; } UFl;  /* host: Wii bit-field order (tools/port/bitfix.py) */
@@ -267,7 +268,7 @@ typedef struct UFl { u16 a : 3; u16 b : 3; u16 c : 3; u16 d : 3; u16 e : 3; u16 
 #endif
 #define ICONS ((IconFont*)lbl_803E7290)
 static inline void Label(f32 x, f32 y, const char* key) {
-    fn_800CB3A8(1.0f, 0.0f, 8.0f + x, y, 9, 1, 0, fn_800D0864(key));
+    textDrawFormattedSized(1.0f, 0.0f, 8.0f + x, y, 9, 1, 0, messageTextResolve(key));
 }
 static inline void IcoIf(u8* cl, u32 m, int id, f32& px, f32 cy) {
     if (*(u16*)(cl + 0xEE) & m) {
@@ -278,8 +279,8 @@ static inline void IcoIf(u8* cl, u32 m, int id, f32& px, f32 cy) {
 static inline void Affin(f32 x, f32 y, int icon, const char* key, int n, char* b) {
     ICONS->draw((int)x, (int)(1.0f + y), icon);
     FontReset();
-    fn_80290DDC(b, "%s %d", fn_800D0864(key), n);
-    fn_800CB3A8(1.0f, 0.0f, 30.0f + x, y, 1, 1, 0, b);
+    fn_80290DDC(b, "%s %d", messageTextResolve(key), n);
+    textDrawFormattedSized(1.0f, 0.0f, 30.0f + x, y, 1, 1, 0, b);
 }
 #if TARGET_PC
 static inline s8 GetW(u8* u) { s8 w = *(s8*)(u + 0x118); if (w == -1) return *(s8*)(((u8*)fe10_p32(*(u32*)(u + 0xEC))) + 0xE1); return w; }
@@ -288,39 +289,39 @@ static inline s8 GetW(u8* u) { s8 w = *(s8*)(u + 0x118); if (w == -1) return *(s
 #endif
 
 #if TARGET_PC
-extern FE10_PROTO ptr32<void> fn_8012B120(void*, void*);
+extern FE10_PROTO ptr32<void> unitItemUseGateWithPrecheck(void*, void*);
 #else
-extern void* fn_8012B120(void*, void*);
+extern void* unitItemUseGateWithPrecheck(void*, void*);
 #endif
 #if TARGET_PC
-extern FE10_PROTO void fn_80107C80(void*, ptr32<const void>, int, int);
+extern FE10_PROTO void itemRowDrawInfoPanel(void*, ptr32<const void>, int, int);
 #else
-extern void fn_80107C80(void*, void*, int, int);
+extern void itemRowDrawInfoPanel(void*, void*, int, int);
 #endif
-extern void fn_801C0E94(u8* d);
+extern void unitInfoDrawItemPanel(u8* d);
 
 extern void* lbl_804CA4E8;
-extern int fn_801284C4(void*);
-extern void fn_801C2ED8(u8* d);
+extern int unitGetTransformGauge(void*);
+extern void unitInfoDrawTransformGauge(u8* d);
 
 
-extern void fn_801BE4E4(u8* d);
+extern void unitInfoTopPanelDraw(u8* d);
 
-extern void fn_801BFB58(u8* d);
+extern void unitInfoPagesDraw(u8* d);
 
-extern void fn_801C0638(const char* name, s8 a, s8 b, s8 c, s8 e, void* p, f32 x, f32 y);
+extern void unitInfoStatBarDraw(const char* name, s8 a, s8 b, s8 c, s8 e, void* p, f32 x, f32 y);
 
-extern void fn_801BD420(int v, int plus, f32 x, f32 y);
+extern void numberReadoutDraw(int v, int plus, f32 x, f32 y);
 
-extern void fn_801C13D0(u8* d);
+extern void unitInfoDrawBuildPage(u8* d);
 
 extern u8 lbl_803E7290[];
-extern int fn_8012C250(void*, u8);
-extern char* fn_801113DC(s16);
-extern int fn_80111488(s16);
-extern int fn_80111230(s16);
-extern u8 fn_800CEABC(u8);
-extern const char* fn_8010FECC(u8, int);
+extern int unitWeaponRankFor(void*, u8);
+extern char* weaponRankTextFromExp(s16);
+extern int weaponExpNextRankThreshold(s16);
+extern int weaponExpToRankFloor(s16);
+extern u8 buttonKindToGlyphIndex(u8);
+extern const char* weaponTypeNameForKind(u8, int);
 
 static inline int GetC(char* buf, char* name, u8* unit, int i) {
     int r = 1;
@@ -335,14 +336,14 @@ static inline int GetC(char* buf, char* name, u8* unit, int i) {
 #else
     s16 m = *(s16*)(*(u8**)(unit + 0xF0) + (u8)i * 2 + 0xD0);
 #endif
-    s16 q = fn_8012C250(unit, (u8)i);
+    s16 q = unitWeaponRankFor(unit, (u8)i);
     if (m == q) r = 0x27;
     return r;
     }
 }
-extern void fn_801C2828(u8* o, int i, f32 x, f32 y);
+extern void weaponRankRowDraw(u8* o, int i, f32 x, f32 y);
 
-extern void fn_801C25D8(u8* o);
+extern void weaponRankPanelDraw(u8* o);
 
 typedef struct Rn { u8 pad[0x10]; u8 a; } Rn;
 #if TARGET_PC
@@ -350,43 +351,43 @@ typedef struct Rm { u8 pad[0x30]; FE10_P32(Rn) n; } Rm;
 #else
 typedef struct Rm { u8 pad[0x30]; Rn* n; } Rm;
 #endif
-extern void* fn_80127B68(void*);
-extern const char* fn_80127B28(void*);
-extern const char* fn_80118C44(void*);
-extern int fn_80112F64(void*);
-extern void* fn_80112FFC(void*, int);
+extern void* unitFindGroupLeader(void*);
+extern const char* unitAffiliationName(void*);
+extern const char* personDisplayName(void*);
+extern int bondCountForUnit(void*);
+extern void* bondPartnerAt(void*, int);
 #if TARGET_PC
-extern FE10_PROTO struct Unit * fn_8012CE54(void*);
+extern FE10_PROTO struct Unit * unitFindByPersonName(void*);
 #else
-extern int fn_8012CE54(void*);
+extern int unitFindByPersonName(void*);
 #endif
-extern void fn_80106F98(f32*, f32);
-extern f32 fn_80127868(void*);
-extern f32 fn_801071C4(void*, s16);
-extern void fn_801BE154(const GXColor2&, f32, f32, f32, f32);
+extern void biorhythmThresholdsScaled(f32*, f32);
+extern f32 unitBiorhythmValue(void*);
+extern f32 unitBiorhythmWaveAt(void*, s16);
+extern void unitInfoFrameQuadDraw(const GXColor2&, f32, f32, f32, f32);
 extern int lbl_804CB9EC;
 
 static inline void Pair(const char* label, const char* val, f32 x, f32 y) {
     SetScale(-1.0f);
-    if (label != 0) fn_800CB3A8(1.0f, 0.0f, 6.0f + x, y, 9, 1, 0, fn_800D0864(label));
-    if (val != 0) fn_800CB3A8(1.0f, 0.0f, 110.0f + x, y, 1, 1, 0, fn_800D0864(val));
+    if (label != 0) textDrawFormattedSized(1.0f, 0.0f, 6.0f + x, y, 9, 1, 0, messageTextResolve(label));
+    if (val != 0) textDrawFormattedSized(1.0f, 0.0f, 110.0f + x, y, 1, 1, 0, messageTextResolve(val));
     SetScale(1.0f);
 }
-extern void fn_801C4F0C(u8* d);
+extern void unitInfoDrawAffiliationPage(u8* d);
 
 static inline u8 IsTwo(int i) { return i == 2; }
-extern void fn_801C5874(u8* d);
+extern void unitInfoDrawBiorhythm(u8* d);
 
 extern volatile u32 lbl_804CB700;
 extern u8 lbl_803C8E80[];
-extern void fn_8002FC64(void*, void*, int);
-extern s8 fn_80112CD4(void*, int);
+extern void unitSupportBonusCollect(void*, void*, int);
+extern s8 bondCritBonusSumNearby(void*, int);
 #pragma push
 static inline void Row(const char* lab, const char* key, int v, f32 x, f32 y) {
     char buf[0x10];
     int col;
-    fn_800CB3A8(1.0f, 0.0f, x, y, 1, 1, 0, fn_800D0864(lab));
-    fn_800CB3A8(1.0f, 0.0f, 107.0f + x, y, 9, 1, 0, fn_800D0864(key));
+    textDrawFormattedSized(1.0f, 0.0f, x, y, 1, 1, 0, messageTextResolve(lab));
+    textDrawFormattedSized(1.0f, 0.0f, 107.0f + x, y, 9, 1, 0, messageTextResolve(key));
     if (v > 0) {
         fn_80290DDC(buf, "+%d", v);
         col = 4;
@@ -394,24 +395,24 @@ static inline void Row(const char* lab, const char* key, int v, f32 x, f32 y) {
         fn_80290DDC(buf, "%d", v);
         col = 1;
     }
-    fn_800CB3A8(1.0f, 0.0f, 172.0f + x - fn_800CA3DC(buf, -1, 1.0f) / 2, y, col, 1, 0, buf);
+    textDrawFormattedSized(1.0f, 0.0f, 172.0f + x - textWidthEscaped(buf, -1, 1.0f) / 2, y, col, 1, 0, buf);
 }
 #pragma pop
 typedef struct Mods { u32 a; s8 v[6]; u8 pad[6]; } Mods;
-extern void fn_801C4268(u8* d);
+extern void unitInfoDrawSupportBonusPanel(u8* d);
 
 #if TARGET_PC
-extern FE10_PROTO ptr32<void> fn_80127A90(void*);
+extern FE10_PROTO ptr32<void> unitSkillCapacityMax(void*);
 #else
-extern void* fn_80127A90(void*);
+extern void* unitSkillCapacityMax(void*);
 #endif
-extern int fn_8011B8A4(void*);
+extern int skillTableCapacityUsed(void*);
 #if TARGET_PC
-extern FE10_PROTO void fn_801C3AB4(ptr32<const void>, f32, f32, f32);
+extern FE10_PROTO void capacityRingGaugeDraw(ptr32<const void>, f32, f32, f32);
 #else
-extern void fn_801C3AB4(void*, f32, f32, f32);
+extern void capacityRingGaugeDraw(void*, f32, f32, f32);
 #endif
-extern const char* fn_8011A054(void*);
+extern const char* skillGetName(void*);
 extern u8 lbl_803E7290[];
 extern u8 lbl_803E72D8[];
 #if TARGET_PC
@@ -419,9 +420,9 @@ typedef struct Sl { FE10_P32(u8) p; u8 x4; u8 x5; } Sl;
 #else
 typedef struct Sl { u8* p; u8 x4; u8 x5; } Sl;
 #endif
-extern void fn_801C336C(u8* d);
+extern void unitInfoCapacityPanelDraw(u8* d);
 
-extern void fn_801C13D0(u8* d);
+extern void unitInfoDrawBuildPage(u8* d);
 
 
 static inline u8 GetC5(s16 m,s16 q) { u8 r=1; if (m==q) r=0x27; return r;}
@@ -433,20 +434,20 @@ static inline void GetC3v(char* buf, char* name, u8* unit, int i, int& col) {
 #else
     { s16 m = *(s16*)(*(u8**)(unit + 0xF0) + (u8)i * 2 + 0xD0);
 #endif
-    s16 q = fn_8012C250(unit, (u8)i);
+    s16 q = unitWeaponRankFor(unit, (u8)i);
     col=GetC5(m,q);
     }}
-extern void fn_801C2828(u8* o, int i, f32 x, f32 y);
+extern void weaponRankRowDraw(u8* o, int i, f32 x, f32 y);
 
 
 #if TARGET_PC   /* item slot of the battle unit: 32-bit item data pointer */
-static inline u8 RngP(void** ls, void* bs) { if (*(u32*)ls != 0) return fn_801107C0(fe10_p32(*(u32*)ls), bs); return 0; }
-static inline u8 RngQ(void** ls, void* bs) { if (*(u32*)ls != 0) return fn_801107A0(fe10_p32(*(u32*)ls), bs); return 0; }
+static inline u8 RngP(void** ls, void* bs) { if (*(u32*)ls != 0) return itemMaxRangeWithSkill(fe10_p32(*(u32*)ls), bs); return 0; }
+static inline u8 RngQ(void** ls, void* bs) { if (*(u32*)ls != 0) return itemMinRangeBase(fe10_p32(*(u32*)ls), bs); return 0; }
 #else
-static inline u8 RngP(void** ls, void* bs) { if (*ls != 0) return fn_801107C0(*ls, bs); return 0; }
-static inline u8 RngQ(void** ls, void* bs) { if (*ls != 0) return fn_801107A0(*ls, bs); return 0; }
+static inline u8 RngP(void** ls, void* bs) { if (*ls != 0) return itemMaxRangeWithSkill(*ls, bs); return 0; }
+static inline u8 RngQ(void** ls, void* bs) { if (*ls != 0) return itemMinRangeBase(*ls, bs); return 0; }
 #endif
-void fn_801BE4E4(u8* d) {
+void unitInfoTopPanelDraw(u8* d) {
     void* ec;
     void** ls;
     void* cl;
@@ -472,11 +473,11 @@ void fn_801BE4E4(u8* d) {
 #endif
     if (!lbl_804CB9D8) lbl_804CB9D8 = 1;
     bs = lbl_803C8E80;
-    ls = (void**)fn_80030CF4(bs);
-    fn_8007E154();
-    fn_8007E7DC(*(u8*)(d + 0x14));
-    fn_8007E4E4(0.0f, 0.0f, 170.0f, 1.0f);
-    fn_8007E164();
+    ls = (void**)battleUnitSecondSlotPtr(bs);
+    gfxStateBegin();
+    gfxSetAlphaScale(*(u8*)(d + 0x14));
+    transformSetTranslateScale(0.0f, 0.0f, 170.0f, 1.0f);
+    gfxStateEnd();
     Tile1(1, 0xFF, 0, 0, ox, ox, 1.0f);
     SetScale(-1.0f);
 #if TARGET_PC
@@ -486,9 +487,9 @@ void fn_801BE4E4(u8* d) {
 #endif
     {
 #if TARGET_PC
-        fn_800E48AC(((RMdl*)fe10_p32(*(u32*)(d + 0x4C))), 122.0f + ox, 40.0f + ox, 169.5f);
+        effectSetPosition(((RMdl*)fe10_p32(*(u32*)(d + 0x4C))), 122.0f + ox, 40.0f + ox, 169.5f);
 #else
-        fn_800E48AC(*(RMdl**)(d + 0x4C), 122.0f + ox, 40.0f + ox, 169.5f);
+        effectSetPosition(*(RMdl**)(d + 0x4C), 122.0f + ox, 40.0f + ox, 169.5f);
 #endif
 #if TARGET_PC
         MdlCol(((RMdl*)fe10_p32(*(u32*)(d + 0x4C))), mk7F(*(u8*)(d + 0x14)));
@@ -498,9 +499,9 @@ void fn_801BE4E4(u8* d) {
     }
     {
 GXColor2 c0 = G0(); GXColor2 c1 = G1();
-    fn_80106F98(rk, 1.0f);
+    biorhythmThresholdsScaled(rk, 1.0f);
     {
-    f32 v = fn_80127868(u);
+    f32 v = unitBiorhythmValue(u);
     f32 ax = 70.0f + ox, ay = 80.0f + ox;
     if (v >= rk[0]) {
         TileC(7, c0, 2, ax, ay, 1.0f);
@@ -530,62 +531,62 @@ GXColor2 c0 = G0(); GXColor2 c1 = G1();
         lbl_804CB9E0.w = 0x8C;
         lbl_804CB9E0.h = 0x80;
         }
-        fn_8007E154();
-        fn_8007E74C((void*)fn_801BE28C, &lbl_804CB9E0);
-        fn_8007E164();
+        gfxStateBegin();
+        gfxSetStateCallback((void*)unitInfoScissorSetRect, &lbl_804CB9E0);
+        gfxStateEnd();
 #if TARGET_PC
-        fn_800C4DDC((int)(76.0f + fx), (int)(128.0f + fy), 0xFF, ((void*)fe10_p32(*(u32*)(d + 0x48))));
+        faceDrawWithMouthAndEyes((int)(76.0f + fx), (int)(128.0f + fy), 0xFF, ((void*)fe10_p32(*(u32*)(d + 0x48))));
 #else
-        fn_800C4DDC((int)(76.0f + fx), (int)(128.0f + fy), 0xFF, *(void**)(d + 0x48));
+        faceDrawWithMouthAndEyes((int)(76.0f + fx), (int)(128.0f + fy), 0xFF, *(void**)(d + 0x48));
 #endif
-        fn_8007E154();
-        fn_8007E7B4();
-        fn_8007E164();
+        gfxStateBegin();
+        gfxClearStateCallback();
+        gfxStateEnd();
     }
     SetScale(-1.0f);
     FontReset();
-    TextW(CX(fn_80118C44(ec), 116.0f + ox), 26.0f + ox, 8, fn_80118C44(ec));
-    TextW(CX(fn_80118F00(cl), 112.0f + ox), 82.0f + ox, 8, fn_80118F00(cl));
+    TextW(CX(personDisplayName(ec), 116.0f + ox), 26.0f + ox, 8, personDisplayName(ec));
+    TextW(CX(recordDisplayName(cl), 112.0f + ox), 82.0f + ox, 8, recordDisplayName(cl));
     {
-    strcpy(buf, fn_800D0864("MP_LV"));
+    strcpy(buf, messageTextResolve("MP_LV"));
     TextW(CX(buf, 55.0f + ox), 111.0f + ox, 8, buf);
     fn_80290DDC(buf, "%d", *(s8*)(u + 0xFE));
     TextW(CX(buf, 88.0f + ox), 111.0f + ox, 8, buf);
-    strcpy(buf, fn_800D0864("MP_EX"));
+    strcpy(buf, messageTextResolve("MP_EX"));
     TextW(CX(buf, 130.0f + ox), 111.0f + ox, 8, buf);
-    if ((u8)fn_80126B0C(u) == 0xFF) strcpy(buf, "\x81""|\x81""|");
-    else fn_80290DDC(buf, "%d", (u8)fn_80126B0C(u));
+    if ((u8)unitGetExperience(u) == 0xFF) strcpy(buf, "\x81""|\x81""|");
+    else fn_80290DDC(buf, "%d", (u8)unitGetExperience(u));
     TextW(CX(buf, 163.0f + ox), 111.0f + ox, 8, buf);
     }
     {
-    strcpy(buf, fn_800D0864("MP_HP"));
+    strcpy(buf, messageTextResolve("MP_HP"));
     TextW(CX(buf, 55.0f + ox), 139.0f + ox, 8, buf);
     fn_80290DDC(buf, "%d", *(s8*)(u + 0x114));
     TextW(CX(buf, 92.0f + ox), 139.0f + ox, 8, buf);
     TextW(112.0f + ox, 139.0f + ox, 8, "\x81""^");
-    fn_80290DDC(buf, "%d", (s16)fn_801237EC(u));
+    fn_80290DDC(buf, "%d", (s16)unitEffectiveMaxHp(u));
     TextW(CX(buf, 148.0f + ox), 139.0f + ox, 0xC, buf);
     }
     {
     BOOL b = Chk(bs);
-    fn_801BF50C("MP_ATK", *(s16*)((u8*)bs + 0x448), 0, b == 0, 440.0f + ox, 27.0f + ox);
-    fn_801BF50C("MP_ATSPD", *(s16*)((u8*)bs + 0x44C), 0, 0, 549.0f + ox, 27.0f + ox);
+    unitInfoBattleValueDraw("MP_ATK", *(s16*)((u8*)bs + 0x448), 0, b == 0, 440.0f + ox, 27.0f + ox);
+    unitInfoBattleValueDraw("MP_ATSPD", *(s16*)((u8*)bs + 0x44C), 0, 0, 549.0f + ox, 27.0f + ox);
     }
     {
     BOOL b = Chk(bs);
-    fn_801BF50C("MP_HIT", *(s16*)((u8*)bs + 0x44E), 0, b == 0, 440.0f + ox, 55.0f + ox);
-    fn_801BF50C("MP_AVO", *(s16*)((u8*)bs + 0x450), 0, 0, 549.0f + ox, 55.0f + ox);
+    unitInfoBattleValueDraw("MP_HIT", *(s16*)((u8*)bs + 0x44E), 0, b == 0, 440.0f + ox, 55.0f + ox);
+    unitInfoBattleValueDraw("MP_AVO", *(s16*)((u8*)bs + 0x450), 0, 0, 549.0f + ox, 55.0f + ox);
     }
     {
     BOOL b = Chk(bs);
-    fn_801BF50C("MP_CRIT", *(s16*)((u8*)bs + 0x454), 0, b == 0, 440.0f + ox, 83.0f + ox);
-    fn_801BF50C("MP_CAVO", *(s16*)((u8*)bs + 0x456), 0, 0, 549.0f + ox, 83.0f + ox);
+    unitInfoBattleValueDraw("MP_CRIT", *(s16*)((u8*)bs + 0x454), 0, b == 0, 440.0f + ox, 83.0f + ox);
+    unitInfoBattleValueDraw("MP_CAVO", *(s16*)((u8*)bs + 0x456), 0, 0, 549.0f + ox, 83.0f + ox);
     }
     {
     BOOL b = Chk(bs);
     u8 p = RngP(ls, bs); u8 q = RngQ(ls, bs);
-    fn_801BF50C("MP_RNG", q, p, b == 0, 440.0f + ox, 111.0f + ox);
-    fn_801BF80C("MP_SFX", (u8*)bs + 0x45E, 430.0f + ox, 139.0f + ox);
+    unitInfoBattleValueDraw("MP_RNG", q, p, b == 0, 440.0f + ox, 111.0f + ox);
+    unitInfoWeaponEffectIconsDraw("MP_SFX", (u8*)bs + 0x45E, 430.0f + ox, 139.0f + ox);
     }
 }
 

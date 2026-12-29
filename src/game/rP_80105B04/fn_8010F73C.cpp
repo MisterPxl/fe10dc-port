@@ -1,10 +1,11 @@
+#include "game/names.h"
 #include "game/rP_80105B04/rp.h"
 /* String-to-enum tables over strcmp (fn_80291188). */
 extern "C" {
 extern char lbl_803680E8[];
 int fn_80291188(const char* a, const char* b);
 
-int fn_8010F73C(const char* s) {
+int weaponTypeFromName(const char* s) {
     char* t = lbl_803680E8;
     if (fn_80291188(s, t + 0x3f) == 0) return 0x0;
     if (fn_80291188(s, t + 0x45) == 0) return 0x1;
@@ -26,7 +27,7 @@ int fn_8010F73C(const char* s) {
     if (fn_80291188(s, t + 0xa1) == 0) return 0x12;
     return fn_80291188(s, t + 0xa9) ? 0 : 5;
 }
-int fn_801109FC(const char* s) {
+int classTagBitFromName(const char* s) {
     char* t;
     if (s == 0) return 0x8000;
     t = lbl_803680E8;
@@ -44,5 +45,5 @@ int fn_801109FC(const char* s) {
     if (fn_80291188(s, t + 0x5ad) == 0) return 0x800;
     return fn_80291188(s, t + 0x5b7) ? 0x8000 : 0x1000;
 }
-int fn_801112A8(const char* s);
+int weaponRankFromName(const char* s);
 }

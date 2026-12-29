@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Font: length in bytes of the character at s (2 for a Shift-JIS pair). */
 #include "game/rJ_800799AC/types.h"
 
@@ -12,7 +13,7 @@ static inline BOOL isSjis(const u8* s) {
 }
 
 /* Font_NextChar: pointer to the character after s */
-const u8* fn_80077D44(const u8* s) {
+const u8* characterStepOver(const u8* s) {
     int n = 1;
     n += isSjis(s) != 0;
     return s + n;

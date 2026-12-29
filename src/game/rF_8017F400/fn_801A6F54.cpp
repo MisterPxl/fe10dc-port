@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rF_8017F400/types.h"
 #pragma auto_inline off
 #pragma pool_strings on
@@ -17,29 +18,29 @@ typedef struct OData {
 extern OData* lbl_804CB964;
 extern void* lbl_804CB960;
 extern u8 lbl_803CAB38[];
-extern void fn_8006074C(u8*);
-extern int fn_801D09F0(void);
-extern int fn_80060960(void);
-extern void* fn_8013B9A8(void);
-extern void fn_80138A78(void*, f32, f32, f32, f32, f32, f32, void*);
-extern void fn_801389C0(void*, u16, int, void*);
-extern void fn_801A6BFC(void);
-extern void fn_80250D64(int, f32, f32);
-extern void fn_801C6EAC(const char*, const char*, char*);
-extern void fn_800068EC(int*, char*, int);
-extern void fn_80253EE4(const char*, f32);
+extern void gameDataCurrentChapterRecord(u8*);
+extern int widescreenFlagGet(void);
+extern int gameDataFlagBit3Get(void);
+extern void* sceneryRootGet(void);
+extern void mapOverviewCreate(void*, f32, f32, f32, f32, f32, f32, void*);
+extern void mapOverviewCreateForMap(void*, u16, int, void*);
+extern void jyokyoGroupRowsBuild(void);
+extern void soundBgmVolumeRamp(int, f32, f32);
+extern void pathBuildLanguage(const char*, const char*, char*);
+extern void tplLoadAndBindFlags(int*, char*, int);
+extern void soundSfxStart(const char*, f32);
 
-void fn_801A6F54(void) {
+void conditionsWindowOpen(void) {
     char buf[0x80];
     int z;
-    fn_8006074C(lbl_803CAB38);
-    if (fn_801D09F0() == 0) lbl_804CB964->x358 = 0x138;
+    gameDataCurrentChapterRecord(lbl_803CAB38);
+    if (widescreenFlagGet() == 0) lbl_804CB964->x358 = 0x138;
     else lbl_804CB964->x358 = 0xEE;
     if (lbl_803CAB38[0x10] == 7) {
-        if (fn_80060960()) fn_80138A78(fn_8013B9A8(), 15.0f, 12.0f, 28.0f, 22.0f, lbl_804CB964->x358, 262.0f, lbl_804CB960);
-        else fn_80138A78(fn_8013B9A8(), 24.5f, 35.0f, 27.0f, 18.0f, lbl_804CB964->x358, 262.0f, lbl_804CB960);
+        if (gameDataFlagBit3Get()) mapOverviewCreate(sceneryRootGet(), 15.0f, 12.0f, 28.0f, 22.0f, lbl_804CB964->x358, 262.0f, lbl_804CB960);
+        else mapOverviewCreate(sceneryRootGet(), 24.5f, 35.0f, 27.0f, 18.0f, lbl_804CB964->x358, 262.0f, lbl_804CB960);
     } else {
-        fn_801389C0(fn_8013B9A8(), lbl_804CB964->x358, 0x106, lbl_804CB960);
+        mapOverviewCreateForMap(sceneryRootGet(), lbl_804CB964->x358, 0x106, lbl_804CB960);
     }
     z = 0;
     lbl_804CB964->x4 = 0xF;
@@ -55,12 +56,12 @@ void fn_801A6F54(void) {
     lbl_804CB964->x34C = 3;
     lbl_804CB964->x350 = 1;
     lbl_804CB964->x354 = 2;
-    fn_801A6BFC();
-    fn_80250D64(6, 0.5f, 250.0f);
+    jyokyoGroupRowsBuild();
+    soundBgmVolumeRamp(6, 0.5f, 250.0f);
     lbl_804CB964->x0 = z;
     lbl_804CB964->xC = z;
-    fn_801C6EAC("window/jyokyo/jyokyo", ".cms", buf);
-    fn_800068EC(&lbl_804CB964->xC, buf, 0x2080);
-    fn_80253EE4("SFX_SYS_STATE_WINDOW_OPEN1", 0.0f);
+    pathBuildLanguage("window/jyokyo/jyokyo", ".cms", buf);
+    tplLoadAndBindFlags(&lbl_804CB964->xC, buf, 0x2080);
+    soundSfxStart("SFX_SYS_STATE_WINDOW_OPEN1", 0.0f);
 }
 }

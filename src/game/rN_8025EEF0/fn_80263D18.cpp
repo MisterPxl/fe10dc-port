@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Dictionary menu: list building and paging */
 #include "game/rN_8025EEF0/dict.h"
 
@@ -6,16 +7,16 @@
 extern "C" {
 
 int fn_80291188(const char* a, const char* b);
-BOOL fn_8025F6B8(const char* s, int mode);
-void fn_80078E24(void* p);
-const char* fn_800D0864(const char* s);
-void* fn_80078CCC(int size, const char* name, int a);
-void fn_800C4240(void* p);
-void fn_800C3FD0(void* p);
-void* fn_800C6118(void* a, int b, int c, int d, void* e);
-void* fn_80076F54(const char* s);
+BOOL dictionaryFlagOpByName(const char* s, int mode);
+void gameHeapFree(void* p);
+const char* messageTextResolve(const char* s);
+void* heapAllocActive(int size, const char* name, int a);
+void faceRelease(void* p);
+void faceIdDummy(void* p);
+void* faceCreateInFreeSlot(void* a, int b, int c, int d, void* e);
+void* residentSymbolFind(const char* s);
 
-void fn_80263E5C(void) {
+void glossaryEntriesFilterLoad(void) {
     Dict14* t1;
     DictF8* f1;
     Dict10* t4;
@@ -39,16 +40,16 @@ void fn_80263E5C(void) {
         break;
     }
     if (st->list != 0) {
-        fn_80078E24(st->list);
+        gameHeapFree(st->list);
         lbl_804CC004->list = 0;
         lbl_804CC004->list = 0;
     }
-    lbl_804CC004->list = (FE10_LIST_T)fn_80078CCC(0x1E0, lbl_80372C90 + 0x26, 0);
+    lbl_804CC004->list = (FE10_LIST_T)heapAllocActive(0x1E0, lbl_80372C90 + 0x26, 0);
     lbl_804CC004->listCount = 0;
     for (i = 0; i < n; i++) {
         switch (st->page) {
         case 0:
-            if (fn_8025F6B8(f1->name, 0)) {
+            if (dictionaryFlagOpByName(f1->name, 0)) {
                 if (lbl_804CC004->listCount != 0) {
                     FE10_LIST_T p = lbl_804CC004->list + lbl_804CC004->listCount;
 #if TARGET_PC   /* entries of dictionary.bin: big-endian name pointer at +0 */
@@ -70,7 +71,7 @@ void fn_80263E5C(void) {
             f1++;
             break;
         case 1:
-            if (fn_8025F6B8(f4->name, 0)) {
+            if (dictionaryFlagOpByName(f4->name, 0)) {
                 lbl_804CC004->list[lbl_804CC004->listCount] = t4;
                 lbl_804CC004->listCount++;
             }

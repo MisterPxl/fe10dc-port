@@ -1,26 +1,27 @@
+#include "game/names.h"
 #include "game/rC2_8005259C/decls.h"
 #pragma use_lmw_stmw on
 
-extern "C" void fn_800598E0(Obj4CB2* p) {
+extern "C" void prepProcStep2(Obj4CB2* p) {
     void* q;
     void* r;
     while (lbl_804CB818) {
-        fn_8012FCC0();
+        cameraUnlock();
     }
-    fn_80280EE0(fn_801930DC(fn_801856C8()));
+    deadCountHide(ctrlInfoStripHideNow(infoPanelsFadeIn()));
     q = p->p4c;
-    fn_80083E18(q, fn_8005997C);
-    fn_80083DC4(q, 1);
-    r = fn_800D4228(lbl_80361F9C + 0x15);
+    nodeSetFrameHook(q, prepSortieTilesDrawHook);
+    procScriptGotoState(q, 1);
+    r = rectNodeFindByName(lbl_80361F9C + 0x15);
     if (r) {
-        fn_800D3C90(r, 4);
+        rectFadeOut(r, 4);
     }
     lbl_803CA870.x11 = -1;
     lbl_803CA870.y12 = -1;
 }
 
-extern "C" void fn_8005997C(void* p) {
-    if (fn_80068D74()) {
-        fn_800106AC(3, fn_800599C4, p);
+extern "C" void prepSortieTilesDrawHook(void* p) {
+    if (mapVisualizeIsUnheld()) {
+        gCameraRenderCommandAppend(3, sortieTilesDraw, p);
     }
 }

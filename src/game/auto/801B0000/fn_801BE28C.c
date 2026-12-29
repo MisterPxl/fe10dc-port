@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 #pragma use_lmw_stmw on
 #if TARGET_PC
@@ -6,7 +7,7 @@ FE10_PROTO void fn_803080DC(unsigned int, unsigned int, unsigned int, unsigned i
 M2C_UNK fn_803080DC();
 #endif
 
-void fn_801BE28C(
+void unitInfoScissorSetRect(
 #if TARGET_PC
 void *arg0, s8 *arg1
 #else

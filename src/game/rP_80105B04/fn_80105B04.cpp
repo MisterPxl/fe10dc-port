@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rP_80105B04/rp.h"
 /* Save-file records. */
 struct SlotArr { u8 pad[8]; u8 a[1]; };
@@ -21,9 +22,9 @@ FE10_PROTO void fn_8028C0D0(void* a, void* d, int sz, int n);
 #else
 void* fn_8028C0D0(void* a, void* d, int sz, int n);
 #endif
-void fn_80111C24(void* p, int d);
+void itemSlotDtor(void* p, int d);
 void fn_80079210(void* p);
-SlotArr* fn_80105B04(SlotArr* p, int d);
+SlotArr* convoyListDtor(SlotArr* p, int d);
 s64 fn_8028C418(s64 a, s64 b);
 #if TARGET_PC   /* big-endian card data */
 struct TimeS { u8 pad[0x58]; FE10_BE64 ticksBE; };
@@ -32,7 +33,7 @@ struct TimeS { u8 pad[0x58]; FE10_BE64 ticksBE; };
 struct TimeS { u8 pad[0x58]; s64 ticks; };
 #define TICKS(t) ((t)->ticks)
 #endif
-void fn_80105DC0(TimeS* t, u32* h, u32* m, u32* s) {
+void playTimeSplit(TimeS* t, u32* h, u32* m, u32* s) {
 #if TARGET_PC
     s64 v = TICKS(t) / (*(u32*)FE10_ABS(0x800000F8) / 4);
 #else
@@ -43,8 +44,8 @@ void fn_80105DC0(TimeS* t, u32* h, u32* m, u32* s) {
     *m = (fr / 60) % 60;
     *h = fr / 3600;
 }
-void fn_80105EB0(SaveA* d, const SaveA* s);
-u8 fn_80105F94(SaveA* s) {
+void saveHeaderCopy(SaveA* d, const SaveA* s);
+u8 saveBlocksCountUsed(SaveA* s) {
     int n = 0;
     int i;
     for (i = 0; i < 0x1E; i++) {
@@ -78,7 +79,7 @@ static inline BOOL Valid(FHdr* h) {
     if (h->magic != 0x4645384A) return 0;
     return h->ver == 0x20050201;
 }
-FHdr* fn_80106A6C(Bank* b, int id) {
+FHdr* saveBlockFindById(Bank* b, int id) {
     FHdr* h;
     int o;
     int i;
@@ -90,25 +91,25 @@ FHdr* fn_80106A6C(Bank* b, int id) {
     }
     return 0;
 }
-int fn_80105BBC(FHdr* h);
+int saveHeaderIsLoadable(FHdr* h);
 }
 extern "C" {
-void* fn_80078D28(int a, int n, const char* s, int b);
+void* heapAllocFromHeap(int a, int n, const char* s, int b);
 #if TARGET_PC
 struct NProc { u8 pad[0x54]; FE10_P32(void) buf; u8 pad58[8]; FE10_P32(void) cb; };
 #else
 struct NProc { u8 pad[0x54]; void* buf; u8 pad58[8]; void* cb; };
 #endif
-NProc* fn_80081194(void* s, void* p);
-void fn_80106190(void** p);
+NProc* spriteCreateActive(void* s, void* p);
+void cardImageLayOut(void** p);
 void* memset(void* p, int v, u32 n);
-void fn_80079E70(int r);
-void fn_801060FC(void** p, void* parent, void* cb) {
-    *p = fn_80078D28(0, 0xFFFDA000, lbl_80367E9C, 0);
+void cardWorkSetResult(int r);
+void cardOpen(void** p, void* parent, void* cb) {
+    *p = heapAllocFromHeap(0, 0xFFFDA000, lbl_80367E9C, 0);
     if (lbl_804CB700 & 0x10) {
-        fn_80106190(p);
+        cardImageLayOut(p);
     } else {
-        NProc* n = fn_80081194(lbl_803856B8, parent);
+        NProc* n = spriteCreateActive(lbl_803856B8, parent);
         n->buf = *p;
         n->cb = cb;
     }
@@ -135,5 +136,5 @@ struct SFile {
 };
 #endif
 #define SF(p, o) ((SFile*)((u8*)(p) + (o)))
-void fn_80106190(void** p);
+void cardImageLayOut(void** p);
 }

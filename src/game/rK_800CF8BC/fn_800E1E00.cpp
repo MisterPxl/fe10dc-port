@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Model processes: load and release of the files behind a character model
  * (.cmp, .gs, .g, .ga, .tpl), language suffixes, event hooks in the animation. */
 #include "game/rK_800CF8BC/types.h"
@@ -274,85 +275,85 @@ extern u8 lbl_803842C8[];
 extern u8 lbl_803EC898[];
 
 extern "C" {
-Voice* fn_8024F50C(s8);
+Voice* soundSfxSlotGet(s8);
 char* fn_80291480(const char*, const char*);
-void fn_802573EC();
-void fn_80083B78(void*);
+void soundRequestsFlushOne();
+void nodeUnblock(void*);
 int fn_80290DDC(char*, const char*, ...);
-int fn_8023F9F4(const char*);
-void* fn_8023F1A4(const char*, int);
-void fn_8023F1A0(const char*, int);
-void fn_80009214(void*, const char*, int);
-void fn_80009274(void*, const char*, int);
-void fn_80009150(void*, const char*, int);
-void fn_800092D4(void*, const char*, int);
-int fn_8023F838(const char*);
-int fn_8023F880(const char*);
-void fn_80006F20(void*);
-void fn_80006EE0(void*);
-void fn_8023F4EC(const char*);
-s8 fn_80244D88();
+int fileTableFlagsOfName(const char*);
+void* fileLoadByName(const char*, int);
+void filePreloadByName(const char*, int);
+void gActorMaterialsReplaceMode(void*, const char*, int);
+void gActorSkeletonReplaceMode(void*, const char*, int);
+void gActorClipSwapMode(void*, const char*, int);
+void gActorSheetReplaceWithPaletteIndex(void*, const char*, int);
+int fileTableIsLoaded(const char*);
+int fileTableIsReady(const char*);
+void gActorBuffersAllocate(void*);
+void gActorDestroy(void*);
+void fileEntryRelease(const char*);
+s8 languageSlotFromSystemConfig();
 char* strcpy(char*, const char*);
 void fn_80291110(char*, const char*);
-ModelDef* fn_80076F54(const char*);
-int fn_800E21D0(ModelDef*);
-char* fn_800E22F8(ModelDef*, char*);
-void fn_800E24F8(const char*);
-int fn_80007630(void*, const char*);
-AnimNode* fn_800078E4(void*, int);
-Vec fn_800076E8(void*, int);
-void fn_8001E9E4(void*, Vec*);
+ModelDef* residentSymbolFind(const char*);
+int effectRecordLanguageIndex(ModelDef*);
+char* effectFilePathBuild(ModelDef*, char*);
+void effectRecordPreload(const char*);
+int gActorFindBoneByName(void*, const char*);
+AnimNode* gActorBoneAt(void*, int);
+Vec gActorBoneWorldPosition(void*, int);
+void matrixGetTranslation(void*, Vec*);
 void fn_80313484(const Vec*, const Vec*, Vec*);
 f32 fn_80313508(const Vec*);
-SndLoad* fn_8013B9A8();
-int fn_802578F0();
-void fn_800846BC(void*);
-WaitProc* fn_80083B84(void*);
-void* fn_80081050(void*, void*);
-int fn_80257520(void*);
-void fn_80257340(void*, int);
-int fn_80257628(void*);
-SubEntry* fn_8010AF20(int);
-CamH* fn_8012FCD0();
-void fn_8012F5CC(void*, int);
-int fn_80008EB4(void*);
-int fn_80008C98(void*, int);
-int fn_80008CF0(void*, int);
-void fn_800F15AC(void*, f32, f32, f32);
-void fn_800F172C(void*, Vec*);
-void fn_800F199C(void*, void*);
-void fn_800F1C30(void*, int, void*);
-void fn_800F1E9C(void*, void*);
-void fn_800F1F88(void*);
-void* fn_80007F10(void*);
-int fn_80009E20(void*, KeyList**);
-void fn_8000866C(void*, f32);
-void* fn_80006E1C(void*);
-void fn_80083DC4(void*, int);
-void fn_80008F54(void*, int);
-void fn_800088A0(void*, f32);
-u32 fn_80089ED0();
-void fn_800096E4(void*, int);
-void* fn_80081194(void*, void*);
-void* fn_80078CCC(int, const char*, int);
-void fn_800E4768(ModelData*, const char*);
-void fn_8017C2F4(void*);
-void fn_8017D9B4(void*, void*);
-void fn_8023FAF0(const char*);
-void fn_8017C3B0(void*);
-void fn_80078E24(void*);
-u32 fn_8017FA1C();
-void fn_800081D4(void*);
-void fn_80017DF0(void*);
-f32 fn_8001EF30(f32, f32, f32, f32);
-void fn_80008F10(void*, int, int, int);
-void fn_80008F20(void*, u8);
-void fn_80009A2C(void*);
-void fn_80007C58(void*);
-void fn_800E4C14(ModelProc*);
-void fn_800E2A78(ModelProc*);
-void fn_8017C40C(void*);
-void fn_8017D17C(void*);
+SndLoad* sceneryRootGet();
+int soundRequestCountGet();
+void nodeTableDestroyByScript(void*);
+WaitProc* procFindByScript(void*);
+void* procCreate(void*, void*);
+int soundRequestExistsByName(void*);
+void soundRequestAddByName(void*, int);
+int soundRequestDoneByName(void*);
+SubEntry* effectRecordAt(int);
+CamH* cameraGetActive();
+void cameraSetZoomTier(void*, int);
+int gActorHasAnyEvent(void*);
+int gActorHasEventId(void*, int);
+int gActorEventSlotValue(void*, int);
+void animEventSoundPlay(void*, f32, f32, f32);
+void animEventSoundPlayVec(void*, Vec*);
+void animEventPostEffectSpawn(void*, void*);
+void animEventPointLightSpawn(void*, int, void*);
+void animEventLightChange(void*, void*);
+void animEventSlotValueCheck(void*);
+void* gActorOwnerClip(void*);
+int gAnimEventEntriesCopy(void*, KeyList**);
+void gAnimSetTime(void*, f32);
+void* gActorCreate(void*);
+void procScriptGotoState(void*, int);
+void gActorSetDrawPriority(void*, int);
+void gAnimSetSpeed(void*, f32);
+u32 randStir();
+void gActorTrailRebuildFlaggedParts(void*, int);
+void* spriteCreateActive(void*, void*);
+void* heapAllocActive(int, const char*, int);
+void effectNodeFieldsInit(ModelData*, const char*);
+void waveWaterBuffersAcquire(void*);
+void waveWaterSpawn(void*, void*);
+void fileTableGetSize(const char*);
+void waveWaterBuffersRelease(void*);
+void gameHeapFree(void*);
+u32 gameTimeCounterGet();
+void gAnimClockAdvance(void*);
+void gParticleSystemFastForward(void*);
+f32 lerpFloat(f32, f32, f32, f32);
+void gActorSetRgb(void*, int, int, int);
+void gActorSetAlpha(void*, u8);
+void gActorTrailRecordPose(void*);
+void gActorPoseUpdate(void*);
+void effectMatrixBuild(ModelProc*);
+void effectAnimStep(ModelProc*);
+void waveNormalMapBuild(void*);
+void waveWaterDrawQueue(void*);
 void fn_80312318(Mtx34*);
 void fn_80312344(const Mtx34*, Mtx34*);
 void fn_80312378(const Mtx34*, const Mtx34*, Mtx34*);
@@ -361,24 +362,24 @@ void fn_803128AC(Mtx34*, f32, f32, f32);
 void fn_80313460(const Vec*, const Vec*, Vec*);
 void fn_803134A8(const Vec*, Vec*, f32);
 #if TARGET_PC
-FE10_PROTO void fn_80011B90(p32arg, Vec*, Vec*);
+FE10_PROTO void gCameraProjectPoint(p32arg, Vec*, Vec*);
 #else
-void fn_80011B90(int, Vec*, Vec*);
+void gCameraProjectPoint(int, Vec*, Vec*);
 #endif
-void fn_80118B20(void*, f32, f32, Mtx34*, int, int);
-void fn_8001D748(Mtx34*, int, f32, f32, f32);
-int fn_800D44EC();
-int fn_801D09F0();
-f32 fn_80113F00(void*, f32, f32);
-Vec fn_800F7790(void*);
-f32 fn_80176A4C(f32, f32, f32, f32);
-f32 fn_80176B0C(f32, f32, f32, f32);
-int fn_80008C98(void*, int);
-int fn_80008E88(void*, int, int);
+void mapNormalAtPoint(void*, f32, f32, Mtx34*, int, int);
+void matrixFromEulerDegrees(Mtx34*, int, f32, f32, f32);
+int menuObjectsAnyBusy();
+int widescreenFlagGet();
+f32 mapHeightAt(void*, f32, f32);
+Vec unitModelCentrePosition(void*);
+f32 angleBetween(f32, f32, f32, f32);
+f32 pointDistance2d(f32, f32, f32, f32);
+int gActorHasEventId(void*, int);
+int gAnimChainNextEventTime(void*, int, int);
 void* fn_80076F60(const char*);
 
 #pragma use_lmw_stmw on
-void fn_800E1E00(WaitProc* p) {
+void procSfxWatchEnd(WaitProc* p) {
     /*P*/
     int i;
     Voice* v;
@@ -386,7 +387,7 @@ void fn_800E1E00(WaitProc* p) {
     const char* s;
 /*E*/
     for (i = 0; i < 16; i++) {
-        v = fn_8024F50C(i);
+        v = soundSfxSlotGet(i);
         if (v && v->active() && v->sd) {
             s = v->sd->name;
             if (fn_80291480(s, lbl_803842F4) == s) {
@@ -395,12 +396,12 @@ void fn_800E1E00(WaitProc* p) {
         }
     }
     for (j = 0; j < p->n34; j++) {
-        fn_802573EC();
+        soundRequestsFlushOne();
     }
 }
 #pragma use_lmw_stmw off
 
-void fn_800E1EC0(WaitProc* p) {
+void procSfxWatchUpdate(WaitProc* p) {
     /*P*/
     int i;
     Voice* v;
@@ -409,7 +410,7 @@ void fn_800E1EC0(WaitProc* p) {
 /*E*/
     if (p->n30 <= 0) {
         for (i = 0; i < 16; i++) {
-            v = fn_8024F50C(i);
+            v = soundSfxSlotGet(i);
             if (v && v->active() && v->sd) {
                 s = v->sd->name;
                 if (fn_80291480(s, lbl_803842E8) == s) {
@@ -422,31 +423,31 @@ void fn_800E1EC0(WaitProc* p) {
     done:
         if (!f) {
             if ((p->t38 = p->t38 + 1) >= 0x708) {
-                fn_80083B78(p);
+                nodeUnblock(p);
             }
         }
     }
 }
 
-/* lbl_80384218: class of the wait process above (fn_800E1E00 run, fn_800E1EC0
- * update); the TU defines it here, ahead of fn_800E21D0's jump table. */
-extern "C" void fn_800E1DEC(void);
+/* lbl_80384218: class of the wait process above (procSfxWatchEnd run, procSfxWatchUpdate
+ * update); the TU defines it here, ahead of effectRecordLanguageIndex's jump table. */
+extern "C" void procSfxWatchInit(void);
 extern char lbl_80366F18[];
 #if !TARGET_PC /* the port takes the data objects from the dtk split */
 void* lbl_80384218[9] = {
-    (void*)0x2003, lbl_80366F18, (void*)0x200F, (void*)fn_800E1DEC,
-    (void*)0x2004, (void*)fn_800E1E00, (void*)0x201A, (void*)fn_800E1EC0, 0,
+    (void*)0x2003, lbl_80366F18, (void*)0x200F, (void*)procSfxWatchInit,
+    (void*)0x2004, (void*)procSfxWatchEnd, (void*)0x201A, (void*)procSfxWatchUpdate, 0,
 };
 #endif
 
-void* fn_800E1FE0(ModelDef* m, void* h) {
+void* entryFilesLoad(ModelDef* m, void* h) {
     char path[0x40];
     char sub[0x40];
     char name[0x40];
     int mode;
     void* r;
-    fn_80290DDC(path, "%s%s.cmp", "yme/", fn_800E22F8(m, name));
-    fn_800E22F8(m, sub);
+    fn_80290DDC(path, "%s%s.cmp", "yme/", effectFilePathBuild(m, name));
+    effectFilePathBuild(m, sub);
     mode = 0;
     {
         u16 fl = m->flags;
@@ -454,41 +455,41 @@ void* fn_800E1FE0(ModelDef* m, void* h) {
         if (fl & 0x200) mode = 0x2080;
         if (fl & 0x800) mode |= 0x200;
     }
-    if (fn_8023F9F4(path) == 0x40000) {
+    if (fileTableFlagsOfName(path) == 0x40000) {
         return 0;
     }
-    r = fn_8023F1A4(path, mode);
+    r = fileLoadByName(path, mode);
     fn_80290DDC(path, "%s%s.gs", "yme/", sub);
-    fn_80009214(h, path, mode);
+    gActorMaterialsReplaceMode(h, path, mode);
     fn_80290DDC(path, "%s%s.g", "yme/", sub);
-    fn_80009274(h, path, mode);
+    gActorSkeletonReplaceMode(h, path, mode);
     fn_80290DDC(path, "%s%s.ga", "yme/", sub);
-    fn_80009150(h, path, mode);
+    gActorClipSwapMode(h, path, mode);
     fn_80290DDC(path, "%s%s.tpl", "yme/", sub);
-    if (fn_8023F838(path)) {
-        fn_800092D4(h, path, mode);
+    if (fileTableIsLoaded(path)) {
+        gActorSheetReplaceWithPaletteIndex(h, path, mode);
     }
-    fn_80006F20(h);
+    gActorBuffersAllocate(h);
     return r;
 }
 
 static inline void cmpPath(char* path, ModelDef* m) {
     char name[0x40];
-    fn_80290DDC(path, "%s%s.cmp", "yme/", fn_800E22F8(m, name));
+    fn_80290DDC(path, "%s%s.cmp", "yme/", effectFilePathBuild(m, name));
 }
 
-void fn_800E2170(ModelDef* m, void* h) {
+void effectFileEntryRelease(ModelDef* m, void* h) {
     char path[0x40];
-    fn_80006EE0(h);
+    gActorDestroy(h);
     cmpPath(path, m);
-    fn_8023F4EC(path);
+    fileEntryRelease(path);
 }
 
-int fn_800E21D0(ModelDef* m) {
+int effectRecordLanguageIndex(ModelDef* m) {
     if (m->flags & 0x1000) {
         int lang;
         char buf[0x40];
-        lang = (s8)fn_80244D88();
+        lang = (s8)languageSlotFromSystemConfig();
         strcpy(buf, m->name);
         switch (lang) {
         case 0: fn_80291110(buf, "_J"); break;
@@ -499,16 +500,16 @@ int fn_800E21D0(ModelDef* m) {
         case 5: fn_80291110(buf, "_I"); break;
         case 6: fn_80291110(buf, "_D"); break;
         }
-        if (fn_80076F54(buf)) {
+        if (residentSymbolFind(buf)) {
             return lang;
         }
     }
     return -1;
 }
 
-char* fn_800E22F8(ModelDef* m, char* buf) {
+char* effectFilePathBuild(ModelDef* m, char* buf) {
     strcpy(buf, m->name);
-    switch (fn_800E21D0(m)) {
+    switch (effectRecordLanguageIndex(m)) {
     case 0: fn_80291110(buf, "_J"); break;
     case 1: fn_80291110(buf, "_E"); break;
     case 2: fn_80291110(buf, "_G"); break;
@@ -520,17 +521,17 @@ char* fn_800E22F8(ModelDef* m, char* buf) {
     return buf;
 }
 
-Vec fn_800E240C(ModelProc* p) {
+Vec effectQuakeBoneOffset(ModelProc* p) {
     Vec r = {0.0f, 0.0f, 0.0f};
     AnimHost* h = p->d->h;
     if (h) {
-        int i = fn_80007630(h, "quake");
+        int i = gActorFindBoneByName(h, "quake");
         if (i >= 0) {
             Vec a;
             Vec b;
-            fn_800078E4(h, i)->flags |= 0x08000000;
-            a = fn_800076E8(h, i);
-            fn_8001E9E4(&h->o10, &b);
+            gActorBoneAt(h, i)->flags |= 0x08000000;
+            a = gActorBoneWorldPosition(h, i);
+            matrixGetTranslation(&h->o10, &b);
             fn_80313484(&a, &b, &r);
         }
     }
@@ -539,7 +540,7 @@ Vec fn_800E240C(ModelProc* p) {
 
 static inline const char* subName(int k) {
     if (k >= 0) {
-        SubEntry* e = fn_8010AF20(k);
+        SubEntry* e = effectRecordAt(k);
         if (e) return e->name;
     }
     return 0;
@@ -547,26 +548,26 @@ static inline const char* subName(int k) {
 
 #pragma use_lmw_stmw off
 
-int fn_800E272C(const char* s) {
-    ModelDef* m = fn_80076F54(s);
+int effectRecordIsLoaded(const char* s) {
+    ModelDef* m = residentSymbolFind(s);
     char name[0x40];
     char path[0x40];
     void* snd;
     if (!m) {
         return 1;
     }
-    fn_80290DDC(path, "%s%s.cmp", "yme/", fn_800E22F8(m, name));
-    if (!fn_8023F880(path)) {
+    fn_80290DDC(path, "%s%s.cmp", "yme/", effectFilePathBuild(m, name));
+    if (!fileTableIsReady(path)) {
         return 0;
     }
     snd = m->snd;
-    if (snd && fn_80257520(snd) && !fn_80257628(snd)) {
+    if (snd && soundRequestExistsByName(snd) && !soundRequestDoneByName(snd)) {
         return 0;
     }
-    if (subName(m->sub10) && !fn_800E272C(subName(m->sub10))) {
+    if (subName(m->sub10) && !effectRecordIsLoaded(subName(m->sub10))) {
         return 0;
     }
-    if (subName(m->sub12) && !fn_800E272C(subName(m->sub12))) {
+    if (subName(m->sub12) && !effectRecordIsLoaded(subName(m->sub12))) {
         return 0;
     }
     return 1;
@@ -596,7 +597,7 @@ static inline void* lstAt(Lst* l, int i) {
     if (l) return l->e[i];
     return 0;
 }
-void* fn_800E28AC(LstH* h, int i) {
+void* itemEffectRecordAt(LstH* h, int i) {
     if (h) {
         Lst* l = h->l;
         if (l) return lstAt(l, i);
@@ -604,41 +605,41 @@ void* fn_800E28AC(LstH* h, int i) {
     return 0;
 }
 
-void fn_800E2A78(ModelProc* p) {
+void effectAnimStep(ModelProc* p) {
     AnimHost* h = p->d->h;
-    if (fn_80008EB4(h)) {
+    if (gActorHasAnyEvent(h)) {
         ModelData* d = p->d;
         if (d->x12 == 0) {
             if (d->flags & 8) {
-                fn_800F15AC(h, -10000.0f, -10000.0f, -10000.0f);
+                animEventSoundPlay(h, -10000.0f, -10000.0f, -10000.0f);
             } else {
                 switch (d->def->flags & 7) {
                 case 0: {
                     Vec t = d->pos;
-                    fn_800F172C(h, &t);
+                    animEventSoundPlayVec(h, &t);
                     break;
                 }
                 default:
-                    fn_800F15AC(h, -10000.0f, -10000.0f, -10000.0f);
+                    animEventSoundPlay(h, -10000.0f, -10000.0f, -10000.0f);
                 }
             }
         }
-        if (fn_80008C98(h, 0x1C)) {
+        if (gActorHasEventId(h, 0x1C)) {
             lbl_804CB5F4 |= 1;
             p->d->flags |= 0x40000000;
         }
-        if (fn_80008C98(h, 0x1D)) {
+        if (gActorHasEventId(h, 0x1D)) {
             lbl_804CB5F4 &= ~1;
             p->d->flags &= ~0x40000000;
         }
-        fn_800F199C(h, p);
-        fn_800F1C30(h, p->d->xD, p);
-        fn_800F1E9C(h, p);
-        fn_800F1F88(h);
-        if (fn_80008C98(h, 0x1E)) {
-            int id = fn_80008CF0(h, 0x1E);
+        animEventPostEffectSpawn(h, p);
+        animEventPointLightSpawn(h, p->d->xD, p);
+        animEventLightChange(h, p);
+        animEventSlotValueCheck(h);
+        if (gActorHasEventId(h, 0x1E)) {
+            int id = gActorEventSlotValue(h, 0x1E);
             KeyList* buf[0x40];
-            int n = fn_80009E20(fn_80007F10(h), buf);
+            int n = gAnimEventEntriesCopy(gActorOwnerClip(h), buf);
             KeyList** q = buf;
             int i;
             for (i = 0; i < n; q++, i++) {
@@ -649,7 +650,7 @@ void fn_800E2A78(ModelProc* p) {
                 e = k->e;
                 for (j = 0; j < k->n; j++, e++) {
                     if (e->key == 0x1F && e->val == (s16)id) {
-                        fn_8000866C(h, k->frame);
+                        gAnimSetTime(h, k->frame);
                         break;
                     }
                 }
@@ -664,7 +665,7 @@ static inline void setRx(ModelProc* p, f32 v) {
     d = p->d;
     def = d->def;
     if (def && (def->flags & 0x10)) {
-        u32 r = fn_80089ED0();
+        u32 r = randStir();
         p->d->rx = r % 0x168;
     } else {
         d->rx = v;
@@ -676,7 +677,7 @@ static inline void setRy(ModelProc* p, f32 v) {
     d = p->d;
     def = d->def;
     if (def && (def->flags & 0x20)) {
-        u32 r = fn_80089ED0();
+        u32 r = randStir();
         p->d->ry = r % 0x168;
     } else {
         d->ry = v;
@@ -688,7 +689,7 @@ static inline void setRz(ModelProc* p, f32 v) {
     d = p->d;
     def = d->def;
     if (def && (def->flags & 0x40)) {
-        u32 r = fn_80089ED0();
+        u32 r = randStir();
         p->d->rz = r % 0x168;
     } else {
         d->rz = v;
@@ -717,8 +718,8 @@ static inline void inherit(ModelProc* c, ModelProc* q) {
     c->d->x13 = q->d->x13;
 }
 static inline void initAll(ModelProc* p, const char* name) {
-    p->d = (ModelData*)fn_80078CCC(0xC8, "", 0);
-    fn_800E4768(p->d, name);
+    p->d = (ModelData*)heapAllocActive(0xC8, "", 0);
+    effectNodeFieldsInit(p->d, name);
     setRx(p, 0.0f);
     setRy(p, 0.0f);
     setRz(p, 0.0f);
@@ -727,22 +728,22 @@ static inline void initAll(ModelProc* p, const char* name) {
 }
 static inline ModelProc* create(const char* name, void* parent) {
     ModelProc* p;
-    if (!fn_80076F54(name)) {
+    if (!residentSymbolFind(name)) {
         return 0;
     }
     if (!parent) {
         parent = (void*)4;
     }
-    p = (ModelProc*)fn_80081050(lbl_80384278, parent);
+    p = (ModelProc*)procCreate(lbl_80384278, parent);
     initAll(p, name);
     return p;
 }
 static inline ModelProc* create2(const char* name, void* parent) {
     ModelProc* p;
-    if (!fn_80076F54(name)) {
+    if (!residentSymbolFind(name)) {
         return 0;
     }
-    p = (ModelProc*)fn_80081194(lbl_80384278, parent);
+    p = (ModelProc*)spriteCreateActive(lbl_80384278, parent);
     initAll(p, name);
     return p;
 }
@@ -753,7 +754,7 @@ struct Rng {
     int b;
 };
 
-void fn_800E2D8C(ModelProc* p) {
+void effectSpawnForTask(ModelProc* p) {
     /*P*/
     ModelProc* c;
     void* parent;
@@ -770,46 +771,46 @@ void fn_800E2D8C(ModelProc* p) {
     char name[0x40];
     char path[0x40];
     def = p->d->def;
-    h = (AnimHost*)fn_80006E1C(p);
+    h = (AnimHost*)gActorCreate(p);
     p->d->h = h;
-    if (!fn_800E1FE0(def, h)) {
-        fn_80083DC4(p, 1);
+    if (!entryFilesLoad(def, h)) {
+        procScriptGotoState(p, 1);
         return;
     }
-    fn_80008F54(h, (u8)p->d->x6);
-    fn_800088A0(h, 0.01f * p->d->def->xF);
+    gActorSetDrawPriority(h, (u8)p->d->x6);
+    gAnimSetSpeed(h, 0.01f * p->d->def->xF);
     if (!(p->d->flags & 1)) h->f0 |= 0x10000;
     if (!(p->d->flags & 2)) h->f0 |= 0x20000;
     if (p->d->flags & 4) h->f0 |= 0x18;
     if (p->d->flags & 0x80) h->f0 |= 0x20000000;
     if (p->d->flags & 0x4000) {
-        Rng* g = (Rng*)fn_80007F10(h);
+        Rng* g = (Rng*)gActorOwnerClip(h);
         if (g) {
             ga = g->a;
             gb = g->b;
             {
-                int v = ga + fn_80089ED0() % (gb - ga);
-                fn_8000866C(h, v);
+                int v = ga + randStir() % (gb - ga);
+                gAnimSetTime(h, v);
             }
         }
     }
     if (p->d->flags & 0x20000) {
-        fn_8000866C(h, -1.0f);
+        gAnimSetTime(h, -1.0f);
     }
     {
         snd = p->d->def->snd;
         if (snd) {
-            l = fn_8013B9A8();
+            l = sceneryRootGet();
             if (l && l->parent) {
-                if (fn_802578F0() >= 0x18) {
-                    fn_800846BC(lbl_80384218);
+                if (soundRequestCountGet() >= 0x18) {
+                    nodeTableDestroyByScript(lbl_80384218);
                 }
-                w = fn_80083B84(lbl_80384218);
+                w = procFindByScript(lbl_80384218);
                 if (!w) {
-                    w = (WaitProc*)fn_80081050(lbl_80384218, l->parent);
+                    w = (WaitProc*)procCreate(lbl_80384218, l->parent);
                 }
-                if (!fn_80257520(snd)) {
-                    fn_80257340(snd, 0x10000);
+                if (!soundRequestExistsByName(snd)) {
+                    soundRequestAddByName(snd, 0x10000);
                     w->n34++;
                 }
                 w->n30++;
@@ -823,7 +824,7 @@ void fn_800E2D8C(ModelProc* p) {
         int k = e->def->xD;
         if (k) {
             e->xB = k;
-            fn_800096E4(h, k);
+            gActorTrailRebuildFlaggedParts(h, k);
         }
     }
     if (subName(p->d->def->sub10)) {
@@ -831,7 +832,7 @@ void fn_800E2D8C(ModelProc* p) {
             SubEntry* e;
             int k = p->d->def->sub10;
             if (k >= 0) {
-                e = fn_8010AF20(k);
+                e = effectRecordAt(k);
                 if (e) {
                     cname = e->name;
                     goto named;
@@ -841,32 +842,32 @@ void fn_800E2D8C(ModelProc* p) {
         named:;
         }
         parent = p;
-        if (!fn_80076F54(cname)) {
+        if (!residentSymbolFind(cname)) {
             c = 0;
         } else {
             if (!parent) {
                 parent = (void*)4;
             }
-            c = (ModelProc*)fn_80081050(lbl_80384278, parent);
+            c = (ModelProc*)procCreate(lbl_80384278, parent);
             initAll(c, cname);
         }
         if (p) {
             inherit(c, p);
         }
     }
-    fn_8017C2F4(h);
-    fn_8017D9B4(h, p);
+    waveWaterBuffersAcquire(h);
+    waveWaterSpawn(h, p);
     d = p->d;
     if (d->flags & 0x100000) {
-        fn_800E22F8(d->def, name);
+        effectFilePathBuild(d->def, name);
         fn_80290DDC(path, "%s%s.gs", "yme/", name);
-        if (fn_8023F838(path)) fn_8023FAF0(path);
+        if (fileTableIsLoaded(path)) fileTableGetSize(path);
         fn_80290DDC(path, "%s%s.g", "yme/", name);
-        if (fn_8023F838(path)) fn_8023FAF0(path);
+        if (fileTableIsLoaded(path)) fileTableGetSize(path);
         fn_80290DDC(path, "%s%s.ga", "yme/", name);
-        if (fn_8023F838(path)) fn_8023FAF0(path);
+        if (fileTableIsLoaded(path)) fileTableGetSize(path);
         fn_80290DDC(path, "%s%s.tpl", "yme/", name);
-        if (fn_8023F838(path)) fn_8023FAF0(path);
+        if (fileTableIsLoaded(path)) fileTableGetSize(path);
         d = p->d;
     }
     if (d->cb98) {
@@ -885,7 +886,7 @@ static inline ModelProc* firstModel(ModelProc* q) {
     return 0;
 }
 
-int fn_800E369C(ModelProc* q) {
+int procEffectTaskNoNodesLeft(ModelProc* q) {
     if (firstModel(q)) {
         return 0;
     }
@@ -893,43 +894,43 @@ int fn_800E369C(ModelProc* q) {
 }
 
 #if TARGET_PC
-void fn_800E36E4(ptr32<AnimHost>* h) { /* host: the object's first word is a 32-bit slot */
+void effectTaskFreeBuffers(ptr32<AnimHost>* h) { /* host: the object's first word is a 32-bit slot */
 #else
-void fn_800E36E4(AnimHost** h) {
+void effectTaskFreeBuffers(AnimHost** h) {
 #endif
     if (*h) {
-        fn_8017C3B0(*h);
-        fn_800E2170(((ModelData*)h)->def, *h);
+        waveWaterBuffersRelease(*h);
+        effectFileEntryRelease(((ModelData*)h)->def, *h);
     }
-    fn_80078E24(h);
+    gameHeapFree(h);
 }
 
-ModelProc* fn_800E3810(const char* name, void* parent) {
+ModelProc* effectNodeCreateByName(const char* name, void* parent) {
     ModelProc* p;
-    if (!fn_80076F54(name)) {
+    if (!residentSymbolFind(name)) {
         return 0;
     }
     if (!parent) {
         parent = (void*)4;
     }
-    p = (ModelProc*)fn_80081050(lbl_80384278, parent);
+    p = (ModelProc*)procCreate(lbl_80384278, parent);
     initAll(p, name);
     return p;
 }
 
-ModelProc* fn_800E3A10(const char* name, void* parent) {
+ModelProc* effectSpawnByName(const char* name, void* parent) {
     ModelProc* p;
-    if (!fn_80076F54(name)) {
+    if (!residentSymbolFind(name)) {
         return 0;
     }
-    p = (ModelProc*)fn_80081194(lbl_80384278, parent);
+    p = (ModelProc*)spriteCreateActive(lbl_80384278, parent);
     initAll(p, name);
     return p;
 }
 
-ModelProc* fn_800E3C04(const char* name, void* parent) {
+ModelProc* effectNodeCreateByNameOnScreen(const char* name, void* parent) {
     ModelProc* p;
-    if (!fn_80076F54(name)) {
+    if (!residentSymbolFind(name)) {
         return 0;
     }
     p = create(name, parent);
@@ -938,9 +939,9 @@ ModelProc* fn_800E3C04(const char* name, void* parent) {
     return p;
 }
 
-ModelProc* fn_800E3E38(const char* name, void* parent) {
+ModelProc* effectSpawnByNameOnScreen(const char* name, void* parent) {
     ModelProc* p;
-    if (!fn_80076F54(name)) {
+    if (!residentSymbolFind(name)) {
         return 0;
     }
     p = create2(name, parent);
@@ -949,7 +950,7 @@ ModelProc* fn_800E3E38(const char* name, void* parent) {
     return p;
 }
 
-ModelProc* fn_800E4060(const char* name, void* parent) {
+ModelProc* effectNodeCreateByNameFlagged(const char* name, void* parent) {
     ModelProc* p = create(name, parent);
     if (p) {
         p->d->flags |= 0x08000000;
@@ -957,8 +958,8 @@ ModelProc* fn_800E4060(const char* name, void* parent) {
     return p;
 }
 
-ModelProc* fn_800E4278(const char* name, void* parent) {
-    ModelProc* p = fn_800E4060(name, parent);
+ModelProc* effectNodeCreateByNameKeptOnScreen(const char* name, void* parent) {
+    ModelProc* p = effectNodeCreateByNameFlagged(name, parent);
     if (p) {
         p->d->x8 = 0xC8;
         p->d->flags |= 8;
@@ -966,7 +967,7 @@ ModelProc* fn_800E4278(const char* name, void* parent) {
     return p;
 }
 
-int fn_800E4674(ModelProc* p) {
+int effectIsScreenSpace(ModelProc* p) {
     ModelDef* def;
     ModelData* d;
     d = p->d;
@@ -989,14 +990,14 @@ int fn_800E4674(ModelProc* p) {
 static inline int kInl(ModelProc* p, int key) {
     while (p) {
         AnimHost* h = p->d->h;
-        if (h && fn_80008C98(h, key)) {
+        if (h && gActorHasEventId(h, key)) {
             return 1;
         }
         p = firstModel(p);
     }
     return 0;
 }
-int fn_800E46C4(ModelProc* p, int key) { return kInl(p, key); }
+int effectNodeChainMatchesId(ModelProc* p, int key) { return kInl(p, key); }
 
 static inline void setCol(ModelData* d, Colr c) {
     d->col.r = c.r;
@@ -1005,7 +1006,7 @@ static inline void setCol(ModelData* d, Colr c) {
     d->col.a = c.a;
 }
 
-void fn_800E4768(ModelData* d, const char* name) {
+void effectNodeFieldsInit(ModelData* d, const char* name) {
     d->pos.x = 0.0f;
     d->pos.y = 0.0f;
     d->pos.z = 0.0f;
@@ -1037,7 +1038,7 @@ void fn_800E4768(ModelData* d, const char* name) {
     d->x10 = 0xFF;
     d->xF = 0x64;
     { Colr c0 = {0x80, 0x80, 0x80, 0xFF}; setCol(d, c0); } /* template lbl_804CD8F8 */
-    d->def = fn_80076F54(name);
+    d->def = residentSymbolFind(name);
     d->flags = 0;
     d->x8 = 0x320;
     d->x6 = 0x98;
@@ -1054,21 +1055,21 @@ void fn_800E4768(ModelData* d, const char* name) {
     d->xC = 0;
 }
 
-void fn_800E48C8(ModelProc* p, const Vec* v) {
+void effectSetPositionFromVec(ModelProc* p, const Vec* v) {
     p->d->pos.x = v->x;
     p->d->pos.y = v->y;
     p->d->pos.z = v->z;
 }
 
-void fn_800E4918(ModelProc* p, f32 v) {
+void effectSetAngleXOrRandom(ModelProc* p, f32 v) {
     setRx(p, v);
 }
 
-void fn_800E49AC(ModelProc* p, f32 v) {
+void effectSetAngleYOrRandom(ModelProc* p, f32 v) {
     setRy(p, v);
 }
 
-void fn_800E4A40(ModelProc* p, f32 v) {
+void effectSetAngleZOrRandom(ModelProc* p, f32 v) {
     setRz(p, v);
 }
 
@@ -1099,15 +1100,15 @@ public:
 };
 #endif
 
-extern int fn_800F14B4(int);
+extern int animEventTagResolve(int);
 #if TARGET_PC
-extern FE10_PROTO VoiceH* fn_8024F704(p32arg);
+extern FE10_PROTO VoiceH* soundSfxObjectByName(p32arg);
 #else
-extern VoiceH* fn_8024F704(int);
+extern VoiceH* soundSfxObjectByName(int);
 #endif
 
 #pragma use_lmw_stmw on
-void fn_800E4B20(ModelProc* p, int n) {
+void effectFadeOutStart(ModelProc* p, int n) {
     /*P*/
     int c;
     KeyList** q;
@@ -1126,15 +1127,15 @@ void fn_800E4B20(ModelProc* p, int n) {
         p->d->x13 = -1;
         if (h) {
             KeyList* buf[0x40];
-            c = fn_80009E20(h->o44, buf);
+            c = gAnimEventEntriesCopy(h->o44, buf);
             q = buf;
             for (i = 0; i < c; q++, i++) {
                 j = 0;
                 ofs = 0;
                 for (; j < (*q)->n; ofs += 4, j++) {
-                    int s = fn_800F14B4(*(u16*)((u8*)*q + ofs + 4));
+                    int s = animEventTagResolve(*(u16*)((u8*)*q + ofs + 4));
                     if (s) {
-                        v = fn_8024F704(s);
+                        v = soundSfxObjectByName(s);
                         if (v) {
                             v->fade(1000);
                             v->kill();
@@ -1153,7 +1154,7 @@ void fn_800E4B20(ModelProc* p, int n) {
 typedef f32 f32_var;
 extern f32_var lbl_804CD91C;
 
-void fn_800E4C14(ModelProc* p) {
+void effectMatrixBuild(ModelProc* p) {
     Mtx34 ms;
     Mtx34 mr;
     Mtx34 mt;
@@ -1185,7 +1186,7 @@ void fn_800E4C14(ModelProc* p) {
         case 2:
             sc.x *= 152.0f;
             sc.y *= -149.33333f;
-            fn_80011B90(0, &pos, &pos);
+            gCameraProjectPoint(0, &pos, &pos);
             pos.z = p->d->x8;
             rot.z = p->d->rz;
             break;
@@ -1202,14 +1203,14 @@ void fn_800E4C14(ModelProc* p) {
             break;
         case 0: {
             struct Cm { u8 pad[0xB1]; u8 xB1; u8 padB2[0x32]; Mtx34 mE4; };
-            Cm* c = (Cm*)fn_8013B9A8();
+            Cm* c = (Cm*)sceneryRootGet();
             if (c) {
                 switch (c->xB1) {
                 case 0:
                     fn_80312344(&c->mE4, &mo);
                     fn_803134A8(&sc, &sc, 0.1f);
                     if (p->d->flags & 0x40) {
-                        fn_80118B20(lbl_803EC898, pos.x, pos.y, &mr, 1, 0);
+                        mapNormalAtPoint(lbl_803EC898, pos.x, pos.y, &mr, 1, 0);
                         fn_80312378(&mr, &mo, &mo);
                     }
                 }
@@ -1230,9 +1231,9 @@ void fn_800E4C14(ModelProc* p) {
     }
     fn_803134A8(&sc, &sc, 0.01f * p->d->def->xE);
     fn_8031292C(&ms, sc.x, sc.y, sc.z);
-    fn_8001D748(&mr, p->d->xE, rot.x, rot.y, rot.z);
+    matrixFromEulerDegrees(&mr, p->d->xE, rot.x, rot.y, rot.z);
     fn_803128AC(&mt, pos.x, pos.y, pos.z);
-    if (fn_801D09F0()) {
+    if (widescreenFlagGet()) {
         switch (p->d->def->flags & 7) {
         case 2:
         case 5:
@@ -1244,7 +1245,7 @@ void fn_800E4C14(ModelProc* p) {
             fn_80312378(&mo, &mq, &mo);
             fn_803128AC(&mq, -304.0f, 0.0f, 0.0f);
             fn_80312378(&mq, &mo, &mo);
-            if (fn_800D44EC()) {
+            if (menuObjectsAnyBusy()) {
                 fn_803128AC(&mq, lbl_804CD91C, 0.0f, 0.0f);
                 fn_80312378(&mq, &mo, &mo);
             }
@@ -1255,7 +1256,7 @@ void fn_800E4C14(ModelProc* p) {
             fn_80312378(&mo, &mq, &mo);
             fn_803128AC(&mq, 304.0f, 0.0f, 0.0f);
             fn_80312378(&mq, &mo, &mo);
-            if (fn_800D44EC()) {
+            if (menuObjectsAnyBusy()) {
                 fn_803128AC(&mq, -lbl_804CD91C, 0.0f, 0.0f);
                 fn_80312378(&mq, &mo, &mo);
             }
@@ -1268,12 +1269,12 @@ void fn_800E4C14(ModelProc* p) {
     fn_80312378(&mt, &mq, &h->o10);
 }
 
-/* defined here: after fn_800E4C14's literals, before fn_800E515C's */
+/* defined here: after effectMatrixBuild's literals, before effectUpdate's */
 #if !TARGET_PC /* the port takes the data objects from the dtk split */
 __declspec(section ".sdata2") f32_var lbl_804CD91C = 94.0f;
 #endif
 
-void fn_800E515C(ModelProc* p) {
+void effectUpdate(ModelProc* p) {
     /*P*/
     ModelProc* q;
     AnimHost* h;
@@ -1289,26 +1290,26 @@ void fn_800E515C(ModelProc* p) {
         ModelData* d = p->d;
         int s = d->xF;
         if (s != 100) {
-            fn_800088A0(h, 0.01f * d->def->xF * s / 100.0f);
+            gAnimSetSpeed(h, 0.01f * d->def->xF * s / 100.0f);
         }
         if (((const ModelData*)p->d)->flags & 0x1000) {
-            g = (Rng*)fn_80007F10(h);
+            g = (Rng*)gActorOwnerClip(h);
             int m = g->b - g->a;
 #if TARGET_PC
             int v = g->a + (u32)fe10_calm_frames() % m;
 #else
-            int v = g->a + fn_8017FA1C() % m;
+            int v = g->a + gameTimeCounterGet() % m;
 #endif
-            fn_8000866C(h, v);
+            gAnimSetTime(h, v);
         }
         {
             u32 f = p->d->flags;
             if ((f & 0x80000800) == 0) {
 #if TARGET_PC
                 if (f & 4) fe10_calm_step(h);   /* runs until it is removed (menu orb, glows), nothing waits for its end */
-                else fn_800081D4(h);
+                else gAnimClockAdvance(h);
 #else
-                fn_800081D4(h);
+                gAnimClockAdvance(h);
 #endif
             }
         }
@@ -1321,11 +1322,11 @@ void fn_800E515C(ModelProc* p) {
                 inherit(p, q);
             }
         }
-        fn_800E4C14(p);
+        effectMatrixBuild(p);
         {
             u32 f = p->d->flags;
             if ((f & 0x2000) && (f & 0x80000000)) {
-                fn_80017DF0(h);
+                gParticleSystemFastForward(h);
             }
         }
         {
@@ -1344,19 +1345,19 @@ void fn_800E515C(ModelProc* p) {
                 if (dt > 0 && cur >= n) {
                     p->d->x12 = 0;
                 }
-                a = fn_8001EF30(0.0f, a, n, cur);
+                a = lerpFloat(0.0f, a, n, cur);
             }
             {
                 Colr c = p->d->col;
-                fn_80008F10(h, c.r, c.g, c.b);
-                fn_80008F20(h, c.a * a / 255);
+                gActorSetRgb(h, c.r, c.g, c.b);
+                gActorSetAlpha(h, c.a * a / 255);
             }
         }
-        fn_80009A2C(h);
-        fn_80007C58(h);
-        fn_800E2A78(p);
-        fn_8017C40C(h);
-        fn_8017D17C(h);
+        gActorTrailRecordPose(h);
+        gActorPoseUpdate(h);
+        effectAnimStep(p);
+        waveNormalMapBuild(h);
+        waveWaterDrawQueue(h);
         if (h->f0 & 2) {
             ModelData* e = p->d;
             if (!(e->flags & 0x804)) {
@@ -1372,22 +1373,22 @@ void fn_800E515C(ModelProc* p) {
             ModelData* e = p->d;
             if (((const ModelData*)e)->flags & 0x40000) {
                 e->flags |= 0x10;
-                fn_8000866C(h, 0.0f);
+                gAnimSetTime(h, 0.0f);
             } else {
-                fn_80083B78(p);
+                nodeUnblock(p);
             }
         }
     }
 }
 
-void fn_800E57B4(ModelProc* p, int x, int y) {
-    f32 z = fn_80113F00(lbl_803EC898, x, y);
+void effectSetPositionOnGround(ModelProc* p, int x, int y) {
+    f32 z = mapHeightAt(lbl_803EC898, x, y);
     p->d->pos.x = 0.5f + x;
     p->d->pos.y = 0.5f + y;
     p->d->pos.z = z;
 }
 
-extern void fn_800E59CC(ModelProc*, Vec*, Vec*);
+extern void effectAimComputeAngles(ModelProc*, Vec*, Vec*);
 
 struct PosHolder {
     u8 pad[4];
@@ -1398,7 +1399,7 @@ static inline Vec holderPos(PosHolder* a) {
     return a->pos;
 }
 
-void fn_800E5884(ModelProc* p, PosHolder* a, PosHolder* b) {
+void effectAimAtPair(ModelProc* p, PosHolder* a, PosHolder* b) {
     Vec* pa = 0;
     Vec* pb = 0;
     Vec va;
@@ -1407,7 +1408,7 @@ void fn_800E5884(ModelProc* p, PosHolder* a, PosHolder* b) {
         if (p->d->def->flags & 0x80) {
             va = holderPos(a);
         } else {
-            va = fn_800F7790(a);
+            va = unitModelCentrePosition(a);
         }
         pa = &va;
     }
@@ -1415,14 +1416,14 @@ void fn_800E5884(ModelProc* p, PosHolder* a, PosHolder* b) {
         if (p->d->def->flags & 0x80) {
             vb = holderPos(b);
         } else {
-            vb = fn_800F7790(b);
+            vb = unitModelCentrePosition(b);
         }
         pb = &vb;
     }
-    fn_800E59CC(p, pa, pb);
+    effectAimComputeAngles(p, pa, pb);
 }
 
-void fn_800E59CC(ModelProc* p, Vec* a, Vec* b) {
+void effectAimComputeAngles(ModelProc* p, Vec* a, Vec* b) {
     Vec* q = b;
     switch (p->d->def->flags & 8) {
     case 0:
@@ -1446,9 +1447,9 @@ void fn_800E59CC(ModelProc* p, Vec* a, Vec* b) {
         p->d->pos.z = z;
     }
     if (a && b) {
-        setRy(p, fn_80176A4C(a->x, a->y, b->x, b->y));
+        setRy(p, angleBetween(a->x, a->y, b->x, b->y));
         if (p->d->def->flags & 0x100) {
-            setRx(p, fn_80176A4C(a->z, 0.0f, b->z, fn_80176B0C(a->x, a->y, b->x, b->y)));
+            setRx(p, angleBetween(a->z, 0.0f, b->z, pointDistance2d(a->x, a->y, b->x, b->y)));
         }
     }
 }
@@ -1473,14 +1474,14 @@ struct RotProc {
 };
 #endif
 
-void fn_800E5BD8(RotProc* e) {
+void effectSlideStep(RotProc* e) {
     f32 x;
     f32 y;
     f32 z;
     e->t50 += 1.0f;
-    x = fn_8001EF30(e->ax, e->bx, e->t4C, e->t50);
-    y = fn_8001EF30(e->ay, e->by, e->t4C, e->t50);
-    z = fn_8001EF30(e->az, e->bz, e->t4C, e->t50);
+    x = lerpFloat(e->ax, e->bx, e->t4C, e->t50);
+    y = lerpFloat(e->ay, e->by, e->t4C, e->t50);
+    z = lerpFloat(e->az, e->bz, e->t4C, e->t50);
     {
         ModelProc* m = e->m;
         m->d->pos.x = x;
@@ -1488,13 +1489,13 @@ void fn_800E5BD8(RotProc* e) {
         m->d->pos.z = z;
     }
     if (e->t50 >= e->t4C) {
-        fn_80083B78(e);
+        nodeUnblock(e);
     }
 }
 
 static inline void spawnRot(ModelProc* p, int n, Vec b, Vec a) {
     if (n >= 0) {
-        RotProc* w = (RotProc*)fn_80081050(lbl_803842C8, p);
+        RotProc* w = (RotProc*)procCreate(lbl_803842C8, p);
         w->ax = b.x;
         w->ay = b.y;
         w->az = b.z;
@@ -1506,10 +1507,10 @@ static inline void spawnRot(ModelProc* p, int n, Vec b, Vec a) {
     }
 }
 
-void fn_800E5CA8(ModelProc* p) {
+void effectEventTimeUpdate(ModelProc* p) {
     AnimHost* h = p->d->h;
     if (h) {
-        int k = fn_80008E88(h, (int)h->x58, 0x13);
+        int k = gAnimChainNextEventTime(h, (int)h->x58, 0x13);
         if (k >= 0) {
             spawnRot(p, (f32)k - h->x58, *(Vec*)p->d->v28, *(Vec*)p->d->v34);
         }

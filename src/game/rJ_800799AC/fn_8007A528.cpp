@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Controller system setup. */
 #include "game/rJ_800799AC/pad.h"
 
@@ -22,9 +23,9 @@ extern void* lbl_80380E14[];
 extern void* lbl_80380D28[];
 extern int lbl_804CB5BC;
 extern Pad* lbl_804CB5B8;
-void* fn_80079940(int size, int align);
-void* fn_8007A4FC(int size);
-int fn_8007A504(void* p);
+void* heapAllocAligned(int size, int align);
+void* inputBufferAlloc(int size);
+int inputBufferFree(void* p);
 void fn_80323064(void);
 void* memset(void* p, int v, u32 n);
 void SISetSamplingRate(int r);
@@ -36,7 +37,7 @@ void fn_8030AAF4(int i);
 int fn_80337348(void);
 
 #pragma use_lmw_stmw on
-void fn_8007A734(void) {
+void inputSlotsCreate(void) {
     Pad* p;
 #if TARGET_PC
     ptr32<Pad>* pp = lbl_803D7918.pads;
@@ -50,7 +51,7 @@ void fn_8007A734(void) {
                 (*pp)->v08(1);
             }
         }
-        p = (Pad*)fn_80079940(0x5C, 0x40);
+        p = (Pad*)heapAllocAligned(0x5C, 0x40);
         if (p != 0) {
 #if TARGET_PC
             FE10_SETVT(p, lbl_80380E14);

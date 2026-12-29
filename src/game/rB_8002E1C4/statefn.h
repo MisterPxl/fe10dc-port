@@ -1,9 +1,10 @@
+#include "game/names.h"
 #ifndef RB_STATEFN_H
 #define RB_STATEFN_H
 #include "game/rB_8002E1C4/types.h"
 
 /* Map-action range setup (0x8003CA20..0x8003DCAC): highlight the range,
- * then start a menu/state object with fn_800D042C. Each object is a C++
+ * then start a menu/state object with cursorProcSpawn. Each object is a C++
  * local static of a class derived from a base with a vtable at +4: the
  * inlined constructors store the base vtable (a dead store) and then the
  * real one. Writing both stores is what gives the original register
@@ -38,8 +39,8 @@ typedef struct RangeState {
 } RangeState;
 #endif
 extern RangeState lbl_803CA870;
-void* fn_800D042C(void* a, void* b);
-void** fn_80044FD0(RangeState* s);
+void* cursorProcSpawn(void* a, void* b);
+void** selectedItemSlotAddress(RangeState* s);
 
 typedef struct Sprite {
     u8 pad[8];
@@ -58,8 +59,8 @@ typedef struct Effect {
     Sprite* x30;
 } Effect;
 #endif
-Effect* fn_800E3C04(const char* name, void* p);
-void fn_800E4AD4(Effect* e, f32 v);
+Effect* effectNodeCreateByNameOnScreen(const char* name, void* p);
+void effectSetUniformSize(Effect* e, f32 v);
 extern char lbl_803615A8[];
 
 #if TARGET_PC && defined(__cplusplus)   /* C includers keep the original */
@@ -113,9 +114,9 @@ extern u8 lbl_StateBaseVt[];
 #define INIT_GC(guard, obj, dsc) do { guard = 1; CTOR(&obj, dsc); } while (0)
 
 #if TARGET_PC   /* the item slot's data pointer is a 32-bit word */
-#define TARGET (fe10_p32(*(u32*)fn_80044FD0(&lbl_803CA870)))
+#define TARGET (fe10_p32(*(u32*)selectedItemSlotAddress(&lbl_803CA870)))
 #else
-#define TARGET (*fn_80044FD0(&lbl_803CA870))
+#define TARGET (*selectedItemSlotAddress(&lbl_803CA870))
 #endif
 
 /* plain: obj = {x0, desc}. MID_FN/BIG_FN take one of statefn_bss.h's objects. */
@@ -127,7 +128,7 @@ extern u8 lbl_StateBaseVt[];
     { \
         call; \
         if (!guard) INIT(guard, obj, dsc); \
-        fn_800D042C(&obj, a); \
+        cursorProcSpawn(&obj, a); \
     }
 
 /* with an arrow effect at +8 */
@@ -138,9 +139,9 @@ extern u8 lbl_StateBaseVt[];
     { \
         call; \
         if (!guard) INIT(guard, obj, dsc); \
-        obj.x8 = fn_800E3C04(lbl_803615A8, fn_800D042C(&obj, a)); \
+        obj.x8 = effectNodeCreateByNameOnScreen(lbl_803615A8, cursorProcSpawn(&obj, a)); \
         obj.x8->x30->flags |= 4; \
-        fn_800E4AD4(obj.x8, 0.03f); \
+        effectSetUniformSize(obj.x8, 0.03f); \
         obj.x8->x30->x8 = 0x14; \
     }
 
@@ -153,9 +154,9 @@ extern u8 lbl_StateBaseVt[];
         call; \
         if (!guard) INIT(guard, obj, dsc); \
         setval; \
-        obj.xc = fn_800E3C04(lbl_803615A8, fn_800D042C(&obj, a)); \
+        obj.xc = effectNodeCreateByNameOnScreen(lbl_803615A8, cursorProcSpawn(&obj, a)); \
         obj.xc->x30->flags |= 4; \
-        fn_800E4AD4(obj.xc, 0.03f); \
+        effectSetUniformSize(obj.xc, 0.03f); \
         obj.xc->x30->x8 = 0x14; \
     }
 

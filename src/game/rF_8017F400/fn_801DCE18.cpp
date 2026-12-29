@@ -1,4 +1,5 @@
-/* fn_801DCE18: static initialiser (__sinit) of 110 texture rectangles {x, y, w, h}, lbl_804CBA88..lbl_804CBDF0.
+#include "game/names.h"
+/* panelSpriteRectsStaticInit: static initialiser (__sinit) of 110 texture rectangles {x, y, w, h}, lbl_804CBA88..lbl_804CBDF0.
    The original source is 110 global definitions with a constructor, e.g.
        struct Rect16 { s16 x, y, w, h; Rect16(s16 x_, s16 y_, s16 w_, s16 h_) { x = x_; y = y_; w = w_; h = h_; } };
        Rect16 lbl_804CBA88(0, 0, 120, 16);
@@ -119,9 +120,9 @@ extern Rect16 lbl_804CBDD8;
 extern Rect16 lbl_804CBDE0;
 extern Rect16 lbl_804CBDE8;
 extern Rect16 lbl_804CBDF0;
-void fn_801DCE18(void);
+void panelSpriteRectsStaticInit(void);
 }
-void fn_801DCE18(void) {
+void panelSpriteRectsStaticInit(void) {
     lbl_804CBA88.x = 0; lbl_804CBA88.y = 0; lbl_804CBA88.w = 120; lbl_804CBA88.h = 16;
     lbl_804CBA90.x = 0; lbl_804CBA90.y = 0; lbl_804CBA90.w = 32; lbl_804CBA90.h = 16;
     lbl_804CBA98.x = 0; lbl_804CBA98.y = 0; lbl_804CBA98.w = 3; lbl_804CBA98.h = 8;

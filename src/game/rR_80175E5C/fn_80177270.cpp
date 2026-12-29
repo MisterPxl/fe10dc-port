@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Sword trail ribbon and small process helpers. */
 #include "game/rR_80175E5C/types.h"
 #if TARGET_PC
@@ -81,45 +82,45 @@ typedef void (*Fn2)(void*, void*);
 
 extern "C" {
 extern u8 lbl_80387BE8[];
-void* fn_80078CCC(int, const char*, int);
-int fn_8001AAB4();
-void fn_80020E7C(int);
-int fn_80007630(void*, const char*);
-Vec fn_800076E8(void*, int);
-f32 fn_8001E064(int);
+void* heapAllocActive(int, const char*, int);
+int gSceneCaptureTexturesSize();
+void gSceneCaptureBufferReserve(int);
+int gActorFindBoneByName(void*, const char*);
+Vec gActorBoneWorldPosition(void*, int);
+f32 fixedS16ToFloat(int);
 void fn_80313484(const Vec*, const Vec*, Vec*);
 f32 fn_80313508(const Vec*);
 void fn_803134C4(const Vec*, Vec*);
 void fn_803134A8(f32, const Vec*, Vec*);
 void fn_80313460(const Vec*, const Vec*, Vec*);
-void fn_80178254(Trail*);
-void fn_80178364(Trail*);
-void fn_80010788(int, int, void*, void*);
-void fn_8017751C(Trail*);
+void trailSegmentsSpread(Trail*);
+void trailRebuild(Trail*);
+void sceneCallbackRegister(int, int, void*, void*);
+void trailRibbonDraw(Trail*);
 void fn_803031CC();
 void fn_80302B80(int, int);
 void fn_80303200(int, int, int, int, int);
-void fn_80021C34(int);
-void fn_80021B2C(int);
-void fn_80021A08(int, int, int, int, int, int, int);
-void fn_80021BF4(int);
-void fn_80021CB4(int, int, int, int);
-void fn_80021EF8(int, int);
-void fn_80021BA4(int, int, int, int);
-void fn_80021B68(int);
+void gfxSetTextureGeneratorCountCached(int);
+void gfxSetNumChansCached(int);
+void gfxSetChannelControlCached(int, int, int, int, int, int, int);
+void gfxSetCombinerStageCountCached(int);
+void gfxSetCombinerOrderCached(int, int, int, int);
+void gfxSetCombinerOpCached(int, int);
+void gfxSetBlendModeCached(int, int, int, int);
+void gfxSetCullModeCached(int);
 void fn_80304314(int, int, u16);
-void fn_80011838(int);
-void fn_80022254(void*, int);
-void fn_80021F7C(int, int, int, int);
-void fn_80010980();
-void* fn_8000FB88();
+void gSceneDrawPassSet(int);
+void gfxLoadTextureObjectCached(void*, int);
+void gfxSetTextureCoordGenCached(int, int, int, int);
+void gFogApplyOff();
+void* sharedCameraViewMtx();
 void fn_80307E48(void*, int);
-void fn_80021784(int);
-f32 fn_8001EBC8(f32, f32, f32, f32, int);
-void fn_80083B78(void*);
-void* fn_80081050(void*, void*);
+void gfxSetCurrentMatrixCached(int);
+f32 easeOutCurve(f32, f32, f32, f32, int);
+void nodeUnblock(void*);
+void* procCreate(void*, void*);
 
-void fn_80177270(u8* o) {
+void procAutoUpdate(u8* o) {
 #if TARGET_PC
     ((Fn2)fe10_p32(F(o, u32, 0x30)))(fe10_p32(F(o, u32, 0x18)), o);
 #else
@@ -127,7 +128,7 @@ void fn_80177270(u8* o) {
 #endif
 }
 
-void fn_801772D8(u8* o) {
+void procDelayDtor(u8* o) {
 #if TARGET_PC
     ((Fn2)fe10_p32(F(o, u32, 0x30)))(fe10_p32(F(o, u32, 0x34)), o);
 #else
@@ -135,19 +136,19 @@ void fn_801772D8(u8* o) {
 #endif
 }
 
-void fn_80178CC0(Trail* t) {
-    t->segs = (Seg*)fn_80078CCC(t->cap * 0x28, "", 0);
-    t->verts = (Vtx*)fn_80078CCC(t->cap * t->sub * 0x28, "", 0);
+void procTraceStep(Trail* t) {
+    t->segs = (Seg*)heapAllocActive(t->cap * 0x28, "", 0);
+    t->verts = (Vtx*)heapAllocActive(t->cap * t->sub * 0x28, "", 0);
     if (t->flags & 8) {
-        fn_80020E7C(fn_8001AAB4());
+        gSceneCaptureBufferReserve(gSceneCaptureTexturesSize());
     }
 }
 
 #pragma push
 #pragma auto_inline off
-void fn_80178254(Trail* t) {
-    if (!(t->flags & 0x10) && 0.0f != fn_8001E064(t->speed)) {
-        f32 v = fn_8001E064(t->speed);
+void trailSegmentsSpread(Trail* t) {
+    if (!(t->flags & 0x10) && 0.0f != fixedS16ToFloat(t->speed)) {
+        f32 v = fixedS16ToFloat(t->speed);
         Vec d;
         for (int i = 0; i < t->count; i++) {
             Seg* s = &t->segs[(t->head + i) % t->cap];
@@ -163,7 +164,7 @@ void fn_80178254(Trail* t) {
 
 #pragma pop
 static inline Vec Get(Trail* t, int i) {
-    return fn_800076E8(t->arch, i);
+    return gActorBoneWorldPosition(t->arch, i);
 }
 
 static inline void Push(Trail* t, const Vec& a, Vec b) {
@@ -183,17 +184,17 @@ static inline void Push(Trail* t, const Vec& a, Vec b) {
     }
 }
 
-void fn_801780B8(Trail* t) {
-    int a = fn_80007630(t->arch, t->name0);
-    int b = fn_80007630(t->arch, t->name1);
+void trailRingAppendSegment(Trail* t) {
+    int a = gActorFindBoneByName(t->arch, t->name0);
+    int b = gActorFindBoneByName(t->arch, t->name1);
     if (a < 0 || b < 0) return;
     Vec va = Get(t, a);
-    Vec vb = fn_800076E8(t->arch, b);
+    Vec vb = gActorBoneWorldPosition(t->arch, b);
     Push(t, va, vb);
 }
 
 typedef void (*GetFn)(Vec*, void*, int);
-void fn_80178DB4(Trail* t) {
+void procTraceDraw(Trail* t) {
     Vec lb;
     Vec la;
     Vec vb;
@@ -201,21 +202,21 @@ void fn_80178DB4(Trail* t) {
     Vec bp;
     Vec va;
     if (t->flags & 0x20) {
-        fn_80178254(t);
-        int a = fn_80007630(t->arch, t->name0);
-        int b = fn_80007630(t->arch, t->name1);
+        trailSegmentsSpread(t);
+        int a = gActorFindBoneByName(t->arch, t->name0);
+        int b = gActorFindBoneByName(t->arch, t->name1);
         if (a >= 0 && b >= 0) {
 #if TARGET_PC
-            /* host: fn_800076E8 returns the Vec by value (arm64 HFA in s0-s2), not through a
+            /* host: gActorBoneWorldPosition returns the Vec by value (arm64 HFA in s0-s2), not through a
                hidden pointer as on the Wii; the cast call left the trail end points ta/vb as
                uninitialised stack data */
-            ta = fn_800076E8(t->arch, a);
+            ta = gActorBoneWorldPosition(t->arch, a);
             *(W3*)&va = *(W3*)&ta;
-            vb = fn_800076E8(t->arch, b);
+            vb = gActorBoneWorldPosition(t->arch, b);
 #else
-            ((GetFn)fn_800076E8)(&ta, t->arch, a);
+            ((GetFn)gActorBoneWorldPosition)(&ta, t->arch, a);
             *(W3*)&va = *(W3*)&ta;
-            ((GetFn)fn_800076E8)(&vb, t->arch, b);
+            ((GetFn)gActorBoneWorldPosition)(&vb, t->arch, b);
 #endif
             Seg* p = t->segs;
             *(W3*)&bp = *(W3*)&vb;
@@ -233,30 +234,30 @@ void fn_80178DB4(Trail* t) {
                 t->x4A = t->count * t->sub;
             }
         }
-        fn_80178364(t);
+        trailRebuild(t);
         int layer = 3;
         if (t->flags & 8) layer = 4;
-        fn_80010788(layer, 0x97, fn_8017751C, t);
+        sceneCallbackRegister(layer, 0x97, trailRibbonDraw, t);
     }
 }
 
-void fn_80178F8C(Trail* t) {
+void procTraceUpdate(Trail* t) {
     int f = t->fade + 1;
     t->fade = f;
     if ((int)(u8)f >= 0x10) {
         t->fade = 0x10;
-        fn_80083B78(t);
+        nodeUnblock(t);
     }
     int z = 0x10;
-    t->c0[3] = fn_8001EBC8(t->c1[3], 0.0f, z, t->fade, 2);
+    t->c0[3] = easeOutCurve(t->c1[3], 0.0f, z, t->fade, 2);
 }
 
 void
 #if TARGET_PC
 *
 #endif
-fn_8017E3B4(void* parent) {
-    u8* p = (u8*)fn_80081050(lbl_80387BE8, parent);
+procPointLightSpawn(void* parent) {
+    u8* p = (u8*)procCreate(lbl_80387BE8, parent);
     F(p, int, 0x44) = 0;
     F(p, int, 0x4C) = 0;
     F(p, int, 0x48) = 8;
@@ -306,36 +307,36 @@ static inline void Tc(f32 s, f32 tt) {
     FIFOF = tt;
 }
 
-void fn_8017751C(Trail* t) {
+void trailRibbonDraw(Trail* t) {
     u8 obj[0x20];
     if (t->count < 2) return;
-    fn_80010980();
+    gFogApplyOff();
     fn_803031CC();
     fn_80302B80(9, 1);
     fn_80302B80(0xB, 1);
     fn_80303200(0, 9, 1, 4, 0);
     fn_80303200(0, 0xB, 1, 5, 0);
     if (t->flags & 1) {
-        fn_80021BA4(1, 4, 1, 0);
+        gfxSetBlendModeCached(1, 4, 1, 0);
     } else {
-        fn_80021BA4(1, 4, 5, 0);
+        gfxSetBlendModeCached(1, 4, 5, 0);
     }
-    fn_80021BF4(1);
-    fn_80021B2C(1);
-    fn_80021A08(4, 0, 1, 1, 0, 0, 2);
-    fn_80021B68(0);
-    fn_80307E48(fn_8000FB88(), 0);
-    fn_80021784(0);
+    gfxSetCombinerStageCountCached(1);
+    gfxSetNumChansCached(1);
+    gfxSetChannelControlCached(4, 0, 1, 1, 0, 0, 2);
+    gfxSetCullModeCached(0);
+    fn_80307E48(sharedCameraViewMtx(), 0);
+    gfxSetCurrentMatrixCached(0);
     int base = t->count * t->sub - t->x4A;
     if (t->tex != 0) {
         fn_80302B80(0xD, 1);
         fn_80303200(0, 0xD, 1, 4, 0);
-        fn_80006A64(t->tex, obj, t->x53);
-        fn_80022254(obj, 0);
-        fn_80021C34(1);
-        fn_80021EF8(0, 0);
-        fn_80021CB4(0, 0, 0, 4);
-        fn_80021F7C(0, 1, 4, 0x3C);
+        tplGetTextureObject(t->tex, obj, t->x53);
+        gfxLoadTextureObjectCached(obj, 0);
+        gfxSetTextureGeneratorCountCached(1);
+        gfxSetCombinerOpCached(0, 0);
+        gfxSetCombinerOrderCached(0, 0, 0, 4);
+        gfxSetTextureCoordGenCached(0, 1, 4, 0x3C);
         fn_80304314(0x98, 0, (t->x4A & 0x7FFF) * 2);
         for (int i = 0; i < t->x4A; i++) {
             Vtx* v = &t->verts[i + base];
@@ -348,9 +349,9 @@ void fn_8017751C(Trail* t) {
             Tc(1.0f, tv);
         }
     } else {
-        fn_80021EF8(0, 4);
-        fn_80021CB4(0, 0xFF, 0xFF, 4);
-        fn_80021C34(0);
+        gfxSetCombinerOpCached(0, 4);
+        gfxSetCombinerOrderCached(0, 0xFF, 0xFF, 4);
+        gfxSetTextureGeneratorCountCached(0);
         fn_80304314(0x98, 0, (t->x4A & 0x7FFF) * 2);
         for (int i = 0; i < t->x4A; i++) {
             Vtx* v = &t->verts[i + base];
@@ -368,6 +369,6 @@ void fn_8017751C(Trail* t) {
             Col(t->c0[0], t->c0[1], t->c0[2], v->alpha);
         }
     }
-    fn_80011838(-1);
+    gSceneDrawPassSet(-1);
 }
 }

@@ -1,9 +1,10 @@
+#include "game/names.h"
 #include "game/rA_800068A0/types.h"
 
 /* GMaterial hook slots and GActor particle copy. */
 
 extern char lbl_80360D24[];
-extern void* fn_80078CCC(u32, const char*, u32);
+extern void* heapAllocActive(u32, const char*, u32);
 
 #if TARGET_PC
 typedef struct MatHook { u8 type; u8 b1; u16 h2; FE10_P32(void) func; } MatHook;
@@ -16,7 +17,7 @@ typedef struct GMat { u8 pad[7]; u8 flags; u8 pad8[0x10]; FE10_P32(MatHook) hook
 typedef struct GMat { u8 pad[7]; u8 flags; u8 pad8[0x10]; MatHook* hooks; } GMat;
 #endif
 
-void fn_800148C0(GMat* m, void* func, u8 type) {
+void gMaterialHookAdd(GMat* m, void* func, u8 type) {
     MatHook* h;
     int i;
     if (func == 0) {
@@ -24,9 +25,9 @@ void fn_800148C0(GMat* m, void* func, u8 type) {
     }
     if (m->hooks == 0) {
 #if TARGET_PC
-        h = (MatHook*)fn_80078CCC(0x40, lbl_80360D24 + 0xBB, 0);
+        h = (MatHook*)heapAllocActive(0x40, lbl_80360D24 + 0xBB, 0);
 #else
-        h = fn_80078CCC(0x40, lbl_80360D24 + 0xBB, 0);
+        h = heapAllocActive(0x40, lbl_80360D24 + 0xBB, 0);
 #endif
         m->hooks = h;
         for (i = 0; i < 8; i++) {
@@ -102,4 +103,4 @@ static inline void copyPart(PartC* r, PartC* q) {
     r->s4A = q->s4A;
 }
 
-void fn_800161E0(ActC* a, ActC* b);
+void gParticleGroupsCopy(ActC* a, ActC* b);

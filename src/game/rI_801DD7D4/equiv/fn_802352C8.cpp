@@ -1,9 +1,10 @@
-/* fn_802352C8 (round 22, agent r22b): class `regs`, 10 words differ.
+#include "game/names.h"
+/* displayInitMemory (round 22, agent r22b): class `regs`, 10 words differ.
  * Revolution DEMO library, __DEMOInitMem(): carve the GX FIFO (0x80000, lbl_804CBF20) and
  * two external frame buffers (lbl_804CBF30, lbl_804CBF34; size lbl_804CBF2C =
  * VIPadFrameBufferWidth(fbWidth) * xfbHeight * 2) from the MEM1 arena, then either make
  * expanded heaps over the rest of MEM1 and MEM2 with allocators lbl_8041F070/lbl_8041F080
- * (lbl_804CBF3C set), or set up the game's own memory (fn_800784E0, fn_800785FC) and a
+ * (lbl_804CBF3C set), or set up the game's own memory (heapSystemInit, heapCreate) and a
  * MEM2 heap with a 0x780000 sub-heap lbl_804CBF40.
  * fn_8030E294 = MEMCreateExpHeapEx, fn_8030ECF8 = MEMInitAllocatorForExpHeap,
  * fn_8030ECD8 = MEMAllocFromAllocator.
@@ -43,8 +44,8 @@ FE10_PROTO void* fn_8030E294(p32arg, u32, int);
 void* fn_8030E294(u32, u32, int);
 #endif
 void fn_8030ECF8(void*, void*, int);
-void fn_800784E0(void);
-void fn_800785FC(const char*, u32);
+void heapSystemInit(void);
+void heapCreate(const char*, u32);
 #if TARGET_PC
 FE10_PROTO p32ret fn_8030ECD8(void*, u32);
 #else
@@ -54,7 +55,7 @@ extern u32 lbl_804CBF20, lbl_804CBF30, lbl_804CBF2C, lbl_804CBF34, lbl_804CBF3C;
 extern void* lbl_804CBF40;
 extern u8 lbl_8041F070[0x10], lbl_8041F080[0x10];
 #define RUP32(x) (((u32)(x) + 0x1f) & ~0x1f)
-void fn_802352C8(void) {
+void displayInitMemory(void) {
     u32 lo;
     u32 hi;
     u32 sz;
@@ -85,8 +86,8 @@ void fn_802352C8(void) {
         u32 a, b;
         void* h;
         u32 k;
-        fn_800784E0();
-        fn_800785FC(lbl_803726A8 + 0x62, 0x500000);
+        heapSystemInit();
+        heapCreate(lbl_803726A8 + 0x62, 0x500000);
         a = OSGetMEM2ArenaLo();
         b = OSGetMEM2ArenaHi();
         h = fn_8030E294(a, b - a, 4);

@@ -1,13 +1,14 @@
+#include "game/names.h"
 #include "game/rI_801DD7D4/fn_thp.h"
 #pragma auto_inline off
 extern "C" {
 extern void (*lbl_804CBF58)(void);
 u32 fn_8033119C(void);
-int fn_802370F4(void);
+int movieFrameDueCheck(void);
 #if TARGET_PC
-FE10_PROTO ptr32<int> fn_80238184(int);
+FE10_PROTO ptr32<int> moviePopDecodedPictureSet(int);
 #else
-int* fn_80238184(int);
+int* moviePopDecodedPictureSet(int);
 #endif
 extern u8 lbl_80420680[];
 #define T lbl_80420420
@@ -21,7 +22,7 @@ static inline BOOL startOk(void) {
     }
     return 0;
 }
-void fn_80236E18(void) {
+void moviePlayerRetraceCallback(void) {
     int* ts;
     if (lbl_804CBF58 != NULL) lbl_804CBF58();
     ts = (int*)-1;
@@ -36,27 +37,27 @@ void fn_80236E18(void) {
             if (startOk()) {
                 if (T.a7 != 0) {
                     if (T.f0 - T.f4 <= 1) {
-                        ts = fn_80238184(0);
+                        ts = moviePopDecodedPictureSet(0);
                         T.f0++;
                     } else {
                         T.a5 = 2;
                     }
                 } else {
-                    ts = fn_80238184(0);
+                    ts = moviePopDecodedPictureSet(0);
                 }
             } else {
                 T.c8 = -1;
             }
         } else {
             if (T.c8 == 1) T.a5 = 2;
-            if (fn_802370F4()) {
+            if (movieFrameDueCheck()) {
                 if (T.a7 != 0) {
                     if (T.f0 - T.f4 <= 1) {
-                        ts = fn_80238184(0);
+                        ts = moviePopDecodedPictureSet(0);
                         T.f0++;
                     }
                 } else {
-                    ts = fn_80238184(0);
+                    ts = moviePopDecodedPictureSet(0);
                 }
             }
         }

@@ -2,7 +2,7 @@
 
    The disc has English subtitles for seven movies: pictures of the lines (Movie/Caption/e_*.cms,
    white letters with a black edge, IA4) and their times (Movie/caption_data.bin). The game's own
-   process (rK fn_800D0EE0 ff.) steps through them; its draw function asks here whether a line is to
+   process (rK movieCaptionFadeOutUpdate ff.) steps through them; its draw function asks here whether a line is to
    be drawn. Over a replacement movie the line is redrawn at four times the size with sharp edges. */
 #include "fe10/hdmovie.h"
 #include "fe10/mods.h"

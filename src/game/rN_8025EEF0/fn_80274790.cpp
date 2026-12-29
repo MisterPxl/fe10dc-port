@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Conversation room: layout and topic lists */
 #include "game/rN_8025EEF0/room.h"
 
@@ -7,28 +8,28 @@
 
 extern "C" {
 
-int fn_80275330(void);
-int fn_80275598(void);
-void* fn_8010B100(const char* s);
-const char* fn_800929AC(void* u);
-const char* fn_8009285C(void* u);
-void* fn_8010B1D8(const char* s);
-const char* fn_80118C44(void* u);
+int conversationRoomSelectionTextBuild(void);
+int conversationRoomCollectSpeakerRecords(void);
+void* chapterRecordByName(const char* s);
+const char* nameStringBuildSuffix3(void* u);
+const char* nameStringBuildSuffix0(void* u);
+void* personRecordByName(const char* s);
+const char* personDisplayName(void* u);
 char* strcpy(char* a, const char* b);
 #if TARGET_PC
-FE10_PROTO int fn_8024016C(void* e, ptr32<const void>);
+FE10_PROTO int conversationHasSpeakerNamed(void* e, ptr32<const void>);
 #else
-int fn_8024016C(void* e, const char* s);
+int conversationHasSpeakerNamed(void* e, const char* s);
 #endif
-int fn_80240140(void* e);
+int conversationFirstEmptySpeakerSlot(void* e);
 
-void fn_80274790(int a, f32 b) {
+void conversationRoomScrollStart(int a, f32 b) {
     roomData()->m1C = curF();
     roomData()->m1E = b;
     roomData()->m20 = roomData()->m22 = a;
 }
 
-void fn_80274A14(void) {
+void conversationRoomWindowSetup(void) {
     roomData()->m44 = 0x170;
     roomData()->m46 = 0xDA;
     roomData()->m40 = -roomData()->m44 / 2;
@@ -44,14 +45,14 @@ void fn_80274A14(void) {
     roomData()->m54 = 5;
 }
 
-int fn_80274E00(void) {
+int conversationRoomTextWindowOpen(void) {
     int r = 0;
     switch (roomData()->m30) {
     case 1:
-        r = fn_80275330();
+        r = conversationRoomSelectionTextBuild();
         break;
     case 2:
-        r = fn_80275598();
+        r = conversationRoomCollectSpeakerRecords();
         break;
     }
     if (r == 0) {
@@ -68,13 +69,13 @@ int fn_80274E00(void) {
     return 1;
 }
 
-int fn_80275330(void) {
+int conversationRoomSelectionTextBuild(void) {
     int off;
     ConvSt* st;
     int i;
     {
-        void* u = fn_8010B100(ST->names[curS()]);
-        fn_80290DDC(ST->text, lbl_8037359C + 0x29, fn_8009285C(u), fn_800929AC(u));
+        void* u = chapterRecordByName(ST->names[curS()]);
+        fn_80290DDC(ST->text, lbl_8037359C + 0x29, nameStringBuildSuffix0(u), nameStringBuildSuffix3(u));
     }
     ST->count = 0;
     for (i = 0, off = 0; (st = ST), i < st->n; off += 0x30, i++) {
@@ -100,7 +101,7 @@ int fn_80275330(void) {
     return 1;
 }
 
-int fn_80275598(void) {
+int conversationRoomCollectSpeakerRecords(void) {
 int off2;
 int i2;
     const char* name;
@@ -111,11 +112,11 @@ int i2;
         name = ST->names2[idx];
     }
     if (fn_80291188(name, lbl_8037359C + 0x2F) != 0) {
-        strcpy(ST->text, fn_80118C44(fn_8010B1D8(name)));
+        strcpy(ST->text, personDisplayName(personRecordByName(name)));
         ST->count = 0;
         for (i = 0, off = 0; i < ST->n; off += 0x30, i++) {
             int idx = curS();
-            if (fn_8024016C(ST->tbl + off, ST->names2[idx]) != 0) {
+            if (conversationHasSpeakerNamed(ST->tbl + off, ST->names2[idx]) != 0) {
                 if (ST->count >= 0x27) {
                     break;
                 }
@@ -128,10 +129,10 @@ int i2;
         }
         return 1;
     }
-    strcpy(ST->text, fn_800D0864(lbl_8037359C + 0x35));
+    strcpy(ST->text, messageTextResolve(lbl_8037359C + 0x35));
     ST->count = 0;
     for (i2 = 0, off2 = 0; i2 < ST->n; off2 += 0x30, i2++) {
-        if (fn_80240140(ST->tbl + off2) == 0) {
+        if (conversationFirstEmptySpeakerSlot(ST->tbl + off2) == 0) {
             if (ST->count >= 0x27) {
                 break;
             }

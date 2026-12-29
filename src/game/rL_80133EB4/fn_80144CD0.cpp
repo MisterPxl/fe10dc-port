@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rL_80133EB4/types.h"
 #if TARGET_PC
 #include "fe10/wgpipe.h" /* host: pipe stores go to the GX layer without a store fault */
@@ -30,36 +31,36 @@ union Fifo { volatile f32 f; volatile u8 b; };
 #endif
 extern "C" {
 extern u8 lbl_80386540[];
-extern MM* fn_8013B9A8(void);
-extern WP* fn_80083B84(void*);
+extern MM* sceneryRootGet(void);
+extern WP* procFindByScript(void*);
 extern void fn_80312344(void*, void*);
 extern void fn_80312318(void*);
-extern void fn_80006A64(void*, void*, int);
-extern void fn_80022254(void*, int);
+extern void tplGetTextureObject(void*, void*, int);
+extern void gfxLoadTextureObjectCached(void*, int);
 extern void fn_803031CC(void);
 extern void fn_80302B80(int, int);
 extern void fn_80303200(int, int, int, int, int);
-extern void fn_80021C34(int);
-extern void fn_80021F7C(int, int, int, int);
-extern void fn_80021B2C(int);
-extern void fn_80021A08(int, int, int, int, int, int, int);
-extern void fn_80021BF4(int);
-extern void fn_80021CB4(int, int, int, int);
-extern void fn_80021EF8(int, int);
-extern void fn_80021BA4(int, int, int, int);
-extern void fn_80021860(int, int, int);
-extern void fn_80021B68(int);
-extern void* fn_8000FB88(void);
+extern void gfxSetTextureGeneratorCountCached(int);
+extern void gfxSetTextureCoordGenCached(int, int, int, int);
+extern void gfxSetNumChansCached(int);
+extern void gfxSetChannelControlCached(int, int, int, int, int, int, int);
+extern void gfxSetCombinerStageCountCached(int);
+extern void gfxSetCombinerOrderCached(int, int, int, int);
+extern void gfxSetCombinerOpCached(int, int);
+extern void gfxSetBlendModeCached(int, int, int, int);
+extern void gfxSetDepthModeCached(int, int, int);
+extern void gfxSetCullModeCached(int);
+extern void* sharedCameraViewMtx(void);
 extern void fn_80312378(void*, void*, void*);
 extern void fn_80307E48(void*, int);
-extern void fn_80021784(int);
+extern void gfxSetCurrentMatrixCached(int);
 extern void fn_803045A0(int, int, int);
 extern void fn_8030456C(u8, int);
 extern void fn_80312444(void*, void*);
 extern void fn_80312494(void*, void*);
 extern void fn_80312DB4(void*, Vec*, Vec*);
 extern void fn_80304314(int, int, int);
-extern void fn_80011838(int);
+extern void gSceneDrawPassSet(int);
 
 static inline Part* Next(PList* l, Part* p) { return p == 0 ? l->head : p->next; }
 static inline Color Mk(u8 a, u8 b, u8 c, u8 d) { Color k; k.r = a; k.g = b; k.b = c; k.a = d; return k; }
@@ -76,10 +77,10 @@ static inline void DrawP(Vec v, Color c) {
     FIFO.f = 0.0f;
     FIFO.f = 0.0f;
 }
-void fn_80144CD0(RP* r) {
-    MM* mm = fn_8013B9A8();
+void particlePoolDrawPoints(RP* r) {
+    MM* mm = sceneryRootGet();
     if (mm == 0) return;
-    WP* w = fn_80083B84(lbl_80386540);
+    WP* w = procFindByScript(lbl_80386540);
     if (w == 0) return;
     Mtx mf;
     Mtx mc;
@@ -88,14 +89,14 @@ void fn_80144CD0(RP* r) {
     u8 tex[0x20];
     switch (w->x32) {
     case 0:
-        fn_80312344(fn_8013B9A8()->xe4, &mc);
+        fn_80312344(sceneryRootGet()->xe4, &mc);
         break;
     default:
         fn_80312318(&mc);
         break;
     }
-    fn_80006A64(r->tex, tex, 6);
-    fn_80022254(tex, 0);
+    tplGetTextureObject(r->tex, tex, 6);
+    gfxLoadTextureObjectCached(tex, 0);
     fn_803031CC();
     fn_80302B80(9, 1);
     fn_80302B80(0xB, 1);
@@ -103,24 +104,24 @@ void fn_80144CD0(RP* r) {
     fn_80303200(0, 9, 1, 4, 0);
     fn_80303200(0, 0xB, 1, 5, 0);
     fn_80303200(0, 0xD, 1, 4, 0);
-    fn_80021C34(1);
-    fn_80021F7C(0, 1, 4, 0x3C);
-    fn_80021B2C(1);
-    fn_80021A08(4, 0, 1, 1, 0, 0, 2);
-    fn_80021BF4(1);
-    fn_80021CB4(0, 0, 0, 4);
-    fn_80021EF8(0, 0);
-    fn_80021BA4(1, 4, 5, 0);
-    fn_80021860(1, 3, 0);
-    fn_80021B68(0);
-    fn_80312378(fn_8000FB88(), &mc, &mf);
+    gfxSetTextureGeneratorCountCached(1);
+    gfxSetTextureCoordGenCached(0, 1, 4, 0x3C);
+    gfxSetNumChansCached(1);
+    gfxSetChannelControlCached(4, 0, 1, 1, 0, 0, 2);
+    gfxSetCombinerStageCountCached(1);
+    gfxSetCombinerOrderCached(0, 0, 0, 4);
+    gfxSetCombinerOpCached(0, 0);
+    gfxSetBlendModeCached(1, 4, 5, 0);
+    gfxSetDepthModeCached(1, 3, 0);
+    gfxSetCullModeCached(0);
+    fn_80312378(sharedCameraViewMtx(), &mc, &mf);
     fn_80307E48(&mf, 0);
-    fn_80021784(0);
+    gfxSetCurrentMatrixCached(0);
     f32 s = 42.0f * w->x38;
     fn_803045A0(0, 0, 1);
     fn_8030456C(s, 5);
     Part* p = 0;
-    fn_80312444(fn_8000FB88(), &ma);
+    fn_80312444(sharedCameraViewMtx(), &ma);
     fn_80312494(&mc, &m7);
     fn_80312378(&m7, &ma, &mf);
     {
@@ -137,6 +138,6 @@ Vec* o = q; Vec* b = o; for (int i = 0; i < 4; i++, o++, b++) { fn_80312DB4(&mf,
         DrawP(p->pos, c);
     }
     fn_803045A0(0, 0, 0);
-    fn_80011838(-1);
+    gSceneDrawPassSet(-1);
 }
 }

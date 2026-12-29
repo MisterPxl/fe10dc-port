@@ -70,8 +70,8 @@ bool gDevice = false;
 
 /* AI DMA (AIInitDMA / AIStartDMA / AIRegisterDMACallback): the movie player's audio.
    On the Wii the AI plays one DMA block after the other; when a block starts it raises the
-   DMA interrupt, whose callback (rI fn_80237428) registers the next block with AIInitDMA and
-   fills it (MixAudio fn_80237590, 0x180 bytes = 96 stereo samples = 3 ms).
+   DMA interrupt, whose callback (rI thpAudioDmaCallback) registers the next block with AIInitDMA and
+   fills it (MixAudio movieAudioMixSamples, 0x180 bytes = 96 stereo samples = 3 ms).
    Here the callback runs as a posted interrupt (fe10_irq_post), i.e. at the running game
    thread's next poll point, a few ms later. The mixer therefore never waits for it: every
    completed callback appends the block it just filled to a FIFO (aiIrq), the mixer takes 96
@@ -118,7 +118,7 @@ void aiIrq(void* arg) {
     if (!p || !gAiOn.load()) return;
     if (gAiWr - gAiRd + n > kAiCap) return;   /* cannot happen with <= kAiAheadMax blocks */
     for (uint32_t i = 0; i < n; i++) {
-        /* host-endian: the game's MixAudio (fn_80237590) writes the THP decoder's native s16
+        /* host-endian: the game's MixAudio (movieAudioMixSamples) writes the THP decoder's native s16
            samples into the DMA block. AI order is right, left (the SDK's THPAudioDecode puts
            the left channel at +1, as Dolphin's DMA mixer reads it) */
         int16_t l, r;

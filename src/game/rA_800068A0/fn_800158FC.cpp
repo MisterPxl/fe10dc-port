@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* GParticle.c update. Paired-single loads and stores go through OSFastCast-style inline asm. */
 #include "game/rA_800068A0/types.h"
 extern "C" {
@@ -38,20 +39,20 @@ typedef struct PActor { u8 x0[8]; C4 col; u8 mt[0x54 - 0xC]; FE10_P32(PState) st
 typedef struct PActor { u8 x0[8]; C4 col; u8 mt[0x54 - 0xC]; PState* st; } PActor;
 #endif
 extern char lbl_80360DF8[];
-extern PMats* fn_80007F3C(PActor*);
-extern void* fn_80007F10(PActor*);
-extern void* fn_80007EE4(PActor*);
-extern PNode* fn_8000F3D4(void*, int);
-extern int fn_8000AB6C(void*, int, u8*, f32);
-extern int fn_8000A838(void*, int, int, C4*, f32);
-extern void fn_8001E008(const char*, int, const char*);
-extern int fn_8000A7A0(PKeyK*, int, int);
-extern S6 fn_8001E144(const Vec*);
-extern void* fn_8001E1A4(void*, Mtx);
-extern void* fn_8001E318(Mtx, void*);
+extern PMats* gActorOwnerMeshData(PActor*);
+extern void* gActorOwnerClip(PActor*);
+extern void* gActorOwnerSkeleton(PActor*);
+extern PNode* gAnimSkeletonNodeAt(void*, int);
+extern int gAnimByteTrackSample(void*, int, u8*, f32);
+extern int gAnimColourCurveSample(void*, int, int, C4*, f32);
+extern void gAssertStub(const char*, int, const char*);
+extern int trackKeyIndexAt(PKeyK*, int, int);
+extern S6 floatTripleToFixedS16(const Vec*);
+extern void* fixedS16BlockToFloat(void*, Mtx);
+extern void* floatBlockToFixedS16(Mtx, void*);
 extern void fn_80312DB4(const Mtx, const Vec*, Vec*);
-extern void fn_8001D44C(void*, Mtx);
-extern void fn_8001E6D0(const Mtx, Mtx);
+extern void objectLocalMatrixBuild(void*, Mtx);
+extern void matrixCopyWithoutTranslation(const Mtx, Mtx);
 #if TARGET_PC
 /* Host: GQR model and quantized loads/stores of fe10/gekko.h */
 static inline void FastCast(void) { fe10_fastcast_init(); }
@@ -79,7 +80,7 @@ static inline void SetG5(register u32 v) { asm { mtspr 0x395, v } }
 static inline f32 LD5(register const void* p) { register f32 r; asm { psq_l r, 0(p), 1, 5 } return r; }
 static inline s16 f2s(register f32 v) { u32 tmp; register u32* p = &tmp; register s16 out; asm { psq_st v, 0(p), 1, 5; lha out, 0(p) } return out; }
 #endif
-void fn_800158FC(PActor* a) {
+void gParticleAnimStep(PActor* a) {
 /*P*/
     PState* st;
     PMats* mats;
@@ -115,9 +116,9 @@ void fn_800158FC(PActor* a) {
     Mtx mp;
     FastCast();
     st = a->st;
-    mats = fn_80007F3C(a);
-    anm = fn_80007F10(a);
-    model = fn_80007EE4(a);
+    mats = gActorOwnerMeshData(a);
+    anm = gActorOwnerClip(a);
+    model = gActorOwnerSkeleton(a);
     if (st != 0) {
         zero = 0;
         info = st->info;
@@ -126,14 +127,14 @@ void fn_800158FC(PActor* a) {
         s = info->segs;
         idx = 0;
         for (i = 0; i < info->nseg; i++, s++, b++) {
-            if (fn_8000F3D4(model, s->node)->flags & 0x40000000) {
+            if (gAnimSkeletonNodeAt(model, s->node)->flags & 0x40000000) {
                 idx += s->count;
                 continue;
             }
             fr = b->cur;
             col = mats->e[s->mat].col;
-            fn_8000AB6C(anm, s->mat, &col.a, fr);
-            fn_8000A838(anm, s->mat, 7, &col, fr);
+            gAnimByteTrackSample(anm, s->mat, &col.a, fr);
+            gAnimColourCurveSample(anm, s->mat, 7, &col, fr);
             if (a->col.r < 0x80) col.r = (a->col.r * col.r) >> 7;
             if (a->col.g < 0x80) col.g = (a->col.g * col.g) >> 7;
             if (a->col.b < 0x80) col.b = (a->col.b * col.b) >> 7;
@@ -159,7 +160,7 @@ void fn_800158FC(PActor* a) {
             SetG5(0x00070007);
             for (j = 0; j < s->count; j++, e++, p++, kk += 0xC) {
                 if (e->idx != idx++) {
-                    fn_8001E008(lbl_80360DF8 + 1, 0x204, lbl_80360DF8 + 0xD);
+                    gAssertStub(lbl_80360DF8 + 1, 0x204, lbl_80360DF8 + 0xD);
                 }
                 if (p->age >= 0.0f) {
                     f32 t0 = LD5(kk + 2);
@@ -197,7 +198,7 @@ void fn_800158FC(PActor* a) {
                         } else if (k < keys[0].f) {
                             v = LD5(&keys[0].v);
                         } else {
-                            PKeyK* c = &keys[fn_8000A7A0(keys, k, n)];
+                            PKeyK* c = &keys[trackKeyIndexAt(keys, k, n)];
                             f32 v0 = LD5(&c[0].v);
                             f32 v1 = LD5(&c[1].v);
                             SetG5(0x00070007);
@@ -226,7 +227,7 @@ void fn_800158FC(PActor* a) {
                     if (p->x4A >= 0) {
                         S6 u;
                         slot = (p->x49 + p->x48) % 32;
-                        u = fn_8001E144(&p->pos);
+                        u = floatTripleToFixedS16(&p->pos);
                         b->trail[slot + p->x4A] = u;
                         if (p->x48 < 0x20) {
                             p->x48 = p->x48 + 1;
@@ -234,7 +235,7 @@ void fn_800158FC(PActor* a) {
                             p->x49 = (slot + 1) % 32;
                         }
                     }
-                    fn_8001E1A4(p->rot, mv);
+                    fixedS16BlockToFloat(p->rot, mv);
                     fn_80312DB4(mv, &p->vel, &p->vel);
                     p->pos.x = p->vel.x * b->dt + p->pos.x;
                     p->pos.y = p->vel.y * b->dt + p->pos.y;
@@ -257,12 +258,12 @@ void fn_800158FC(PActor* a) {
                         p2->pos.y = LD5(k2 + 8);
                         p2->pos.z = LD5(k2 + 0xA);
                         SetG5(0x00070007);
-                        fn_8001D44C(a->mt, mp);
+                        objectLocalMatrixBuild(a->mt, mp);
                         if (!(s->flags & 0x20)) {
                             fn_80312DB4(mp, &p2->pos, &p2->pos);
                         }
-                        fn_8001E6D0(mp, mp);
-                        fn_8001E318(mp, p2->rot);
+                        matrixCopyWithoutTranslation(mp, mp);
+                        floatBlockToFixedS16(mp, p2->rot);
                     }
                 }
             }

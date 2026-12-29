@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rB_8002E1C4/types.h"
 
 /* Map-range highlight helpers. Each builds a small functor on the stack
@@ -17,8 +18,8 @@ typedef struct Functor {
 } Functor;
 
 extern u8 lbl_803E7320[];
-void fn_800CFB34(void* map);            /* clear highlight layer */
-void fn_800392FC(Functor* f, s8 x, s8 y); /* run functor over range */
+void pairListInit(void* map);            /* clear highlight layer */
+void neighbourUnitsOpenVisit(Functor* f, s8 x, s8 y); /* run functor over range */
 
 #define RANGE_FN(name, vtbl) \
     extern u8 vtbl[]; \
@@ -27,15 +28,15 @@ void fn_800392FC(Functor* f, s8 x, s8 y); /* run functor over range */
         Functor f; \
         f.vt = vtbl; \
         f.u = u; \
-        fn_800CFB34(lbl_803E7320); \
-        fn_800392FC(&f, f.u->x, f.u->y); \
+        pairListInit(lbl_803E7320); \
+        neighbourUnitsOpenVisit(&f, f.u->x, f.u->y); \
     }
 
-RANGE_FN(fn_8003AFF8, lbl_803795C8)
-RANGE_FN(fn_8003B04C, lbl_803795B8)
-RANGE_FN(fn_8003B0A0, lbl_803795A8)
-RANGE_FN(fn_8003B0F4, lbl_80379598)
-RANGE_FN(fn_8003B148, lbl_80379588)
-RANGE_FN(fn_8003B19C, lbl_80379578)
-RANGE_FN(fn_8003B1F0, lbl_80379568)
-RANGE_FN(fn_8003B244, lbl_80379558)
+RANGE_FN(adjacentScanFriendlyTarget, lbl_803795C8)
+RANGE_FN(adjacentScanItemSlots, lbl_803795B8)
+RANGE_FN(adjacentScanHostileNonBoss, lbl_803795A8)
+RANGE_FN(adjacentDispatchOwnTeamFlagged, lbl_80379598)
+RANGE_FN(adjacentDispatchFriendly, lbl_80379588)
+RANGE_FN(adjacentScanHostileNonBossAlt, lbl_80379578)
+RANGE_FN(valiantTargetsScan, lbl_80379568)
+RANGE_FN(adjacentScanFriendlyHurtOrStatus, lbl_80379558)

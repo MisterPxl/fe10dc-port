@@ -1,6 +1,7 @@
-/* fn_801681E0 and fn_80168558: MSL std::sort over the AI turn-order list (Unit* elements, comparator through a
+#include "game/names.h"
+/* sortWordRangeByFunction and sortWordRange: MSL std::sort over the AI turn-order list (Unit* elements, comparator through a
  * function pointer): __selection_sort (min_element) up to 20 elements, otherwise median-of-three quicksort with a
- * rotating "shuffle" offset (SH) for the median picks. fn_801681E0 takes the comparator by value, fn_80168558 by
+ * rotating "shuffle" offset (SH) for the median picks. sortWordRangeByFunction takes the comparator by value, sortWordRange by
  * reference; both are the same template body, written once as a macro. Names guessed. Round m15. */
 #include "game/rQ_80163178/base.h"
 #pragma use_lmw_stmw on
@@ -12,8 +13,8 @@ struct Cmp { CmpF f; };
 extern "C" {
 extern int lbl_804CA7B4;
 extern int lbl_804CA7B8;
-void fn_801688D0(u32* a, u32* b, u32* c, Cmp* f);
-void fn_80168558(u32* first, u32* last, Cmp* comp);
+void sortWordMedianOfThree(u32* a, u32* b, u32* c, Cmp* f);
+void sortWordRange(u32* first, u32* last, Cmp* comp);
 }
 
 #define SWAP(a, b) { u32 t = *(a); *(a) = *(b); *(b) = t; }
@@ -51,7 +52,7 @@ static inline void Sel(u32* first, u32* last, Cmp* c) {
         { q = 3 * len / 4; m2 = first + (q + SH % 5); } \
         if (++SH >= 5) SH = -4; \
         pivot = last - 1; \
-        fn_801688D0(m1, m2, pivot, C); \
+        sortWordMedianOfThree(m1, m2, pivot, C); \
         i = first; \
         j = pivot; \
         while ((C)->f(*i, *pivot)) ++i; \
@@ -89,16 +90,16 @@ static inline void Sel(u32* first, u32* last, Cmp* c) {
             } \
             first = i; \
         } else if (i - first < last - i) { \
-            fn_80168558(first, i, C); \
+            sortWordRange(first, i, C); \
             first = i; \
         } else { \
-            fn_80168558(i, last, C); \
+            sortWordRange(i, last, C); \
             last = i; \
         } \
     }
 
 extern "C" {
-void fn_801681E0(u32* first, u32* last, CmpF comp) {
+void sortWordRangeByFunction(u32* first, u32* last, CmpF comp) {
     u32* k;
     u32* j;
     u32* pivot;
@@ -111,7 +112,7 @@ void fn_801681E0(u32* first, u32* last, CmpF comp) {
     int q;
     SORT_BODY((Cmp*)&comp, lbl_804CA7B4)
 }
-void fn_80168558(u32* first, u32* last, Cmp* comp) {
+void sortWordRange(u32* first, u32* last, Cmp* comp) {
     u32* j;
     u32* min;
     u32* k;

@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rG_800A3D88/types.h"
 
 extern "C" {
@@ -42,17 +43,17 @@ struct Body {
 };
 #endif
 extern char lbl_80365064[];
-f32 fn_800A84A4(const char*);
-int fn_800BD280(Tgt*);
+f32 battleSetupValue(const char*);
+int fxEntityHasModel(Tgt*);
 #if TARGET_PC
-Vec fn_800B3A1C(Tgt*, int, int);  /* by value on the host (tools/port/sretfix.py) */
-#define fn_800B3A1C(o, ...) ((void)(*(o) = fn_800B3A1C(__VA_ARGS__)))
+Vec fxEntityCameraPoint(Tgt*, int, int);  /* by value on the host (tools/port/sretfix.py) */
+#define fn_800B3A1C(o, ...) ((void)(*(o) = fxEntityCameraPoint(__VA_ARGS__)))
 #else
-void fn_800B3A1C(Vec*, Tgt*, int, int);
+void fxEntityCameraPoint(Vec*, Tgt*, int, int);
 #endif
 void fn_80313484(Vec*, Vec*, Vec*);
-f32 fn_800A7370(void*, const char*);
-u32 fn_80089ED0();
+f32 battleParamValue(void*, const char*);
+u32 randStir();
 #if TARGET_PC
 class Snd {
 public:
@@ -148,7 +149,7 @@ public:
 extern Snd* lbl_804CB5B8;
 #define ADV(q) (q = (Body*)((u8*)q + 4))
 // Battle body: zoom factor from the distance between the two characters.
-f32 fn_800A5120(Body* b) {
+f32 fxSeqComputeScale(Body* b) {
     Vec v[2];
     Vec d, t;
     Body* q;
@@ -158,14 +159,14 @@ f32 fn_800A5120(Body* b) {
     if ((b->m72 & 0xE000U) == 0x6000) {
         const char* s = lbl_80365064;
         f32 k = 40.0f;
-        f32 lo = fn_800A84A4(s + 0xAA);
-        f32 hi = fn_800A84A4(s + 0xB7);
+        f32 lo = battleSetupValue(s + 0xAA);
+        f32 hi = battleSetupValue(s + 0xB7);
         q = b;
         p = v;
         n = 0;
         for (i = 0; i < 2; i++, ADV(q), p++) {
-            if (fn_800BD280(q->mA0[0])) {
-                fn_800B3A1C(&t, q->mA0[0], (b->m72 >> 10) & 1, -1);
+            if (fxEntityHasModel(q->mA0[0])) {
+                fxEntityCameraPoint(&t, q->mA0[0], (b->m72 >> 10) & 1, -1);
                 n++;
                 *p = t;
             }

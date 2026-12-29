@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rE_800E5DE4/types.h"
 #pragma auto_inline off
 
@@ -127,44 +128,44 @@ typedef struct HObj { u8 pad[0x48B]; u8 b48B; } HObj;
 
 extern "C" {
 extern Pad* lbl_804CB5B8;
-extern void fn_800EFEB8(Handle*, int, BtlProc*);
-extern Vec fn_800D5C44(Handle*);
-extern Vec fn_800D5B4C(Handle*);
-extern void fn_800EE61C(const Vec&, int, BtlProc*);
+extern void onBtVaryNodeSpawn(Handle*, int, BtlProc*);
+extern Vec effectActorUnitCentrePos(Handle*);
+extern Vec effectActorUnitPosition(Handle*);
+extern void numberPopupSpawn(const Vec&, int, BtlProc*);
 #if TARGET_PC   /* the definition takes the Vec by value (arm64: s0-s2) */
-extern void fn_800EE1BC(fe10_vec3, BtlProc*);
-#define fn_800EE1BC(v, p) fn_800EE1BC(*(const fe10_vec3*)&(v), p)
+extern void missIconSpawn(fe10_vec3, BtlProc*);
+#define fn_800EE1BC(v, p) missIconSpawn(*(const fe10_vec3*)&(v), p)
 #else
-extern void fn_800EE1BC(const Vec&, BtlProc*);
+extern void missIconSpawn(const Vec&, BtlProc*);
 #endif
-extern void fn_800EDE14(const Vec&, BtlProc*);
-extern void fn_800EB590(BtlProc*);
-extern BOOL fn_801CFE78(BSeq*, u16);
-extern int fn_801D0214(BSeq*, u16);
-extern Handle* fn_801D0784(BSeq*, int);
-extern BOOL fn_801CFDEC(BSeq*, u16);
-extern BOOL fn_801D012C(BSeq*, u16);
-extern void* fn_801D009C(BSeq*, u16);
+extern void noDamageIconSpawn(const Vec&, BtlProc*);
+extern void unitActionEffectsSpawn(BtlProc*);
+extern BOOL battleEventCodeInSetB(BSeq*, u16);
+extern int battleEventCodeFighterSide(BSeq*, u16);
+extern Handle* battleFighterSlotAddress(BSeq*, int);
+extern BOOL battleEventCodeIsSkill(BSeq*, u16);
+extern BOOL battleEventCodeHasName(BSeq*, u16);
+extern void* battleEventNameHandleForId(BSeq*, u16);
 #if TARGET_PC
-extern FE10_PROTO ptr32<void> fn_8013B9B0(void);
+extern FE10_PROTO ptr32<void> sceneryMapProcGet(void);
 #else
-extern void* fn_8013B9B0(void);
+extern void* sceneryMapProcGet(void);
 #endif
-extern void fn_801CE2F4(void*, int, void*);
+extern void effectNameBannerSpawn(void*, int, void*);
 #if TARGET_PC
-extern FE10_PROTO void fn_80102928(void*, int, int, int, p32arg);
-extern FE10_PROTO void fn_80102D70(void*, const char*, p32arg, p32arg);
+extern FE10_PROTO void unitAnimRecordStart(void*, int, int, int, p32arg);
+extern FE10_PROTO void unitAnimWaitSpawnByName(void*, const char*, p32arg, p32arg);
 #else
-extern void fn_80102928(void*, int, int, int, int);
-extern void fn_80102D70(void*, const char*, int, int);
+extern void unitAnimRecordStart(void*, int, int, int, int);
+extern void unitAnimWaitSpawnByName(void*, const char*, int, int);
 #endif
-extern void* fn_80103234(void*, int, int, void*);
-extern char* fn_800D621C(BSeq*);
-extern void* fn_800E3810(char*, void*);
-extern void fn_800E5BB0(void*, UnitObj*);
-extern f32 fn_800D5F6C(Handle*);
-extern void fn_800E49AC(void*, f32);
-extern void fn_802549C4(const char*, const Vec&, f32);
+extern void* unitFlashReplaceSpawn(void*, int, int, void*);
+extern char* battleEventEffectRecordFor(BSeq*);
+extern void* effectNodeCreateByName(char*, void*);
+extern void effectAimAtUnitRecord(void*, UnitObj*);
+extern f32 effectActorUnitFacingAngle(Handle*);
+extern void effectSetAngleYOrRandom(void*, f32);
+extern void soundSfxStartAt(const char*, const Vec&, f32);
 
 #pragma pool_strings on
 void pool_72a0() {
@@ -205,43 +206,43 @@ static inline void* Act(Handle* h) {
     return h->obj ? h->obj->actor : 0;
 }
 static inline void PopN(Vec v, int n, BtlProc* p) {
-    fn_800EE61C(v, n, p);
+    numberPopupSpawn(v, n, p);
 }
 static inline void Pop1(Vec v, BtlProc* p) {
-    fn_800EE1BC(v, p);
+    missIconSpawn(v, p);
 }
 static inline void Pop2(Vec v, BtlProc* p) {
-    fn_800EDE14(v, p);
+    noDamageIconSpawn(v, p);
 }
 static inline void Snd(const char* s, const Vec& v) {
     Vec w;
     w = v;
-    fn_802549C4(s, w, 0.0f);
+    soundSfxStartAt(s, w, 0.0f);
 }
 static inline void Snd2(const char* s, Vec v) {
     Vec w;
     w = v;
-    fn_802549C4(s, w, 0.0f);
+    soundSfxStartAt(s, w, 0.0f);
 }
 static inline void Item(BtlProc* p, u16 id) {
-    if (fn_801CFE78(p->seq, id)) {
-        Handle* h = fn_801D0784(p->seq, fn_801D0214(p->seq, id));
-        if ((!fn_801CFDEC(p->seq, id) || (int)p->seq->bB == 1) && h && fn_801D012C(p->seq, id)) {
-            void* a = fn_801D009C(p->seq, id);
+    if (battleEventCodeInSetB(p->seq, id)) {
+        Handle* h = battleFighterSlotAddress(p->seq, battleEventCodeFighterSide(p->seq, id));
+        if ((!battleEventCodeIsSkill(p->seq, id) || (int)p->seq->bB == 1) && h && battleEventCodeHasName(p->seq, id)) {
+            void* a = battleEventNameHandleForId(p->seq, id);
             HObj* o = (HObj*)h->obj;
-            void* b = fn_8013B9B0();
+            void* b = sceneryMapProcGet();
             if (o->b48B) {
-                fn_801CE2F4(a, 9, b);
+                effectNameBannerSpawn(a, 9, b);
             } else {
-                fn_801CE2F4(a, 10, b);
+                effectNameBannerSpawn(a, 10, b);
             }
         }
     }
 }
 static inline void Snd3(Handle* h) {
     Vec w;
-    w = fn_800D5B4C(h);
-    fn_802549C4("SFX_BMP_MISS1", w, 0.0f);
+    w = effectActorUnitPosition(h);
+    soundSfxStartAt("SFX_BMP_MISS1", w, 0.0f);
 }
 static inline void Notify(BtlProc* p) {
     int i;
@@ -255,39 +256,39 @@ static inline void Notify(BtlProc* p) {
 
 #pragma use_lmw_stmw off
 static inline void Fx(BtlProc* p) {
-    char* s = fn_800D621C(p->seq);
+    char* s = battleEventEffectRecordFor(p->seq);
     if (s) {
-        void* c = fn_800E3810(s, p);
+        void* c = effectNodeCreateByName(s, p);
         if (c) {
-            fn_800E5BB0(c, p->h2->obj);
-            fn_800E49AC(c, fn_800D5F6C(p->h2));
+            effectAimAtUnitRecord(c, p->h2->obj);
+            effectSetAngleYOrRandom(c, effectActorUnitFacingAngle(p->h2));
         }
     }
 }
-void fn_800EBB74(BtlProc* p) {
+void battleSeqNoDamageEffectSpawn(BtlProc* p) {
     void* a = Act(p->h1);
     void* b = Act(p->h2);
     if (p->b40 != 2) {
         if (p->seq->kind == 0x70) {
-            Pop1(fn_800D5C44(p->h2), p);
+            Pop1(effectActorUnitCentrePos(p->h2), p);
         } else {
-            Pop2(fn_800D5C44(p->h2), p);
+            Pop2(effectActorUnitCentrePos(p->h2), p);
         }
     }
     Fx(p);
-    Snd("SFX_BMP_NO_DAMAGE1", fn_800D5B4C(p->h2));
+    Snd("SFX_BMP_NO_DAMAGE1", effectActorUnitPosition(p->h2));
     lbl_804CB5B8->Rumble(4);
     Notify(p);
     if (b) {
         if (p->b48 >= 0) {
-            fn_80102928(b, p->b48, 2, 0, 0);
-            fn_80102D70(b, OUCH, 8, 0);
+            unitAnimRecordStart(b, p->b48, 2, 0, 0);
+            unitAnimWaitSpawnByName(b, OUCH, 8, 0);
         }
-        fn_80103234(b, 1, 2, p);
+        unitFlashReplaceSpawn(b, 1, 2, p);
     }
     if (a && p->b49 >= 0) {
-        fn_80102928(a, p->b49, 2, 0, 0);
-        fn_80102D70(a, OUCH, 8, 0);
+        unitAnimRecordStart(a, p->b49, 2, 0, 0);
+        unitAnimWaitSpawnByName(a, OUCH, 8, 0);
         p->b46 = 0;
     }
 }

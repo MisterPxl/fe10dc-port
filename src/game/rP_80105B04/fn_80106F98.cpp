@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rP_80105B04/rp.h"
 
 /* Biorhythm. "BioParam" holds the band limits, "BioData" one row per
@@ -49,14 +50,14 @@ static inline f32 BioSign2(f32 m) {
 }
 extern "C" {
 extern char lbl_80367F28[];
-void* fn_80077064(const char* name);
+void* residentDataFindByName(const char* name);
 double fn_80295940(double x);
 double fn_80295A94(double x);
-int fn_80089C1C();
-f32 fn_80127868(BioUnit* u);
+int randomPercentRoll();
+f32 unitBiorhythmValue(BioUnit* u);
 
-void fn_80106F98(f32* out, f32 k) {
-    BioParam* p = (BioParam*)fn_80077064(lbl_80367F28);
+void biorhythmThresholdsScaled(f32* out, f32 k) {
+    BioParam* p = (BioParam*)residentDataFindByName(lbl_80367F28);
     out[0] = p[0].v * k;
     out[1] = p[1].v * k;
     out[2] = p[2].v * k;
@@ -64,25 +65,25 @@ void fn_80106F98(f32* out, f32 k) {
     out[4] = p[4].v * k;
 }
 
-void fn_8010701C(BioUnit* u, f32* a, f32* b, f32* c, f32* d) {
+void unitBiorhythmWaveParams(BioUnit* u, f32* a, f32* b, f32* c, f32* d) {
     s8 curve = u->curve;
     BioRow* r;
     if (curve < 0) curve = u->person->e4;
-    r = (BioRow*)fn_80077064(lbl_80367F28 + 9);
+    r = (BioRow*)residentDataFindByName(lbl_80367F28 + 9);
     *a = r[(u8)curve].a;
     *b = r[(u8)curve].b;
     *c = r[(u8)curve].c;
     *d = r[(u8)curve].d;
 }
 
-f32 fn_801070A4(BioUnit* u) {
+f32 unitBiorhythmWaveNow(BioUnit* u) {
     s16 t = u->time;
     s8 curve = u->curve;
     BioRow* r;
     f32 d, b, c, a, s, p, q;
     int ph;
     if (curve < 0) curve = u->person->e4;
-    r = (BioRow*)fn_80077064(lbl_80367F28 + 9);
+    r = (BioRow*)residentDataFindByName(lbl_80367F28 + 9);
     a = r[(u8)curve].a;
     b = r[(u8)curve].b;
     c = r[(u8)curve].c;
@@ -94,13 +95,13 @@ f32 fn_801070A4(BioUnit* u) {
     return a * b * (f32)fn_80295940(c * q + p) + d;
 }
 
-f32 fn_801071C4(BioUnit* u, int t) {
+f32 unitBiorhythmWaveAt(BioUnit* u, int t) {
     s8 curve = u->curve;
     BioRow* r;
     f32 a, b, d, c, p, q;
     int ph;
     if (curve < 0) curve = u->person->e4;
-    r = (BioRow*)fn_80077064(lbl_80367F28 + 9);
+    r = (BioRow*)residentDataFindByName(lbl_80367F28 + 9);
     a = r[(u8)curve].a;
     b = r[(u8)curve].b;
     c = r[(u8)curve].c;
@@ -112,13 +113,13 @@ f32 fn_801071C4(BioUnit* u, int t) {
     return a * b * (f32)fn_80295940(c * q + p) + d;
 }
 
-f32 fn_801072E4(BioUnit* u) {
+f32 unitBiorhythmPeakPhase(BioUnit* u) {
     s8 curve = u->curve;
     BioRow* r;
     f32 a, b, c, p, s;
     int ph;
     if (curve < 0) curve = u->person->e4;
-    r = (BioRow*)fn_80077064(lbl_80367F28 + 9);
+    r = (BioRow*)residentDataFindByName(lbl_80367F28 + 9);
     a = r[(u8)curve].a;
     b = r[(u8)curve].b;
     c = r[(u8)curve].c;
@@ -132,13 +133,13 @@ f32 fn_801072E4(BioUnit* u) {
     return 100.0f * (((f32)fn_80295A94(s) - p) / c) / 6.2831855f;
 }
 
-f32 fn_80107444(BioUnit* u) {
+f32 unitBiorhythmTroughPhase(BioUnit* u) {
     s8 curve = u->curve;
     BioRow* r;
     f32 a, b, c, p, s;
     int ph;
     if (curve < 0) curve = u->person->e4;
-    r = (BioRow*)fn_80077064(lbl_80367F28 + 9);
+    r = (BioRow*)residentDataFindByName(lbl_80367F28 + 9);
     a = r[(u8)curve].a;
     b = r[(u8)curve].b;
     c = r[(u8)curve].c;
@@ -154,26 +155,26 @@ f32 fn_80107444(BioUnit* u) {
 
 static inline int BioBand(f32 x) {
     f32 t[5];
-    fn_80106F98(t, 1.0f);
+    biorhythmThresholdsScaled(t, 1.0f);
     if (t[0] <= x) return 0;
     if (t[1] <= x) return 1;
     if (t[3] < x) return 2;
     if (t[4] < x) return 3;
     return 4;
 }
-int fn_801076D0(BioUnit* u) {
-    return BioBand(fn_80127868(u));
+int unitBiorhythmCategory(BioUnit* u) {
+    return BioBand(unitBiorhythmValue(u));
 }
-int fn_8010779C(BioUnit* u, f32 x) {
+int biorhythmCategoryOf(BioUnit* u, f32 x) {
     return BioBand(x);
 }
 
-f32 fn_801075A4(BioUnit* u, s8 id) {
+f32 unitBiorhythmPhaseRoll(BioUnit* u, s8 id) {
     s8 curve = u->curve;
     BioRow* r;
     f32 a, b, v;
     if (curve < 0) curve = u->person->e4;
-    r = (BioRow*)fn_80077064(lbl_80367F28 + 9);
+    r = (BioRow*)residentDataFindByName(lbl_80367F28 + 9);
     a = r[(u8)curve].a;
     b = r[(u8)curve].b;
     switch (id) {
@@ -184,7 +185,7 @@ f32 fn_801075A4(BioUnit* u, s8 id) {
     case 4: v = 62.5f; break;
     case 5: v = 87.5f; break;
     case 6: v = 75.0f; break;
-    default: v = fn_80089C1C(); break;
+    default: v = randomPercentRoll(); break;
     }
     if (a * b < 0.0f) v += 50.0f;
     while (100.0f < v) v -= 100.0f;

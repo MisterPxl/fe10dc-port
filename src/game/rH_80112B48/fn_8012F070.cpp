@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Map camera view bounds from the four screen corners, 8012F070. */
 #include "game/rH_80112B48/types.h"
 #pragma auto_inline off
@@ -67,13 +68,13 @@ public:
 extern Cam* lbl_804CB81C;
 struct Fl { u8 pad[0x93c]; f32 x; f32 y; u8 pad2[8]; f32 z; };
 #if TARGET_PC
-extern FE10_PROTO void fn_80011C60(p32arg, void*, Vec*);
+extern FE10_PROTO void gCameraInverseTransformPoint(p32arg, void*, Vec*);
 #else
-extern void fn_80011C60(int, void*, Vec*);
+extern void gCameraInverseTransformPoint(int, void*, Vec*);
 #endif
 extern const f32 lbl_80369260[12];
 struct V2 { f32 x,y,z; };
-void fn_8012F070(Cam* c) {
+void cameraComputeScreenBounds(Cam* c) {
     f32* q;
     int i;
     f32 t[12] = {-1.0f, -1.0f, 0.0f, 1.0f, -1.0f, 0.0f, 1.0f, 1.0f, 0.0f, -1.0f, 1.0f, 0.0f};
@@ -86,7 +87,7 @@ void fn_8012F070(Cam* c) {
     b.y = -1000.0f;
     q = t;
     for (i = 0; i < 4; i++) {
-        fn_80011C60(0, q, &o);
+        gCameraInverseTransformPoint(0, q, &o);
         if (a.x > o.x) a.x = o.x;
         if (a.y > o.y) a.y = o.y;
         if (b.x < o.x) b.x = o.x;

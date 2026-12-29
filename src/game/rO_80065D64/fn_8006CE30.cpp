@@ -1,4 +1,5 @@
-/* fn_8006CE30: exact (round m7), from wip/r16_fn_8006CE30.cpp. Only the declaration order changed:
+#include "game/names.h"
+/* battleClassChangeRecordSetup: exact (round m7), from wip/r16_fn_8006CE30.cpp. Only the declaration order changed:
  * log, g, i first, then the stat differences as d8, d7, d9, d6..d1, d10. Register rank here is not
  * "first declared gets r31": the six longest-lived differences (d1..d6) are coloured first in reverse
  * declaration order, then b and the call temporary, then the short-lived d8, d7, d9 in declaration order. */
@@ -41,7 +42,7 @@ struct Battle {
 
 
 extern "C" {
-extern void fn_8002600C(void*, int, int);
+extern void eventPushValue(void*, int, int);
 struct BattleLog {
     u8 x[0x20];    /* 0 */
     s16 a[0x20];   /* 20 */
@@ -59,24 +60,24 @@ struct BattleLog {
 };
 extern BattleLog lbl_803C8DA0;
 extern Battle lbl_803C8E80;
-extern void fn_80026C44(Battle*, void*, void*);
-extern void fn_8011FFD0(BU*);
-extern void fn_8002ED4C(BU*, int, int);
-extern int fn_80122720(BU*);
-extern int fn_80122770(BU*);
-extern int fn_80122880(BU*);
-extern int fn_80122990(BU*);
-extern int fn_80122AA0(BU*);
-extern int fn_80122BB0(BU*);
-extern int fn_80122C20(BU*);
-extern int fn_80122D30(BU*);
-extern int fn_8012408C(BU*);
-extern int fn_8012401C(BU*);
-extern void fn_8002CEB0(Battle*);
+extern void battleInitDuelFromTemplates(Battle*, void*, void*);
+extern void unitApplyClassChange(BU*);
+extern void weaponSlotSetByRange(BU*, int, int);
+extern int unitLaguzMaxHp(BU*);
+extern int unitLaguzStrength(BU*);
+extern int unitLaguzMagic(BU*);
+extern int unitLaguzSkill(BU*);
+extern int unitLaguzSpeed(BU*);
+extern int unitLaguzLuck(BU*);
+extern int unitLaguzDefense(BU*);
+extern int unitLaguzResistance(BU*);
+extern int unitEffectiveMovement(BU*);
+extern int unitWeightBase(BU*);
+extern void battleSceneRecordFill(Battle*);
 
 #pragma push
 #pragma use_lmw_stmw on
-void fn_8006CE30(Battle* b, void* x) {
+void battleClassChangeRecordSetup(Battle* b, void* x) {
     u8* log;
     BattleLog* g;
     int i;
@@ -90,37 +91,37 @@ void fn_8006CE30(Battle* b, void* x) {
     s8 d2;
     s8 d1;
     s8 d10;
-    fn_80026C44(b, x, x);
+    battleInitDuelFromTemplates(b, x, x);
     if (lbl_803C8DA0.a1) {
         b->flags |= 0x4000;
         lbl_803C8DA0.a1 = 0;
     }
-    fn_8011FFD0(&b->b);
+    unitApplyClassChange(&b->b);
     b->flags |= 0x2000;
-    fn_8002ED4C(&b->a, 0, -1);
-    fn_8002ED4C(&b->b, 0, -1);
-    d1 = fn_80122720(&b->b) - fn_80122720(&b->a);
-    d2 = fn_80122770(&b->b) - fn_80122770(&b->a);
-    d3 = fn_80122880(&b->b) - fn_80122880(&b->a);
-    d4 = fn_80122990(&b->b) - fn_80122990(&b->a);
-    d5 = fn_80122AA0(&b->b) - fn_80122AA0(&b->a);
-    d6 = fn_80122BB0(&b->b) - fn_80122BB0(&b->a);
-    d7 = fn_80122C20(&b->b) - fn_80122C20(&b->a);
-    d8 = fn_80122D30(&b->b) - fn_80122D30(&b->a);
-    d9 = fn_8012408C(&b->b) - fn_8012408C(&b->a);
-    d10 = fn_8012401C(&b->b) - fn_8012401C(&b->a);
+    weaponSlotSetByRange(&b->a, 0, -1);
+    weaponSlotSetByRange(&b->b, 0, -1);
+    d1 = unitLaguzMaxHp(&b->b) - unitLaguzMaxHp(&b->a);
+    d2 = unitLaguzStrength(&b->b) - unitLaguzStrength(&b->a);
+    d3 = unitLaguzMagic(&b->b) - unitLaguzMagic(&b->a);
+    d4 = unitLaguzSkill(&b->b) - unitLaguzSkill(&b->a);
+    d5 = unitLaguzSpeed(&b->b) - unitLaguzSpeed(&b->a);
+    d6 = unitLaguzLuck(&b->b) - unitLaguzLuck(&b->a);
+    d7 = unitLaguzDefense(&b->b) - unitLaguzDefense(&b->a);
+    d8 = unitLaguzResistance(&b->b) - unitLaguzResistance(&b->a);
+    d9 = unitEffectiveMovement(&b->b) - unitEffectiveMovement(&b->a);
+    d10 = unitWeightBase(&b->b) - unitWeightBase(&b->a);
     log = b->log;
-    fn_8002600C(log, 0x32, d1);
-    fn_8002600C(log, 0x33, d2);
-    fn_8002600C(log, 0x34, d3);
-    fn_8002600C(log, 0x35, d4);
-    fn_8002600C(log, 0x36, d5);
-    fn_8002600C(log, 0x37, d6);
-    fn_8002600C(log, 0x38, d7);
-    fn_8002600C(log, 0x39, d8);
-    fn_8002600C(log, 0x3A, d9);
-    fn_8002600C(log, 0x3B, d10);
-    fn_8002CEB0(b);
+    eventPushValue(log, 0x32, d1);
+    eventPushValue(log, 0x33, d2);
+    eventPushValue(log, 0x34, d3);
+    eventPushValue(log, 0x35, d4);
+    eventPushValue(log, 0x36, d5);
+    eventPushValue(log, 0x37, d6);
+    eventPushValue(log, 0x38, d7);
+    eventPushValue(log, 0x39, d8);
+    eventPushValue(log, 0x3A, d9);
+    eventPushValue(log, 0x3B, d10);
+    battleSceneRecordFill(b);
     g = &lbl_803C8DA0;
     g->a1 = 0;
     g->a2 = 0;

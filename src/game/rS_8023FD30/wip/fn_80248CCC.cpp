@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rS_8023FD30/types.h"
 extern "C" {
 extern u8* lbl_804CBFD0;
@@ -14,22 +15,22 @@ s32 fn_80314598(char*, void*, s32);
 s32 fn_80313E54(void*, s32, s32);
 s32 fn_80313C94(void*, void*, s32);
 s32 fn_80314818(void*);
-void* fn_80079958(u32, u32);
-void fn_80079978(void*);
-void fn_8008A48C(void*, void*);
-void fn_8024BED8(void*);
-void fn_80246ADC(void*);
-void fn_80245D00(void*, s32, u8, u8);
+void* heapAllocAlignedTail(u32, u32);
+void heapFreeAligned(void*);
+void streamInitRead(void*, void*);
+void saveLoadGameState(void*);
+void saveJobVerifyBanner(void*);
+void saveHeaderInit(void*, s32, u8, u8);
 s64 OSGetTime(void);
-void fn_8017F480(void*, void*, u32);
-void fn_8026D01C(void*, void*);
-void fn_8026D0F8(void*);
-void fn_8024BD18(void*);
-void fn_80245A74(void*, void*);
-void fn_80245F9C(void*, void*);
-void fn_80078E24(void*);
-void fn_8017F44C(void*, s32, u32);
-void fn_80245888(void*, void*);
+void copyWords(void*, void*, u32);
+void fe8DataReaderInit(void*, void*);
+void fe8DataApplySupportsToSave(void*);
+void saveGameStateToStream(void*);
+void saveSystemDataRead(void*, void*);
+void saveSlotHeaderRead(void*, void*);
+void gameHeapFree(void*);
+void wordFill(void*, s32, u32);
+void saveSystemDataWrite(void*, void*);
 s32 fn_8031490C(char*, void*, s32, void*, u32);
 s32 fn_80313D74(void*, void*, u32);
 s32 fn_80314C40(void*);
@@ -95,7 +96,7 @@ static inline u32 crcCalc(u32* t, u8* p, int n) {
 static inline s32 slotPos(s8 s) { return s * 0x18000 + 0x4000; }
 static inline s32 slotPos2(s8* s) { return *s * 0x18000 + 0x4000; }
 static inline u32* crcTableNew() {
-    u32* t = (u32*)fn_80079958(0x400, 0x40);
+    u32* t = (u32*)heapAllocAlignedTail(0x400, 0x40);
     for (u32 i = 0; i < 0x100; i++) {
         u32 c = i;
         for (int j = 0; j < 8; j++) {
@@ -115,7 +116,7 @@ static inline BOOL crcOk(SaveHeader* h, int size) {
     h->crc = 0;
     u32 got = crcCalc(t, (u8*)h, size);
     h->crc = stored;
-    fn_80079978(t);
+    heapFreeAligned(t);
     return stored == got;
 }
 static inline BOOL headerCrcOk(SaveHeader* h) {
@@ -186,11 +187,11 @@ struct LoadArg {
 #define READ_INTO(fn2, dst) \
         { \
             Reader r; \
-            fn_8008A48C(&r, buf); \
+            streamInitRead(&r, buf); \
             fn2(dst, &r); \
             r.vt = lbl_80380940; \
             if (r.own) { \
-                fn_80078E24(r.data); \
+                gameHeapFree(r.data); \
                 r.data = 0; \
                 r.own = 0; \
             } \
@@ -282,7 +283,7 @@ extern "C" {
 #if TARGET_PC
 void fe10_restart_saved(int slot, int battle);   /* port/rvl-extra/restart.cpp */
 #endif
-int fn_80248CCC(SaveArg* arg) {
+int saveJobWriteSlotA(SaveArg* arg) {
 /*P*/
     BOOL ok;
     u8* data;
@@ -292,7 +293,7 @@ int fn_80248CCC(SaveArg* arg) {
     void* work;
     s32 err;
 /*E*/
-    fn_80246ADC(arg);
+    saveJobVerifyBanner(arg);
     sys = &lbl_80429400;
     data = lbl_80427820;
     ok = 0;
@@ -300,11 +301,11 @@ int fn_80248CCC(SaveArg* arg) {
     sys->v30 = arg->a;
     sys->count++;
     data[0x1BC9] = sys->v30;
-    buf = (SaveHeader*)fn_80079958(0x4000, 0x40);
+    buf = (SaveHeader*)heapAllocAlignedTail(0x4000, 0x40);
     buf2 = (SaveHeader*)lbl_804CBFD0;
-    work = fn_80079958(0x2000, 0x40);
-    fn_8017F44C(buf, -1, 0x4000);
-    fn_8017F44C(buf2, -1, 0x18000);
+    work = heapAllocAlignedTail(0x2000, 0x40);
+    wordFill(buf, -1, 0x4000);
+    wordFill(buf2, -1, 0x18000);
     {
         Reader w;
         w.vt = lbl_80380928;
@@ -312,7 +313,7 @@ int fn_80248CCC(SaveArg* arg) {
         w.data = buf;
         w.cur = buf;
         w.size = 0x4000;
-        fn_80245888(data, &w);
+        saveSystemDataWrite(data, &w);
         if (buf->magic == 0x4645313041535953ULL && buf->date == 0x20061002) {
             ok = 1;
         }
@@ -320,11 +321,11 @@ int fn_80248CCC(SaveArg* arg) {
             u32* t = crcTableNew();
             buf->crc = 0;
             buf->crc = crcCalc(t, (u8*)buf, 0x4000);
-            fn_80079978(t);
+            heapFreeAligned(t);
         }
         w.vt = lbl_80380940;
         if (w.own) {
-            fn_80078E24(w.data);
+            gameHeapFree(w.data);
             w.data = 0;
             w.own = 0;
         }
@@ -337,7 +338,7 @@ int fn_80248CCC(SaveArg* arg) {
         w.data = buf2;
         w.cur = buf2;
         w.size = 0x18000;
-        fn_8024BD18(&w);
+        saveGameStateToStream(&w);
         if (buf2->magic == 0x4645313041444154ULL && buf2->date == 0x20060920) {
             ok = 1;
         }
@@ -345,11 +346,11 @@ int fn_80248CCC(SaveArg* arg) {
             u32* t = crcTableNew();
             buf2->crc = 0;
             buf2->crc = crcCalc(t, (u8*)buf2, 0x18000);
-            fn_80079978(t);
+            heapFreeAligned(t);
         }
         w.vt = lbl_80380940;
         if (w.own) {
-            fn_80078E24(w.data);
+            gameHeapFree(w.data);
             w.data = 0;
             w.own = 0;
         }
@@ -362,12 +363,12 @@ int fn_80248CCC(SaveArg* arg) {
 #if TARGET_PC
     if (err == 0) fe10_restart_saved(arg->a, 0);
 #endif
-    fn_80079978(buf);
-    fn_80079978(work);
+    heapFreeAligned(buf);
+    heapFreeAligned(work);
     return 0;
 }
 
-int fn_8024A410(SaveArg* arg) {
+int saveJobWriteSuspend(SaveArg* arg) {
 /*P*/
     BOOL ok;
     u8* data;
@@ -377,7 +378,7 @@ int fn_8024A410(SaveArg* arg) {
     void* work;
     s32 err;
 /*E*/
-    fn_80246ADC(arg);
+    saveJobVerifyBanner(arg);
     sys = &lbl_80429400;
     data = lbl_80427820;
     BOOL one = 1;
@@ -388,11 +389,11 @@ int fn_8024A410(SaveArg* arg) {
         sys->v32 = a;
         data[0x1BC9] = a;
     }
-    buf = (SaveHeader*)fn_80079958(0x4000, 0x40);
+    buf = (SaveHeader*)heapAllocAlignedTail(0x4000, 0x40);
     buf2 = (SaveHeader*)lbl_804CBFD0;
-    work = fn_80079958(0x2000, 0x40);
-    fn_8017F44C(buf, -1, 0x4000);
-    fn_8017F44C(buf2, -1, 0x18000);
+    work = heapAllocAlignedTail(0x2000, 0x40);
+    wordFill(buf, -1, 0x4000);
+    wordFill(buf2, -1, 0x18000);
     {
         Reader w;
         ok = 0;
@@ -401,7 +402,7 @@ int fn_8024A410(SaveArg* arg) {
         w.data = buf;
         w.cur = buf;
         w.size = 0x4000;
-        fn_80245888(data, &w);
+        saveSystemDataWrite(data, &w);
         if (buf->magic == 0x4645313041535953ULL && buf->date == 0x20061002) {
             ok = one;
         }
@@ -409,11 +410,11 @@ int fn_8024A410(SaveArg* arg) {
             u32* t = crcTableNew();
             buf->crc = 0;
             buf->crc = crcCalc(t, (u8*)buf, 0x4000);
-            fn_80079978(t);
+            heapFreeAligned(t);
         }
         w.vt = lbl_80380940;
         if (w.own) {
-            fn_80078E24(w.data);
+            gameHeapFree(w.data);
             w.data = 0;
             w.own = 0;
         }
@@ -426,7 +427,7 @@ int fn_8024A410(SaveArg* arg) {
         w.data = buf2;
         w.cur = buf2;
         w.size = 0x18000;
-        fn_8024BD18(&w);
+        saveGameStateToStream(&w);
         if (buf2->magic == 0x4645313041444154ULL && buf2->date == 0x20060920) {
             ok = 1;
         }
@@ -434,11 +435,11 @@ int fn_8024A410(SaveArg* arg) {
             u32* t = crcTableNew();
             buf2->crc = 0;
             buf2->crc = crcCalc(t, (u8*)buf2, 0x18000);
-            fn_80079978(t);
+            heapFreeAligned(t);
         }
         w.vt = lbl_80380940;
         if (w.own) {
-            fn_80078E24(w.data);
+            gameHeapFree(w.data);
             w.data = 0;
             w.own = 0;
         }
@@ -451,15 +452,15 @@ int fn_8024A410(SaveArg* arg) {
 #if TARGET_PC
     if (err == 0) fe10_restart_saved(arg->a, 1);
 #endif
-    fn_80079978(buf);
-    fn_80079978(work);
+    heapFreeAligned(buf);
+    heapFreeAligned(work);
     return 0;
 }
 }
-/* WIP: fn_80248CCC and fn_8024A410, siblings of fn_80248154. Everything but the preamble fits.
+/* WIP: saveJobWriteSlotA and saveJobWriteSuspend, siblings of saveJobWriteSlot. Everything but the preamble fits.
    The original keeps the 0 (or 1) stored to sys->v31 in r31 (r30) across the calls and reuses it for
    w.own / ok (`mr r31, r30`); here it is rematerialised, which also shifts the registers. */
-/* Update: fn_80248CCC is now 5 lines off. The head matches with `sys->v30 = arg->a; ...;
+/* Update: saveJobWriteSlotA is now 5 lines off. The head matches with `sys->v30 = arg->a; ...;
    data[0x1BC9] = sys->v30;`. Only `li r5,0; stb r5` should be `stb r31`: the first w.own reuses the
    0 in r31 from the top. Local copies, struct members, late-folded inlines and dead control flow all
-   still get propagated. fn_8024A410 needs the same (`li r30,1` kept for `mr r31,r30`). */
+   still get propagated. saveJobWriteSuspend needs the same (`li r30,1` kept for `mr r31,r30`). */

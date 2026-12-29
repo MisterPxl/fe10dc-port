@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rG_800A3D88/types.h"
 #if TARGET_PC
 /* host: straight to the GX layer instead of a store fault per pipe write (fe10/wgpipe.h) */
@@ -26,7 +27,7 @@ static inline f32 Round(f32 v) {
 static inline void pos3(f32 x, f32 y, f32 z) { PIPE_F32 = x; PIPE_F32 = y; PIPE_F32 = z; }
 static inline void col4(u8 r, u8 g, u8 b, u8 a) { PIPE_U8 = r; PIPE_U8 = g; PIPE_U8 = b; PIPE_U8 = a; }
 static inline void tex2(f32 u, f32 v) { PIPE_F32 = u; PIPE_F32 = v; }
-void fn_800C99DC(Font* r, int i, const u8* c, f32 x, f32 y, f32 z) {
+void tileSpriteDraw(Font* r, int i, const u8* c, f32 x, f32 y, f32 z) {
     if (i >= 0) {
         x = Round(x);
         y = Round(y);

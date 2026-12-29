@@ -1,4 +1,5 @@
-/* fn_801F17C4 (round 19): builds the help bar (0x68 widget, id -0x1000) of the unit-list screen, enables
+#include "game/names.h"
+/* helpBarBuild (round 19): builds the help bar (0x68 widget, id -0x1000) of the unit-list screen, enables
    its second line in the two special modes and clears the shared selection word. */
 #include "game/rI_801DD7D4/fn_wf.h"
 #pragma auto_inline off
@@ -6,9 +7,9 @@ extern "C" {
 extern u8 lbl_8038C1C0[];
 extern char lbl_8036F03C[];
 extern int lbl_803CA870[];
-int fn_80058718(void);
-int fn_8002460C(void);
-void* fn_801E5640(void*, int, int);
+int sallyProcIsRunning(void);
+int reinforceProcIsRunning(void);
+void* uiTaskWindowFindById(void*, int, int);
 }
 #if TARGET_PC
 struct WB { WF w; int a40, a44, a48, a4c; u8 a50; f32 a54; s16 a58, a5a, a5c, a5e; int a60; FE10_P32(const char) a64; };
@@ -29,7 +30,7 @@ static inline WB* newB(void) {
     }
     return b;
 }
-extern "C" void fn_801F17C4(void* s) {
+extern "C" void helpBarBuild(void* s) {
     WB* b = newB();
     int one = 1;
     b->w.id = -0x1000;
@@ -38,14 +39,14 @@ extern "C" void fn_801F17C4(void* s) {
     b->w.flags |= 0x10;
     b->a60 = 0;
     b->w.a28 = 8;
-    fn_801E5448(s, b);
-    if (fn_80058718() != 0 && fn_8002460C() != 0) {
-        WB* h = (WB*)fn_801E5640(s, -0x1000, 0);
+    uiSlideTaskInsertEntry(s, b);
+    if (sallyProcIsRunning() != 0 && reinforceProcIsRunning() != 0) {
+        WB* h = (WB*)uiTaskWindowFindById(s, -0x1000, 0);
         if (h != NULL) h->a60 = one;
     }
     lbl_803CA870[1] = 0;
-    if (fn_80058718() != 0 || fn_8002460C() != 0) {
-        WB* h = (WB*)fn_801E5640(s, -0x1000, 0);
+    if (sallyProcIsRunning() != 0 || reinforceProcIsRunning() != 0) {
+        WB* h = (WB*)uiTaskWindowFindById(s, -0x1000, 0);
         if (h != NULL) h->a60 = 1;
     }
 }

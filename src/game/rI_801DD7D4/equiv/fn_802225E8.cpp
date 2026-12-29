@@ -1,4 +1,5 @@
-/* fn_802225E8: class `sched` (round 19): same instructions per basic block as the original, a few of them
+#include "game/names.h"
+/* eduSkillNearestLiveSlot: class `sched` (round 19): same instructions per basic block as the original, a few of them
    (independent loads, constants or stores) in another order; checked with tools/equiv/dd.py. */
 #include "game/rI_801DD7D4/types.h"
 #pragma auto_inline off
@@ -25,7 +26,7 @@ static inline Sl* nth(Wy* o, int n) {
     }
     return NULL;
 }
-s16 fn_802225E8(Wy* o, s16 n) {
+s16 eduSkillNearestLiveSlot(Wy* o, s16 n) {
     if (nth(o, n) != NULL) return n;
     if (n > 5) n = 5;
     if (n < 0) n = 0;
@@ -33,6 +34,6 @@ s16 fn_802225E8(Wy* o, s16 n) {
     while ((s16)n >= 0 && nth(o, (s16)n) == NULL) n--;
     return nth(o, (s16)n) != NULL ? n : -1;
 }
-Sl* fn_8022291C(Wy* o);
+Sl* eduUnitListSelectedSlot(Wy* o);
 
 }

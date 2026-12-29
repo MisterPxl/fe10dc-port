@@ -1,4 +1,5 @@
-/* fn_800C763C: functionally equal (regs, 9 of 17 words differ in registers only). Helpers from fn_800C725C.cpp (exported bodies removed), body from wip/fn_800C7850.cpp. */
+#include "game/names.h"
+/* faceBrightProcInit: functionally equal (regs, 9 of 17 words differ in registers only). Helpers from fn_800C725C.cpp (exported bodies removed), body from wip/fn_800C7850.cpp. */
 #include "game/rG_800A3D88/types.h"
 
 // Face fade processes and the shared face resource cache (lbl_803E7200).
@@ -16,17 +17,17 @@ extern u32 lbl_804CB700;
 extern const f32 lbl_804CD560;
 extern const f32 lbl_804CD588;
 
-f32 fn_8017F68C(int, f32, f32, f32, f32);
-void fn_80083B78(void*);
-void* fn_80081050(void*, void*);
-void* fn_80081194(void*, void*);
-void fn_80081A90(void*);
-void fn_800C3E70(void*, char*);
-void fn_80006A2C(void*);
-void* fn_800C3FD0(void*);
-void fn_800068EC(void*, char*, int);
-void fn_800C3EE0(void*, u16);
-void fn_800C3F64(void*);
+f32 easeValue(int, f32, f32, f32, f32);
+void nodeUnblock(void*);
+void* procCreate(void*, void*);
+void* spriteCreateActive(void*, void*);
+void nodeDestroy(void*);
+void facePathForSheet(void*, char*);
+void tplRelease(void*);
+void* faceIdDummy(void*);
+void tplLoadAndBindFlags(void*, char*, int);
+void faceFilePreloadForKey(void*, u16);
+void faceImageNameBuild(void*);
 
 struct FaceX {
     u8 pad[0x40];
@@ -42,27 +43,27 @@ struct FadeP {
     int t;
     int from;
 };
-void fn_800C725C(FadeP* p);
+void faceFadeInUpdate(FadeP* p);
 
-FadeP* fn_800C7324(int idx, int n, void* parent);
+FadeP* faceFadeInStart(int idx, int n, void* parent);
 
-void fn_800C73D0(FadeP* p);
+void faceFadeOutInit(FadeP* p);
 
-void fn_800C7400(FadeP* p);
+void faceFadeOutUpdate(FadeP* p);
 
 
 static inline void FaceFree(FaceX* f) {
     if (f != NULL) {
         void** s = &lbl_803E50D0[f->id];
         if (*s != NULL) {
-            fn_80081A90(*s);
+            nodeDestroy(*s);
         }
         *s = NULL;
     }
 }
-void fn_800C74F0(FadeP* p);
+void faceFadeReleaseHook(FadeP* p);
 
-FadeP* fn_800C755C(int idx, int n, void* parent);
+FadeP* faceFadeOutStart(int idx, int n, void* parent);
 
 
 struct DimP {
@@ -74,9 +75,9 @@ struct DimP {
     int to;
     int mode;
 };
-void fn_800C7680(DimP* p);
+void faceBrightProcUpdate(DimP* p);
 
-DimP* fn_800C777C(int idx, int to, int n, void* parent);
+DimP* faceBrightSpawn(int idx, int to, int n, void* parent);
 
 
 /* Face resource cache: up to 8 loaded faces */
@@ -104,11 +105,11 @@ extern FaceCache lbl_803E7200;
 
 #pragma pop
 
-void fn_800C7B14();
+void heapReleaseHookNop();
 
-void fn_800C7B18(void* name, int f);
+void facePreloadForId(void* name, int f);
 
-void fn_800C7B50(void* name);
+void faceFileIsReadyForId(void* name);
 
 
 /* lbl_804CB6D4: pad/input state object */
@@ -120,15 +121,15 @@ struct PadS {
 };
 
 extern PadS* lbl_804CB6D4;
-u32 fn_800C7F90();
+u32 fadeOverlayIsRunning();
 
-BOOL fn_800C7FA0();
+BOOL scriptFadeIsBlackHolding();
 
-BOOL fn_800C7FC4();
+BOOL scriptFadeIsWhiteHolding();
 
-u16 fn_800C7FE8();
+u16 fadeOverlayGetStateBits();
 
-u8 fn_800C7FF4();
+u8 fadeOverlayGetKind();
 
 
 } // extern "C"
@@ -136,9 +137,9 @@ u8 fn_800C7FF4();
 
 /* ---- from rG_800A3D88/wip/fn_800C7850.cpp ---- */
 extern "C" {
-// fn_800C763C 7/17 (r4/r5/r6 colours). fn_800C7850 size 0x9C vs 0xAC: loop unrolled over per-array base registers r5..r9.
-// fn_800C78FC 36/40 and fn_800C79A0 50/59: need stmw and per-array induction pointers; structure right, registers not.
-void fn_800C763C(DimP* p) {
+// faceBrightProcInit 7/17 (r4/r5/r6 colours). faceSystemInit size 0x9C vs 0xAC: loop unrolled over per-array base registers r5..r9.
+// sheetCacheAge 36/40 and sheetCacheAcquire 50/59: need stmw and per-array induction pointers; structure right, registers not.
+void faceBrightProcInit(DimP* p) {
     FaceX* f = (FaceX*)lbl_803E50D0[p->idx];
     p->t = 0;
     int v = f->m41;

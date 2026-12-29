@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rP_80105B04/rp.h"
 struct Color { u8 r, g, b, a; };
 #if TARGET_PC
@@ -36,7 +37,7 @@ struct CSlot {
 };
 #endif
 extern "C" {
-void fn_80110D38(CSlot* s) {
+void itemSlotClear(CSlot* s) {
     s->item = 0;
     s->uses = 0;
     s->f80 = 0;

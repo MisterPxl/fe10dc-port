@@ -1,5 +1,6 @@
+#include "game/names.h"
 /* 8 of 407 words differ: only registers. The hoisted 0 for +0x101 should be r26 and nB r31, ours swap them, and the record count should be r26, ours r25.
-   fn_80109DF8 and fn_8010A958 are the same kind of loader and should follow once this is solved. */
+   gameDatabasePersonsLoad and gameDatabaseItemsLoad are the same kind of loader and should follow once this is solved. */
 #include "game/rP_80105B04/rp.h"
 /* Job table loader: "BinData" block with one big-endian record per job, 0x11C bytes in memory. */
 struct JobRec {
@@ -12,39 +13,39 @@ extern char lbl_80367F68[];
 extern int lbl_804CB798;
 extern u8* lbl_804CB79C;
 extern void* lbl_804CA4E8;
-u8* fn_80077064(const char* s);
-void* fn_800791B0(int n);
+u8* residentDataFindByName(const char* s);
+void* heapAllocMain(int n);
 #if TARGET_PC
 FE10_PROTO u8* fn_8028BE18(void* p, void* ctor, p32arg, int sz, int n);
 #else
 u8* fn_8028BE18(void* p, void* ctor, int a, int sz, int n);
 #endif
-void fn_8017F44C(void* p, int v, int n);
-void fn_80118DF4(void* p);
+void wordFill(void* p, int v, int n);
+void jobRecordInit(void* p);
 #if TARGET_PC
 /* Host: pointer arguments the callers pass as 32-bit window offsets */
-void fn_801115A8(void* p, p32arg v);
+void itemWeaponRankArrayFromName(void* p, p32arg v);
 #else
-void fn_801115A8(void* p, u32 v);
+void itemWeaponRankArrayFromName(void* p, u32 v);
 #endif
-void fn_80119358(void* p, int i, u8 a, int b);
+void jobRecordSetPair(void* p, int i, u8 a, int b);
 #if TARGET_PC
-void fn_8011AEA0(void* p, p32arg id, int a, int b);
+void skillTableAddByName(void* p, p32arg id, int a, int b);
 #else
-void fn_8011AEA0(void* p, u32 id, int a, int b);
+void skillTableAddByName(void* p, u32 id, int a, int b);
 #endif
 #if TARGET_PC
-void fn_8011097C(void* p, p32arg v);
+void classTagsAddByName(void* p, p32arg v);
 #else
-void fn_8011097C(void* p, u32 v);
+void classTagsAddByName(void* p, u32 v);
 #endif
-int fn_8011B77C(void* p, void* id);
+int skillTableHasName(void* p, void* id);
 #if TARGET_PC
-void fn_80076D48(p32arg v, void* p);
+void residentSymbolAdd(p32arg v, void* p);
 #else
-void fn_80076D48(u32 v, void* p);
+void residentSymbolAdd(u32 v, void* p);
 #endif
-void fn_801192F0(void* p);
+void jobRecordResolvePointers(void* p);
 
 static inline u32 Rd(u8*& s) {
     u8* p;
@@ -59,7 +60,7 @@ static inline u32 Rd(u8*& s) {
 #define W(p, o) (*(u32*)((u8*)(p) + (o)))
 #define H(p, o) (*(u16*)((u8*)(p) + (o)))
 #pragma use_lmw_stmw on
-void fn_8010A2FC() {
+void gameDatabaseJobsLoad() {
     u8* q;
     u8* j;
     int i;
@@ -68,12 +69,12 @@ void fn_8010A2FC() {
     int nB;
     int nA;
     {
-        u8* p = fn_80077064(lbl_80367F68 + 0x9E);
+        u8* p = residentDataFindByName(lbl_80367F68 + 0x9E);
         n = (p[0] << 24) + (p[1] << 16) + (p[2] << 8) + p[3];
         q = p + 4;
         lbl_804CB798 = n;
-        lbl_804CB79C = fn_8028BE18(fn_800791B0(n * 0x11C + 0x10), (void*)fn_80118DF4, 0, 0x11C, n);
-        fn_8017F44C(lbl_804CB79C, 0, lbl_804CB798 * 0x11C);
+        lbl_804CB79C = fn_8028BE18(heapAllocMain(n * 0x11C + 0x10), (void*)jobRecordInit, 0, 0x11C, n);
+        wordFill(lbl_804CB79C, 0, lbl_804CB798 * 0x11C);
     }
     j = lbl_804CB79C;
     for (i = 0; i < lbl_804CB798; i++) {
@@ -88,11 +89,11 @@ void fn_8010A2FC() {
         W(j, 0x1C) = Rd(q);
         W(j, 0x20) = Rd(q);
         W(j, 0xE8) = Rd(q);
-        fn_801115A8(j + 0xB8, W(j, 0xE8));
-        fn_801115A8(j + 0xD0, Rd(q));
+        itemWeaponRankArrayFromName(j + 0xB8, W(j, 0xE8));
+        itemWeaponRankArrayFromName(j + 0xD0, Rd(q));
         B(j, 0xF0) = q[0];
-        fn_80119358(j, 0, q[1], (s8)q[2]);
-        fn_80119358(j, 1, q[3], (s8)q[4]);
+        jobRecordSetPair(j, 0, q[1], (s8)q[2]);
+        jobRecordSetPair(j, 1, q[3], (s8)q[4]);
         nA = q[5];
         nB = q[6];
         B(j, 0xFA) = q[7];
@@ -103,13 +104,13 @@ void fn_8010A2FC() {
         B(j, 0xF6) = q[0xC];
         q += 0x10;
         for (k = 0; k < nA; k++) {
-            fn_8011AEA0(j + 0x24, Rd(q), 1, 0);
+            skillTableAddByName(j + 0x24, Rd(q), 1, 0);
         }
         W(j, 0xB4) = Rd(q);
         for (k = 0; k < nB; k++) {
-            fn_8011097C(j + 0xEE, Rd(q));
+            classTagsAddByName(j + 0xEE, Rd(q));
         }
-        B(j, 0xFB) = fn_8011B77C(j + 0x24, lbl_804CA4E8) ? 0x28 : 0x14;
+        B(j, 0xFB) = skillTableHasName(j + 0x24, lbl_804CA4E8) ? 0x28 : 0x14;
         B(j, 0x104) = q[0x0];
         B(j, 0x105) = q[0x1];
         B(j, 0x106) = q[0x2];
@@ -142,7 +143,7 @@ void fn_8010A2FC() {
         B(j, 0x119) = q[0x1d];
         B(j, 0x11a) = q[0x1e];
         B(j, 0x11b) = q[0x1f];
-        fn_80076D48(W(j, 0), j);
+        residentSymbolAdd(W(j, 0), j);
         {
             u8* nq = q + 0x23;
             j += 0x11C;
@@ -154,7 +155,7 @@ void fn_8010A2FC() {
         }
     }
     for (i = 0; i < lbl_804CB798; i++) {
-        fn_801192F0(lbl_804CB79C + i * 0x11C);
+        jobRecordResolvePointers(lbl_804CB79C + i * 0x11C);
     }
 }
 }

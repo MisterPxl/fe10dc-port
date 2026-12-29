@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rC2_8005259C/base.h"
 /* Map highlight list: fills a list of x,y pairs from a query. Play timer split. */
 struct P8 { u8 x, y; };
@@ -9,7 +10,7 @@ struct Mark {
     P8 pts[1];
 };
 extern "C" {
-int fn_8010CF20(void*, P8*);
+int spawnTableDestinationsList(void*, P8*);
 }
 static inline void push(Mark* m, u8 x, u8 y) {
     m->pts[m->n].x = x;
@@ -17,19 +18,19 @@ static inline void push(Mark* m, u8 x, u8 y) {
     m->n++;
 }
 static inline s8 fill(Mark* m, void* q, P8* buf) {
-    int n = fn_8010CF20(q, buf);
+    int n = spawnTableDestinationsList(q, buf);
     for (int i = 0; i < n; i++) {
         push(m, buf[i].x, buf[i].y);
     }
     return n;
 }
 extern "C" {
-s8 fn_80061AB8(Mark* m, void* q) {
+s8 deploySquaresSetFromTable(Mark* m, void* q) {
     P8 buf[0x40]; m->n = 0; return fill(m, q, buf);
 }
-s8 fn_80061DD0(Mark* m, void* q) {
+s8 deploySquaresAddFromTable(Mark* m, void* q) {
     P8 buf[0x40];
-    int n = fn_8010CF20(q, buf);
+    int n = spawnTableDestinationsList(q, buf);
     for (int i = 0; i < n; i++) {
         push(m, buf[i].x, buf[i].y);
     }

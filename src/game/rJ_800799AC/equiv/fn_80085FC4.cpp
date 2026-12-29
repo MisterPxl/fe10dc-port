@@ -1,13 +1,14 @@
-/* fn_80085FC4: functionally equal (renamed level per tools/check_regs.py; registers differ from the original). Script command: end self (Proc_End inlined). From wip/fn_80085FC4_pm.cpp. */
+#include "game/names.h"
+/* nodeOpDestroy: functionally equal (renamed level per tools/check_regs.py; registers differ from the original). Script command: end self (Proc_End inlined). From wip/fn_80085FC4_pm.cpp. */
 #include "game/rJ_800799AC/proc.h"
 extern "C" {
 extern u8 lbl_803E4E88[0x20];
 extern Proc* lbl_803E4E60[10];
 extern Proc** lbl_804CB5C8;
 extern Proc lbl_803D9A58[0x100];
-void fn_8008130C(Proc* p);
-void fn_800815A8(Proc* p);
-void fn_80081948(Proc* p);
+void procTreeMarkForDestroy(Proc* p);
+void procTreeQueueFree(Proc* p);
+void procTreeDetach(Proc* p);
 }
 #pragma inline_max_size(5000)
 #define FREE_TAIL(q, l) if (!(q->flags & PROC_FREED)) { q->flags |= PROC_FREED; ((ProcLock*)lbl_803E4E88)->lock(); *--lbl_804CB5C8 = q; ((ProcLock*)lbl_803E4E88)->unlock(); OSRestoreInterrupts(l); }
@@ -32,13 +33,13 @@ static inline void sUnlink(Proc* p) {
     else { if (lbl_803E4E60[(u32)p->parent] == p) lbl_803E4E60[(u32)p->parent] = p->prev; }
     p->next = 0; p->prev = 0;
 }
-static inline void mk0_s(Proc* p) { if (p->prev != 0) { fn_8008130C(p->prev); } if (p->child != 0) { fn_8008130C(p->child); } p->flags |= PROC_ENDED; }
+static inline void mk0_s(Proc* p) { if (p->prev != 0) { procTreeMarkForDestroy(p->prev); } if (p->child != 0) { procTreeMarkForDestroy(p->child); } p->flags |= PROC_ENDED; }
 static inline void mk1_ss(Proc* p) { if (p->prev != 0) { mk0_s(p->prev); } if (p->child != 0) { mk0_s(p->child); } p->flags |= PROC_ENDED; }
 static inline void mk2_sss(Proc* p) { if (p->prev != 0) { mk1_ss(p->prev); } if (p->child != 0) { mk1_ss(p->child); } p->flags |= PROC_ENDED; }
 static inline void mk3_ssss(Proc* p) { if (p->prev != 0) { mk2_sss(p->prev); } if (p->child != 0) { mk2_sss(p->child); } p->flags |= PROC_ENDED; }
-inline void PM::cl0_m() { if (this->prev != 0) { fn_80081948(this->prev); } if (this->child != 0) { fn_80081948(this->child); } if (this->onEnd != 0) this->onEnd(this); this->script = 0; this->loop = 0; if (this->flags & PROC_BLOCKING) this->parent->lockCnt--; }
+inline void PM::cl0_m() { if (this->prev != 0) { procTreeDetach(this->prev); } if (this->child != 0) { procTreeDetach(this->child); } if (this->onEnd != 0) this->onEnd(this); this->script = 0; this->loop = 0; if (this->flags & PROC_BLOCKING) this->parent->lockCnt--; }
 inline void PM::cl1_mm() { if (this->prev != 0) { ((PM*)(this->prev))->cl0_m(); } if (this->child != 0) { ((PM*)(this->child))->cl0_m(); } if (this->onEnd != 0) this->onEnd(this); this->script = 0; this->loop = 0; if (this->flags & PROC_BLOCKING) this->parent->lockCnt--; }
-inline void PM::fr0_m() { int l_fr0_m = OSDisableInterrupts(); if (this->prev != 0) { fn_800815A8(this->prev); } if (this->child != 0) { fn_800815A8(this->child); } FREE_TAIL(this, l_fr0_m) }
+inline void PM::fr0_m() { int l_fr0_m = OSDisableInterrupts(); if (this->prev != 0) { procTreeQueueFree(this->prev); } if (this->child != 0) { procTreeQueueFree(this->child); } FREE_TAIL(this, l_fr0_m) }
 inline void PM::fr1_mm() { int l_fr1_mm = OSDisableInterrupts(); if (this->prev != 0) { ((PM*)(this->prev))->fr0_m(); } if (this->child != 0) { ((PM*)(this->child))->fr0_m(); } FREE_TAIL(this, l_fr1_mm) }
 inline void PM::fr2_mmm() { int l_fr2_mmm = OSDisableInterrupts(); if (this->prev != 0) { ((PM*)(this->prev))->fr1_mm(); } if (this->child != 0) { ((PM*)(this->child))->fr1_mm(); } FREE_TAIL(this, l_fr2_mmm) }
 
@@ -50,5 +51,5 @@ static inline Proc* findName(const char* name) { Proc* q = lbl_803D9A58; int i;
     while (*s1 | *s2) { if (*s1 != *s2) { r = *s1 - *s2; goto done; } s1++; s2++; } r = 0; done: if (r == 0) return q; } } return 0; }
 extern "C" {
 #pragma use_lmw_stmw on
-int fn_80085FC4(Proc* p) { ((PE*)p)->end(); return 0; }
+int nodeOpDestroy(Proc* p) { ((PE*)p)->end(); return 0; }
 }

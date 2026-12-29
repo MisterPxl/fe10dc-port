@@ -1,7 +1,7 @@
 # M1 notes: headless FE10Data on the Mac
 
 Status: **done**. `tools/port/m1_check.sh` builds `build/port/fe10data_dump` with Apple
-clang (arm64, CMake + Ninja), runs the game's own table start-up `fn_80109B18` natively on
+clang (arm64, CMake + Ninja), runs the game's own table start-up `gameDatabaseLoad` natively on
 the real `FE10Data.cms` (plus FE10Anim/FE10Effect/FE10Growth, which the same function
 loads) and compares PersonData (461), JobData (171) and ItemData (296) with
 `tools/formats/fe10data.py`: **PASS / PASS / PASS**, also in the
@@ -18,23 +18,23 @@ generator reads.
 
 ## What runs natively
 
-* All 50 functions of the closure of `fn_80109B18` (`tools/port/closure.py`), compiled from
+* All 50 functions of the closure of `gameDatabaseLoad` (`tools/port/closure.py`), compiled from
   their existing source files (whole files: 34 TUs), including the draft
   `wip/fn_8010A2FC.cpp` (JobData) and the `equiv/` versions.
 * Functions the closure reaches only indirectly: the stream class methods behind the data
-  vtables `lbl_80380940`/`lbl_803810B0` (`fn_8007A454`, `fn_8007A4DC`, ... in
+  vtables `lbl_80380940`/`lbl_803810B0` (`memRegionBegin`, `memRegionEnd`, ... in
   rJ `fn_800799AC.cpp`), the person/job/item constructors passed to
-  `__construct_new_array` (`fn_80118D24`, `fn_80118DF4`, `fn_8010AECC`).
-* Start-up the host runs before `fn_80109B18`, all game code: heap system init
-  `fn_800784E0`, heap creation `fn_800785FC` (equiv), name-table init `fn_80076C28`.
-* LZ10: the game's own `fn_8017F658` (size) and `fn_8017F4C8` (decompressor, a `wip/`
+  `__construct_new_array` (`personRecordInit`, `jobRecordInit`, `itemRecordClear`).
+* Start-up the host runs before `gameDatabaseLoad`, all game code: heap system init
+  `heapSystemInit`, heap creation `heapCreate` (equiv), name-table init `residentSymbolTableInit`.
+* LZ10: the game's own `lz77HeaderSize` (size) and `decompressLz77Stream` (decompressor, a `wip/`
   draft). Both drafts give byte-identical results to the Python reader.
 * Host side (`port/rvl-extra/`): the file manager entry points reached by tail calls
-  (`fn_8023BF78` load, `fn_8023DE84`, `fn_8023E264`, `fn_8023FBEC`, in `dvd_folder.cpp`),
+  (`fileTableLoad` load, `fileTableDebugDump`, `fileListPurge`, `fileGroupSet`, in `dvd_folder.cpp`),
   and from the SDK/runtime: OSLockMutex/OSUnlockMutex (no-ops), MEM unit heap,
   MEMAllocFromExpHeapEx (bump allocator), MEMGetNextListObject, `__construct_new_array`,
-  strcmp/strncpy (`os_min.cpp`). The real `fn_8023BF78` is an async DVD/ARC/NAND queue
-  with its own thread; it is P3 work (Aurora/nod). The game's lookup `fn_8023DCC0` runs
+  strcmp/strncpy (`os_min.cpp`). The real `fileTableLoad` is an async DVD/ARC/NAND queue
+  with its own thread; it is P3 work (Aurora/nod). The game's lookup `fileTableFindByName` runs
   natively but finds no entries because the host loader registers none.
 * Closure note: `closure.py` follows `bl` only. With tail calls (`b`) followed, the closure
   is 78 functions / 0x8F14 bytes and pulls in DVD, ARC, NAND, threads and messages.
@@ -76,23 +76,23 @@ inserted lines, the original code untouched in every `#else`), plus port-side co
 
 | Kind | Sites | Examples |
 |---|---|---|
-| Pointer width: pointer passed/returned as u32/s32 across TUs | 20 prototypes + 8 m2c functions | `void fn_8011AEA0(void*, u32 id, ...)` in the loaders vs `fn_8011AEA0(Slot*, void* id, ...)` -> `p32arg`; `extern char* fn_80109A88(void*)` vs definition returning `u32` -> `ptr32<char>` return; m2c `s32 fn_8010B1D8(s32)` -> `void* fn_8010B1D8(const char*)` |
+| Pointer width: pointer passed/returned as u32/s32 across TUs | 20 prototypes + 8 m2c functions | `void skillTableAddByName(void*, u32 id, ...)` in the loaders vs `skillTableAddByName(Slot*, void* id, ...)` -> `p32arg`; `extern char* bufReadBE32(void*)` vs definition returning `u32` -> `ptr32<char>` return; m2c `s32 personRecordByName(s32)` -> `void* personRecordByName(const char*)` |
 | Pointer width: alignment arithmetic through u32 | 6 | `q = (u8*)((u32)nq & ~3)` -> `FE10_PTRINT` |
 | Pointer width: static-data pointer into a 32-bit value | 1 | `(u32)lbl_804CA4DC` (points into the DOL data) |
 | Pointer width: LP64 `long` | 2 headers | rJ/rD `types.h`: `typedef unsigned long u32` is 64-bit on the host |
-| Struct layout: Wii layout kept, pointer members as `ptr32` | 9 | heap `Heap`/`Block` (2 copies; also walked by raw offset in m2c `fn_80078484`), skill `Slot` (3 copies, 18 slots at fixed offsets in the person/job structs; host size would overflow the 0xFC struct and `memset(sizeof)` in the constructor), job `Pair`, item `ItemN`, person `+0xdc` slot written as `SupData**` |
+| Struct layout: Wii layout kept, pointer members as `ptr32` | 9 | heap `Heap`/`Block` (2 copies; also walked by raw offset in m2c `heapBlockListsWalk`), skill `Slot` (3 copies, 18 slots at fixed offsets in the person/job structs; host size would overflow the 0xFC struct and `memset(sizeof)` in the constructor), job `Pair`, item `ItemN`, person `+0xdc` slot written as `SupData**` |
 | Struct layout: allocation sizes tied to `sizeof` | 1 | name-table unit heap created with unit size 0x10 for a 32-byte host `Node` |
-| Struct layout: one object, three views | 3 | stream object `MemStream` (rD) / `RdS` (rP) / m2c `fn_8008A48C` raw offsets, aligned to the host layout of rJ's `Block` (base 0, cur 8, size 0x10, owned 0x18, vt 0x20) |
+| Struct layout: one object, three views | 3 | stream object `MemStream` (rD) / `RdS` (rP) / m2c `streamInitRead` raw offsets, aligned to the host layout of rJ's `Block` (base 0, cur 8, size 0x10, owned 0x18, vt 0x20) |
 | C++ object model | 1 + 4 vtables + 3 objects | MWCC puts the vptr after base-class data, clang first: `AT(r)` calls vtable slot 2 directly; data vtables (`lbl_80380940`, `lbl_803810B0`, ...) generated as host slot arrays without the 8-byte MWCC header; lock objects (`lbl_803CD828`, file-manager `sLock`) are constructed by the host because the Wii static initialisers are not run; file-manager statics were `static` in a header (one copy per TU) |
-| Endianness: convert on load | 1 + helper | IS container header, pointer table and symbol tables swapped to host order once in `fn_80075874` (`fe10_isbin_meta_to_native`, `port/include/fe10/convert.h`); data stays big-endian |
-| Endianness: native loads/stores of big-endian file data | 7 | relocation `+=`; `*(u32*)p` name pointers in `fn_80109B18` (2); file stream pointer read/write in `fn_8010AF44` (`bptr32` through `AT`); RelianceData `SupData`/`SupItem`, KiznaData `PairEnt`, TerrainData name pointer (`fn_8011D17C`) |
+| Endianness: convert on load | 1 + helper | IS container header, pointer table and symbol tables swapped to host order once in `residentDataLink` (`fe10_isbin_meta_to_native`, `port/include/fe10/convert.h`); data stays big-endian |
+| Endianness: native loads/stores of big-endian file data | 7 | relocation `+=`; `*(u32*)p` name pointers in `gameDatabaseLoad` (2); file stream pointer read/write in `gameDatabaseNoBattleTableResolve` (`bptr32` through `AT`); RelianceData `SupData`/`SupItem`, KiznaData `PairEnt`, TerrainData name pointer (`databaseTerrainHashAll`) |
 | Endianness: overlapping views of runtime memory | 1 | item flags: `u64` at 0x38 in `ItemF`, two `u32` at 0x38/0x3C in `ItemN`; the low word moves from 0x3C (BE) to 0x38 (LE) |
 | Data sections | generator | 125 objects generated (62 bss/sbss, 44 plain bytes, 12 pointer tables, 4 vtables, 3 mixed) + 99 abort stubs; 1 SDK object needed a typed host definition (`_current_locale`, `lbl_80393728`: its pointers lead to MSL ctype tables) |
-| MWCC dialect | 2 + flags | 5 `asm` functions (`fn_8017F44C` word fill etc.) -> C fallbacks; implicit function pointer -> `void*` in C++ (`fn_8031FC48(sThread, fn_80238FB8, ...)`); flags `-fms-extensions` (truncating casts are warnings), `-fno-rtti`, `-Wno-register`; `__fabs/__abs` in `mwcc_compat.h`; `char` is signed on both (MWCC emits `extsb`), no flag needed |
-| UB | 3 | m2c drafts that drop a tail call's result (`void fn_8023F1A4(...) { fn_8023BF78(...); }`, also `fn_80079940`, `fn_8010B23C`): works on PPC because r3 survives, garbage on arm64 |
+| MWCC dialect | 2 + flags | 5 `asm` functions (`wordFill` word fill etc.) -> C fallbacks; implicit function pointer -> `void*` in C++ (`fn_8031FC48(sThread, fileTableWorkerThread, ...)`); flags `-fms-extensions` (truncating casts are warnings), `-fno-rtti`, `-Wno-register`; `__fabs/__abs` in `mwcc_compat.h`; `char` is signed on both (MWCC emits `extsb`), no flag needed |
+| UB | 3 | m2c drafts that drop a tail call's result (`void fileLoadByName(...) { fileTableLoad(...); }`, also `heapAllocAligned`, `skillRecordByName`): works on PPC because r3 survives, garbage on arm64 |
 | Bitfields | 0 | the compiled `NSlot` bitfields (fn_8010F64C.cpp) are not executed in M1 |
 
-Latent, not fixed (not reached in M1): m2c `fn_8023F7EC` sets the flags of a file entry at
+Latent, not fixed (not reached in M1): m2c `fileTableSetFlags` sets the flags of a file entry at
 the Wii offset 0x50 (host `FE` has an 8-byte vptr); `SlotAdd` writes through NULL when a
 list is full; generated "mixed" objects keep Wii addresses in their pointer words.
 
@@ -119,7 +119,7 @@ another name (`_current_locale`) is found by address.
 
 `-fsanitize=address,undefined` build: no findings in the M1 run. Limits: the window is
 `mmap`ed, so ASan only sees the host part of it (file buffers and SDK heaps are poisoned
-with red zones by `fe10_alloc`); the game's own heap allocator (`fn_80077F98`) carves its
+with red zones by `fe10_alloc`); the game's own heap allocator (`heapAllocBestFit`) carves its
 blocks from the OS arena and is not instrumented; `-fwrapv` disables the signed-overflow
 check. Before the layout fixes, `memset(p, 0, sizeof(JobA))` with 16-byte host slots would
 have overrun the next person record inside the heap without any report.
@@ -140,7 +140,7 @@ files of `src/game`):
 * 814 pointer/int cast warnings (`-Wpointer-to-int-cast` 419, `-Wint-to-pointer-cast` 174,
   `-Wvoid-pointer-to-int-cast` 146, `-Wint-to-void-pointer-cast` 75): each is a site.
 * 1,096 m2c files with 269 `s32` parameters and 284 pointer-typed `M2C_FIELD` raw-offset
-  accesses in 132 files (the `fn_80078484` pattern).
+  accesses in 132 files (the `heapBlockListsWalk` pattern).
 * 3,652 `virtual` declarations and 312 assignments of data vtables (`x->vt = lbl_...`):
   every class with virtuals and base data has the MWCC-vs-Itanium vptr placement problem
   seen in `AT()`. This is the largest structural risk.

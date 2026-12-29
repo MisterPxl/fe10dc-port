@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rT_80026898/types.h"
 #pragma use_lmw_stmw on
 extern "C" {
@@ -19,70 +20,70 @@ extern char* lbl_8037AB10[];
 extern u8 lbl_803E9000[];
 void* memset(void*, int, int);
 char* strcpy(char*, const char*);
-void fn_80126EB0(Unit*, int, int);
-void fn_8010354C(Unit*, Unit*, int, int, void*);
-void fn_800F39DC(Unit*);
-void* fn_80108A20(void*, Unit*, int);
-int fn_8011B77C(void*, void*);
-void fn_8011EED4(Unit*, Unit*, int, void*, void*);
-void* fn_80066130(void*, int, int, int);
-void* fn_80081194(void*, void*);
-int* fn_80077064(const char*);
-int fn_8012E9B4(Unit*, Unit*);
+void unitSetTilePosition(Unit*, int, int);
+void muTackleSpawn(Unit*, Unit*, int, int, void*);
+void unitMapPositionRefresh(Unit*);
+void* unitStatusSetSlotA(void*, Unit*, int);
+int skillTableHasName(void*, void*);
+void unitTilePastTarget(Unit*, Unit*, int, void*, void*);
+void* mapObjFindAt(void*, int, int, int);
+void* spriteCreateActive(void*, void*);
+int* residentDataFindByName(const char*);
+int unitSupportIndexOfUnit(Unit*, Unit*);
 char* fn_80291314(const char*, int);
-u8* fn_8024BC94(void);
-u8* fn_8024BCA0(void);
+u8* saveSystemBlockAddress(void);
+u8* saveGameBlockAddress(void);
 int fn_80290D04(char*, int, const char*, ...);
-void fn_8023F1A0(char*, int);
-void fn_80250D64(int, f32, f32);
-int fn_8023F880(char*);
-void* fn_80075FB4(const char*, int);
-void fn_80083B78(void*);
-void fn_801030B8(Unit*, int, int, int, int, int);
-Unit* fn_800CFB0C(void*);
-void fn_8010301C(Unit*, Unit*, int, int, int);
-void fn_80026C44(void*, Unit*, Unit*);
-void fn_8002C53C(void*, int);
-void fn_8002742C(void*, int);
-int fn_80060914(void*);
-void fn_8010E770(Unit**);
-void fn_800610A4(void*);
-void fn_8011B430(void*, void*);
-void fn_8011A36C(void*);
-void fn_8012D620(void);
-void fn_80068A58(void);
-void fn_8010E41C(char*, int);
-void fn_80122460(Unit*);
-void* fn_80062A9C(void*, u32 k);
-u32* fn_80060728(void*);
-void fn_801657DC(void*);
-void fn_80165764(void*);
-void fn_801657A0(void*);
-void fn_80083DC4(void*, int);
-int fn_8011799C(void*, int, int);
-Unit* fn_8012D2B0(int k);
-Unit* fn_8012D280(u8);
-void fn_800620A8(f32, f32, void*);
-int fn_8006041C(void*);
-void fn_80060528(void*, int, u8*, u16*, u32*);
-void* fn_80287358(void);
-void fn_80245614(u8*, u8*, u32, u32, int, u8, u16, int, s64);
-void* fn_801059B0(void);
-int fn_80105158(void*);
-void fn_801053EC(void*, u8*);
-void fn_80105704(void*);
-void fn_8011E300(Unit*, int, int, int);
-void fn_80109078(void*);
-s16 fn_801237EC(Unit*);
-void fn_80126D9C(Unit*, int);
-void fn_80128E14(Unit*, int);
-void fn_801283F8(Unit*);
-void fn_80060580(void*, u8);
-void fn_802512C4(f32);
-void fn_80250E38(int, f32, f32);
-void fn_8025095C(f32, f32);
-void fn_80250A08(f32, f32);
-void fn_800434A0(void);
+void filePreloadByName(char*, int);
+void soundBgmVolumeRamp(int, f32, f32);
+int fileTableIsReady(char*);
+void* residentFileLoadLinkedFlags(const char*, int);
+void nodeUnblock(void*);
+void unitTurnTowardTile(Unit*, int, int, int, int, int);
+Unit* armyUnitRecordFromIndex(void*);
+void unitTurnTowardUnit(Unit*, Unit*, int, int, int);
+void battleInitDuelFromTemplates(void*, Unit*, Unit*);
+void battleUnitWeaponSlotSetAndClear(void*, int);
+void battleSequenceRunWithVantageRoll(void*, int);
+int gameDataAnyFlagBit3To5(void*);
+void armyAwardSupportPointsAllPairs(Unit**);
+void gameDataPhaseFieldsReset(void*);
+void skillTableRemoveByName(void*, void*);
+void skillTableCompact(void*);
+void unitsStartModelsActiveArmies(void);
+void bgmMuteFlagClear(void);
+void armyRelationTableBuild(char*, int);
+void unitTeamRefreshFromBlock(Unit*);
+void* gameDataArmyOrders(void*, u32 k);
+u32* gameDataSettingsPtr(void*);
+void aiPhaseMainStartMode8(void*);
+void aiPhaseMainStartMode1(void*);
+void aiPhaseMainStartMode10(void*);
+void procScriptGotoState(void*, int);
+int mapSquareInBounds(void*, int, int);
+Unit* armyFindHeroUnit(int k);
+Unit* armyGetFirstUnit(u8);
+void mapCursorSetTilePos(f32, f32, void*);
+int warRecordFirstFreeSlot(void*);
+void warRecordEntryGet(void*, int, u8*, u16*, u32*);
+void* unitMostWinsPersonGet(void);
+void saveEntryAddRecord(u8*, u8*, u32, u32, int, u8, u16, int, s64);
+void* convoyListForCurrentArmy(void);
+int itemListOccupiedCount(void*);
+void itemListStoreDiscardingCheapest(void*, u8*);
+void itemListClear(void*);
+void unitDropCarriedPartner(Unit*, int, int, int);
+void unitStatusTimersClearAll(void*);
+s16 unitEffectiveMaxHp(Unit*);
+void unitSetHp(Unit*, int);
+void unitTransformUpdate(Unit*, int);
+void unitInitTransformGauge(Unit*);
+void warRecordAppend(void*, u8);
+void soundFinishAllVoices(f32);
+void soundEnvVolumeRamp(int, f32, f32);
+void soundPlayerRampSet0(f32, f32);
+void soundPlayerRampSet1(f32, f32);
+void chapterWarRecordsAccumulate(void);
 
 
 #if TARGET_PC
@@ -105,7 +106,7 @@ struct Yell {
 
 static inline void yellPath(Yell* p, Unit* u, char* out) {
     char* c;
-    int k = (s8)fn_8012E9B4(u, u) * 0xc;
+    int k = (s8)unitSupportIndexOfUnit(u, u) * 0xc;
 #if TARGET_PC
     strcpy(lbl_803CA9A0, ((char*)fe10_p32(*(u32*)(p->base + k * (p->n + 1) + 8))));
 #else
@@ -114,12 +115,12 @@ static inline void yellPath(Yell* p, Unit* u, char* out) {
     c = fn_80291314(lbl_803CA9A0, 0x2f);
     if (c == 0) c = fn_80291314(lbl_803CA9A0, 0x5c);
     if (c == 0) {
-        s8 l = fn_8024BC94()[0x1bc8];
+        s8 l = saveSystemBlockAddress()[0x1bc8];
         fn_80290D04(out, 0x7f, lbl_804CA0B8, l >= 0 ? lbl_8037AB10[l] : lbl_804CA0C0, lbl_803CA9A0);
     } else {
         s8 l;
         *c++ = 0;
-        l = fn_8024BC94()[0x1bc8];
+        l = saveSystemBlockAddress()[0x1bc8];
         fn_80290D04(out, 0x7f, lbl_804CA0B0, lbl_803CA9A0, l >= 0 ? lbl_8037AB10[l] : lbl_804CA0C0, c);
     }
     out[0x7f] = 0;
@@ -170,24 +171,24 @@ public:
     virtual void get(int*, int*, u32*);
 };
 #endif
-void fn_8007E154(void);
-void fn_8007E164(void);
-void fn_8007E4E4(f32, f32, f32, f32);
-void fn_8007E7DC(u8);
-void fn_80032FA8(Unit*);
+void gfxStateBegin(void);
+void gfxStateEnd(void);
+void transformSetTranslateScale(f32, f32, f32, f32);
+void gfxSetAlphaScale(u8);
+void unitInfoCardHpPanelDraw(Unit*);
 
 
-void* fn_80081050(void*, void*);
-void fn_800CD4A4(int);
+void* procCreate(void*, void*);
+void gameControllerSetWord60(int);
 extern u8 lbl_80379F58[];
-void fn_8012D908(void);
-void fn_8012FF30(void);
-void fn_8011FDD8(Unit*, int);
-void fn_8012AB70(Unit*);
-void fn_8012CC80(void);
-Unit* fn_8012CE54(const char*);
-void fn_80067EE8(void);
-char** fn_8006074C(void*);
+void unitsRefreshMapPositionsActiveArmies(void);
+void cameraSnapFocusAndEye(void);
+void unitChangeArmy(Unit*, int);
+void unitRemoveTemporaryItems(Unit*);
+void unitsResetForChapter(void);
+Unit* unitFindByPersonName(const char*);
+void chapterAdvanceToNext(void);
+char** gameDataCurrentChapterRecord(void*);
 int fn_80291188(const char*, const char*);
 u8* fn_8024BCA0x(void);
 extern void* lbl_804CA4D8;
@@ -202,7 +203,7 @@ struct G2 { Unit* head; Unit* tail; u8 pad[4]; };
 #pragma use_lmw_stmw on
 #pragma push
 #pragma opt_common_subs off
-void fn_80043BAC(void) {
+void unitsRestoreAllForRestart(void) {
     u8 m[0x10];
     int i;
     Unit* u;
@@ -213,23 +214,23 @@ void fn_80043BAC(void) {
         u = unitAt(i);
         if (u->ec && m[u->f4[8]]) {
             if ((u->f10c & 2) && !(u->f10c & 0x100000)) {
-                fn_8011E300(u, u->x102, (s8)*(u8*)&u->y103, 0);
+                unitDropCarriedPartner(u, u->x102, (s8)*(u8*)&u->y103, 0);
             }
             FLAGS(u) &= 0xFFFFFF92E688C53EULL;
-            fn_80109078(u->x110);
-            fn_80126D9C(u, fn_801237EC(u));
-            fn_80128E14(u, 0);
-            fn_801283F8(u);
+            unitStatusTimersClearAll(u->x110);
+            unitSetHp(u, unitEffectiveMaxHp(u));
+            unitTransformUpdate(u, 0);
+            unitInitTransformGauge(u);
         }
     }
-    fn_80060580(lbl_803CAB38.x554, lbl_803CAB38.f9c);
+    warRecordAppend(lbl_803CAB38.x554, lbl_803CAB38.f9c);
     lbl_803CAB38.f12 = 1;
     lbl_803CAB38.side = 0;
 }
 #pragma pop
 #pragma push
 #pragma opt_common_subs off
-void fn_800437D0(void) {
+void chapterAdvance(void) {
     u8 m[0xC];
     u8 m2[0xC];
     Unit* u;
@@ -245,10 +246,10 @@ void fn_800437D0(void) {
     Unit* h;
     Unit* w;
     Unit* nx;
-    b = fn_8024BCA0();
+    b = saveGameBlockAddress();
     *(u32*)(b + 0x40) &= ~0x38;
-    if ((*fn_80060728(&lbl_803CAB38) & 3) == 1) {
-        fn_800CD4A4(0x24);
+    if ((*gameDataSettingsPtr(&lbl_803CAB38) & 3) == 1) {
+        gameControllerSetWord60(0x24);
         return;
     }
     w = ((G2*)lbl_804CB814)[5].tail;
@@ -263,7 +264,7 @@ void fn_800437D0(void) {
 #else
         nx = *(Unit**)((u8*)w + 0xE4);
 #endif
-        if ((w->f10c & 0x4000) && (w->f10c & 0x10000)) fn_8011FDD8(w, 0);
+        if ((w->f10c & 0x4000) && (w->f10c & 0x10000)) unitChangeArmy(w, 0);
         w = nx;
     }
     {
@@ -275,13 +276,13 @@ void fn_800437D0(void) {
         u = unitAt(i);
         if (u->ec && m[u->f4[8]]) {
             if ((u->f10c & 2) && !(u->f10c & 0x100000)) {
-                fn_8011E300(u, u->x102, (s8)*(u8*)&u->y103, 0);
+                unitDropCarriedPartner(u, u->x102, (s8)*(u8*)&u->y103, 0);
             }
             FLAGS(u) &= 0xFFFFFF92E688C53EULL;
-            fn_80109078(u->x110);
-            fn_80126D9C(u, fn_801237EC(u));
-            fn_80128E14(u, 0);
-            fn_801283F8(u);
+            unitStatusTimersClearAll(u->x110);
+            unitSetHp(u, unitEffectiveMaxHp(u));
+            unitTransformUpdate(u, 0);
+            unitInitTransformGauge(u);
         }
     }
     {
@@ -291,9 +292,9 @@ void fn_800437D0(void) {
     }
     for (i2 = 1; i2 <= 0xfe; i2++) {
         u2 = unitAt(i2);
-        if (u2->ec && m2[u2->f4[8]]) fn_8012AB70(u2);
+        if (u2->ec && m2[u2->f4[8]]) unitRemoveTemporaryItems(u2);
     }
-    fn_8012CC80();
+    unitsResetForChapter();
     for (s = 0, o = 0; s < 0xB; s++, o += 0xC) {
         switch (s) {
         default:
@@ -313,7 +314,7 @@ void fn_800437D0(void) {
 #else
                 p = *(Unit**)((u8*)q + 0xE4);
 #endif
-                if (q->f10c & 0x400) fn_8011FDD8(q, s);
+                if (q->f10c & 0x400) unitChangeArmy(q, s);
                 if (q == e) break;
                 q = p;
             }
@@ -333,7 +334,7 @@ void fn_800437D0(void) {
 #else
                 p = *(Unit**)((u8*)q + 0xE4);
 #endif
-                if (fn_8011B77C(q->x12c, lbl_804CA4D8)) fn_8011FDD8(q, s);
+                if (skillTableHasName(q->x12c, lbl_804CA4D8)) unitChangeArmy(q, s);
                 if (q == e) break;
                 q = p;
             }
@@ -344,12 +345,12 @@ void fn_800437D0(void) {
     }
 
     {
-        Unit* z = fn_8012CE54(lbl_80361684);
-        if (z) fn_8011FDD8(z, z->f4[8]);
+        Unit* z = unitFindByPersonName(lbl_80361684);
+        if (z) unitChangeArmy(z, z->f4[8]);
     }
-    fn_80060580(lbl_803CAB38.x554, 0);
-    fn_80067EE8();
-    if (fn_80291188(lbl_804CA0A4, *fn_8006074C(&lbl_803CAB38)) == 0) fn_800434A0();
+    warRecordAppend(lbl_803CAB38.x554, 0);
+    chapterAdvanceToNext();
+    if (fn_80291188(lbl_804CA0A4, *gameDataCurrentChapterRecord(&lbl_803CAB38)) == 0) chapterWarRecordsAccumulate();
 }
 #pragma pop
 }

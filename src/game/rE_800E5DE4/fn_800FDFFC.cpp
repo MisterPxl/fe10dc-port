@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rE_800E5DE4/mapunit.h"
 #pragma auto_inline off
 
@@ -169,28 +170,28 @@ extern u8 lbl_80367D50[];
 extern u8* lbl_804CB810;
 extern u8 lbl_804CB830;
 extern Pad* lbl_804CB5B8;
-extern int fn_800FAE08(MapUnit*);
-extern void fn_800FAFF0(MapUnit*, int);
-extern Opt* fn_80060728(void*);
-extern int fn_800F7724(MapUnit*);
-extern void* fn_800811E4(void*, void*);
-extern void* fn_800893E4(void*, void*, Probe*);
-extern void* fn_80081050(void*, void*);
-extern void fn_80104A70(void* a, void* b);
-extern void fn_800F651C(MapUnit*, int);
-extern int fn_800F66F8(MapUnit*, int);
-extern void fn_80083DC4(void*, int);
+extern int unitIsOffItsSquare(MapUnit*);
+extern void cursorMoveToUnit(MapUnit*, int);
+extern Opt* gameDataSettingsPtr(void*);
+extern int unitFigureIsShown(MapUnit*);
+extern void* procChildSpawnByPriority(void*, void*);
+extern void* nodeTableFirstResultForScript(void*, void*, Probe*);
+extern void* procCreate(void*, void*);
+extern void unitProcNodeSameUnitDestroy(void* a, void* b);
+extern void unitAnimFilesPreload(MapUnit*, int);
+extern int unitAnimFilesReady(MapUnit*, int);
+extern void procScriptGotoState(void*, int);
 #if TARGET_PC
-extern FE10_PROTO void fn_80102928(MapUnit*, int, int, int, p32arg);
-extern FE10_PROTO void fn_80102E10(MapUnit*, int, p32arg, f32, void*);
+extern FE10_PROTO void unitAnimRecordStart(MapUnit*, int, int, int, p32arg);
+extern FE10_PROTO void unitTurnAnimStart(MapUnit*, int, p32arg, f32, void*);
 #else
-extern void fn_80102928(MapUnit*, int, int, int, int);
-extern void fn_80102E10(MapUnit*, int, int, f32, void*);
+extern void unitAnimRecordStart(MapUnit*, int, int, int, int);
+extern void unitTurnAnimStart(MapUnit*, int, int, f32, void*);
 #endif
-extern void fn_800FFEB8(Mv*, Vec*);
-extern int fn_800F0994(char*);
-extern void fn_80062230(u8*, f32, f32);
-extern CharDesc* fn_800F43F0(MapUnit*);
+extern void muWalkFootstepSound(Mv*, Vec*);
+extern int animModeIndexByName(char*);
+extern void mapCameraTargetSet(u8*, f32, f32);
+extern CharDesc* unitAnimRecordForUnit(MapUnit*);
 
 typedef struct T2 { u8 pad[7]; u8 b7; } T2;
 #if TARGET_PC
@@ -205,21 +206,21 @@ typedef struct CD1 { u8 pad[0x10]; FE10_BP32(CF1) v10; } CD1;
 typedef struct CD1 { u8 pad[0x10]; CF1* v10; } CD1;
 #endif
 typedef struct E12 { f32 a; f32 f4; f32 b; } E12;
-extern f32 fn_800FD7F0(int, int);
-extern int fn_800FDA20(Mv*, int, int, f32);
-extern CD1* fn_800F47F4(MapUnit*);
-extern f32 fn_801142F0(void*, f32, f32);
-extern f32 fn_80113F00(void*, f32, f32);
+extern f32 muCornerAngle(int, int);
+extern int muWalkNudgeUnitAhead(Mv*, int, int, f32);
+extern CD1* unitCurrentAnimRecord(MapUnit*);
+extern f32 mapSurfaceHeightAt(void*, f32, f32);
+extern f32 mapHeightAt(void*, f32, f32);
 #if TARGET_PC
-extern FE10_PROTO void fn_8013C234(int, int, p32arg);
+extern FE10_PROTO void sceneryDamageAtTile(int, int, p32arg);
 #else
-extern void fn_8013C234(int, int, int);
+extern void sceneryDamageAtTile(int, int, int);
 #endif
-extern T1* fn_801181E8(void*, int, int);
-extern void fn_800F3F08(MapUnit*, int);
+extern T1* mapCellTerrainRecord(void*, int, int);
+extern void unitModelSetAlpha(MapUnit*, int);
 static inline BOOL Fast(Mv* p) {
     if ((p->h52 & 0x80) == 0) {
-        switch (FE10_GAMESPEED(fn_80060728(lbl_803CAB38)->mode)) {
+        switch (FE10_GAMESPEED(gameDataSettingsPtr(lbl_803CAB38)->mode)) {
         case 1:
             if (lbl_804CB5B8->Held() & 0xFFF0) return 1;
             break;
@@ -230,10 +231,10 @@ static inline BOOL Fast(Mv* p) {
     return 0;
 }
 static inline BOOL CanFoot(Mv* p) {
-    CD1* d = fn_800F47F4(p->unit);
+    CD1* d = unitCurrentAnimRecord(p->unit);
     if (d == 0) return 0;
     if ((d->v10->b10 & 8) == 0) return 0;
-    return fn_800F0994((char*)lbl_80367D50 + 5) == p->f3A;
+    return animModeIndexByName((char*)lbl_80367D50 + 5) == p->f3A;
 }
 static inline int DX(int c) {
     switch (c) {
@@ -252,10 +253,10 @@ static inline int DY(int c) {
 static inline BOOL G12() { return lbl_804CB830 == 1 || lbl_804CB830 == 2; }
 #define S8(f) (*(s8*)&(f))
 static inline f32 Ht(Mv* p, int x, int y) {
-    if (p->h52 & 0x1000) return fn_801142F0(&lbl_803EC898, 0.5f + x, 0.5f + y);
-    return fn_80113F00(&lbl_803EC898, 0.5f + x, 0.5f + y);
+    if (p->h52 & 0x1000) return mapSurfaceHeightAt(&lbl_803EC898, 0.5f + x, 0.5f + y);
+    return mapHeightAt(&lbl_803EC898, 0.5f + x, 0.5f + y);
 }
-void fn_800FDFFC(Mv* p) {
+void procMuWalkInit(Mv* p) {
 /*P*/
     int c;
     int x0;
@@ -272,11 +273,11 @@ void fn_800FDFFC(Mv* p) {
     switch (c) {
     case 0x40:
         if (Fast(p)) {
-            fn_80102928(p->unit, p->f3B, 8, 0, 0);
+            unitAnimRecordStart(p->unit, p->f3B, 8, 0, 0);
         } else {
-            fn_80102928(p->unit, p->f3B, 0x10, 0, 0);
+            unitAnimRecordStart(p->unit, p->f3B, 0x10, 0, 0);
         }
-        fn_80083DC4(p, 0);
+        procScriptGotoState(p, 0);
         return;
     default:
         break;
@@ -288,14 +289,14 @@ void fn_800FDFFC(Mv* p) {
     x1 = S8(p->b44);
     y1 = S8(p->b45);
     nx = p->path[p->b54 + 1];
-    fn_800FDA20(p, x1, y1, fn_800FD7F0(c, nx));
+    muWalkNudgeUnitAhead(p, x1, y1, muCornerAngle(c, nx));
     if (CanFoot(p)) {
         p->f5C[-5] = ((E12*)p->v90)[p->b54].f4;
         p->f5C[-4] = ((E12*)p->v90)[p->b54 + 1].f4;
     } else {
         p->f5C[-5] = Ht(p, x0, y0);
         p->f5C[-4] = Ht(p, x1, y1);
-        fn_8013C234(x1, y1, 0);
+        sceneryDamageAtTile(x1, y1, 0);
     }
     p->b50 = 0xFF;
     p->b51 = 0xFF;
@@ -313,12 +314,12 @@ void fn_800FDFFC(Mv* p) {
     }
     ok = 1;
     if (!CanFoot(p)) {
-        if (fn_801181E8(&lbl_803EC898, x1, y1)->v8->b7 & 8) {
-            fn_800F3F08(p->unit, p->b51);
-            fn_80083DC4(p, 4);
+        if (mapCellTerrainRecord(&lbl_803EC898, x1, y1)->v8->b7 & 8) {
+            unitModelSetAlpha(p->unit, p->b51);
+            procScriptGotoState(p, 4);
         } else if (nx != 0x40) {
             int tx = p->s44 + DX(nx);
-            if (fn_801181E8(&lbl_803EC898, (s8)tx, (s8)(p->b45 + DY(nx)))->v8->b7 & 8) ok = 0;
+            if (mapCellTerrainRecord(&lbl_803EC898, (s8)tx, (s8)(p->b45 + DY(nx)))->v8->b7 & 8) ok = 0;
         }
     }
     {

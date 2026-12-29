@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rI_801DD7D4/types.h"
 #include "game/rI_801DD7D4/vobj.h"
 #include "game/rI_801DD7D4/rlist.h"
@@ -10,9 +11,9 @@ extern char lbl_8038D1A8[];
 extern char lbl_8038CB48[];
 extern char lbl_8038CB68[];
 extern char lbl_8038CB88[];
-void* fn_80081194(void*, void*);
-void* fn_80081050(void*, void*);
-f32 fn_8017F68C(int, f32, f32, f32, f32);
+void* spriteCreateActive(void*, void*);
+void* procCreate(void*, void*);
+f32 easeValue(int, f32, f32, f32, f32);
 
 /* List insert: the guard holds the list and node; the value goes through the guard's node. */
 #if TARGET_PC
@@ -156,11 +157,11 @@ static inline void rAdd(RList* l, RObj* c) {
     }
 }
 typedef struct Seq { u8 pad[0x28]; s16 x28; u8 p2a[6]; u8 x30; u8 p31[3]; RList list; int x40; } Seq;
-void fn_801E5448(Seq* o, RObj* c) {
+void uiSlideTaskInsertEntry(Seq* o, RObj* c) {
     rAdd(&o->list, c);
 }
 
-void fn_801E5734(Seq* o, RObj* c) {
+void uiSlideTaskMoveEntryToEnd(Seq* o, RObj* c) {
     if (c != NULL) {
         LNode* n = listFind(&o->list, c);
         if (n != (LNode*)&o->list.prev) {
@@ -227,9 +228,9 @@ Fd* fn(void* parent, RObj* w, int block) { \
     Fd* p; \
     f32 r; \
     if (block) { \
-        p = (Fd*)fn_80081194(cls, parent); \
+        p = (Fd*)spriteCreateActive(cls, parent); \
     } else { \
-        p = (Fd*)fn_80081050(cls, parent); \
+        p = (Fd*)procCreate(cls, parent); \
     } \
     twInit((Tw*)p); \
     rAdd(&p->list, w); \
@@ -252,6 +253,6 @@ Fd* fn(void* parent, RObj* w, int block) { \
     twBack((Tw*)p)->x30 = r; \
     return p; \
 }
-FADE(fn_801E4D1C, lbl_8038CB68, 0)
-FADE(fn_801E4F50, lbl_8038CB68, 1)
+FADE(uiFadeTaskCreate, lbl_8038CB68, 0)
+FADE(uiFadeTaskCreateOut, lbl_8038CB68, 1)
 }

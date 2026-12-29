@@ -1,5 +1,6 @@
-/* Round 20 draft, NOT at a counted level (check_regs.py: other): fn_800D6D10. Self-contained, complete source. Instruction count ours 91 orig 90. What differs: 91 vs 90 instructions; the original saves r25 and up (two more registers), a few loads are scheduled differently. */
-/* fn_800D68C0: camera process step: copy the target, zero the velocity through the virtual setter (context copied from fn_800D5B4C.cpp). */
+#include "game/names.h"
+/* Round 20 draft, NOT at a counted level (check_regs.py: other): onBtTileOverlayDraw. Self-contained, complete source. Instruction count ours 91 orig 90. What differs: 91 vs 90 instructions; the original saves r25 and up (two more registers), a few loads are scheduled differently. */
+/* procOnBtCameraEnd: camera process step: copy the target, zero the velocity through the virtual setter (context copied from fn_800D5B4C.cpp). */
 #include "game/rK_800CF8BC/types.h"
 #include "game/rH_80112B48/map.h"
 
@@ -166,86 +167,86 @@ struct Glob {
 };
 
 extern "C" {
-void fn_8013E7FC();
-void fn_80021BA4(int, int, int, int);
-f32 fn_8001EF44(int, int, f32, f32);
+void mapTileQuadDrawSetup();
+void gfxSetBlendModeCached(int, int, int, int);
+f32 lerpPingPongFloat(int, int, f32, f32);
 int fn_8028DB44(int);
-int fn_80117A0C(Map*, int, int);
-u8** fn_801181E8(Map*, int, int);
-void fn_8013EE5C(int, int, Color);
-void fn_80011838(int);
-void fn_800106AC(int, void*, void*);
-void fn_80083B78(void*);
-void* fn_80083B84(u8*);
+int mapCellIsOutside(Map*, int, int);
+u8** mapCellTerrainRecord(Map*, int, int);
+void mapTileQuadDrawUniform(int, int, Color);
+void gSceneDrawPassSet(int);
+void gCameraRenderCommandAppend(int, void*, void*);
+void nodeUnblock(void*);
+void* procFindByScript(u8*);
 #if TARGET_PC
-FE10_PROTO void fn_8010301C(p32arg, p32arg, int, int, void*);
+FE10_PROTO void unitTurnTowardUnit(p32arg, p32arg, int, int, void*);
 #else
-void fn_8010301C(u32, u32, int, int, void*);
+void unitTurnTowardUnit(u32, u32, int, int, void*);
 #endif
-void* fn_800E3A10(const char*, void*);
+void* effectSpawnByName(const char*, void*);
 #if TARGET_PC
-FE10_PROTO void fn_800E5884(void*, p32arg, p32arg);
+FE10_PROTO void effectAimAtPair(void*, p32arg, p32arg);
 #else
-void fn_800E5884(void*, u32, u32);
+void effectAimAtPair(void*, u32, u32);
 #endif
-const char* fn_800D0864(const char*);
-int fn_8013B9B0();
-void fn_801CE2F4(const char*, int, int);
-void fn_8009F630(void*);
-f32 fn_801142F0(Map*, f32, f32);
-Vec fn_800F7790(Actor*);
+const char* messageTextResolve(const char*);
+int sceneryMapProcGet();
+void effectNameBannerSpawn(const char*, int, int);
+void triangleAttackTalkOpen(void*);
+f32 mapSurfaceHeightAt(Map*, f32, f32);
+Vec unitModelCentrePosition(Actor*);
 #if TARGET_PC
-FE10_PROTO void fn_80011B90(p32arg, Vec*, Vec*);
+FE10_PROTO void gCameraProjectPoint(p32arg, Vec*, Vec*);
 #else
-void fn_80011B90(int, Vec*, Vec*);
+void gCameraProjectPoint(int, Vec*, Vec*);
 #endif
-int fn_80008C98(void*, int);
-void* fn_800E45B0(int);
-int fn_800E46C4(void*, int);
-void fn_800F3F30(Actor*, int);
-void fn_800F3F1C(Actor*, int);
-void* fn_801CE474(Sel*);
-int fn_800F002C(void*, int);
-Sel* fn_801D07A4(Bat*);
-int fn_801D04D0(Bat*);
-Sel* fn_801D0784(Bat*, int);
-Sel* fn_801D07D8(Bat*);
-int fn_801CFA90(Bat*);
-BatEntry* fn_801CFF0C(Bat*, int);
-int fn_801CFB7C(Bat*);
-int fn_801CFED8(Bat*, int);
-int fn_801CFCE0(Bat*);
-u8** fn_800F43F0(Actor*);
-int fn_801D049C(Bat*);
-void fn_800620A8(void*, f32, f32);
-void fn_800F001C();
-void fn_800EE77C();
-void fn_800F6604(Actor*, const char*);
-void fn_801D0518(void*, void*);
-void fn_801CEC98(Bat*);
-void fn_800E24F8(const char*);
-int fn_801CEAE0(Bat*);
-void* fn_800E28AC(void*, int);
-Cam* fn_8012FCD0();
-void fn_8012F5CC(Cam*, int);
-void fn_8012FCC0();
-void fn_8012FCB0();
-Bat* fn_801CE7F4();
-void fn_80081050(u8*, void*);
-void fn_800846BC(u8*);
-void* fn_80010BB0(int);
-void fn_80010C38(void*, void*);
-void fn_80010C20(void*);
-void* fn_80068DE4();
-void fn_8017EA78(int, int, int, int, int, void*);
-void fn_8017F194(int, int, int, void*);
+int gActorHasEventId(void*, int);
+void* effectTaskFindById(int);
+int effectNodeChainMatchesId(void*, int);
+void unitModelSetWeaponAnimSlot(Actor*, int);
+void unitModelSetLightGroup(Actor*, int);
+void* fighterWeaponSlot(Sel*);
+int unitWeaponAnimKindId(void*, int);
+Sel* battleActingFighterSlot(Bat*);
+int battleFlagBit8Test(Bat*);
+Sel* battleFighterSlotAddress(Bat*, int);
+Sel* battleOtherFighterSlot(Bat*);
+int battleEventListFirstSkill(Bat*);
+BatEntry* battleEventSkillRecordForCode(Bat*, int);
+int battleEventListHasSkillCode(Bat*);
+int battleEventListContainsCode(Bat*, int);
+int battleEventHasCode6dWithoutExtra(Bat*);
+u8** unitAnimRecordForUnit(Actor*);
+int battleRoundCountGet(Bat*);
+void mapCursorSetTilePos(void*, f32, f32);
+void onBtVaryFilesPreload();
+void effectIconFilesPreload();
+void unitAnimFilesPreloadByName(Actor*, const char*);
+void battleEventRecordCopyFull(void*, void*);
+void scriptSeqReplay(Bat*);
+void effectRecordPreload(const char*);
+int battleEventNextSection(Bat*);
+void* itemEffectRecordAt(void*, int);
+Cam* cameraGetActive();
+void cameraSetZoomTier(Cam*, int);
+void cameraUnlock();
+void cameraLock();
+Bat* battleEventRecordTableGet();
+void procCreate(u8*, void*);
+void nodeTableDestroyByScript(u8*);
+void* gLightAt(int);
+void gLightArrayCopy(void*, void*);
+void gLightSetArray(void*);
+void* procBMapVisualizeFind();
+void lightChangeStart(int, int, int, int, int, void*);
+void fogChangeStart(int, int, int, void*);
 
 #pragma push
 #pragma inline_max_size(1000)
 
-Vec fn_800D5C44(Sel* s);
+Vec effectActorUnitCentrePos(Sel* s);
 
-Vec fn_800D5DC4(Sel* s);
+Vec unitScreenCentre(Sel* s);
 #pragma pop
 
 
@@ -258,12 +259,12 @@ Vec fn_800D5DC4(Sel* s);
 
 static inline Sel* BatTarget(Bat* b) {
     Sel* s;
-    if (fn_801D04D0(b)) {
-        s = fn_801D0784(b, 1);
+    if (battleFlagBit8Test(b)) {
+        s = battleFighterSlotAddress(b, 1);
     } else {
-        s = fn_801D07D8(b);
+        s = battleOtherFighterSlot(b);
         if (s == 0 || SelActor(s) == 0) {
-            s = fn_801D07A4(b);
+            s = battleActingFighterSlot(b);
         }
     }
     return s;
@@ -283,7 +284,7 @@ BatEntry* fn_800D64B0Inner(Bat* b, int k);
 static inline void CamV(Cam* c, Vec a) { c->v08(a); }
 
 static inline void CamZ2(Cam* c) { Vec a = {0.0f, 0.0f, 0.0f}; c->v08(a); }
-void fn_800D68C0(CamProc* p);
+void procOnBtCameraEnd(CamProc* p);
 
 
 
@@ -294,26 +295,26 @@ void fn_800D68C0(CamProc* p);
 
 
 #pragma use_lmw_stmw off
-void fn_800D6D10(RingProc* p);
+void onBtTileOverlayDraw(RingProc* p);
 #pragma use_lmw_stmw on
 
 
 
 static inline void ChatMsg(Glob* g, const char* s) {
     if (g) {
-        int t = fn_8013B9B0();
+        int t = sceneryMapProcGet();
         if (g->b48B) {
-            fn_801CE2F4(s, 9, t);
+            effectNameBannerSpawn(s, 9, t);
         } else {
-            fn_801CE2F4(s, 10, t);
+            effectNameBannerSpawn(s, 10, t);
         }
     }
 }
 
-int fn_800D70F4(void* p);
+int triangleAttackEffectStart(void* p);
 #pragma use_lmw_stmw off
 
-void fn_800D68C0(CamProc* p);
+void procOnBtCameraEnd(CamProc* p);
 
 
 }
@@ -323,31 +324,31 @@ void fn_800D68C0(CamProc* p);
 extern "C" {
 
 
-/* fn_800D6D10: ['DIFF fn_800D6D10: 65 of 90 words differ'] */
-void fn_800D6D10(RingProc* p) {
+/* onBtTileOverlayDraw: ['DIFF onBtTileOverlayDraw: 65 of 90 words differ'] */
+void onBtTileOverlayDraw(RingProc* p) {
     int y;
-    fn_8013E7FC();
-    fn_80021BA4(1, 4, 5, 0);
+    mapTileQuadDrawSetup();
+    gfxSetBlendModeCached(1, 4, 5, 0);
     {
         Color c = p->col;
-        c.a = fn_8001EF44(p->d, p->t, 0.0f, p->col.a);
+        c.a = lerpPingPongFloat(p->d, p->t, 0.0f, p->col.a);
         for (y = p->cy - p->r; y <= p->cy + p->r; y++) {
             int x;
             for (x = p->cx - p->r; x <= p->cx + p->r; x++) {
                 if (fn_8028DB44(y - p->cy) + fn_8028DB44(x - p->cx) <= p->r) {
-                    if (fn_80117A0C(&lbl_803EC898, (s8)x, (s8)y) == 0) {
+                    if (mapCellIsOutside(&lbl_803EC898, (s8)x, (s8)y) == 0) {
 #if TARGET_PC   /* TerrainData record: big-endian file data, +8 pointer */
-                        if (!(((const u8*)fe10_p32(fe10_ld32((const u8*)fn_801181E8(&lbl_803EC898, (s8)x, (s8)y) + 8)))[7] & 1)) {
+                        if (!(((const u8*)fe10_p32(fe10_ld32((const u8*)mapCellTerrainRecord(&lbl_803EC898, (s8)x, (s8)y) + 8)))[7] & 1)) {
 #else
-                        if (!(fn_801181E8(&lbl_803EC898, (s8)x, (s8)y)[2][7] & 1)) {
+                        if (!(mapCellTerrainRecord(&lbl_803EC898, (s8)x, (s8)y)[2][7] & 1)) {
 #endif
-                            fn_8013EE5C(x, y, c);
+                            mapTileQuadDrawUniform(x, y, c);
                         }
                     }
                 }
             }
         }
     }
-    fn_80011838(-1);
+    gSceneDrawPassSet(-1);
 }
 }

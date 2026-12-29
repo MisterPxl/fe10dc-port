@@ -1,8 +1,9 @@
+#include "game/names.h"
 /* Game commands and option setters: 0x800A2ACC..0x800A3D14. */
 #include "game/rD_8008E3B4/types.h"
 
 #if TARGET_PC
-class Item3 {   /* list item built by rI fn_801E041C (FE10_SETVT, 32-bit vptr) */
+class Item3 {   /* list item built by rI messageWindowBuildYesNo (FE10_SETVT, 32-bit vptr) */
 public:
     uint32_t fe10_vt;
     void v60(int k) { fe10_vcall_vt<void>(this, this->fe10_vt, 0x60, k); }
@@ -152,76 +153,76 @@ extern char* lbl_8037AB10[];
 extern char lbl_804CA0C0[8];
 extern void* lbl_804CB62C;
 
-FlagBits0* fn_80060728(void* p);
-u8* fn_800C3558(void);
-void fn_80062380(void* t, void* x);
-void fn_80062598(void* t, void* x);
-void* fn_80083B84(void* cls);
-void fn_80083B78(void* p);
-void* fn_8023F1A4(void* name, int k);
+FlagBits0* gameDataSettingsPtr(void* p);
+u8* scriptVmGetCurrent(void);
+void mapLoadChapterData(void* t, void* x);
+void sceneryRootReleaseOrSpawn(void* t, void* x);
+void* procFindByScript(void* cls);
+void nodeUnblock(void* p);
+void* fileLoadByName(void* name, int k);
 #if TARGET_PC
-FE10_PROTO void fn_8023F1A8(ptr32<const void>);
+FE10_PROTO void fileTableReleaseByHandle(ptr32<const void>);
 #else
-void fn_8023F1A8(void* p);
+void fileTableReleaseByHandle(void* p);
 #endif
-void fn_8023F4EC(char* name);
-u8* fn_8024BC94(void);
+void fileEntryRelease(char* name);
+u8* saveSystemBlockAddress(void);
 int fn_80290D04(char* buf, int n, const char* fmt, ...);
-void fn_800C3840(void* name, int k);
-void fn_80075FB4(char* name, int k);
-List3* fn_801E041C(const char* a, const char* b);
-u8* fn_800D5448(void* o, void* parent, int k);
-void fn_8014C2AC(const char* name);
-void fn_8014C59C(void);
-void* fn_8009E898(void);
-void* fn_80081194(void* cls, void* parent);
-void fn_80253EE4(void* name, f32 v);
+void scriptCmLoadScript(void* name, int k);
+void residentFileLoadLinkedFlags(char* name, int k);
+List3* messageWindowBuildYesNo(const char* a, const char* b);
+u8* menuNodeCreate(void* o, void* parent, int k);
+void talkWindowResetForMessage(const char* name);
+void talkResume(void);
+void* eventParentGet(void);
+void* spriteCreateActive(void* cls, void* parent);
+void soundSfxStart(void* name, f32 v);
 
 static inline void setFlag1C(u8* p)
 {
     p[0x1c] = 1;
 }
 
-int fn_800A2ACC(void* x)
+int scriptTutMapLoad(void* x)
 {
-    fn_80062380(lbl_803CAB38, x);
-    setFlag1C(fn_800C3558());
+    mapLoadChapterData(lbl_803CAB38, x);
+    setFlag1C(scriptVmGetCurrent());
     return 1;
 }
 
-int fn_800A2B08(void)
+int scriptTutMapFree(void)
 {
-    fn_80062598(lbl_803CAB38, fn_80083B84(lbl_80381BF0));
-    setFlag1C(fn_800C3558());
+    sceneryRootReleaseOrSpawn(lbl_803CAB38, procFindByScript(lbl_80381BF0));
+    setFlag1C(scriptVmGetCurrent());
     return 1;
 }
 
-int fn_800A2B98(void* res, const char* name)
+int scriptCmbMessLoad(void* res, const char* name)
 {
     char buf[0x40];
     s8 lang;
-    lbl_804CB62C = fn_8023F1A4(res, 0x20a0);
-    lang = *(s8*)(fn_8024BC94() + 0x1bc8);
+    lbl_804CB62C = fileLoadByName(res, 0x20a0);
+    lang = *(s8*)(saveSystemBlockAddress() + 0x1bc8);
     fn_80290D04(buf, 0x3f, lbl_80364C1C + 0xd9, lang >= 0 ? lbl_8037AB10[lang] : lbl_804CA0C0, name);
     buf[0x3f] = 0;
-    fn_800C3840(res, 0x20a0);
-    fn_80075FB4(buf, 0x20a0);
+    scriptCmLoadScript(res, 0x20a0);
+    residentFileLoadLinkedFlags(buf, 0x20a0);
     return 1;
 }
 
-int fn_800A2C44(const char* name)
+int scriptCmbMessUnload(const char* name)
 {
     char buf[0x40];
-    s8 lang = *(s8*)(fn_8024BC94() + 0x1bc8);
+    s8 lang = *(s8*)(saveSystemBlockAddress() + 0x1bc8);
     int z;
     fn_80290D04(buf, 0x3f, lbl_80364C1C + 0xd9, lang >= 0 ? lbl_8037AB10[lang] : lbl_804CA0C0, name);
     z = 0;
     buf[0x3f] = z;
     if (lbl_804CB62C != NULL) {
-        fn_8023F1A8(lbl_804CB62C);
+        fileTableReleaseByHandle(lbl_804CB62C);
         lbl_804CB62C = (void*)z;
     }
-    fn_8023F4EC(buf);
+    fileEntryRelease(buf);
     return 1;
 }
 
@@ -233,14 +234,14 @@ int fn_800A2C44(const char* name)
         p++;                                         \
     }
 
-int fn_800A2D6C(u32 n)
+int scriptTutorialUnlock(u32 n)
 {
     BITSET_BODY(n)
     *p |= 1 << q;
     return 1;
 }
 
-int fn_800A2E04(u32 n)
+int scriptTutorialLock(u32 n)
 {
     BITSET_BODY(n)
     *p &= ~(1 << q);
@@ -255,23 +256,23 @@ int fn_800A2E04(u32 n)
         p++;                                         \
     }
 
-int fn_800A2E9C(u32 n)
+int scriptTutorialLearn(u32 n)
 {
     BITSET_BODY2(n)
     *p |= 1 << q;
     return 1;
 }
 
-int fn_800A2F34(u32 n)
+int scriptTutorialForget(u32 n)
 {
     BITSET_BODY2(n)
     *p &= ~(1 << q);
     return 1;
 }
 
-void* fn_800A30AC(void* parent)
+void* tutorialNeedCaption(void* parent)
 {
-    List3* o = fn_801E041C(lbl_80364C1C + 0xfe, lbl_80364C1C + 0x106);
+    List3* o = messageWindowBuildYesNo(lbl_80364C1C + 0xfe, lbl_80364C1C + 0x106);
     int i;
     Item3* it;
     u8* q;
@@ -287,39 +288,39 @@ void* fn_800A30AC(void* parent)
         it->v60(2);
         it->v6C(0xff);
     }
-    q = fn_800D5448(o, parent, 0);
+    q = menuNodeCreate(o, parent, 0);
     q[0xa6] = 1;
     q[0xa7] = 1;
     return q;
 }
 
-void fn_800A31C8(void* proc)
+void needTutorialMessage(void* proc)
 {
     switch (lbl_803CA870[0xc]) {
     case 0x81: {
-        fn_80060728(lbl_803CAB38)->f14 = 0;
-        fn_8014C2AC(lbl_80364C1C + 0x10f);
+        gameDataSettingsPtr(lbl_803CAB38)->f14 = 0;
+        talkWindowResetForMessage(lbl_80364C1C + 0x10f);
         break;
     }
     case 0x80: {
-        fn_80060728(lbl_803CAB38)->f14 = 1;
-        fn_8014C59C();
+        gameDataSettingsPtr(lbl_803CAB38)->f14 = 1;
+        talkResume();
         break;
     }
     }
-    fn_80083B78(proc);
+    nodeUnblock(proc);
 }
 
-int fn_800A3274(void)
+int scriptTutorialInitialize(void)
 {
-    fn_80081194(lbl_80381E24, fn_8009E898());
-    setFlag1C(fn_800C3558());
+    spriteCreateActive(lbl_80381E24, eventParentGet());
+    setFlag1C(scriptVmGetCurrent());
     return 1;
 }
 
-void fn_800A32B4(void)
+void scriptConfigTutorial(void)
 {
-    FlagBits0* b = fn_80060728(lbl_803CAB38);
+    FlagBits0* b = gameDataSettingsPtr(lbl_803CAB38);
     b->f0 = 1;
     b->f3 = 1;
     b->g6 = 0;
@@ -343,9 +344,9 @@ void fn_800A32B4(void)
     b->b11 = 1;
 }
 
-void fn_800A3344(int v)
+void scriptConfigTutSetctrlInfo(int v)
 {
-    FlagBits0* b = fn_80060728(lbl_803CAB38);
+    FlagBits0* b = gameDataSettingsPtr(lbl_803CAB38);
     if (v == 1) {
         b->f12 = 2;
     } else {
@@ -353,9 +354,9 @@ void fn_800A3344(int v)
     }
 }
 
-void fn_800A33A0(int v)
+void scriptConfigTutSetunitInfo(int v)
 {
-    FlagBits0* b = fn_80060728(lbl_803CAB38);
+    FlagBits0* b = gameDataSettingsPtr(lbl_803CAB38);
     if (v == 1) {
         b->b8 = 0;
     } else {
@@ -363,9 +364,9 @@ void fn_800A33A0(int v)
     }
 }
 
-void fn_800A33F0(int v)
+void scriptConfigTutSetterInfo(int v)
 {
-    FlagBits0* b = fn_80060728(lbl_803CAB38);
+    FlagBits0* b = gameDataSettingsPtr(lbl_803CAB38);
     if (v == 1) {
         b->f5 = 1;
     } else {
@@ -373,9 +374,9 @@ void fn_800A33F0(int v)
     }
 }
 
-void fn_800A3448(int v)
+void scriptConfigTutSetotheridoshowing(int v)
 {
-    FlagBits0* b = fn_80060728(lbl_803CAB38);
+    FlagBits0* b = gameDataSettingsPtr(lbl_803CAB38);
     if (v == 1) {
         b->f25 = 1;
     } else {
@@ -383,14 +384,14 @@ void fn_800A3448(int v)
     }
 }
 
-void fn_800A34A0(u8 v)
+void scriptConfigTutSetXinfoPage(u8 v)
 {
-    fn_80060728(lbl_803CAB38)->b20 = v;
+    gameDataSettingsPtr(lbl_803CAB38)->b20 = v;
 }
 
-int fn_800A3584(int v)
+int scriptSetTutorial(int v)
 {
-    FlagBits0* b = fn_80060728(lbl_803CAB38);
+    FlagBits0* b = gameDataSettingsPtr(lbl_803CAB38);
     if (v == 1) {
         b->f14 = 0;
     } else {
@@ -399,9 +400,9 @@ int fn_800A3584(int v)
     return 0;
 }
 
-int fn_800A3CE4(void)
+int cancelCuePlay(void)
 {
-    fn_80253EE4(lbl_80382128, 0.0f);
+    soundSfxStart(lbl_80382128, 0.0f);
     return 9;
 }
 
@@ -422,7 +423,7 @@ public:
 };
 #endif
 
-void fn_800A3D14(Vt3* o)
+void cursorPlateBoxCallSlot20(Vt3* o)
 {
     o->v20();
 }

@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Tail-call stubs and small procs */
 #include "game/rN_8025EEF0/calls.h"
 
@@ -5,63 +6,63 @@
 
 extern "C" {
 
-int fn_8025F6B8(const char* s, int mode);
-int fn_8025F6A0(const char* s) { return fn_8025F6B8(s, 0); }
-int fn_8025F6A8(const char* s) { return fn_8025F6B8(s, 1); }
-int fn_8025F6B0(const char* s) { return fn_8025F6B8(s, 2); }
+int dictionaryFlagOpByName(const char* s, int mode);
+int dictionaryFlagTest(const char* s) { return dictionaryFlagOpByName(s, 0); }
+int dictionaryFlagSet(const char* s) { return dictionaryFlagOpByName(s, 1); }
+int dictionaryFlagClear(const char* s) { return dictionaryFlagOpByName(s, 2); }
 
 /* Rect from a stored s16 box */
 struct Box { s16 x, y, w, h; };
-void fn_80263B4C(void*, Box* b) { fn_803080DC(b->x, b->y, b->w, b->h); }
-void fn_8026D458(void*, Box* b) { fn_803080DC(b->x, b->y, b->w, b->h); }
-void fn_80272F94(void*, Box* b) { fn_803080DC(b->x, b->y, b->w, b->h); }
-void fn_80287834(void*, Box* b) { fn_803080DC(b->x, b->y, b->w, b->h); }
+void glossaryScissorSetRect(void*, Box* b) { fn_803080DC(b->x, b->y, b->w, b->h); }
+void soundRoomScissorSetRect(void*, Box* b) { fn_803080DC(b->x, b->y, b->w, b->h); }
+void conversationRoomScissorSetRect(void*, Box* b) { fn_803080DC(b->x, b->y, b->w, b->h); }
+void resultReportScissorSetRect(void*, Box* b) { fn_803080DC(b->x, b->y, b->w, b->h); }
 
-void fn_8026A114(void) {}
+void procDivForceXinfoNop(void) {}
 
 #if TARGET_PC
-FE10_PROTO void fn_801C6D2C(ptr32<const void>, void* b, int c, ptr32<const void>, int d);
+FE10_PROTO void procXinfoSpawn(ptr32<const void>, void* b, int c, ptr32<const void>, int d);
 #else
-void fn_801C6D2C(void* a, void* b, int c, void (*cb)(void), int d);
+void procXinfoSpawn(void* a, void* b, int c, void (*cb)(void), int d);
 #endif
-void fn_801BA3D8(int a, void* b);
+void procUnitListWithoutFadeSpawn(int a, void* b);
 extern u8 lbl_804CC031;
 extern u8 lbl_804CC038;
 extern u8 lbl_803CAB38[];
 extern u8 lbl_803CA870[];
 
-void fn_8026A134(void) { lbl_804CC031++; }
+void procDivForceXinfoCountInc(void) { lbl_804CC031++; }
 
 #if TARGET_PC
-void fn_8026A118(u8* p) { fn_801C6D2C(((void*)fe10_p32(*(u32*)(p + 0x30))), p, 2, fn_8026A134, 0); }
+void procDivForceXinfoSpawn(u8* p) { procXinfoSpawn(((void*)fe10_p32(*(u32*)(p + 0x30))), p, 2, procDivForceXinfoCountInc, 0); }
 #else
-void fn_8026A118(u8* p) { fn_801C6D2C(*(void**)(p + 0x30), p, 2, fn_8026A134, 0); }
+void procDivForceXinfoSpawn(u8* p) { procXinfoSpawn(*(void**)(p + 0x30), p, 2, procDivForceXinfoCountInc, 0); }
 #endif
 
-void fn_8026A144(void) { lbl_804CC031--; }
-void fn_8026A154(void) { lbl_804CC031++; }
+void procDivForceXinfoDtor(void) { lbl_804CC031--; }
+void divForceHoldCountInc(void) { lbl_804CC031++; }
 
-void fn_8026A164(u8* p) {
+void divForceUnitListOpen(u8* p) {
 #if TARGET_PC
     void* v = ((void*)fe10_p32(*(u32*)(p + 0x30)));
 #else
     void* v = *(void**)(p + 0x30);
 #endif
 #if TARGET_PC
-    *(u32*)((u8*)fn_80060728(lbl_803CAB38) + 0x28) = fe10_c32((const void*)(v));
+    *(u32*)((u8*)gameDataSettingsPtr(lbl_803CAB38) + 0x28) = fe10_c32((const void*)(v));
 #else
-    *(void**)((u8*)fn_80060728(lbl_803CAB38) + 0x28) = v;
+    *(void**)((u8*)gameDataSettingsPtr(lbl_803CAB38) + 0x28) = v;
 #endif
 #if TARGET_PC
-    fn_801BA3D8(*(((u8*)fe10_p32(*(u32*)(((u8*)fe10_p32(*(u32*)(p + 0x30))) + 0xF4))) + 8), p);
+    procUnitListWithoutFadeSpawn(*(((u8*)fe10_p32(*(u32*)(((u8*)fe10_p32(*(u32*)(p + 0x30))) + 0xF4))) + 8), p);
 #else
-    fn_801BA3D8(*(*(u8**)(*(u8**)(p + 0x30) + 0xF4) + 8), p);
+    procUnitListWithoutFadeSpawn(*(*(u8**)(*(u8**)(p + 0x30) + 0xF4) + 8), p);
 #endif
 }
 
-void fn_8026A1BC(void) { lbl_804CC031--; }
+void divForceHoldCountDec(void) { lbl_804CC031--; }
 
-int fn_8010E2F4(void* p);
+int unitLinkChainLength(void* p);
 extern u8* lbl_804CB814;
 extern u8 lbl_80391B30[];
 extern u8 lbl_80391C0C[];
@@ -84,11 +85,11 @@ struct SlotMenuInit {
 };
 #endif
 
-void* fn_8026A1CC(void* parent) {
-    if (fn_8010E2F4(lbl_804CB814 + 0x60) == 0 && fn_8010E2F4(lbl_804CB814 + 0x6C) == 0 && fn_8010E2F4(lbl_804CB814 + 0x78) == 0) {
+void* procDivForceSpawn(void* parent) {
+    if (unitLinkChainLength(lbl_804CB814 + 0x60) == 0 && unitLinkChainLength(lbl_804CB814 + 0x6C) == 0 && unitLinkChainLength(lbl_804CB814 + 0x78) == 0) {
         return 0;
     }
-    SlotMenuInit* m = (SlotMenuInit*)fn_80081194(lbl_80391B30, parent);
+    SlotMenuInit* m = (SlotMenuInit*)spriteCreateActive(lbl_80391B30, parent);
     if (m != 0) {
         m->vt = lbl_80391C0C;
         m->m34 = 0;
@@ -109,33 +110,33 @@ void* fn_8026A1CC(void* parent) {
     return m;
 }
 
-void fn_80253EE4(void* p, f32 v);
+void soundSfxStart(void* p, f32 v);
 extern u8 lbl_80391E38[];
-int fn_8026A2A0(void) {
+int divForceAskNoChosen(void) {
     *(int*)(lbl_803CA870 + 0x18) = 0;
-    fn_80253EE4(lbl_80391E38, 0.0f);
+    soundSfxStart(lbl_80391E38, 0.0f);
     return 1;
 }
 
-int fn_8026A2E0(void) { return 1; }
+int divForceMenuReturnOne(void) { return 1; }
 
 extern char lbl_804CAAD0[8];
 extern char lbl_804CAAD8[8];
 extern char lbl_804CAAE0[8];
-const char* fn_8026A2E8(void) { return fn_800D0864(lbl_804CAAD0); }
-int fn_8026A2F0(void) {
+const char* divForceAskNoText(void) { return messageTextResolve(lbl_804CAAD0); }
+int divForceAskYesChosen(void) {
     *(int*)(lbl_803CA870 + 0x18) = 1;
     return 5;
 }
-int fn_8026A308(void) { return 0; }
-const char* fn_8026A310(void) { return fn_800D0864(lbl_804CAAD8); }
-const char* fn_8026A318(void) { return fn_800D0864(lbl_804CAAE0); }
-void fn_8026A320(void) { *(int*)(lbl_803CA870 + 0x18) = 0; }
-void fn_8026A334(void) { lbl_804CC038 = 0; }
+int divForceMenuReturnZero(void) { return 0; }
+const char* divForceAskYesText(void) { return messageTextResolve(lbl_804CAAD8); }
+const char* divForceAskQuestionText(void) { return messageTextResolve(lbl_804CAAE0); }
+void divForceAskAnswerClear(void) { *(int*)(lbl_803CA870 + 0x18) = 0; }
+void introSelectionIndexReset(void) { lbl_804CC038 = 0; }
 
-int fn_802457BC(void* p);
-void fn_8026A340(void) {
-    int n = fn_802457BC(fn_8024BC94());
+int saveGetRoundCount(void* p);
+void introSelectionIndexAdvance(void) {
+    int n = saveGetRoundCount(saveSystemBlockAddress());
     if (n > 6) {
         n = 6;
     }
@@ -146,28 +147,28 @@ void fn_8026A340(void) {
 
 extern u8 lbl_80391E80[];
 extern u8 lbl_80392068[];
-void* fn_8026B958(void* parent) { return fn_80081194(lbl_80391E80, parent); }
-void fn_8026B968(void) {}
-void fn_8026C178(void) {}
-void* fn_8026C1B8(void* parent) { return fn_80081194(lbl_80392068, parent); }
+void* introSpawn(void* parent) { return spriteCreateActive(lbl_80391E80, parent); }
+void procTitleUpdate(void) {}
+void procTitleMovieDtor(void) {}
+void* titleMovieSpawn(void* parent) { return spriteCreateActive(lbl_80392068, parent); }
 
-void fn_8026D01C(void** p, u8* a) {
+void fe8DataReaderInit(void** p, u8* a) {
     p[0] = a;
     p[1] = a + 8;
 }
 
 
-void fn_8027D948(void* p);
-void fn_8027DA1C(void* p);
-void fn_8027DF84(void* p);
+void unitModelPreviewLoad(void* p);
+void unitModelPreviewDraw(void* p);
+void freeCameraControllerStep(void* p);
 extern u8 lbl_80392988[];
-void fn_8027DDD4(void* p) { fn_8027D948(p); }
-void fn_8027DDFC(void* p) { fn_8027DA1C(p); }
-void fn_8027E810(u8* p) {
+void procBUnitInfoStep(void* p) { unitModelPreviewLoad(p); }
+void procBUnitInfoUpdate(void* p) { unitModelPreviewDraw(p); }
+void procGViewCameraUpdate(u8* p) {
     if (p[0x30] != 0) {
-        fn_8027DF84(p);
+        freeCameraControllerStep(p);
     }
 }
-void* fn_8027E824(void* parent) { return fn_80081050(lbl_80392988, parent); }
+void* procGViewCameraSpawn(void* parent) { return procCreate(lbl_80392988, parent); }
 
 }

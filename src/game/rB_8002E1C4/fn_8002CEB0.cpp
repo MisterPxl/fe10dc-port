@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rB_8002E1C4/battle.h"
 
 struct MapS {
@@ -28,47 +29,47 @@ extern void* lbl_804CA500;
 extern void* lbl_804CA698;
 extern "C" {
 char* strcpy(char* d, const char* s);
-int fn_8013B9CC(void);
-void* fn_8013B9A8(void);
-u8 fn_8013B664(void* p);
-int fn_801148D8(MapS* m, int n);
-void* fn_80078D9C(int n, const char* s, int k);
-void fn_80078E24(void* p);
-void fn_80114944(MapS* m, int n, void* p);
-void fn_80114A44(MapS* m, int n, void* p);
-void fn_80114B44(MapS* m, int a, int b);
-Slot* fn_80030CBC(BU* p);
-int fn_801107C0(void* d, BU* u);
-int fn_801107A0(void* d, BU* u);
-void fn_80115DEC(MapS* m, s8 x, s8 y, u8 a, u8 b);
-u8* fn_80116A30(MapS* m, s8 x, s8 y);
-Terr* fn_801181E8(MapS* m, s8 x, s8 y);
-int fn_8011B77C(void* list, void* key);
-const char* fn_80025FA4(void* p);
-s8 fn_80025FC8(void* p);
+int sceneryIsLoaded(void);
+void* sceneryRootGet(void);
+u8 sceneryLampsLitPercent(void* p);
+int mapPlaneByteSize(MapS* m, int n);
+void* heapAllocFileCacheMode(int n, const char* s, int k);
+void gameHeapFree(void* p);
+void mapPlaneCopyOut(MapS* m, int n, void* p);
+void mapPlaneCopyIn(MapS* m, int n, void* p);
+void mapPlaneFill(MapS* m, int a, int b);
+Slot* battleUnitUsableWeaponSlotOrDefault(BU* p);
+int itemMaxRangeWithSkill(void* d, BU* u);
+int itemMinRangeBase(void* d, BU* u);
+void mapRangeFillFrom(MapS* m, s8 x, s8 y, u8 a, u8 b);
+u8* mapPathDownhillWalkBoundedFrom(MapS* m, s8 x, s8 y);
+Terr* mapCellTerrainRecord(MapS* m, s8 x, s8 y);
+int skillTableHasName(void* list, void* key);
+const char* battleSceneBackgroundName(void* p);
+s8 battleSceneWeather(void* p);
 #if TARGET_PC
-FE10_PROTO const char* fn_8011D3A4(p32arg, char* s);
+FE10_PROTO const char* battleTerrainFindByName(p32arg, char* s);
 #else
-const char* fn_8011D3A4(u32 k, char* s);
+const char* battleTerrainFindByName(u32 k, char* s);
 #endif
-u32 fn_800689D4(BU* a, BU* d);
-void fn_8002600C(void* log, int code, int v);
-void fn_80027D9C(Battle* b, BU* a, BU* d, int k, int n);
+u32 soundBattleBgmLookup(BU* a, BU* d);
+void eventPushValue(void* log, int code, int v);
+void blowCountDecide(Battle* b, BU* a, BU* d, int k, int n);
 
 static inline u8 rmax(Slot* w, BU* a) {
-    if (w->data) return fn_801107C0(w->data, a);
+    if (w->data) return itemMaxRangeWithSkill(w->data, a);
     return 0;
 }
 static inline u8 rmin(Slot* w, BU* a) {
-    if (w->data) return fn_801107A0(w->data, a);
+    if (w->data) return itemMinRangeBase(w->data, a);
     return 0;
 }
 
 #pragma use_lmw_stmw on
-void fn_8002CEB0(Battle* b) {
+void battleSceneRecordFill(Battle* b) {
     strcpy(b->s1604, (char*)lbl_803CAB38 + 0x914);
     b->f15fc = lbl_804CB834;
-    if (fn_8013B9CC()) b->f15fd = fn_8013B664(fn_8013B9A8());
+    if (sceneryIsLoaded()) b->f15fd = sceneryLampsLitPercent(sceneryRootGet());
     else b->f15fd = 0;
     if (b->f15ec & 1) b->f15f8 = *(u32*)((u8*)&b->a + 0x460);
     else b->f15f8 = *(u32*)((u8*)&b->b + 0x460);
@@ -80,17 +81,17 @@ void fn_8002CEB0(Battle* b) {
         int y = b->a.u.y103;
         int tx = b->b.u.x102;
         int ty = b->b.u.y103;
-        void* buf = fn_80078D9C(-fn_801148D8(M, 9), lbl_80361338, 0);
+        void* buf = heapAllocFileCacheMode(-mapPlaneByteSize(M, 9), lbl_80361338, 0);
         Slot* w;
-        fn_80114944(M, 9, buf);
-        w = fn_80030CBC(&b->a);
-        fn_80114B44(M, 9, 0);
+        mapPlaneCopyOut(M, 9, buf);
+        w = battleUnitUsableWeaponSlotOrDefault(&b->a);
+        mapPlaneFill(M, 9, 0);
         {
         u8 mx = rmax(w, &b->a);
-        fn_80115DEC(M, x, y, rmin(w, &b->a), mx);
+        mapRangeFillFrom(M, x, y, rmin(w, &b->a), mx);
         }
         if (lbl_803EC898.xd18e[tx + ty * 64]) {
-            u8* r = fn_80116A30(M, tx, ty);
+            u8* r = mapPathDownhillWalkBoundedFrom(M, tx, ty);
             while (*r != 0x40) {
                 switch (*r) {
                 case 1: x--; break;
@@ -99,7 +100,7 @@ void fn_8002CEB0(Battle* b) {
                 case 8: y--; break;
                 }
                 {
-                Terr* t = fn_801181E8(M, x, y);
+                Terr* t = mapCellTerrainRecord(M, x, y);
                 if (t->x8[7] & 0x20) {
                     b->f15f8 = (u32)t;
                     b->f15ec |= 0x4000000;
@@ -109,27 +110,27 @@ void fn_8002CEB0(Battle* b) {
                 r++;
             }
         }
-        fn_80114A44(M, 9, buf);
-        fn_80078E24(buf);
+        mapPlaneCopyIn(M, 9, buf);
+        gameHeapFree(buf);
     }
     }
     {
     u32 f = b->f15ec;
     b->f15ec = f & ~0x2000000;
-    if (!(f & 1) && fn_8011B77C(b->a.u.x12c, lbl_804CA500) && fn_8011B77C(b->b.u.x12c, lbl_804CA500)) {
+    if (!(f & 1) && skillTableHasName(b->a.u.x12c, lbl_804CA500) && skillTableHasName(b->b.u.x12c, lbl_804CA500)) {
         b->f15ec |= 0x2000000;
     }
     }
     b->s1624[0] = 0;
     if (b->f15ec & 0x4000) {
-        if (fn_80025FA4(&lbl_803C8DA0)) strcpy(b->s1624, fn_80025FA4(&lbl_803C8DA0));
-        if (fn_80025FC8(&lbl_803C8DA0) >= 0) b->f15fc = fn_80025FC8(&lbl_803C8DA0);
+        if (battleSceneBackgroundName(&lbl_803C8DA0)) strcpy(b->s1624, battleSceneBackgroundName(&lbl_803C8DA0));
+        if (battleSceneWeather(&lbl_803C8DA0) >= 0) b->f15fc = battleSceneWeather(&lbl_803C8DA0);
     }
     if (b->s1624[0] == 0 && b->f15f8) {
-        const char* s = fn_8011D3A4(b->f15f8, b->s1604);
+        const char* s = battleTerrainFindByName(b->f15f8, b->s1604);
         if (s) strcpy(b->s1624, s);
     }
-    b->f1600 = fn_800689D4(&b->a, &b->b);
+    b->f1600 = soundBattleBgmLookup(&b->a, &b->b);
     if ((b->f15ec & 0x4000) && lbl_803C8DA0.xa4) b->f1600 = 0;
 }
 #pragma use_lmw_stmw reset

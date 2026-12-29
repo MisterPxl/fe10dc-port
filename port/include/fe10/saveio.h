@@ -1,7 +1,7 @@
 /* fe10/saveio.h: big-endian raw blocks of the save stream (P4 save/load).
  *
  * The game writes some multi-byte data to the save stream as raw memory copies
- * (fn_8008A780 write / fn_8008A43C read). On the Wii those bytes are big-endian; on the
+ * (streamWriteBytes write / streamReadBytes read). On the Wii those bytes are big-endian; on the
  * host they are native. These helpers do the same copy but swap every element, so the
  * port writes the documented Wii format (docs/formats/save.md) and can read real saves.
  *

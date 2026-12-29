@@ -1,4 +1,5 @@
-/* fn_80039C40: mark the item's range tiles from the unit. The gx/gy accessors set the register ranks. */
+#include "game/names.h"
+/* weaponRangeTilesVisit: mark the item's range tiles from the unit. The gx/gy accessors set the register ranks. */
 #include "game/rB_8002E1C4/types.h"
 
 /* Map-range functors. A functor is a stack object {vtable, unit, arg};
@@ -70,25 +71,25 @@ struct MapState {
 extern "C" {
 extern u8 lbl_803E7320[];
 extern MapState lbl_803EC898;
-void fn_800CFB34(void* layer);
+void pairListInit(void* layer);
 #if TARGET_PC
-FE10_PROTO void fn_800CFC50(void* layer, s8 x, s8 y, u8 v, p32arg);
+FE10_PROTO void recordListAppendInit(void* layer, s8 x, s8 y, u8 v, p32arg);
 #else
-void fn_800CFC50(void* layer, s8 x, s8 y, u8 v, int mode);
+void recordListAppendInit(void* layer, s8 x, s8 y, u8 v, int mode);
 #endif
-void fn_800392FC(void* f, s8 x, s8 y);
-int fn_8012BCB0(MapUnit* u);
-int fn_80118098(MapState* m, s8 x, s8 y);
-void fn_801151BC(MapState* m, MapUnit* u);
+void neighbourUnitsOpenVisit(void* f, s8 x, s8 y);
+int unitInventoryIsEmpty(MapUnit* u);
+int mapCellTerrainId(MapState* m, s8 x, s8 y);
+void mapMoveCostGridBuildForUnit(MapState* m, MapUnit* u);
 extern u8* lbl_804CB810;
-void fn_80114888(MapState* m, int n);
-int fn_801107C0(void* it, MapUnit* u);
-int fn_801107A0(void* it, MapUnit* u);
-void fn_80115DEC(MapState* m, s8 x, s8 y, u8 a, u8 b);
+void mapPlaneSelect(MapState* m, int n);
+int itemMaxRangeWithSkill(void* it, MapUnit* u);
+int itemMinRangeBase(void* it, MapUnit* u);
+void mapRangeFillFrom(MapState* m, s8 x, s8 y, u8 a, u8 b);
 #if TARGET_PC
-FE10_PROTO void fn_80116098(MapState* m, s8 x, s8 y, p32arg, p32arg);
+FE10_PROTO void mapRangeFillThroughObjects(MapState* m, s8 x, s8 y, p32arg, p32arg);
 #else
-void fn_80116098(MapState* m, s8 x, s8 y, u8 a, u8 b);
+void mapRangeFillThroughObjects(MapState* m, s8 x, s8 y, u8 a, u8 b);
 #endif
 extern u8 lbl_80379708[];
 extern u8 lbl_803796F8[];
@@ -137,21 +138,21 @@ static inline void scanTiles(RangeFunctor* f, int lim0)
 static inline s8 gx(MapUnit* u) { return u->x; }
 static inline s8 gy(MapUnit* u) { return u->y; }
 #pragma use_lmw_stmw on
-void fn_80039C40(MapUnit* u, void* it)
+void weaponRangeTilesVisit(MapUnit* u, void* it)
 {
     FObjI f;
     f.vt = lbl_803796F8;
     f.u = u;
-    fn_800CFB34(lbl_803E7320);
-    fn_80114888(&lbl_803EC898, 7);
+    pairListInit(lbl_803E7320);
+    mapPlaneSelect(&lbl_803EC898, 7);
     {
         s8 y = gy(f.u);
         s8 x = gx(f.u);
-        int mx = fn_801107C0(it, f.u);
-        int mn = fn_801107A0(it, f.u);
-        fn_80116098(&lbl_803EC898, x, y, mn, mx);
+        int mx = itemMaxRangeWithSkill(it, f.u);
+        int mn = itemMinRangeBase(it, f.u);
+        mapRangeFillThroughObjects(&lbl_803EC898, x, y, mn, mx);
     }
-    f.x10 = (u8)fn_801107A0(it, f.u);
+    f.x10 = (u8)itemMinRangeBase(it, f.u);
     scanTiles((RangeFunctor*)&f, f.x10);
 }
 #pragma use_lmw_stmw reset

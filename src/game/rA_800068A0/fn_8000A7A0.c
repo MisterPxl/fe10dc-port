@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rA_800068A0/types.h"
 
 /* GAnim.c */
@@ -41,6 +42,6 @@ static inline s32 GAnim_SearchKeyInline(GAnimKey* keys, s32 frame, s32 n) {
 /* GAnim_SearchKey: binary search for frame; returns the index of the last key
  * at or before frame, -1 if none. The body is an inline (returns become
  * branches to a shared result register). */
-s32 fn_8000A7A0(GAnimKey* keys, s32 frame, s32 n) {
+s32 trackKeyIndexAt(GAnimKey* keys, s32 frame, s32 n) {
     return GAnim_SearchKeyInline(keys, frame, n);
 }

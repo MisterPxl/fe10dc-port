@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rI_801DD7D4/types.h"
 #include "game/rI_801DD7D4/vobj.h"
 #pragma auto_inline off
@@ -7,32 +8,32 @@ struct C4 { u8 r, g, b, a; };
 #else
 struct C4 { u8 r, g, b, a; C4(const C4& o) { r = o.r; g = o.g; b = o.b; a = o.a; } };
 #endif
-void fn_8007E154(void);
-void fn_8007E164(void);
+void gfxStateBegin(void);
+void gfxStateEnd(void);
 #if TARGET_PC
-FE10_PROTO void fn_8007E174(p32arg, u32);
+FE10_PROTO void gfxStateLoadTexture(p32arg, u32);
 #else
-void fn_8007E174(int, u32);
+void gfxStateLoadTexture(int, u32);
 #endif
-void fn_8007E720(f32);
+void gfxDepthAdd(f32);
 #if TARGET_PC
-FE10_PROTO void fn_8007E74C(ptr32<const void>, ptr32<const void>);
+FE10_PROTO void gfxSetStateCallback(ptr32<const void>, ptr32<const void>);
 #else
-void fn_8007E74C(void (*)(void*, void*), void*);
+void gfxSetStateCallback(void (*)(void*, void*), void*);
 #endif
-void fn_8007E7B4(void);
-int fn_800CB0FC(f32, int);
-const char* fn_800D0864(const char*);
-void fn_800800D4(int);
-void fn_80080308(void);
-void fn_80080330(f32, f32);
-void fn_80080508(C4);
-void fn_80080C24(const char*);
-int fn_80127A90(void*);
-int fn_8011B8A4(void*);
+void gfxClearStateCallback(void);
+int textLineHeightScaled(f32, int);
+const char* messageTextResolve(const char*);
+void gfxDrawBegin(int);
+void gfxDrawEnd(void);
+void gfxSetQuadPos(f32, f32);
+void gfxSetColourPacked(C4);
+void gfxAppendText(const char*);
+int unitSkillCapacityMax(void*);
+int skillTableCapacityUsed(void*);
 void fn_80290D04(char*, int, const char*, ...);
-void fn_801E2204(void*, void*, void*);
-void fn_801E2104(void* p, void* arg);
+void uiNodeMapPoint(void*, void*, void*);
+void uiWindowApplyScissor(void* p, void* arg);
 extern char lbl_80371B80[];
 struct XY { s16 x, y; };
 #if TARGET_PC
@@ -51,10 +52,10 @@ class MV { public:
     int rc; s16 id; s16 x0, y0, x1, y1; s16 ix0, iy0, ix1, iy1; s16 a1a, a1c, tx, ty; u8 c[4]; s16 a26, a28; u8 p2a[2]; f32 sx, sy, sz; u32 flags; void* parent; u8 p40[8]; XY a48; XY a4c; u8* a50;
 };
 #endif
-static inline void col(C4 c) { fn_80080508(c); }
-static inline void col2(const C4& c) { fn_80080508(c); }
+static inline void col(C4 c) { gfxSetColourPacked(c); }
+static inline void col2(const C4& c) { gfxSetColourPacked(c); }
 static inline void setR(MV* o, s16 a, s16 b, s16 c, s16 d) { o->a48.x = a; o->a48.y = b; o->a4c.x = c; o->a4c.y = d; }
-void fn_8021F0E0(MV* o, void* a) {
+void eduSkillLabelWindowDrawText(MV* o, void* a) {
     char buf[0x80];
 /*P*/
     int n;
@@ -64,29 +65,29 @@ void fn_8021F0E0(MV* o, void* a) {
     int y;
     int h;
 /*E*/
-    m = fn_80127A90(o->a50);
-    n = fn_8011B8A4(o->a50 + 0x12c);
-    fn_80290D04(buf, 0x80, lbl_80371B80 + 0x109, 0x1d, fn_800D0864(lbl_80371B80 + 0x129), n, 0xc, m);
+    m = unitSkillCapacityMax(o->a50);
+    n = skillTableCapacityUsed(o->a50 + 0x12c);
+    fn_80290D04(buf, 0x80, lbl_80371B80 + 0x109, 0x1d, messageTextResolve(lbl_80371B80 + 0x129), n, 0xc, m);
     o->v18(a);
     x = o->tx;
     y = o->ty;
     h = (s16)o->v44();
-    yy = (y + (h - fn_800CB0FC(1.0f, -1))) >> 1;
+    yy = (y + (h - textLineHeightScaled(1.0f, -1))) >> 1;
     setR(o, 0, 0, o->ix1 - o->ix0, o->iy1 - o->iy0);
-    fn_801E2204(o, &o->a48, &o->a48);
-    fn_801E2204(o, &o->a4c, &o->a4c);
-    fn_8007E154();
-    fn_8007E74C(fn_801E2104, &o->a48);
-    fn_8007E720(-1.0f);
-    fn_8007E174(0, (u16)(o->flags | 3));
-    fn_8007E164();
-    fn_800800D4(5);
-    fn_80080330(x, yy);
-    fn_80080508(*o->v34());
-    fn_80080C24(buf);
-    fn_80080308();
-    fn_8007E154();
-    fn_8007E7B4();
-    fn_8007E164();
+    uiNodeMapPoint(o, &o->a48, &o->a48);
+    uiNodeMapPoint(o, &o->a4c, &o->a4c);
+    gfxStateBegin();
+    gfxSetStateCallback(uiWindowApplyScissor, &o->a48);
+    gfxDepthAdd(-1.0f);
+    gfxStateLoadTexture(0, (u16)(o->flags | 3));
+    gfxStateEnd();
+    gfxDrawBegin(5);
+    gfxSetQuadPos(x, yy);
+    gfxSetColourPacked(*o->v34());
+    gfxAppendText(buf);
+    gfxDrawEnd();
+    gfxStateBegin();
+    gfxClearStateCallback();
+    gfxStateEnd();
 }
 }

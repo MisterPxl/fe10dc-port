@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 #pragma use_lmw_stmw on
 #if TARGET_PC
@@ -15,8 +16,8 @@ struct O {
 };
 #endif
 extern "C" {
-O* fn_8007B594(int);
-void fn_8009A9EC(int i) {
-    fn_8007B594(i)->v11();
+O* inputSlotAt(int);
+void scriptGetButton(int i) {
+    inputSlotAt(i)->v11();
 }
 }

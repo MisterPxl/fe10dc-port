@@ -1,9 +1,10 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 s32
 #if TARGET_PC
 *
 #endif
-fn_80245878(
+saveRecordAddressAt(
 #if TARGET_PC
 s8 *arg0, s32 arg1
 #else

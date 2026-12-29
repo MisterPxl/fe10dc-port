@@ -1,10 +1,11 @@
+#include "game/names.h"
 #include "game/rI_801DD7D4/types.h"
 struct C4 { u8 r, g, b, a; };
 extern "C" {
-void fn_8007E154(void);
-void fn_8007E164(void);
-void fn_8007E174(int, int);
-void fn_801D7D38(int, int, s16, s16, s16, s16, C4*, u32);
+void gfxStateBegin(void);
+void gfxStateEnd(void);
+void gfxStateLoadTexture(int, int);
+void scrollBarDraw(int, int, s16, s16, s16, s16, C4*, u32);
 extern s8 lbl_804CBE20;
 extern C4 lbl_804CBE28[2];
 }
@@ -28,13 +29,13 @@ static inline BOOL gt(int a, int b) { return a > b; }
 static inline void en(void* p, BOOL v) { *(u8*)p = v; }
 static inline void en2(SB* o, int l, int d) { o->x60 = l > 0; o->x88 = d < l; }
 static inline void en3(SB* o, int d, int l) { o->x60 = l > 0; o->x88 = d < l; }
-extern "C" void fn_801E1D0C(SB* o, void* a) {
+extern "C" void uiScrollStripDraw(SB* o, void* a) {
     if (!o->x46) return;
     if (o->x40 <= o->x42) return;
     o->v18(a);
-    fn_8007E154();
-    fn_8007E174(0, (u16)(o->x38 | 0x10));
-    fn_8007E164();
+    gfxStateBegin();
+    gfxStateLoadTexture(0, (u16)(o->x38 | 0x10));
+    gfxStateEnd();
     {
     s16 tot = o->x40;
     f32 k = (f32)(s16)o->v30() / (f32)tot;
@@ -45,7 +46,7 @@ extern "C" void fn_801E1D0C(SB* o, void* a) {
         lbl_804CBE28[1].r = 0x80; lbl_804CBE28[1].g = 0xff; lbl_804CBE28[1].b = 0x80; lbl_804CBE28[1].a = 0xff;
         lbl_804CBE20 = 1;
     }
-    fn_801D7D38(0, 0, o->x16 - o->x12, o->x18 - o->x14, len, pos, &lbl_804CBE28[o->x50], o->x38 | 0x10);
+    scrollBarDraw(0, 0, o->x16 - o->x12, o->x18 - o->x14, len, pos, &lbl_804CBE28[o->x50], o->x38 | 0x10);
     }
     o->x60 = o->x44 > 0;
     o->x88 = o->x44 > o->x40 - o->x42;

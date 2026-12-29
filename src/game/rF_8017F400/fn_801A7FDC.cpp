@@ -1,4 +1,5 @@
-/* fn_801A7FDC: class change / level up screen: per-frame state machine (fade in, stat growth one stat at a time with the
+#include "game/names.h"
+/* levelUpWindowUpdate: class change / level up screen: per-frame state machine (fade in, stat growth one stat at a time with the
  * "up" markers, wait for input, fade out), then the backdrop and the two draw passes. */
 #include "game/rF_8017F400/types.h"
 #pragma use_lmw_stmw off
@@ -80,34 +81,34 @@ static s16 sY[10] = { 0x20, 0x42, 0x63, 0x84, 0x20, 0x42, 0x63, 0x84, 0xA5, 0xA5
 static u8 sOrd[12] = { 0, 1, 2, 3, 8, 4, 5, 6, 7, 9, 0, 0 };
 extern Pad* lbl_804CB5B8;
 extern char lbl_8036D360[];
-extern f32 fn_8017F68C(int, f32, f32, f32, f32);
-extern void fn_80253EE4(const char*, f32);
-extern GMdl* fn_800E3C04(const char*, void*);
-extern void fn_800E48AC(GMdl*, f32, f32, f32);
-extern void fn_800E4AD4(GMdl*, f32);
-extern void* fn_80193198(void);
-extern void fn_8004B120(void*, void*);
-extern void fn_800C835C(int, int);
-extern void fn_80083B78(void*);
-extern void fn_8007E154(void);
-extern void fn_8007E164(void);
-extern void fn_8007E4E4(f32, f32, f32, f32);
-extern void fn_8007E7DC(int);
+extern f32 easeValue(int, f32, f32, f32, f32);
+extern void soundSfxStart(const char*, f32);
+extern GMdl* effectNodeCreateByNameOnScreen(const char*, void*);
+extern void effectSetPosition(GMdl*, f32, f32, f32);
+extern void effectSetUniformSize(GMdl*, f32);
+extern void* battleFindPlayerSideUnit(void);
+extern void skillTableLearnWithPopup(void*, void*);
+extern void fadeOverlayStartMapped(int, int);
+extern void nodeUnblock(void*);
+extern void gfxStateBegin(void);
+extern void gfxStateEnd(void);
+extern void transformSetTranslateScale(f32, f32, f32, f32);
+extern void gfxSetAlphaScale(int);
 #if TARGET_PC
-extern FE10_PROTO void fn_8007E174(p32arg, int);
+extern FE10_PROTO void gfxStateLoadTexture(p32arg, int);
 #else
-extern void fn_8007E174(int, int);
+extern void gfxStateLoadTexture(int, int);
 #endif
-extern void fn_800800D4(int);
-extern void fn_80080348(f32, f32, f32, f32);
-extern void fn_80080368(f32, f32, f32, f32);
-extern void fn_800804D4(int, int, int, int);
-extern void fn_80080578(int);
-extern void fn_80080308(void);
-extern void fn_801A88A4(UData*, f32, f32);
-extern void fn_801A8E20(UData*, f32, f32, f32, f32);
+extern void gfxDrawBegin(int);
+extern void gfxSetQuadCorner0(f32, f32, f32, f32);
+extern void gfxSetQuadCorner1(f32, f32, f32, f32);
+extern void gfxSetColour(int, int, int, int);
+extern void drawStateQuadFinish(int);
+extern void gfxDrawEnd(void);
+extern void unitNamePlateDraw(UData*, f32, f32);
+extern void levelUpPanelDraw(UData*, f32, f32, f32, f32);
 static inline void SetC(GNode* n, LC4 c) { n->r = c.r; n->g = c.g; n->b = c.b; n->a = c.a; }
-void fn_801A7FDC(UProc* p) {
+void levelUpWindowUpdate(UProc* p) {
     /*P*/
     f32 bx;
     f32 by;
@@ -138,20 +139,20 @@ void fn_801A7FDC(UProc* p) {
         if (++d->xC >= 20) { d->x4 = 2; d->xC = 0; }
         break;
     case 2:
-        ax = fn_8017F68C(4, ax, ax, ++d->xC, 10.0f);
-        d->x68 = fn_8017F68C(0, 0.0f, 255.0f, d->xC, 15.0f);
+        ax = easeValue(4, ax, ax, ++d->xC, 10.0f);
+        d->x68 = easeValue(0, 0.0f, 255.0f, d->xC, 15.0f);
         if (d->xC >= 15) { d->x4 = 5; d->xC = 0; }
         break;
     case 5:
         if (++d->xC >= 30) {
             if (d->mode == 0) { d->x4 = 6; d->xC = 0; }
-            else { d->x4 = 7; d->xC = 0; fn_80253EE4(lbl_8036D360 + 0x18, 0.0f); }
+            else { d->x4 = 7; d->xC = 0; soundSfxStart(lbl_8036D360 + 0x18, 0.0f); }
         }
         break;
     case 6: {
-        fn_80253EE4(lbl_8036D360 + 0x2E, 0.0f);
-        m6 = fn_800E3C04(lbl_8036D360 + 0x3D, p);
-        fn_800E48AC(m6, 255.0f + bx, 23.0f + by, 0.0f);
+        soundSfxStart(lbl_8036D360 + 0x2E, 0.0f);
+        m6 = effectNodeCreateByNameOnScreen(lbl_8036D360 + 0x3D, p);
+        effectSetPosition(m6, 255.0f + bx, 23.0f + by, 0.0f);
         m6->n->x8 = 0;
         d->x5C = 0x3C;
         d->x60 = 0x41;
@@ -162,7 +163,7 @@ void fn_801A7FDC(UProc* p) {
         break;
     }
     case 7:
-        d->x138 = fn_8017F68C(0, 1.0f, 0.0f, ++d->xC, 10.0f);
+        d->x138 = easeValue(0, 1.0f, 0.0f, ++d->xC, 10.0f);
         if (d->xC >= 10) {
             d->x4 = 8;
             d->xC = 0;
@@ -175,7 +176,7 @@ void fn_801A7FDC(UProc* p) {
         }
         break;
     case 8:
-        d->x138 = fn_8017F68C(0, 0.0f, 1.0f, ++d->xC, 10.0f);
+        d->x138 = easeValue(0, 0.0f, 1.0f, ++d->xC, 10.0f);
         if (d->xC >= 10) { d->x4 = 9; d->xC = 0x19; }
         break;
     case 9:
@@ -198,17 +199,17 @@ void fn_801A7FDC(UProc* p) {
     case 15:
     c15: {
         k = sOrd[d->x8];
-        if (!(d->x0 & 2)) fn_80253EE4(lbl_8036D360 + 0x48, 0.0f);
+        if (!(d->x0 & 2)) soundSfxStart(lbl_8036D360 + 0x48, 0.0f);
         if (d->x0 & 1) d->x0 |= 2;
-        m = fn_800E3C04(lbl_8036D360 + 0x3D, p);
-        fn_800E48AC(m, 52.0f + (cx + sX[k]), 12.0f + (cy + sY[k]), 0.0f);
+        m = effectNodeCreateByNameOnScreen(lbl_8036D360 + 0x3D, p);
+        effectSetPosition(m, 52.0f + (cx + sX[k]), 12.0f + (cy + sY[k]), 0.0f);
         m->n->x8 = 0;
         d->ent[k].st = 5;
-        m = fn_800E3C04(lbl_8036D360 + 0x5E, p);
+        m = effectNodeCreateByNameOnScreen(lbl_8036D360 + 0x5E, p);
         d->ent[k].m = m;
-        fn_800E48AC(m, 105.0f + (cx + sX[k]), 7.0f + (cy + sY[k]), 0.0f);
+        effectSetPosition(m, 105.0f + (cx + sX[k]), 7.0f + (cy + sY[k]), 0.0f);
         m->n->x8 = 0;
-        fn_800E4AD4(m, 0.05f);
+        effectSetUniformSize(m, 0.05f);
         {
             LC4 c;
             c.r = m->n->r; c.g = m->n->g; c.b = m->n->b; c.a = 0xFF;
@@ -245,39 +246,39 @@ void fn_801A7FDC(UProc* p) {
         }
         break;
     case 20:
-        fn_8004B120(fn_80193198(), p);
+        skillTableLearnWithPopup(battleFindPlayerSideUnit(), p);
         d->x4 = 0x15;
         break;
     case 21:
-        ax = fn_8017F68C(4, ax, ax, ++d->xC, 10.0f);
+        ax = easeValue(4, ax, ax, ++d->xC, 10.0f);
         if (d->xC >= 10) {
             d->x4 = 0x19;
             d->xC = 0;
-            if (d->mode) fn_800C835C(3, 500);
+            if (d->mode) fadeOverlayStartMapped(3, 500);
         }
         break;
     case 25:
         d->xC++;
-        if (d->mode == 0) d->x68 = fn_8017F68C(0, 255.0f, 0.0f, d->xC > 15 ? 15 : d->xC, 15.0f);
+        if (d->mode == 0) d->x68 = easeValue(0, 255.0f, 0.0f, d->xC > 15 ? 15 : d->xC, 15.0f);
         else d->x68 = 0xFF;
-        if (d->xC >= 30) fn_80083B78(p);
+        if (d->xC >= 30) nodeUnblock(p);
         break;
     }
 end:
-    fn_8007E154();
-    fn_8007E4E4(0.0f, 0.0f, 8.0f, 1.0f);
-    fn_8007E7DC(d->x68);
-    fn_8007E164();
-    fn_8007E154();
-    fn_8007E174(0, 0x12);
-    fn_8007E164();
-    fn_800800D4(1);
-    fn_80080348(0.0f, 0.0f, 0.0f, 0.0f);
-    fn_80080368(608.0f, 448.0f, 0.0f, 0.0f);
-    fn_800804D4(0, 0, 0, 0x40);
-    fn_80080578(0);
-    fn_80080308();
-    fn_801A88A4(d, ax, ay);
-    fn_801A8E20(d, bx, by, cx, cy);
+    gfxStateBegin();
+    transformSetTranslateScale(0.0f, 0.0f, 8.0f, 1.0f);
+    gfxSetAlphaScale(d->x68);
+    gfxStateEnd();
+    gfxStateBegin();
+    gfxStateLoadTexture(0, 0x12);
+    gfxStateEnd();
+    gfxDrawBegin(1);
+    gfxSetQuadCorner0(0.0f, 0.0f, 0.0f, 0.0f);
+    gfxSetQuadCorner1(608.0f, 448.0f, 0.0f, 0.0f);
+    gfxSetColour(0, 0, 0, 0x40);
+    drawStateQuadFinish(0);
+    gfxDrawEnd();
+    unitNamePlateDraw(d, ax, ay);
+    levelUpPanelDraw(d, bx, by, cx, cy);
 }
 }

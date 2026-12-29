@@ -1,14 +1,15 @@
-/* symcheck: r21 review, flag was an artefact. fn_801E8E88: (a) stale store temporaries in r5-r10 at a `this`-only
-   virtual call (vtable lbl_8038C294 slot 0xC = fn_801DD7D4, which reads r3 only); all stores equal. See
+#include "game/names.h"
+/* symcheck: r21 review, flag was an artefact. partnerListWindowLayout: (a) stale store temporaries in r5-r10 at a `this`-only
+   virtual call (vtable lbl_8038C294 slot 0xC = arrowSpriteLoad, which reads r3 only); all stores equal. See
    docs/SCHED_REVIEW.md. */
-/* fn_801E8E88 (round 19): variant of fn_801EBF00 for the item grid: other insets and text origin, a
+/* partnerListWindowLayout (round 19): variant of scrollListLayout for the item grid: other insets and text origin, a
    0x1c row height, and the scroll bar child gets a50 = 1. */
 #pragma auto_inline off
 #pragma inline_max_size(20000)
 extern "C" {
 #include "game/rI_801DD7D4/fn_shop.h"
 extern u8 lbl_8038CD64[], lbl_8038C294[], lbl_8038CD98[], lbl_8038CA88[];
-void fn_801E2F40(void*, void*);
+void uiWindowAddChild(void*, void*);
 struct Col { u8 r, g, b, a; Col& operator=(const Col& o) { if (this != &o) { r = o.r; g = o.g; b = o.b; a = o.a; } return *this; } };
 #if TARGET_PC   /* WF-family window: Wii layout (32-bit vptr word and pointer slots) */
 struct Eff { FE10_P32(void) vt; int a4; int a8; u8 ac, ad; s16 ae, b0, b2; s16 a14; u8 p16[2]; f32 a18, a1c; Col c; f32 a24; };
@@ -87,7 +88,7 @@ static inline SB* newB(SO* s) {
     return o;
 }
 static inline void setI(WF* w, s16 a, s16 b, s16 c, s16 d) { w->ix0 = a; w->iy0 = b; w->ix1 = c; w->iy1 = d; }
-void fn_801E8E88(SO* s) {
+void partnerListWindowLayout(SO* s) {
     setI(&s->w, 2, 5, (s16)(s->w.x1 - s->w.x0) - 2, (s16)(s->w.y1 - s->w.y0) - 5);
     s->w.tx = 0x18;
     s->w.ty = 0xc;
@@ -96,6 +97,6 @@ void fn_801E8E88(SO* s) {
     if (s->a4c != NULL) ((VO*)s)->v0C((int)s->a4c, 0);
     s->a4c = newB(s);
     s->a4c->a50 = 1;
-    fn_801E2F40(s, s->a4c);
+    uiWindowAddChild(s, s->a4c);
 }
 }

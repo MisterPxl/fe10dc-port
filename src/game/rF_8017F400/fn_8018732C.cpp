@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Config menu list draw, plus two small neighbours. StringPool is scaffolding: it sets the pool offsets and is not game code. */
 #include "game/rF_8017F400/types.h"
 #pragma auto_inline off
@@ -70,27 +71,27 @@ extern Pad* lbl_804CB5B8;
 extern u8 lbl_803881E8[];
 extern s8 lbl_804CB918;
 extern Rect16 lbl_804CB920;
-extern f32 fn_8017F68C(int, f32, f32, f32, f32);
-extern void fn_801BCA5C(f32);
-extern void fn_8007E154(void);
-extern void fn_8007E164(void);
+extern f32 easeValue(int, f32, f32, f32, f32);
+extern void gfxDepthAddInState(f32);
+extern void gfxStateBegin(void);
+extern void gfxStateEnd(void);
 #if TARGET_PC
-extern FE10_PROTO void fn_8007E74C(ptr32<const void>, ptr32<const void>);
+extern FE10_PROTO void gfxSetStateCallback(ptr32<const void>, ptr32<const void>);
 #else
-extern void fn_8007E74C(void*, Rect16*);
+extern void gfxSetStateCallback(void*, Rect16*);
 #endif
-extern void fn_8007E7B4(void);
-extern void fn_80186F8C(void* p, void* arg);
-extern u8* fn_8024BC94(void);
-extern void fn_801875CC(Cfg* c, CfgEnt* e, f32 x0, f32 y, int hl);
-extern void fn_8018F4F4(void*);
-extern void fn_80253EE4(const char*, f32);
+extern void gfxClearStateCallback(void);
+extern void optionMenuScissorSetRect(void* p, void* arg);
+extern u8* saveSystemBlockAddress(void);
+extern void configMenuRowDraw(Cfg* c, CfgEnt* e, f32 x0, f32 y, int hl);
+extern void configMenuUpdate(void*);
+extern void soundSfxStart(const char*, f32);
 static inline CfgEnt* EntAt(int k) { CfgEnt* p; if (k < 0) return 0; p = (CfgEnt*)(lbl_803881E8 + (k << 4)); if (k >= 0x1D) p = 0; return p; }
 static inline int Vis(CfgEnt* e) {
     u32 f;
     int t;
     if (e == 0) return 0;
-    f = *(u32*)(fn_8024BC94() + 0x20);
+    f = *(u32*)(saveSystemBlockAddress() + 0x20);
     t = f & 1;
     if (t == 0) t = (f >> 1) & 1;
     if (t == 0) t = (f >> 2) & 1;
@@ -98,7 +99,7 @@ static inline int Vis(CfgEnt* e) {
     if (t) return e->b;
     return e->a;
 }
-void fn_8018732C(Cfg* c) {
+void optionMenuRowsDraw(Cfg* c) {
     int i;
 #if TARGET_PC   /* mouse pointing (port/rvl-extra/mouse.cpp): options list on screen, a click on the values steps the row */
     {
@@ -110,12 +111,12 @@ void fn_8018732C(Cfg* c) {
     lbl_804CB920.x = 0x28; lbl_804CB920.y = 0x5f; lbl_804CB920.w = 0x208; lbl_804CB920.h = 0x119;
     if (c->x44 > 0) {
         c->x44--;
-        c->x3c = fn_8017F68C(0, c->x40, c->x42, c->x46 - c->x44, c->x46);
+        c->x3c = easeValue(0, c->x40, c->x42, c->x46 - c->x44, c->x46);
     }
-    fn_801BCA5C(-2.0f);
-    fn_8007E154();
-    fn_8007E74C(fn_80186F8C, &lbl_804CB920);
-    fn_8007E164();
+    gfxDepthAddInState(-2.0f);
+    gfxStateBegin();
+    gfxSetStateCallback(optionMenuScissorSetRect, &lbl_804CB920);
+    gfxStateEnd();
     for (i = 0; i < 0xb; i++) {
         u8* p;
         int line = i + (int)c->x3c - 1;
@@ -123,18 +124,18 @@ void fn_8018732C(Cfg* c) {
         if (Vis(EntAt(p[0x7d]))) {
             f32 fr = c->x3c - (int)c->x3c;
             CfgEnt* e = EntAt(p[0x7d]);
-            fn_801875CC(c, e, 22.0f, 32.0f * (i - fr) + 64.0f, line == c->x48 && c->x49 == 0);
+            configMenuRowDraw(c, e, 22.0f, 32.0f * (i - fr) + 64.0f, line == c->x48 && c->x49 == 0);
         }
     }
-    fn_8007E154();
-    fn_8007E7B4();
-    fn_8007E164();
-    fn_801BCA5C(-2.0f);
+    gfxStateBegin();
+    gfxClearStateCallback();
+    gfxStateEnd();
+    gfxDepthAddInState(-2.0f);
 }
-void fn_8018F394(Cfg* c) {
-    switch (c->x36) { case 0: fn_8018F4F4(c); break; default: break; }
+void procConfigModeUpdate(Cfg* c) {
+    switch (c->x36) { case 0: configMenuUpdate(c); break; default: break; }
 }
-u8 fn_8018F3AC(int v, const u8* tbl, int n) {
+u8 configMenuCycleValue(int v, const u8* tbl, int n) {
     int sel = 0;
     int old;
     int i;
@@ -144,7 +145,7 @@ u8 fn_8018F3AC(int v, const u8* tbl, int n) {
     else { if (lbl_804CB5B8->v48() & 0x100001) sel = n - 1; }
     if (sel < n - 1) { if (lbl_804CB5B8->v3C() & 0x200002) sel++; }
     else { if (lbl_804CB5B8->v48() & 0x200002) sel = 0; }
-    if (sel != old) fn_80253EE4("SFX_SYS_CURSOR_WINDOW_MOVE2", 0.0f);
+    if (sel != old) soundSfxStart("SFX_SYS_CURSOR_WINDOW_MOVE2", 0.0f);
     return tbl[sel];
 }
 }

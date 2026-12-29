@@ -1,12 +1,13 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
-s32 fn_80245DFC(s8 *);
-s8 * fn_8024BCA0();
+s32 saveHeaderIsValid(s8 *);
+s8 * saveGameBlockAddress();
 
-s32 fn_8009ADD8(s32 arg0) {
+s32 scriptSetPreSallyFlag(s32 arg0) {
     s8 *temp_r31;
 
-    temp_r31 = fn_8024BCA0();
-    if (fn_80245DFC(temp_r31) == 0) {
+    temp_r31 = saveGameBlockAddress();
+    if (saveHeaderIsValid(temp_r31) == 0) {
         return 0;
     }
     if (arg0 != 0) {

@@ -1,5 +1,6 @@
-/* fn_80175FF4: exact (round 18). Perp is an inline inferred from the two identical blocks and their stack slots. */
-/* fn_80175FF4: closest point on the line a..b to the line p..d (written to out); returns whether that point
+#include "game/names.h"
+/* lineSegmentsIntersect: exact (round 18). Perp is an inline inferred from the two identical blocks and their stack slots. */
+/* lineSegmentsIntersect: closest point on the line a..b to the line p..d (written to out); returns whether that point
    lies inside both segments. */
 #include "game/rR_80175E5C/types.h"
 struct Vec { f32 x, y, z; };
@@ -29,7 +30,7 @@ static inline f32 Perp(Vec* e, Vec* o, Vec* q, Vec* n) {
     fn_80313484(o, q, &t);
     return fn_8031354C(n, &t);
 }
-extern "C" BOOL fn_80175FF4(Vec* a, Vec* b, Vec* p, Vec* d, Vec* out) {
+extern "C" BOOL lineSegmentsIntersect(Vec* a, Vec* b, Vec* p, Vec* d, Vec* out) {
     Vec n1;
     Vec n2;
     Vec c;

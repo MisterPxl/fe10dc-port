@@ -1,19 +1,20 @@
+#include "game/names.h"
 /* Dictionary menu: state switches and lookups */
 #include "game/rN_8025EEF0/dict.h"
 
 extern "C" {
 
 int fn_80291188(const char* a, const char* b);
-void fn_80263B64(void);
-void fn_800C4240(void* p);
-void fn_80260B48(void);
-void fn_80262744(void);
-void fn_80263160(void);
-void fn_80263418(void);
-void fn_8025F6B8(const char* s, int mode);
+void glossaryNodesDestroy(void);
+void faceRelease(void* p);
+void glossaryListViewUpdate(void);
+void glossaryRelationUpdate(void);
+void glossaryScreenDraw(void);
+void relationChartDraw(void);
+void dictionaryFlagOpByName(const char* s, int mode);
 
 
-Dict14* fn_802600A4(const char* s) {
+Dict14* glossaryPersonEntryFindByFlagName(const char* s) {
     DictF8* e;
     int n;
     int i;
@@ -28,13 +29,13 @@ Dict14* fn_802600A4(const char* s) {
     return 0;
 }
 
-void fn_80260AA8(void) {
-    fn_80263B64();
+void procDictionaryStep(void) {
+    glossaryNodesDestroy();
     switch (lbl_804CC000->state) {
     case 0:
         lbl_804CC000->state = 1;
         if (lbl_804CC004->m74 != 0) {
-            fn_800C4240(lbl_804CC004->m74);
+            faceRelease(lbl_804CC004->m74);
             lbl_804CC004->m74 = 0;
         }
         break;
@@ -44,17 +45,17 @@ void fn_80260AA8(void) {
     }
 }
 
-void fn_80260B1C(void) {
+void procDictionaryUpdate(void) {
     switch (lbl_804CC000->state) {
-    case 0: fn_80260B48(); break;
-    case 1: fn_80262744(); break;
+    case 0: glossaryListViewUpdate(); break;
+    case 1: glossaryRelationUpdate(); break;
     }
 }
 
-void fn_80263134(void) {
+void procDictionaryDraw(void) {
     switch (lbl_804CC000->state) {
-    case 0: fn_80263160(); break;
-    case 1: fn_80263418(); break;
+    case 0: glossaryScreenDraw(); break;
+    case 1: relationChartDraw(); break;
     }
 }
 

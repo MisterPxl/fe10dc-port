@@ -1,7 +1,8 @@
+#include "game/names.h"
 // WIP, does not match: 56/880 lines, right size, masked diff empty. Only registers: the pointers of the two outer CurF loops (qa4, qa3, qa4b) take r28/r27 where r17/r18 are wanted, pushing the inner counters down. Declaration order (sw, rr, pair moves) does not reach it.
 #include "game/rG_800A3D88/chr.h"
 
-// Battle character functions that inline the fn_800B5784 effect lookup.
+// Battle character functions that inline the modelChildSlotGet effect lookup.
 
 extern "C" {
 #if TARGET_PC   /* Wii layout: 32-bit pointer slots */
@@ -59,35 +60,35 @@ struct ChrE {
     void* m98;
 };
 #endif
-int fn_800C09E0(Eff*, int);
-Eff* fn_800B5784(ChrE* c, int i);
+int fxWeaponKindForMode(Eff*, int);
+Eff* modelChildSlotGet(ChrE* c, int i);
 #if TARGET_PC
-FE10_PROTO void* fn_800A6F34(p32arg, int);
-FE10_PROTO unsigned char * fn_800A6D7C(void*, int, int);
+FE10_PROTO void* battleCamListAt(p32arg, int);
+FE10_PROTO unsigned char * battleCamGroupFromList(void*, int, int);
 #else
-void* fn_800A6F34(int, int);
-int fn_800A6D7C(void*, int, int);
+void* battleCamListAt(int, int);
+int battleCamGroupFromList(void*, int, int);
 #endif
-int fn_80008C98(Mdl*, int);
-u16 fn_80008CF0(Mdl*, int);
-void* fn_800E45B0(int);
-int fn_800E46C4(void*, int);
-int fn_800A8208(const char*);
+int gActorHasEventId(Mdl*, int);
+u16 gActorEventSlotValue(Mdl*, int);
+void* effectTaskFindById(int);
+int effectNodeChainMatchesId(void*, int);
+int battleMotionIndexByName(const char*);
 #if TARGET_PC
-FE10_PROTO ptr32<void> fn_800A7324(p32arg, int, int);
+FE10_PROTO ptr32<void> fxEntryFlagBitTest(p32arg, int, int);
 #else
-void* fn_800A7324(int, int, int);
+void* fxEntryFlagBitTest(int, int, int);
 #endif
-/* Stand-in for fn_800B5784 inlined four levels deep at a call site. The compiler
+/* Stand-in for modelChildSlotGet inlined four levels deep at a call site. The compiler
    would only inline one level here, so the levels are written out by hand and
    their counters and pointers are caller locals, because that declaration
    order is what fixes the register order. Almost certainly not the original source. */
-#define LIVE(x) ((x) != NULL && (x)->m38 != NULL && fn_800C09E0((x), -1) != 0xF)
+#define LIVE(x) ((x) != NULL && (x)->m38 != NULL && fxWeaponKindForMode((x), -1) != 0xF)
 #define ADV(q) (q = (ChrE*)((u8*)q + 4))
 static inline Eff* E1(ChrE* c, int i, ChrE* q, int& j0, Eff*& x) {
     if (i < 0) {
         for (j0 = 0; j0 < 2; j0++) {
-            x = fn_800B5784(c, j0);
+            x = modelChildSlotGet(c, j0);
             if (LIVE(x)) return x;
         }
         return NULL;
@@ -133,7 +134,7 @@ static inline Eff* E4(ChrE* c, int i, ChrE* q, int& j3, ChrE*& q3, int& j2, ChrE
     }
     return q->e[0];
 }
-#define STATE_F(x) ((x) != NULL && (x)->m38 != NULL && fn_800C09E0((x), -1) == 0xF)
+#define STATE_F(x) ((x) != NULL && (x)->m38 != NULL && fxWeaponKindForMode((x), -1) == 0xF)
 #define LOCALS2 int a0; int a1; int a2; int a3; int a4; ChrE* qa4; ChrE* qa3; ChrE* qa2; ChrE* qa1; Eff* x; int j3; int j2; int j1; int j0; ChrE* q3; ChrE* q2; ChrE* q1;
 /* Prefers an effect in state 0xF, otherwise the current one. */
 static inline Eff* CurF(ChrE* c, int& a4, ChrE*& qa4, int& a3, ChrE*& qa3, int& a2, ChrE*& qa2, int& a1, ChrE*& qa1, int& a0,
@@ -178,52 +179,52 @@ struct EffQ { u8 p[0x38]; FE10_P32(EffQ_m38) m38; };
 #else
 struct EffQ { u8 p[0x38]; struct { u8 p[0x21]; u8 m21; }* m38; };
 #endif
-int fn_801CFA90(void*);
+int battleEventListFirstSkill(void*);
 #if TARGET_PC
-FE10_PROTO void * fn_801CFF0C(void*, int);
-FE10_PROTO void* fn_800A7E34(p32arg);
-FE10_PROTO p32ret fn_800C0A50(Eff*);
-FE10_PROTO PA* fn_800E3810(p32arg, ChrQ*);
+FE10_PROTO void * battleEventSkillRecordForCode(void*, int);
+FE10_PROTO void* battleSkillBySecondName(p32arg);
+FE10_PROTO p32ret fxWeaponAttackEffectName(Eff*);
+FE10_PROTO PA* effectNodeCreateByName(p32arg, ChrQ*);
 #else
-int fn_801CFF0C(void*, int);
-void* fn_800A7E34(int);
-int fn_800C0A50(Eff*);
-PA* fn_800E3810(int, ChrQ*);
+int battleEventSkillRecordForCode(void*, int);
+void* battleSkillBySecondName(int);
+int fxWeaponAttackEffectName(Eff*);
+PA* effectNodeCreateByName(int, ChrQ*);
 #endif
-void fn_800E461C(int);
-int fn_80007630(MdlQ*, const char*);
-int fn_800B4000(ChrQ*, int, Vec*, int, int);
-f32 fn_800A7370(void*, const char*);
-f32 fn_8001E064(int);
+void muEffectIdClear(int);
+int gActorFindBoneByName(MdlQ*, const char*);
+int fxEntityJointPosition(ChrQ*, int, Vec*, int, int);
+f32 battleParamValue(void*, const char*);
+f32 fixedS16ToFloat(int);
 void fn_80312654(Mtx34*, int, f32);
 void fn_80312DB4(Mtx34*, Vec*, Vec*);
 void fn_80313460(Vec*, Vec*, Vec*);
-void fn_800E48C8(PA*, Vec*);
-void fn_800E4A40(PA*, f32);
-void fn_800E49AC(PA*, f32);
-void fn_800E4904(PA*, int, void*);
-void fn_800E48F0(PA*, int, int);
-void fn_800BB520(void*);
-void fn_800BBAE0(void*);
+void effectSetPositionFromVec(PA*, Vec*);
+void effectSetAngleZOrRandom(PA*, f32);
+void effectSetAngleYOrRandom(PA*, f32);
+void effectSetSlotAlt(PA*, int, void*);
+void effectSetSlot(PA*, int, int);
+void effectAttachedUpdate(void*);
+void fxEntityClipSwitchCheck(void*);
 static inline int Node(ChrQ* c, const char* const& n) {
     int k;
     if (c->mdl == NULL) k = -1;
-    else { int t = fn_80007630(c->mdl, n); k = t; }
+    else { int t = gActorFindBoneByName(c->mdl, n); k = t; }
     return k;
 }
 #define ZERO(r) r.w.a = 0; r.w.b = 0; r.w.c = 0;
 #define AIM(o, r, k, vv, mt) \
     ZERO(r) \
-    fn_800B4000(o, Node(o, STR(0x26)), &r.v, -1, 0); \
+    fxEntityJointPosition(o, Node(o, STR(0x26)), &r.v, -1, 0); \
     vv.w = r.w; \
     k.x = 0.0f; \
-    k.y = fn_800A7370(o->data, STR(0x16D)); \
-    k.z = fn_800A7370(o->data, STR(0x176)); \
-    fn_80312654(&mt, 0x79, 0.017453292f * fn_8001E064(o->m58)); \
+    k.y = battleParamValue(o->data, STR(0x16D)); \
+    k.z = battleParamValue(o->data, STR(0x176)); \
+    fn_80312654(&mt, 0x79, 0.017453292f * fixedS16ToFloat(o->m58)); \
     fn_80312DB4(&mt, &k, &k); \
     fn_80313460(&vv.v, &k, &vv.v);
 #define PD(p) ((p)->m30)
-int fn_800BBE94(ChrQ* c, void* sc, u32 fr) {
+int fxEntityAttackMotionStep(ChrQ* c, void* sc, u32 fr) {
     Mtx34 m1; Mtx34 m2; Mtx34 m3;
     VU arg1; VU w1; VU w2; VU arg2; VU arg3; VU w3; VU w4;
     VU v1; Vec k1; VU r1; VU s1; VU r2; VU s2; VU r3; Vec k3; VU v3; VU r4; VU s4; VU r5; VU r6; VU s6; VU v7; Vec k7; VU r7; VU s7;
@@ -275,7 +276,7 @@ ChrE* q3;
     {
         int r3v;
         if (sc != NULL) {
-            void* t = fn_800A7E34(fn_801CFF0C(sc, fn_801CFA90(sc)));
+            void* t = battleSkillBySecondName(battleEventSkillRecordForCode(sc, battleEventListFirstSkill(sc)));
             if (t != NULL) {
                 if (*(int*)((u8*)t + 0x10) != 0) {
                     r3v = *(int*)((u8*)t + 0x10);
@@ -285,28 +286,28 @@ ChrE* q3;
         }
         y = CurF(CE, a4b, qa4b, a3b, qa3b, a2b, qa2b, a1b, qa1b, a0b, j3b, q3b, j2b, q2b, j1b, q1b, j0b, y);
         if (y == NULL) r3v = 0;
-        else r3v = fn_800C0A50(y);
+        else r3v = fxWeaponAttackEffectName(y);
     have:
         if (r3v == 0) return 0;
-        p = fn_800E3810(r3v, c);
+        p = effectNodeCreateByName(r3v, c);
     }
     if (p == NULL) return 0;
-    fn_800E461C(1);
+    muEffectIdClear(1);
     n = -1;
-    st = fn_800C09E0(x, -1);
+    st = fxWeaponKindForMode(x, -1);
     switch (st) {
     case 9:
     case 0xD:
         if (((EffQ*)x)->m38->m21 & 1) n = Node(c, STR(0x312));
         AIM(o, r1, k1, v1, m1)
         s1.w = v1.w;
-        s1.v.y = fn_8001E064(o->m5a);
+        s1.v.y = fixedS16ToFloat(o->m5a);
         arg1.w = s1.w;
-        fn_800E48C8(p, &arg1.v);
+        effectSetPositionFromVec(p, &arg1.v);
         ZERO(r2)
-        fn_800B4000(c, Node(c, STR(0x26)), &r2.v, -1, 0);
+        fxEntityJointPosition(c, Node(c, STR(0x26)), &r2.v, -1, 0);
         s2.w = r2.w;
-        s2.v.y = fn_8001E064(c->m5a);
+        s2.v.y = fixedS16ToFloat(c->m5a);
         w1.w = s2.w;
         PD(p)->m28 = w1.v;
         AIM(o, r3, k3, v3, m2)
@@ -316,40 +317,40 @@ ChrE* q3;
     case 8:
         if (PD(p)->mC4->m8 & 0x80) {
             ZERO(r4)
-            fn_800B4000(c, Node(c, STR(0x26)), &r4.v, -1, 0);
+            fxEntityJointPosition(c, Node(c, STR(0x26)), &r4.v, -1, 0);
             s4.w = r4.w;
-            s4.v.y = fn_8001E064(c->m5a);
+            s4.v.y = fixedS16ToFloat(c->m5a);
             arg2.w = s4.w;
-            fn_800E48C8(p, &arg2.v);
+            effectSetPositionFromVec(p, &arg2.v);
         } else {
             ZERO(r5)
-            fn_800B4000(c, Node(c, STR(0x26)), &r5.v, -1, 0);
+            fxEntityJointPosition(c, Node(c, STR(0x26)), &r5.v, -1, 0);
             arg3.w = r5.w;
-            fn_800E48C8(p, &arg3.v);
+            effectSetPositionFromVec(p, &arg3.v);
         }
         ZERO(r6)
-        fn_800B4000(c, Node(c, STR(0x26)), &r6.v, -1, 0);
+        fxEntityJointPosition(c, Node(c, STR(0x26)), &r6.v, -1, 0);
         s6.w = r6.w;
-        s6.v.y = fn_8001E064(c->m5a);
+        s6.v.y = fixedS16ToFloat(c->m5a);
         w3.w = s6.w;
         PD(p)->m28 = w3.v;
         AIM(o, r7, k7, v7, m3)
         s7.w = v7.w;
-        s7.v.y = fn_8001E064(o->m5a);
+        s7.v.y = fixedS16ToFloat(o->m5a);
         w4.w = s7.w;
         PD(p)->m34 = w4.v;
-        fn_800E4A40(p, (f32)fr);
+        effectSetAngleZOrRandom(p, (f32)fr);
         break;
     }
-    fn_800E49AC(p, fn_8001E064(c->m58));
+    effectSetAngleYOrRandom(p, fixedS16ToFloat(c->m58));
     PD(p)->mE = 3;
-    fn_800E4904(p, 0, c);
-    fn_800E48F0(p, 1, n);
-    fn_800E48F0(p, 2, st);
-    fn_800E4904(p, 3, sc);
+    effectSetSlotAlt(p, 0, c);
+    effectSetSlot(p, 1, n);
+    effectSetSlot(p, 2, st);
+    effectSetSlotAlt(p, 3, sc);
     PD(p)->m4 = 1;
-    PD(p)->m9c = (void*)fn_800BB520;
-    PD(p)->mA0 = (void*)fn_800BBAE0;
+    PD(p)->m9c = (void*)effectAttachedUpdate;
+    PD(p)->mA0 = (void*)fxEntityClipSwitchCheck;
     PD(p)->m18 |= 0x200;
     if (c->mdl != NULL) c->mdl->flags |= 8;
     return 1;

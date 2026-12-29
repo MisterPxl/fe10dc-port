@@ -1,7 +1,8 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
-M2C_UNK fn_802357A8();
-M2C_UNK fn_80237B3C();
-M2C_UNK fn_80237DE8();
+M2C_UNK movieAudioDecodeThreadCancel();
+M2C_UNK movieIoThreadStop();
+M2C_UNK movieVideoThreadStop();
 M2C_UNK fn_802FAED4();
 s32 fn_8031D34C();
 M2C_UNK fn_8032F774();
@@ -13,7 +14,7 @@ FE10_PROTO extern void *lbl_804CBF58;
 extern s32 lbl_804CBF58;
 #endif
 
-void fn_80236D3C(void) {
+void moviePlayerStop(void) {
 #if TARGET_PC   /* OSReceiveMessage stores a host pointer (8 bytes); the low word is the Wii address */
     intptr_t sp8;
 #else
@@ -27,11 +28,11 @@ void fn_80236D3C(void) {
         fn_8032F774(lbl_804CBF58);
         if ((s32) M2C_FIELD(lbl_80420420, s32 *, 0xB0) == 0) {
             fn_802FAED4(lbl_80420420);
-            fn_80237B3C();
+            movieIoThreadStop();
         }
-        fn_80237DE8();
+        movieVideoThreadStop();
         if ((s32) M2C_FIELD(lbl_80420420, u8 *, 0xA7) != 0) {
-            fn_802357A8();
+            movieAudioDecodeThreadCancel();
         }
         do {
             if (fn_8031D34C(lbl_80420680, &sp8, 0) == 1) {

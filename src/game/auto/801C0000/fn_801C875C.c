@@ -1,19 +1,20 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 #if TARGET_PC
-FE10_PROTO void * fn_8010B228(char *);
+FE10_PROTO void * itemRecordByName(char *);
 #else
-u32 fn_8010B228();
+u32 itemRecordByName();
 #endif
 extern u8 lbl_8036E6D8[0x258];
 
 #if TARGET_PC   /* arg0 is the item's 32-bit window address (slot word): compare against the window
-   address of the record, not the host pointer fn_8010B228 returns (the per-turn staff heal of
+   address of the record, not the host pointer itemRecordByName returns (the per-turn staff heal of
    priests/healers was always 0) */
-#define IID_W(s) fe10_c32(fn_8010B228(s))
+#define IID_W(s) fe10_c32(itemRecordByName(s))
 #else
-#define IID_W(s) fn_8010B228(s)
+#define IID_W(s) itemRecordByName(s)
 #endif
-s32 fn_801C875C(u32 arg0) {
+s32 itemTurnRecoveryBonus(u32 arg0) {
     u32 temp_r3;
 
     if (arg0 == IID_W(lbl_8036E6D8)) {

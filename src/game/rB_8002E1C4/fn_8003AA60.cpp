@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rB_8002E1C4/types.h"
 
 /* Map-range helpers that visit the four tiles next to the unit with a
@@ -28,8 +29,8 @@ struct FObj {
 extern "C" {
 extern u8 lbl_803E7320[];
 extern MapDims lbl_803EC898;
-void fn_800CFB34(void* layer);
-void fn_8010F598(u8* p);
+void pairListInit(void* layer);
+void doorChestFlagsExpandAll(u8* p);
 
 static inline void visit4(TileFunctor* f, s8 y, s8 x)
 {
@@ -42,7 +43,7 @@ static inline void visit4(TileFunctor* f, s8 y, s8 x)
 
 extern u8 lbl_803795F8[];
 
-void fn_8003AA60(MapUnit* u, u8* p)
+void doorOrChestTargetsScan(MapUnit* u, u8* p)
 {
     FObj f;
     f.xc = 0;
@@ -51,8 +52,8 @@ void fn_8003AA60(MapUnit* u, u8* p)
         f.vt = lbl_803795F8;
         f.xc = v;
     }
-    fn_8010F598(&f.xc);
-    fn_800CFB34(lbl_803E7320);
+    doorChestFlagsExpandAll(&f.xc);
+    pairListInit(lbl_803E7320);
     if (f.xc & 3) visit4((TileFunctor*)&f, u->y, u->x);
 }
 
@@ -62,13 +63,13 @@ void fn_8003AA60(MapUnit* u, u8* p)
         FObj f; \
         f.vt = lbl_803795F8; \
         f.xc = v; \
-        fn_8010F598(&f.xc); \
-        fn_800CFB34(lbl_803E7320); \
+        doorChestFlagsExpandAll(&f.xc); \
+        pairListInit(lbl_803E7320); \
         if (f.xc & 3) visit4((TileFunctor*)&f, u->y, u->x); \
     }
 
-SET_FN(fn_8003AB90, 2)
-SET_FN(fn_8003ACB8, 1)
+SET_FN(doorTargetsScan, 2)
+SET_FN(chestTargetsScan, 1)
 
 #define ADJ_FN(name, vtbl) \
     extern u8 vtbl[]; \
@@ -76,10 +77,10 @@ SET_FN(fn_8003ACB8, 1)
     { \
         FObj f; \
         f.vt = vtbl; \
-        fn_800CFB34(lbl_803E7320); \
+        pairListInit(lbl_803E7320); \
         visit4((TileFunctor*)&f, u->y, u->x); \
     }
 
-ADJ_FN(fn_8003ADE0, lbl_803795E8)
-ADJ_FN(fn_8003AEEC, lbl_803795D8)
+ADJ_FN(torchTargetsScan, lbl_803795E8)
+ADJ_FN(extinctionTargetsScan, lbl_803795D8)
 }

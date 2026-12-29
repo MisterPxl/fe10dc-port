@@ -1,3 +1,4 @@
+#include "game/names.h"
 typedef unsigned char u8;
 typedef signed char s8;
 typedef unsigned short u16;
@@ -15,36 +16,36 @@ extern u32 lbl_804CB700;
 extern char lbl_803E7290[];
 extern char lbl_803C8E80[];
 struct C4 { u8 r, g, b, a; };
-int fn_800CB0FC(int, f32);
-void fn_8007E154(void);
-void fn_8007E164(void);
+int textLineHeightScaled(int, f32);
+void gfxStateBegin(void);
+void gfxStateEnd(void);
 #if TARGET_PC
-FE10_PROTO void fn_8007E174(p32arg, int);
+FE10_PROTO void gfxStateLoadTexture(p32arg, int);
 #else
-void fn_8007E174(int, int);
+void gfxStateLoadTexture(int, int);
 #endif
-void fn_8007E720(f32);
+void gfxDepthAdd(f32);
 #if TARGET_PC
-FE10_PROTO void fn_8007E74C(ptr32<const void>, ptr32<const void>);
+FE10_PROTO void gfxSetStateCallback(ptr32<const void>, ptr32<const void>);
 #else
-void fn_8007E74C(void*, void*);
+void gfxSetStateCallback(void*, void*);
 #endif
-void fn_8007E7B4(void);
-void fn_800800D4(int);
-void fn_80080308(void);
-void fn_80080330(f32, f32);
-void fn_80080ABC(int, f32);
-void fn_80080C24(const char*);
-void fn_80176EA8(int, int, int, const char*);
-void fn_801D8ADC(int, int, int, int);
-const char* fn_800D0864(const char*);
-void fn_800CB3A8(int x, int y, int a, int b, int c, f32 s, f32 t, const char* f, ...);
-void fn_800CB278(int, int, int, const char*, ...);
-C4* fn_800CD204(int i);
-void fn_80080508(C4);
-void fn_80176F7C(int, int, int, int, int);
-u32* fn_801E2204(void*, void*, void*);
-void fn_801E2104(void* p, void* arg);
+void gfxClearStateCallback(void);
+void gfxDrawBegin(int);
+void gfxDrawEnd(void);
+void gfxSetQuadPos(f32, f32);
+void gfxTextSetOffsetX(int, f32);
+void gfxAppendText(const char*);
+void textDrawAligned(int, int, int, const char*);
+void scrollListRowFrameDraw(int, int, int, int);
+const char* messageTextResolve(const char*);
+void textDrawFormattedSized(int x, int y, int a, int b, int c, f32 s, f32 t, const char* f, ...);
+void textDrawFormattedSimple(int, int, int, const char*, ...);
+C4* textColourGet(int i);
+void gfxSetColourPacked(C4);
+void textDrawNumberAligned(int, int, int, int, int);
+u32* uiNodeMapPoint(void*, void*, void*);
+void uiWindowApplyScissor(void* p, void* arg);
 }
 struct DB { u8 pad[0x44]; };
 #if TARGET_PC
@@ -74,7 +75,7 @@ class WV { public: uint32_t fe10_vt; /* MWCC vptr (fe10/vcall.h, tools/port/vcon
 #else
 class WV { public: virtual void v08(); virtual void v0C(); virtual void v10(); virtual void v14(); virtual void v18(); virtual void v1C(); virtual void v20(); virtual void v24(); virtual void v28(); virtual void v2C(); virtual int v30(); virtual int v34(); };
 #endif
-static inline void ALPHA(f32 f) { fn_8007E154(); fn_8007E720(f); fn_8007E164(); }
+static inline void ALPHA(f32 f) { gfxStateBegin(); gfxDepthAdd(f); gfxStateEnd(); }
 
 extern "C" {
 extern u8 lbl_803CA870[0x10];
@@ -84,13 +85,13 @@ extern u8 lbl_803CA870[0x10];
 #define G0 (*(void**)lbl_803CA870)
 #endif
 extern char lbl_804CA990[8];
-int fn_80127520(void*);
-void fn_80129CB8(void*, int);
-void fn_80102C6C(void*, void*, int, int, int);
-void fn_801EA538(void*, void*);
-int fn_801E999C(void*, int);
-int fn_801E9A30(void*);
-void fn_801E5734(void*, void*);
+int unitEquippedWeaponIndex(void*);
+void unitEquipWeapon(void*, int);
+void unitAnimRecordStartByName(void*, void*, int, int, int);
+void unitPanelModelAttach(void*, void*);
+int unitItemListNextSlot(void*, int);
+int unitItemListFirstEmptySlot(void*);
+void uiSlideTaskMoveEntryToEnd(void*, void*);
 s16* fn_801E2204x(void*, void*, void*);
 u32* fn_801E2204y(void*, void*, void*);
 struct RO { u8 p[0x1e]; s16 x1e, x20; u8 p2[0x36]; s16 x58[12]; };
@@ -108,34 +109,34 @@ struct OO { u8 p[0x44]; FE10_P32(Bx) x44; u8 p48[4]; FE10_P32(LL) x4c; u8 p50[4]
 struct OO { u8 p[0x44]; Bx* x44; u8 p48[4]; LL* x4c; u8 p50[4]; u8* x54; Bx* x58; };
 #endif
 #define CLEAR_MENU(o) \
-    if (fn_80127520(lbl_803CA870) < 0) fn_80129CB8(lbl_803CA870, -1);
+    if (unitEquippedWeaponIndex(lbl_803CA870) < 0) unitEquipWeapon(lbl_803CA870, -1);
 static inline void refresh(void* g) {
-    if ((s8)fn_80127520(g) < 0) fn_80129CB8(g, -1);
+    if ((s8)unitEquippedWeaponIndex(g) < 0) unitEquipWeapon(g, -1);
 }
 static inline void setA(Bx* b, const int& v) { b->x40 = v; b->x44 = v; if (v == 0) b->x40 = v; }
-void fn_801FA508(OO* o) {
-    if ((s8)fn_80127520(G0) < 0) fn_80129CB8(G0, -1);
-    if (G0) fn_80102C6C(G0, lbl_804CA990, 4, 0, 0);
-    if (o->x44 && o->x44->x40) fn_801EA538(o->x44, (void*)o->x44->x40);
+void convoyListsLeave(OO* o) {
+    if ((s8)unitEquippedWeaponIndex(G0) < 0) unitEquipWeapon(G0, -1);
+    if (G0) unitAnimRecordStartByName(G0, lbl_804CA990, 4, 0, 0);
+    if (o->x44 && o->x44->x40) unitPanelModelAttach(o->x44, (void*)o->x44->x40);
     {
     int z = 0;
     o->x54[0x51] = z;
     {
     LL* l = o->x4c;
-    l->x50 = fn_801E999C(l, 0);
+    l->x50 = unitItemListNextSlot(l, 0);
     }
     {Bx* b = o->x58; b->x40 = z; b->x44 = z; if (!b->x40) b->x40 = z;}
     }
 }
-void fn_801FAC44(OO* o) {
-    if ((s8)fn_80127520(G0) < 0) fn_80129CB8(G0, -1);
-    if (G0) fn_80102C6C(G0, lbl_804CA990, 4, 0, 0);
-    if (o->x44 && o->x44->x40) fn_801EA538(o->x44, (void*)o->x44->x40);
+void unitRestoreAndIdleList(OO* o) {
+    if ((s8)unitEquippedWeaponIndex(G0) < 0) unitEquipWeapon(G0, -1);
+    if (G0) unitAnimRecordStartByName(G0, lbl_804CA990, 4, 0, 0);
+    if (o->x44 && o->x44->x40) unitPanelModelAttach(o->x44, (void*)o->x44->x40);
     {
     int z = 0;
     LL* l = o->x4c;
     l->x4c = z;
-    l->x50 = fn_801E999C(l, 0);
+    l->x50 = unitItemListNextSlot(l, 0);
     {Bx* b = o->x58; b->x40 = z; b->x44 = z; if (!b->x40) b->x40 = z;}
     }
 }

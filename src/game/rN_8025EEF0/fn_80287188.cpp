@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Proc owning a vector of 8-byte items: create and clear its fields, with vector::reserve(0x50) inlined */
 #include "game/rN_8025EEF0/calls.h"
 
@@ -90,8 +91,8 @@ struct Obj87 {
     u8 m79;
 };
 
-void fn_80287188(void* parent) {
-    Obj87* p = (Obj87*)fn_80081194(lbl_80392C90, parent);
+void unitRankingCreate(void* parent) {
+    Obj87* p = (Obj87*)spriteCreateActive(lbl_80392C90, parent);
     if (p != 0) {
         p->m30 = 0;
         p->m32 = 0;

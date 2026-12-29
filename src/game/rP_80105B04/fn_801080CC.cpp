@@ -1,10 +1,11 @@
-/* Round 23 (r23b), exact: fn_801080CC. From equiv/fn_801080CC.cpp with the highlight flag `hl` typed u8 (was u32):
+#include "game/names.h"
+/* Round 23 (r23b), exact: skillRowDrawEntry. From equiv/fn_801080CC.cpp with the highlight flag `hl` typed u8 (was u32):
    that moves it from r28 to the original r26 (found by a local/parameter type search). */
-/* fn_801080CC: skill list row. Level: regs (the recomputed highlight flag sits
+/* skillRowDrawEntry: skill list row. Level: regs (the recomputed highlight flag sits
    in r28 here, r26 in the original; 2 words). From wip/fn_801080CC.cpp with the
    capacity test written as the original has it: `a = lv <= have;` inside the
    `if (a)` and `hl = a != 0;` after it (the draft set hl inside the if, which
-   needed a narrowing at the call). Also holds the matched fn_80107AE0. */
+   needed a narrowing at the call). Also holds the matched itemRowDrawEntry. */
 #include "game/rP_80105B04/slot.h"
 
 #if TARGET_PC   /* "BioParam"/"BioData" are file data: big-endian floats */
@@ -19,24 +20,24 @@ extern char lbl_80367F40[];
 extern void* lbl_804CA6CC;
 extern void* lbl_804CA6D0;
 extern u8 lbl_803CAB38[];
-void* fn_80077064(const char* name);
-int fn_8011B77C(void* skills, void* id);
-void fn_8007E154();
+void* residentDataFindByName(const char* name);
+int skillTableHasName(void* skills, void* id);
+void gfxStateBegin();
 #if TARGET_PC
-FE10_PROTO void fn_8007E174(p32arg, int b);
+FE10_PROTO void gfxStateLoadTexture(p32arg, int b);
 #else
-void fn_8007E174(int a, int b);
+void gfxStateLoadTexture(int a, int b);
 #endif
-void fn_8007E164();
-void fn_800CB278(s16 x, s16 y, u8 c, const char* fmt, ...);
+void gfxStateEnd();
+void textDrawFormattedSimple(s16 x, s16 y, u8 c, const char* fmt, ...);
 int fn_80290DDC(char* buf, const char* fmt, ...);
-int fn_800CA3DC(const char* s, int n, f32 k);
-int fn_800626E0(void* game);
-int fn_80111094(Slot* s);
+int textWidthEscaped(const char* s, int n, f32 k);
+int gameDataMoneyGet(void* game);
+int itemSlotSellPrice(Slot* s);
 char* strcpy(char* a, const char* b);
 
 static inline void Tab(f32* out, f32 k) {
-    BioParam* p = (BioParam*)fn_80077064(lbl_80367F28);
+    BioParam* p = (BioParam*)residentDataFindByName(lbl_80367F28);
     out[0] = p[0].v * k;
     out[1] = p[1].v * k;
     out[2] = p[2].v * k;
@@ -45,35 +46,35 @@ static inline void Tab(f32* out, f32 k) {
 }
 
 #pragma use_lmw_stmw on
-void fn_80107AE0(Slot* s, int a, int x, int y, int icon, char* nums);
+void itemRowDrawEntry(Slot* s, int a, int x, int y, int icon, char* nums);
 static inline BOOL Flag(Slot* s) {
     BOOL r = 1;
-    if ((*fn_801116B8(s) & 0x0100000000000000ULL) == 0 && s->f04 == 0) r = 0;
+    if ((*itemSlotAttrsPtr(s) & 0x0100000000000000ULL) == 0 && s->f04 == 0) r = 0;
     return r;
 }
 
 #pragma use_lmw_stmw on
 
-char* fn_8011A054(ItemD*);
-int fn_80127A90(void*);
-int fn_8011B8A4(void*);
+char* skillGetName(ItemD*);
+int unitSkillCapacityMax(void*);
+int skillTableCapacityUsed(void*);
 struct FD { u8 pad[0x1E]; u8 x1e; u8 x1f; };
 struct UU { u8 pad[0x12C]; u8 skills[1]; };
 #pragma use_lmw_stmw on
 static inline u8 Lv(Slot* s) { return s->f02 ? 0 : ((FD*)s->item)->x1e; }
 static inline u8 Lv2(Slot* s) { return (*((u8*)s + 5) & 2) ? 0 : ((FD*)s->item)->x1e; }
-void fn_801080CC(Slot* s, int a, int x, int y, UU* u) {
+void skillRowDrawEntry(Slot* s, int a, int x, int y, UU* u) {
     u8 hl;
     u8 k;
     if (s->item == 0) return;
     if (s->f01) ICONS->v4(x - 0x18, y + 2, 0x59);
     hl = a != 0;
-    fn_8007E154();
-    fn_8007E174(0, 0x13);
-    fn_8007E164();
-    fn_800CB278(x + 0x23, y + 2, hl, lbl_80367F40, fn_8011A054(s->item));
+    gfxStateBegin();
+    gfxStateLoadTexture(0, 0x13);
+    gfxStateEnd();
+    textDrawFormattedSimple(x + 0x23, y + 2, hl, lbl_80367F40, skillGetName(s->item));
     if (Lv(s) && u == 0) {
-        fn_800CB278(x + 0xB6, y + 2, hl, lbl_80367F40 + 0xC, Lv(s));
+        textDrawFormattedSimple(x + 0xB6, y + 2, hl, lbl_80367F40 + 0xC, Lv(s));
     }
     k = ((FD*)s->item)->x1f;
     if (k) ICONS2->v4(x, y, k);
@@ -81,15 +82,15 @@ void fn_801080CC(Slot* s, int a, int x, int y, UU* u) {
         if (a) {
             int have;
             int lv = Lv(s);
-            have = fn_80127A90(u) - fn_8011B8A4(u->skills);
+            have = unitSkillCapacityMax(u) - skillTableCapacityUsed(u->skills);
             if (have < 0) have = 0;
             a = lv <= have;
         }
         hl = a != 0;
-        fn_8007E154();
-        fn_8007E174(0, 0x13);
-        fn_8007E164();
-        fn_800CB278(x + 0xB6, y + 2, hl, lbl_80367F40 + 0xC, Lv2(s));
+        gfxStateBegin();
+        gfxStateLoadTexture(0, 0x13);
+        gfxStateEnd();
+        textDrawFormattedSimple(x + 0xB6, y + 2, hl, lbl_80367F40 + 0xC, Lv2(s));
     }
 }
 }

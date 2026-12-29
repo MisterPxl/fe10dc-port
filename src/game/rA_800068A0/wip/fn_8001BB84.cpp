@@ -1,9 +1,10 @@
-/* fn_8001BB84: near miss, 22 of 108 words differ, registers only: the alpha walker q must take r16 so the parameters stay at r17..r23. A dead (f32)seg conversion before the loop is needed for the temp slots. */
+#include "game/names.h"
+/* gShapeRibbonSmooth: near miss, 22 of 108 words differ, registers only: the alpha walker q must take r16 so the parameters stay at r17..r23. A dead (f32)seg conversion before the loop is needed for the temp slots. */
 #include "game/rA_800068A0/types.h"
 extern "C" {
-extern f32 fn_8001EF30(f32 a, f32 b, f32 c, f32 d);
-extern void fn_8001F1D4(void* a, void* b, int n, int seg, int f);
-void fn_8001BB84(void* a, f32* src, u8* al, void* b, f32* ds, u8* da, int n, int seg) {
+extern f32 lerpFloat(f32 a, f32 b, f32 c, f32 d);
+extern void splineSubdividePolyline(void* a, void* b, int n, int seg, int f);
+void gShapeRibbonSmooth(void* a, f32* src, u8* al, void* b, f32* ds, u8* da, int n, int seg) {
 
     f32* w;
     f32* p;
@@ -30,8 +31,8 @@ void fn_8001BB84(void* a, f32* src, u8* al, void* b, f32* ds, u8* da, int n, int
         a0 = al[i];
         a1 = al[i + 1];
         for (j = 1; j < seg; j++) {
-            *p = fn_8001EF30(s0, s1, (f32)seg, (f32)j);
-            *q = (int)fn_8001EF30((f32)a0, (f32)a1, (f32)seg, (f32)j);
+            *p = lerpFloat(s0, s1, (f32)seg, (f32)j);
+            *q = (int)lerpFloat((f32)a0, (f32)a1, (f32)seg, (f32)j);
             p++;
             k++;
             q++;
@@ -41,6 +42,6 @@ void fn_8001BB84(void* a, f32* src, u8* al, void* b, f32* ds, u8* da, int n, int
         da[k] = a1;
         k++;
     }
-    fn_8001F1D4(a, b, n, seg, 0);
+    splineSubdividePolyline(a, b, n, seg, 0);
 }
 }

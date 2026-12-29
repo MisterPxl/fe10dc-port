@@ -1,4 +1,5 @@
-/* fn_801095FC: resets the options to their defaults. Level: sched. Only the
+#include "game/names.h"
+/* optionsResetDefaults: resets the options to their defaults. Level: sched. Only the
    prologue differs: the original saves LR (`stw r0,0x14(r1)`) before loading
    the constant 0x14 into r0, ours loads it into r4 first; independent lines.
    symcheck --anon: 14 blocks, 0 differ. Built with tools/equiv/mkself.py from
@@ -77,19 +78,19 @@ struct Opt {
 };
 #endif
 extern "C" {
-void fn_8024BCA0();
-void fn_8008A43C(void* r, int n, void* p);
-void fn_8008A780(void* w, int n, void* p);
-u8 fn_8008A1A0(void* r);
-u16 fn_8008A1B4(void* r);
-u32 fn_8008A1DC(void* r);
-void fn_8008A5AC(void* w, int v);
-void fn_8008A5C0(void* w, int v);
-void fn_8008A5E4(void* w, int v);
+void saveGameBlockAddress();
+void streamReadBytes(void* r, int n, void* p);
+void streamWriteBytes(void* w, int n, void* p);
+u8 streamReadU8(void* r);
+u16 streamReadU16Be(void* r);
+u32 streamReadU32Be(void* r);
+void streamWriteU8(void* w, int v);
+void streamWriteU16(void* w, int v);
+void streamWriteU32Be(void* w, int v);
 u8 fn_80325A2C();
 
-void fn_8010940C(Opt* o, void* w);
-void fn_801094F8(Opt* o, void* r);
+void settingsWriteToStream(Opt* o, void* w);
+void settingsReadFromStream(Opt* o, void* r);
 
 static inline int Sound() {
     switch (fn_80325A2C()) {
@@ -100,26 +101,26 @@ static inline int Sound() {
     default: return 1;
     }
 }
-void fn_801095FC(Opt* o);
-void fn_80109744(Opt* o);
+void optionsResetDefaults(Opt* o);
+void optionsDefaultsFromSound(Opt* o);
 
-void fn_8024DDF8(int v);
-void fn_8007A84C(int v);
-void fn_8007A83C(int v);
-void fn_80250AB4(f32 v, f32 k);
-void fn_80250B60(f32 v, f32 k);
-void fn_80250C0C(f32 v, f32 k);
-void fn_80250CB8(f32 v, f32 k);
-void fn_8008D414(s8 a, s8 b, s8 c);
-void fn_801097FC(Opt* o);
+void soundSetOutputMode(int v);
+void inputGlobalFlagsClear(int v);
+void inputGlobalFlagsSet(int v);
+void soundGroupLevelRampSet0(f32 v, f32 k);
+void soundGroupLevelRampSet1(f32 v, f32 k);
+void soundGroupLevelRampSet2(f32 v, f32 k);
+void soundGroupLevelRampSet3(f32 v, f32 k);
+void screenAdjustRecordSet(s8 a, s8 b, s8 c);
+void optionsApplyAll(Opt* o);
 
 }
 
 /* ---- from build/tmp/r21small/rP/frag_fn_801095FC.cpp ---- */
 extern "C" {
 extern "C" {
-/* fn_801095FC: 12 of 82 words, or 5 with x9 written first: the constants 1 and 0x14 and the second word land in the wrong registers (want r5, r0, r6) */
-void fn_801095FC(Opt* o) {
+/* optionsResetDefaults: 12 of 82 words, or 5 with x9 written first: the constants 1 and 0x14 and the second word land in the wrong registers (want r5, r0, r6) */
+void optionsResetDefaults(Opt* o) {
     o->a0 = 0;
     o->a3 = 1;
     o->a5 = 0;

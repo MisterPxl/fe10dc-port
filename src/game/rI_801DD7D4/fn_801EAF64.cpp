@@ -1,3 +1,4 @@
+#include "game/names.h"
 typedef unsigned char u8;
 typedef signed char s8;
 typedef unsigned short u16;
@@ -15,36 +16,36 @@ extern u32 lbl_804CB700;
 extern char lbl_803E7290[];
 extern char lbl_803C8E80[];
 struct C4 { u8 r, g, b, a; };
-int fn_800CB0FC(int, f32);
-void fn_8007E154(void);
-void fn_8007E164(void);
+int textLineHeightScaled(int, f32);
+void gfxStateBegin(void);
+void gfxStateEnd(void);
 #if TARGET_PC
-FE10_PROTO void fn_8007E174(p32arg, int);
+FE10_PROTO void gfxStateLoadTexture(p32arg, int);
 #else
-void fn_8007E174(int, int);
+void gfxStateLoadTexture(int, int);
 #endif
-void fn_8007E720(f32);
+void gfxDepthAdd(f32);
 #if TARGET_PC
-FE10_PROTO void fn_8007E74C(ptr32<const void>, ptr32<const void>);
+FE10_PROTO void gfxSetStateCallback(ptr32<const void>, ptr32<const void>);
 #else
-void fn_8007E74C(void*, void*);
+void gfxSetStateCallback(void*, void*);
 #endif
-void fn_8007E7B4(void);
-void fn_800800D4(int);
-void fn_80080308(void);
-void fn_80080330(f32, f32);
-void fn_80080ABC(int, f32);
-void fn_80080C24(const char*);
-void fn_80176EA8(int, int, int, const char*);
-void fn_801D8ADC(int, int, int, int);
-const char* fn_800D0864(const char*);
-void fn_800CB3A8(int x, int y, int a, int b, int c, f32 s, f32 t, const char* f, ...);
-void fn_800CB278(int, int, int, const char*, ...);
-C4* fn_800CD204(int i);
-void fn_80080508(C4);
-void fn_80176F7C(int, int, int, int, int);
-u32* fn_801E2204(void*, void*, void*);
-void fn_801E2104(void* p, void* arg);
+void gfxClearStateCallback(void);
+void gfxDrawBegin(int);
+void gfxDrawEnd(void);
+void gfxSetQuadPos(f32, f32);
+void gfxTextSetOffsetX(int, f32);
+void gfxAppendText(const char*);
+void textDrawAligned(int, int, int, const char*);
+void scrollListRowFrameDraw(int, int, int, int);
+const char* messageTextResolve(const char*);
+void textDrawFormattedSized(int x, int y, int a, int b, int c, f32 s, f32 t, const char* f, ...);
+void textDrawFormattedSimple(int, int, int, const char*, ...);
+C4* textColourGet(int i);
+void gfxSetColourPacked(C4);
+void textDrawNumberAligned(int, int, int, int, int);
+u32* uiNodeMapPoint(void*, void*, void*);
+void uiWindowApplyScissor(void* p, void* arg);
 }
 struct DB { u8 pad[0x44]; };
 #if TARGET_PC
@@ -74,31 +75,31 @@ class WV { public: uint32_t fe10_vt; /* MWCC vptr (fe10/vcall.h, tools/port/vcon
 #else
 class WV { public: virtual void v08(); virtual void v0C(); virtual void v10(); virtual void v14(); virtual void v18(); virtual void v1C(); virtual void v20(); virtual void v24(); virtual void v28(); virtual void v2C(); virtual int v30(); virtual int v34(); };
 #endif
-static inline void ALPHA(f32 f) { fn_8007E154(); fn_8007E720(f); fn_8007E164(); }
+static inline void ALPHA(f32 f) { gfxStateBegin(); gfxDepthAdd(f); gfxStateEnd(); }
 
 extern "C" {
 extern char lbl_8036EF28[];
-int fn_8012386C(void*);
-int fn_80122770(void*);
-int fn_801224BC(void*);
-int fn_80123998(void*);
-int fn_80122880(void*);
-int fn_8012250C(void*);
-int fn_80123AC4(void*);
-int fn_80122990(void*);
-int fn_8012255C(void*);
-int fn_80123BF0(void*);
-int fn_80122AA0(void*);
-int fn_801225AC(void*);
-int fn_80123D1C(void*);
-int fn_80122BB0(void*);
-int fn_801225FC(void*);
-int fn_80123DC4(void*);
-int fn_80122C20(void*);
-int fn_8012264C(void*);
-int fn_80123EF0(void*);
-int fn_80122D30(void*);
-int fn_8012269C(void*);
+int unitEffectiveStrength(void*);
+int unitLaguzStrength(void*);
+int unitBaseStrength(void*);
+int unitEffectiveMagic(void*);
+int unitLaguzMagic(void*);
+int unitBaseMagic(void*);
+int unitEffectiveSkill(void*);
+int unitLaguzSkill(void*);
+int unitBaseSkill(void*);
+int unitEffectiveSpeed(void*);
+int unitLaguzSpeed(void*);
+int unitBaseSpeed(void*);
+int unitEffectiveLuck(void*);
+int unitLaguzLuck(void*);
+int unitBaseLuck(void*);
+int unitEffectiveDefense(void*);
+int unitLaguzDefense(void*);
+int unitBaseDefense(void*);
+int unitEffectiveResistance(void*);
+int unitLaguzResistance(void*);
+int unitBaseResistance(void*);
 }
 struct UF { u8 p[0x105]; s8 s[7]; };
 #if TARGET_PC
@@ -114,7 +115,7 @@ class WO { public: uint32_t fe10_vt; /* MWCC vptr (fe10/vcall.h, tools/port/vcon
 class WO { public: virtual void v08(); virtual void v0C(); virtual void v10(); virtual void v14(); virtual void v18(void*); virtual void v1C(); virtual void v20(); virtual void v24(); virtual void v28(); virtual void v2C(); virtual int v30(); virtual int v34(); virtual void v38(void*, int, int, int, int, const char*, int, int, int, int);
   u32 x4; u8 p8[0xa]; s16 x12, x14, x16, x18; u8 p1a[4]; s16 x1e, x20; u8 p22[0x38 - 0x22]; u32 x38; u8 p3c[4]; UO* x40; u8 p44[0xa]; s16 x4e, x50, x52, x54; };
 #endif
-extern "C" void fn_801EAF64(WO* o, void* a) {
+extern "C" void unitParamListDraw(WO* o, void* a) {
 /*P*/
     int c;
     const char* base;
@@ -139,53 +140,53 @@ extern "C" void fn_801EAF64(WO* o, void* a) {
     o->x52 = wx;
     o->x54 = hx;
     }
-    fn_801E2204(o, &o->x4e, &o->x4e);
-    fn_801E2204(o, &o->x52, &o->x52);
-    fn_8007E154();
-    fn_8007E74C(fn_801E2104, &o->x4e);
-    fn_8007E164();
+    uiNodeMapPoint(o, &o->x4e, &o->x4e);
+    uiNodeMapPoint(o, &o->x52, &o->x52);
+    gfxStateBegin();
+    gfxSetStateCallback(uiWindowApplyScissor, &o->x4e);
+    gfxStateEnd();
     ALPHA(-1.0f);
     x = o->x1e;
     y = o->x20;
     w = (s16)(o->x16 - o->x12) - x * 2;
     hh = o->v30();
     base = lbl_8036EF28;
-    e = fn_8012386C(u);
-    b = fn_80122770(u);
-    c = fn_801224BC(u);
+    e = unitEffectiveStrength(u);
+    b = unitLaguzStrength(u);
+    c = unitBaseStrength(u);
     o->v38(a, x, (s16)y, w, (s16)hh, base + 0x1e, (s16)c, (s16)b, (s16)e, u->xf0->s[0]);
     y += hh;
-    e = fn_80123998(u);
-    b = fn_80122880(u);
-    c = fn_8012250C(u);
+    e = unitEffectiveMagic(u);
+    b = unitLaguzMagic(u);
+    c = unitBaseMagic(u);
     o->v38(a, x, (s16)y, w, (s16)hh, base + 0x25, (s16)c, (s16)b, (s16)e, u->xf0->s[1]);
     y += hh;
-    e = fn_80123AC4(u);
-    b = fn_80122990(u);
-    c = fn_8012255C(u);
+    e = unitEffectiveSkill(u);
+    b = unitLaguzSkill(u);
+    c = unitBaseSkill(u);
     o->v38(a, x, (s16)y, w, (s16)hh, base + 0x2d, (s16)c, (s16)b, (s16)e, u->xf0->s[2]);
     y += hh;
-    e = fn_80123BF0(u);
-    b = fn_80122AA0(u);
-    c = fn_801225AC(u);
+    e = unitEffectiveSpeed(u);
+    b = unitLaguzSpeed(u);
+    c = unitBaseSpeed(u);
     o->v38(a, x, (s16)y, w, (s16)hh, base + 0x35, (s16)c, (s16)b, (s16)e, u->xf0->s[3]);
     y += hh;
-    e = fn_80123D1C(u);
-    b = fn_80122BB0(u);
-    c = fn_801225FC(u);
+    e = unitEffectiveLuck(u);
+    b = unitLaguzLuck(u);
+    c = unitBaseLuck(u);
     o->v38(a, x, (s16)y, w, (s16)hh, base + 0x3e, (s16)c, (s16)b, (s16)e, u->xf0->s[4]);
     y += hh;
-    e = fn_80123DC4(u);
-    b = fn_80122C20(u);
-    c = fn_8012264C(u);
+    e = unitEffectiveDefense(u);
+    b = unitLaguzDefense(u);
+    c = unitBaseDefense(u);
     o->v38(a, x, (s16)y, w, (s16)hh, base + 0x46, (s16)c, (s16)b, (s16)e, u->xf0->s[5]);
     y += hh;
-    a2 = fn_80123EF0(u);
-    b2 = fn_80122D30(u);
-    c = fn_8012269C(u);
+    a2 = unitEffectiveResistance(u);
+    b2 = unitLaguzResistance(u);
+    c = unitBaseResistance(u);
     o->v38(a, x, (s16)y, w, (s16)hh, base + 0x4d, (s16)c, (s16)b2, (s16)a2, u->xf0->s[6]);
     ALPHA(1.0f);
-    fn_8007E154();
-    fn_8007E7B4();
-    fn_8007E164();
+    gfxStateBegin();
+    gfxClearStateCallback();
+    gfxStateEnd();
 }

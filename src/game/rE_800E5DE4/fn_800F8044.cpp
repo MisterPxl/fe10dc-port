@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rE_800E5DE4/mapunit.h"
 #if TARGET_PC
 #include "fe10/wgpipe.h" /* host: pipe stores go to the GX layer without a store fault */
@@ -12,20 +13,20 @@ union Fifo { volatile f32 f; volatile u8 b; };
 #define FIFO (*(Fifo*)0xCC008000)
 #endif
 extern "C" {
-extern void fn_8001E9E4(void*, Vec*);
+extern void matrixGetTranslation(void*, Vec*);
 #if TARGET_PC
-extern Vec fn_800076E8(void*, int);  /* by value on the host (tools/port/sretfix.py) */
-#define fn_800076E8(o, ...) ((void)(*(o) = fn_800076E8(__VA_ARGS__)))
+extern Vec gActorBoneWorldPosition(void*, int);  /* by value on the host (tools/port/sretfix.py) */
+#define fn_800076E8(o, ...) ((void)(*(o) = gActorBoneWorldPosition(__VA_ARGS__)))
 #else
-extern void fn_800076E8(Vec*, void*, int);
+extern void gActorBoneWorldPosition(Vec*, void*, int);
 #endif
 extern void fn_80313460(const Vec*, const Vec*, Vec*);
 extern void fn_803128AC(f32*, f32, f32, f32);
-extern f32* fn_8000FB88(void);
+extern f32* sharedCameraViewMtx(void);
 extern void fn_80312444(f32*, f32*);
 extern void fn_80312378(f32*, f32*, f32*);
 extern void fn_80307E48(f32*, int);
-extern void fn_80021784(int);
+extern void gfxSetCurrentMatrixCached(int);
 extern void fn_80304314(int, int, int);
 static inline void Pos3(f32 x, f32 y, f32 z) { FIFO.f = x; FIFO.f = y; FIFO.f = z; }
 static inline void Col4(u8 r, u8 g, u8 b, u8 a) { FIFO.b = r; FIFO.b = g; FIFO.b = b; FIFO.b = a; }
@@ -39,10 +40,10 @@ static inline Vec GP(MapUnit* m) {
     if (m->flags & 2) {
         void* mdl = m->model;
         if (m->unkC8 < 0) {
-            fn_8001E9E4((u8*)mdl + 0x10, &v);
+            matrixGetTranslation((u8*)mdl + 0x10, &v);
             v.z -= 0.5f;
         } else {
-            fn_800076E8(&t, mdl, m->unkC8);
+            gActorBoneWorldPosition(&t, mdl, m->unkC8);
             v.x = t.x;
             v.y = t.y;
             v.z = t.z;
@@ -57,16 +58,16 @@ static inline Vec GP(MapUnit* m) {
     }
     return v;
 }
-void fn_800F8044(MapUnit* m, f32 s) {
+void minimapUnitMarkerDraw(MapUnit* m, f32 s) {
     f32 t[3][4];
     f32 u[3][4];
     Vec w = GP(m);
     fn_803128AC(&t[0][0], w.x, w.y, w.z);
-    fn_80312444(fn_8000FB88(), &u[0][0]);
+    fn_80312444(sharedCameraViewMtx(), &u[0][0]);
     fn_80312378(&t[0][0], &u[0][0], &u[0][0]);
-    fn_80312378(fn_8000FB88(), &u[0][0], &u[0][0]);
+    fn_80312378(sharedCameraViewMtx(), &u[0][0], &u[0][0]);
     fn_80307E48(&u[0][0], 0);
-    fn_80021784(0);
+    gfxSetCurrentMatrixCached(0);
     {
         u8 a = m->unk33;
         fn_80304314(0x98, 0, 4);

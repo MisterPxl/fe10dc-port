@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rF_8017F400/types.h"
 #pragma auto_inline off
 #pragma pool_strings on
@@ -49,75 +50,75 @@ typedef struct OData { u8 pad[0xC]; void* arch; u8 p10[0x310]; Sel* x320; u8 p32
 extern OData* lbl_804CB964;
 extern u8 lbl_803E7290[];
 extern char lbl_8036D22C[];
-extern void fn_801A3FF8(void* p);
-extern void fn_801BCA5C(f32);
-extern void fn_801BCA94(void);
-extern void* fn_80006A0C(void*, int);
-extern const u8* fn_800CD204(int);
+extern void drawAllLayersBlended(void* p);
+extern void gfxDepthAddInState(f32);
+extern void gfxSelectScreenMatrix(void);
+extern void* tplGetEntry(void*, int);
+extern const u8* textColourGet(int);
 #if TARGET_PC
-extern FE10_PROTO void fn_801BC88C(void* a, int b, fe10_rgba, int d, u32 fl, f32 f1, f32 f2, f32 f3, f32 f4, f32 f5, f32 f6, f32 f7, f32 f8);  /* FE10_PROTO: argument convention of the definition (tools/port/byvalfix.py) */
-#define fn_801BC88C(a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12) fn_801BC88C(a0, a1, *(const fe10_rgba*)(a2), a3, a4, a5, a6, a7, a8, a9, a10, a11, a12)  /* FE10_PROTO */
+extern FE10_PROTO void tplEntryQuadDraw(void* a, int b, fe10_rgba, int d, u32 fl, f32 f1, f32 f2, f32 f3, f32 f4, f32 f5, f32 f6, f32 f7, f32 f8);  /* FE10_PROTO: argument convention of the definition (tools/port/byvalfix.py) */
+#define fn_801BC88C(a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12) tplEntryQuadDraw(a0, a1, *(const fe10_rgba*)(a2), a3, a4, a5, a6, a7, a8, a9, a10, a11, a12)  /* FE10_PROTO */
 #else
-extern void fn_801BC88C(void* a, int b, C4* c, int d, u32 fl, f32 f1, f32 f2, f32 f3, f32 f4, f32 f5, f32 f6, f32 f7, f32 f8);
+extern void tplEntryQuadDraw(void* a, int b, C4* c, int d, u32 fl, f32 f1, f32 f2, f32 f3, f32 f4, f32 f5, f32 f6, f32 f7, f32 f8);
 #endif
-extern void fn_80070688(f32, f32, f32, f32);
-extern void fn_80074EB4(int, int, int, int);
-extern const char* fn_80118C44(void*);
-extern const char* fn_80118F00(void*);
+extern void windowFrameDrawFull(f32, f32, f32, f32);
+extern void infoCardFrameDraw(int, int, int, int);
+extern const char* personDisplayName(void*);
+extern const char* recordDisplayName(void*);
 extern int fn_80290DDC(char*, const char*, ...);
-extern void fn_800CB278(s16, s16, int, const char*, ...);
-extern int fn_801196F0(u8);
-extern const char* fn_800D0864(const char*);
-extern s16 fn_801237EC(Unit*);
-extern ItemRef* fn_8012759C(Unit*);
-extern const char* fn_80110F08(ItemRef*);
-extern Vec3 fn_800FB178(Unit*, f32);
+extern void textDrawFormattedSimple(s16, s16, int, const char*, ...);
+extern int affinityIconIndex(u8);
+extern const char* messageTextResolve(const char*);
+extern s16 unitEffectiveMaxHp(Unit*);
+extern ItemRef* unitEquippedWeaponSlot(Unit*);
+extern const char* itemSlotNameText(ItemRef*);
+extern Vec3 unitModelCardOffset(Unit*, f32);
 extern void fn_80312654(void*, int, f32);
 extern void fn_80312DB4(void*, Vec3*, Vec3*);
 extern void fn_8031292C(void*, f32, f32, f32);
 extern void fn_803128AC(void*, f32, f32, f32);
 extern void fn_80312378(void*, void*, void*);
 extern void fn_80312344(void*, void*);
-extern void fn_80008F20(void*, u8);
-extern void fn_80008F64(void*, int);
-extern void fn_800081D4(void*);
-extern void fn_80007C58(void*);
-extern void fn_800F629C(Unit*, void*);
-extern void fn_8007E154(void);
-extern void fn_8007E164(void);
-extern void fn_8007E174(int, int);
-extern void fn_8007E4E4(f32, f32, f32, f32);
-extern void fn_8007E7DC(int);
-extern void fn_800800D4(int);
-extern void fn_80080910(void (*)(void*), void*);
-extern void fn_80080308(void);
-extern void fn_800F7E40(int);
+extern void gActorSetAlpha(void*, u8);
+extern void gActorSetAltAlpha(void*, int);
+extern void gAnimClockAdvance(void*);
+extern void gActorPoseUpdate(void*);
+extern void unitModelHideListedParts(Unit*, void*);
+extern void gfxStateBegin(void);
+extern void gfxStateEnd(void);
+extern void gfxStateLoadTexture(int, int);
+extern void transformSetTranslateScale(f32, f32, f32, f32);
+extern void gfxSetAlphaScale(int);
+extern void gfxDrawBegin(int);
+extern void drawStateCallbackSet(void (*)(void*), void*);
+extern void gfxDrawEnd(void);
+extern void modelGlowRender(int);
 
 static inline void F(int tile, u8 a, int x, int y, f32 w, f32 h) {
     C4 c;
     C4 t;
-    const u8* cp = fn_800CD204(1);
+    const u8* cp = textColourGet(1);
     c.r = cp[0]; c.g = cp[1]; c.b = cp[2]; c.a = a;
-    TexH* q = *(TexH**)fn_80006A0C(lbl_804CB964->arch, tile);
+    TexH* q = *(TexH**)tplGetEntry(lbl_804CB964->arch, tile);
     f32 tw = q->x2;
     f32 th = q->x0;
     *(u32*)&t = *(u32*)&c;
-    fn_801BC88C(lbl_804CB964->arch, tile, &t, 0x11, 0, x, y, x + w, y + h, 0.0f, 0.0f, tw, th);
+    tplEntryQuadDraw(lbl_804CB964->arch, tile, &t, 0x11, 0, x, y, x + w, y + h, 0.0f, 0.0f, tw, th);
 }
 static inline void G(int tile, int x, int y, f32 sc) {
     C4 c;
     C4 t;
-    const u8* cp = fn_800CD204(1);
+    const u8* cp = textColourGet(1);
     c.r = cp[0]; c.g = cp[1]; c.b = cp[2]; c.a = 0xFF;
-    TexH* q = *(TexH**)fn_80006A0C(lbl_804CB964->arch, tile);
+    TexH* q = *(TexH**)tplGetEntry(lbl_804CB964->arch, tile);
     f32 tw = q->x2;
     f32 th = q->x0;
     *(u32*)&t = *(u32*)&c;
-    fn_801BC88C(lbl_804CB964->arch, tile, &t, 0x11, 0, x, y, tw * sc + x, th * sc + y, 0.0f, 0.0f, tw, th);
+    tplEntryQuadDraw(lbl_804CB964->arch, tile, &t, 0x11, 0, x, y, tw * sc + x, th * sc + y, 0.0f, 0.0f, tw, th);
 }
 
 static inline u8 Cls(Unit* u) { u8 b = u->x118; if ((s8)b == -1) return u->xEC->xE1; return b; }
-void fn_801A6220(f32 x, f32 y) {
+void jyokyoModelDraw(f32 x, f32 y) {
     char buf[0x40];
     u8 m0[0x30];
     u8 m1[0x30];
@@ -139,7 +140,7 @@ void fn_801A6220(f32 x, f32 y) {
     sel = lbl_804CB964->x320;
     if (sel == 0) return;
     if (sel->u == 0) return;
-    fn_801BCA5C(-1.0f);
+    gfxDepthAddInState(-1.0f);
     xi = (int)x;
     yi = (int)(17.0f + y);
     {
@@ -147,31 +148,31 @@ void fn_801A6220(f32 x, f32 y) {
     w = 0x150; h = 0x90;
     F(tile, 0xC4, xi, yi, w, h);
     }
-    fn_801BCA5C(-1.0f);
-    fn_80070688(xi, yi, w, h);
+    gfxDepthAddInState(-1.0f);
+    windowFrameDrawFull(xi, yi, w, h);
     u = sel->u;
     def = u->xEC;
-    fn_801BCA5C(-1.0f);
-    for (i = 0; i < 4; i++) fn_80074EB4(xi + 0xC, yi + 0x28 + i * 0x1C, 200, 160);
-    fn_801BCA5C(-1.0f);
-    fn_801BCA94();
-    fn_80290DDC(buf, "%s", fn_80118C44(def));
-    fn_800CB278(xi + 0x2A, yi + 0x14, 1, buf);
+    gfxDepthAddInState(-1.0f);
+    for (i = 0; i < 4; i++) infoCardFrameDraw(xi + 0xC, yi + 0x28 + i * 0x1C, 200, 160);
+    gfxDepthAddInState(-1.0f);
+    gfxSelectScreenMatrix();
+    fn_80290DDC(buf, "%s", personDisplayName(def));
+    textDrawFormattedSimple(xi + 0x2A, yi + 0x14, 1, buf);
     {
-    ((IconFont*)lbl_803E7290)->draw(xi + 0x12, yi + 0x14, fn_801196F0(Cls(u)));
+    ((IconFont*)lbl_803E7290)->draw(xi + 0x12, yi + 0x14, affinityIconIndex(Cls(u)));
     }
-    fn_801BCA94();
-    fn_80290DDC(buf, "%s", fn_80118F00(u->xF0));
-    fn_800CB278(xi + 0x12, yi + 0x30, 1, buf);
-    fn_800CB278(xi + 0x12, yi + 0x4C, 9, fn_800D0864("MP_LV"));
-    fn_800CB278(xi + 0x32, yi + 0x4C, 1, "%2d", u->xFE);
-    fn_800CB278(xi + 0x56, yi + 0x4C, 9, fn_800D0864("MP_HP"));
-    fn_800CB278(xi + 0x72, yi + 0x4C, 1, "%3d", u->x114);
-    fn_800CB278(xi + 0x9E, yi + 0x4C, 0xC, "/%3d", fn_801237EC(u));
-    if (fn_8012759C(u)) {
-        it = fn_8012759C(u);
-        fn_80290DDC(buf, "%s", fn_80110F08(it));
-        fn_800CB278(xi + 0x2A, yi + 0x68, 1, buf);
+    gfxSelectScreenMatrix();
+    fn_80290DDC(buf, "%s", recordDisplayName(u->xF0));
+    textDrawFormattedSimple(xi + 0x12, yi + 0x30, 1, buf);
+    textDrawFormattedSimple(xi + 0x12, yi + 0x4C, 9, messageTextResolve("MP_LV"));
+    textDrawFormattedSimple(xi + 0x32, yi + 0x4C, 1, "%2d", u->xFE);
+    textDrawFormattedSimple(xi + 0x56, yi + 0x4C, 9, messageTextResolve("MP_HP"));
+    textDrawFormattedSimple(xi + 0x72, yi + 0x4C, 1, "%3d", u->x114);
+    textDrawFormattedSimple(xi + 0x9E, yi + 0x4C, 0xC, "/%3d", unitEffectiveMaxHp(u));
+    if (unitEquippedWeaponSlot(u)) {
+        it = unitEquippedWeaponSlot(u);
+        fn_80290DDC(buf, "%s", itemSlotNameText(it));
+        textDrawFormattedSimple(xi + 0x2A, yi + 0x68, 1, buf);
         ((IconFont*)lbl_803E7290)->draw(xi + 0x12, yi + 0x68, (u8)(it->d ? it->d->x16 : 0) + 0x81);
     }
     {
@@ -185,10 +186,10 @@ void fn_801A6220(f32 x, f32 y) {
     F(0x10, 0xFF, x2 + 0x10, y2, ww, hh);
     }
     G(0x11, x2 + 0x138, y2, 1.0f);
-    fn_801BCA5C(-1.0f);
+    gfxDepthAddInState(-1.0f);
     G(0x12, x2 + 0x10, y2 + 6, 1.0f);
     {
-    Vec3 v = fn_800FB178(u, 1.0f);
+    Vec3 v = unitModelCardOffset(u, 1.0f);
     f32 fy, fx;
     fy = v.y;
     fn_80312654(m0, 0x7A, 0.0f);
@@ -206,20 +207,20 @@ void fn_801A6220(f32 x, f32 y) {
     }
     }
     fn_80312344(m0, (u8*)lbl_804CB964->x334 + 0x10);
-    fn_80008F20(lbl_804CB964->x334, lbl_804CB964->x339);
-    fn_80008F64(lbl_804CB964->x334, 0xFF);
-    fn_800081D4(lbl_804CB964->x334);
-    fn_80007C58(lbl_804CB964->x334);
-    fn_800F629C(u, lbl_804CB964->x334);
-    fn_8007E154();
-    fn_8007E4E4(0.0f, 0.0f, 120.0f, 1.0f);
-    fn_8007E174(0, 0x410);
-    fn_8007E7DC(0xFF);
-    fn_8007E164();
-    fn_800800D4(0xB);
-    fn_80080910(fn_801A3FF8, lbl_804CB964->x334);
-    fn_80080308();
-    fn_800F7E40(0x32);
-    fn_801BCA5C(5.0f);
+    gActorSetAlpha(lbl_804CB964->x334, lbl_804CB964->x339);
+    gActorSetAltAlpha(lbl_804CB964->x334, 0xFF);
+    gAnimClockAdvance(lbl_804CB964->x334);
+    gActorPoseUpdate(lbl_804CB964->x334);
+    unitModelHideListedParts(u, lbl_804CB964->x334);
+    gfxStateBegin();
+    transformSetTranslateScale(0.0f, 0.0f, 120.0f, 1.0f);
+    gfxStateLoadTexture(0, 0x410);
+    gfxSetAlphaScale(0xFF);
+    gfxStateEnd();
+    gfxDrawBegin(0xB);
+    drawStateCallbackSet(drawAllLayersBlended, lbl_804CB964->x334);
+    gfxDrawEnd();
+    modelGlowRender(0x32);
+    gfxDepthAddInState(5.0f);
 }
 }

@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Sets the map's environment audio parameters. */
 #include "game/rL_80133EB4/map3d.h"
 struct Env {
@@ -8,28 +9,28 @@ struct Env {
     f32 scale;
 };
 extern "C" {
-extern void fn_8025095C(f32, f32);
-extern void fn_80250A08(f32, f32);
-extern void fn_80257AC0(f32, f32);
-extern void fn_80257B6C(f32, f32);
-extern void fn_80257A14(f32, f32);
+extern void soundPlayerRampSet0(f32, f32);
+extern void soundPlayerRampSet1(f32, f32);
+extern void soundListenerMaxVolumeDistanceRampSet(f32, f32);
+extern void soundListenerUnitDistanceRampSet(f32, f32);
+extern void soundListenerInteriorSizeRampSet(f32, f32);
 
-void fn_8013AE18(Env* e) {
+void sceneryApplyListener(Env* e) {
     f32 sc, xx, yy, b, x, a, y, z;
-a = e->a / 127.0f; b = e->b / 127.0f; sc = 5.0f * e->scale; z = e->z; xx = e->x; yy = e->y; x = xx * sc; y = yy * sc;    fn_8025095C(a - 1.0f, 0.0f);
-    fn_80250A08(b, 0.0f);
-    fn_80257AC0(x, 0.0f);
-    fn_80257B6C(y, 0.0f);
-    fn_80257A14(z, 0.0f);
+a = e->a / 127.0f; b = e->b / 127.0f; sc = 5.0f * e->scale; z = e->z; xx = e->x; yy = e->y; x = xx * sc; y = yy * sc;    soundPlayerRampSet0(a - 1.0f, 0.0f);
+    soundPlayerRampSet1(b, 0.0f);
+    soundListenerMaxVolumeDistanceRampSet(x, 0.0f);
+    soundListenerUnitDistanceRampSet(y, 0.0f);
+    soundListenerInteriorSizeRampSet(z, 0.0f);
 }
 
 static inline void EnvSet(Env* e) {
     f32 yy, z, b, x, xx, y, sc, a;
-a = e->a / 127.0f; b = e->b / 127.0f; sc = 5.0f * e->scale; z = e->z; xx = e->x; yy = e->y; x = xx * sc; y = yy * sc;    fn_8025095C(a - 1.0f, 0.0f);
-    fn_80250A08(b, 0.0f);
-    fn_80257AC0(x, 0.0f);
-    fn_80257B6C(y, 0.0f);
-    fn_80257A14(z, 0.0f);
+a = e->a / 127.0f; b = e->b / 127.0f; sc = 5.0f * e->scale; z = e->z; xx = e->x; yy = e->y; x = xx * sc; y = yy * sc;    soundPlayerRampSet0(a - 1.0f, 0.0f);
+    soundPlayerRampSet1(b, 0.0f);
+    soundListenerMaxVolumeDistanceRampSet(x, 0.0f);
+    soundListenerUnitDistanceRampSet(y, 0.0f);
+    soundListenerInteriorSizeRampSet(z, 0.0f);
 }
 #if TARGET_PC
 struct MMx {
@@ -72,13 +73,13 @@ extern void fn_8031292C(void*, f32, f32, f32);
 extern void fn_80312378(void*, void*, void*);
 extern void fn_80312344(void*, void*);
 extern void fn_80312318(void*, f32);
-extern void fn_801CC5CC(Mesh*, f32, f32, f32, f32);
-extern void fn_801CCC44(Mesh*, int);
-extern void fn_801CCCA0(Mesh*);
-extern void fn_8013826C(void*);
-extern void fn_8013B5E4(void*);
-extern void fn_802727A0(MapEntry18*, void*);
-void fn_8013AF10(MMx* mm) {
+extern void sceneryEntryMatrixUpdate(Mesh*, f32, f32, f32, f32);
+extern void sceneryEntrySetParticlesEnabled(Mesh*, int);
+extern void sceneryEntryParticlesFastForward(Mesh*);
+extern void sceneryQuadTreeBuild(void*);
+extern void sceneryWaterLevelUpdate(void*);
+extern void sceneryEntrySoundUpdate(MapEntry18*, void*);
+void sceneryModelMatrixUpdate(MMx* mm) {
     u8 a[0x30];
     u8 s[0x30];
     u8 r[0x30];
@@ -123,13 +124,13 @@ void fn_8013AF10(MMx* mm) {
     {
         m = mm->mesh;
         for (i = 0; i < mm->nMesh; i++, m++) {
-            fn_801CC5CC(m, 0.0f, 0.0f, 0.0f, 0.0f);
-            fn_801CCC44(m, mirror);
-            fn_801CCCA0(m);
+            sceneryEntryMatrixUpdate(m, 0.0f, 0.0f, 0.0f, 0.0f);
+            sceneryEntrySetParticlesEnabled(m, mirror);
+            sceneryEntryParticlesFastForward(m);
         }
     }
-    fn_8013826C(mm);
-    fn_8013B5E4(mm);
+    sceneryQuadTreeBuild(mm);
+    sceneryWaterLevelUpdate(mm);
     EnvSet((Env*)mm);
     {
         f32 sc = 5.0f * mm->scale;
@@ -141,7 +142,7 @@ void fn_8013AF10(MMx* mm) {
         fn_80312378(mE, mF, mE);
         {
             w = mm->lights;
-            for (i2 = 0; i2 < 16; i2++, w++) fn_802727A0(w, mE);
+            for (i2 = 0; i2 < 16; i2++, w++) sceneryEntrySoundUpdate(w, mE);
         }
     }
 }

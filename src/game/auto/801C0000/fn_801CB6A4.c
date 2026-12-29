@@ -1,5 +1,6 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
-void fn_801CB6A4(s8 *arg0) {
+void procBuildFlashStep(s8 *arg0) {
     s8 *temp_r5;
 
 #if TARGET_PC

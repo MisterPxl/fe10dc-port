@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Ally pair list queries and add, 80112F64..801131D8. */
 #include "game/rH_80112B48/map.h"
 #pragma auto_inline off
@@ -5,7 +6,7 @@ extern "C" {
 #if TARGET_PC
 struct PairEnt { FE10_P32(void) a; FE10_P32(void) b; u8 c; u8 d; };
 /* host: lbl_804CB7E4 is the KiznaData table used in place in FE10Data (big-endian pointer fields, resolved
-   in place by fn_80112C84 through FE10_BP32); lbl_803EC418 is a runtime array (native slots) */
+   in place by entryListResolveRecords through FE10_BP32); lbl_803EC418 is a runtime array (native slots) */
 struct PairEntF { FE10_BP32(void) a; FE10_BP32(void) b; u8 c; u8 d; };
 #else
 struct PairEnt { void* a; void* b; u8 c; u8 d; };
@@ -19,7 +20,7 @@ struct UnitH { u8 pad0[0xEC]; FE10_P32(void) ec; };
 #else
 struct UnitH { u8 pad0[0xEC]; void* ec; };
 #endif
-int fn_80112F64(UnitH* u) {
+int bondCountForUnit(UnitH* u) {
     int n = 0;
     {
         PairEntF* e;
@@ -39,7 +40,7 @@ int fn_80112F64(UnitH* u) {
     }
     return n;
 }
-void* fn_80112FFC(UnitH* u, int k) {
+void* bondPartnerAt(UnitH* u, int k) {
     PairEntF* e;
     int n;
     PairEnt* g;
@@ -71,7 +72,7 @@ void* fn_80112FFC(UnitH* u, int k) {
         }
     return 0;
 }
-void fn_801130D4(void* a, void* b, u32 c, u8 d) {
+void bondRecordAdd(void* a, void* b, u32 c, u8 d) {
     int n;
     int found = 0;
     {

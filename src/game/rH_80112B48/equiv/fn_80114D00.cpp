@@ -1,5 +1,6 @@
-/* EQUIVALENT (sched, round 19b): fn_80114D00. Moved instructions (checked with dd.py): two independent byte loads (0x102/0x103) and their extsb/slwi/add are in another order. From wip/r10_fn_80114D00.cpp. */
-/* NOT MATCHING, not compiled. fn_80114D00: 47 words of colouring around the third and second loops; the diamond loop is solved by the ABS macro. */
+#include "game/names.h"
+/* EQUIVALENT (sched, round 19b): mapUnitsAndFogRefresh. Moved instructions (checked with dd.py): two independent byte loads (0x102/0x103) and their extsb/slwi/add are in another order. From wip/r10_fn_80114D00.cpp. */
+/* NOT MATCHING, not compiled. mapUnitsAndFogRefresh: 47 words of colouring around the third and second loops; the diamond loop is solved by the ABS macro. */
 #include "game/rH_80112B48/unit.h"
 #include "game/rH_80112B48/map.h"
 #pragma auto_inline off
@@ -7,11 +8,11 @@ extern "C" {
 extern u8 lbl_804CB830;
 extern u32 lbl_804CA4C8;
 extern u8 lbl_803CAB38[];
-extern void fn_80114B44(Map*, int, int);
-extern void fn_80066C48(void);
+extern void mapPlaneFill(Map*, int, int);
+extern void mapObjTableApplyToMap(void);
 extern void* memset(void*, int, u32);
-extern s8 fn_801241F4(Unit*);
-extern void fn_80117A84(Map*);
+extern s8 unitEffectiveVision(Unit*);
+extern void mapDangerAreaRebuild(Map*);
 static inline void SideSet(u8* tbl, const u8* a) {
     for (; *a != 0xff; a++) {
         tbl[*a] = 1;
@@ -30,7 +31,7 @@ static inline void Rng(Map* m, s8 cx, s8 cy, s8 r) {
     }
 }
 static inline Map* QQ(Map* m, s8 x, s8 y) { return (Map*)((u8*)m + x + y * 0x40); }
-void fn_80114D00(Map* m) {
+void mapUnitsAndFogRefresh(Map* m) {
     /*P*/
     Unit* v2;
     int i2;
@@ -48,15 +49,15 @@ void fn_80114D00(Map* m) {
 /*E*/
     ok = 1;
     if (lbl_804CB830 != 1 && lbl_804CB830 != 2) ok = 0;
-    fn_80114B44(m, 0, 0);
-    fn_80114B44(m, 3, 0);
-    fn_80114B44(m, 4, 0);
+    mapPlaneFill(m, 0, 0);
+    mapPlaneFill(m, 3, 0);
+    mapPlaneFill(m, 4, 0);
     if (ok) {
-        fn_80114B44(m, 2, 0);
+        mapPlaneFill(m, 2, 0);
     } else {
-        fn_80114B44(m, 2, -1);
+        mapPlaneFill(m, 2, -1);
     }
-    fn_80066C48();
+    mapObjTableApplyToMap();
     {
         u8 a[] = {0, 2, 3, 0xff};
         u8 tbl[0xb];
@@ -67,7 +68,7 @@ void fn_80114D00(Map* m) {
             if (v->person && tbl[v->team[8]] && !(v->flags10C & 0x10000dc)) {
                 m->ter[0][v->x + v->y * 0x40] = v->padFC;
                 if (ok && !(v->flags108 & 0x40)) {
-                    Rng(m, v->x, v->y, fn_801241F4(v));
+                    Rng(m, v->x, v->y, unitEffectiveVision(v));
                 }
             }
         }
@@ -117,6 +118,6 @@ void fn_80114D00(Map* m) {
             }
         }
     }
-    fn_80117A84(m);
+    mapDangerAreaRebuild(m);
 }
 }

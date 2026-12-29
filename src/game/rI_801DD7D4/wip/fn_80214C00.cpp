@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rI_801DD7D4/fn_wf.h"
 #pragma auto_inline off
 struct XY { s16 x, y; };
@@ -66,14 +67,14 @@ static inline void addG(Lst* l, void* u, void* x) {
     }
 }
 extern "C" {
-void fn_80214C00(S48* s) {
-    void* x = fn_801E7A28(s->a44);
+void supportPartnerListBuild(S48* s) {
+    void* x = unitListWindowEntryAtCursor(s->a44);
     {
         L6C* o = newL6C(-0x34, 0x1d6);
         o->w.id = 0x84;
         o->w.a28 = 8;
         o->a40 = x;
-        fn_801E5448(s, o);
+        uiSlideTaskInsertEntry(s, o);
     }
     {
         L84* r = newL88();
@@ -85,20 +86,20 @@ void fn_80214C00(S48* s) {
     addG((Lst*)s->a48, lbl_804CB814[0], x);
     addG((Lst*)s->a48, lbl_804CB814[0xf], x);
     s->a48->a84 = x;
-    fn_801E5448(s, s->a48);
+    uiSlideTaskInsertEntry(s, s->a48);
 }
-void fn_80215490(S48* s) {
-    void* x = fn_801E7A28(s->a48);
+void supportPartnerHeaderBuild(S48* s) {
+    void* x = unitListWindowEntryAtCursor(s->a48);
     L6C* o = newL6C(0x18c, 0x1cc);
     o->w.id = 0x85;
     o->w.a28 = 8;
     o->a40 = x;
-    fn_801E5448(s, o);
+    uiSlideTaskInsertEntry(s, o);
     {
         XY p;
         p.x = 0x138;
         p.y = 0x45;
-        fn_801E459C(s, o, &p, 1);
+        uiSlideTaskCreateModeB(s, o, &p, 1);
     }
 }
 }

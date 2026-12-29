@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rI_801DD7D4/types.h"
 #pragma auto_inline off
 extern "C" {
@@ -23,7 +24,7 @@ static inline Sl* nth(Wy* o, int n) {
     }
     return NULL;
 }
-Sl* fn_8022291C(Wy* o) {
+Sl* eduUnitListSelectedSlot(Wy* o) {
     if (o->a50 < 0 || o->a50 > 5) return NULL;
     return nth(o, o->a50);
 }

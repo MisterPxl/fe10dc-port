@@ -1,66 +1,67 @@
+#include "game/names.h"
 #include "game/rI_801DD7D4/types.h"
 #include "game/rI_801DD7D4/vobj.h"
 #include "game/rI_801DD7D4/rlist.h"
 #pragma auto_inline off
 extern "C" {
 struct C4 { u8 r, g, b, a; };
-void fn_8007E154(void);
-void fn_8007E164(void);
+void gfxStateBegin(void);
+void gfxStateEnd(void);
 #if TARGET_PC
-FE10_PROTO void fn_8007E174(p32arg, u32);
+FE10_PROTO void gfxStateLoadTexture(p32arg, u32);
 #else
-void fn_8007E174(int, u32);
+void gfxStateLoadTexture(int, u32);
 #endif
-void fn_8007E720(f32);
+void gfxDepthAdd(f32);
 #if TARGET_PC
-FE10_PROTO void fn_8007E74C(ptr32<const void>, ptr32<const void>);
+FE10_PROTO void gfxSetStateCallback(ptr32<const void>, ptr32<const void>);
 #else
-void fn_8007E74C(void*, void*);
+void gfxSetStateCallback(void*, void*);
 #endif
-void fn_8007E7E8(int);
-void fn_8007E7DC(int);
-void fn_8007E7B4(void);
-int fn_800CB0FC(f32, int);
-const char* fn_800D0864(const char*);
-int fn_800CA3DC(f32, const char*, int);
-int fn_800CA7A4(f32, const char*, int);
-void fn_800CB278(int, int, int, const char*, ...);
-void fn_801E6DA0(int, int, int, const char*, ...);
-void fn_800800D4(int);
-void fn_80080308(void);
-void fn_80080508(C4);
+void gfxSetRgbScale(int);
+void gfxSetAlphaScale(int);
+void gfxClearStateCallback(void);
+int textLineHeightScaled(f32, int);
+const char* messageTextResolve(const char*);
+int textWidthEscaped(f32, const char*, int);
+int textHeightMeasureEscaped(f32, const char*, int);
+void textDrawFormattedSimple(int, int, int, const char*, ...);
+void uiTextDrawColour(int, int, int, const char*, ...);
+void gfxDrawBegin(int);
+void gfxDrawEnd(void);
+void gfxSetColourPacked(C4);
 #if TARGET_PC
-void fn_80080910(const void*, const void*);   /* host definition takes pointers (rJ fn_8007DEE4.cpp) */
+void drawStateCallbackSet(const void*, const void*);   /* host definition takes pointers (rJ fn_8007DEE4.cpp) */
 #else
-void fn_80080910(void*, void*);
+void drawStateCallbackSet(void*, void*);
 #endif
-void fn_80080B00(int, void*, f32);
-void fn_80080A94(f32);
-void fn_800804F4(int);
-C4* fn_800CD204(int);
-void fn_80176F7C(int, int, int, int, int);
-void fn_80176EA8(int, int, int, const char*);
-const char* fn_8010F5E0(void*);
+void gfxTextSetOffsetXColour(int, void*, f32);
+void gfxSetQuadCorner1Y(f32);
+void gfxSetAlpha(int);
+C4* textColourGet(int);
+void textDrawNumberAligned(int, int, int, int, int);
+void textDrawAligned(int, int, int, const char*);
+const char* itemDisplayName(void*);
 #if TARGET_PC
-FE10_PROTO int fn_801E733C(ptr32<const void>);
+FE10_PROTO int shopItemOwnedCount(ptr32<const void>);
 #else
-int fn_801E733C(void*);
+int shopItemOwnedCount(void*);
 #endif
 void fn_80291CEC(int, char*, int);
-int fn_80110DA8(void*);
-int fn_80110E00(void*);
-int fn_80110E58(void*);
-int fn_80110EB0(void*);
-u32* fn_801E2204(void*, s16*, s16*);
-void fn_801E2104(void* p, void* arg);
+int itemSlotMight(void*);
+int itemSlotHit(void*);
+int itemSlotCrit(void*);
+int itemSlotWeight(void*);
+u32* uiNodeMapPoint(void*, s16*, s16*);
+void uiWindowApplyScissor(void* p, void* arg);
 void fn_8031292C(void*, f32, f32, f32);
 void fn_803128E0(void*, void*, f32, f32, f32);
-void fn_80008F10(void*, int, int, int);
-void fn_80008F20(void*, int);
-void fn_80007C58(void*);
-f32 fn_801E33B4(void*);
-f32 fn_801E3468(void*);
-void fn_802170E8(void* p);
+void gActorSetRgb(void*, int, int, int);
+void gActorSetAlpha(void*, int);
+void gActorPoseUpdate(void*);
+f32 uiWindowChainAlpha(void*);
+f32 uiWindowChainBrightness(void*);
+void shopPreviewModelDraw(void* p);
 extern char lbl_80371974[];
 typedef void (RObj::*MF)(int);
 struct FnT { MF f; int arg; };
@@ -110,7 +111,7 @@ static inline FnT forEach(LNode* n, LNode* e, FnT f) {
 }
 #define GET(p, f) ((p)->fl ? (p)->f : 0)
 static inline void setR(MV* o, s16 a, s16 b, s16 c, s16 d) { o->a58 = a; o->a5a = b; o->a5c = c; o->a5e = d; }
-void fn_8021ABE4(MV* o, void* c) {
+void shopInfoDrawWeaponStats(MV* o, void* c) {
     f32 e, d, b, a;
 /*P*/
     s16 x;
@@ -119,33 +120,33 @@ void fn_8021ABE4(MV* o, void* c) {
 /*E*/
     ((VO0N*)o)->v5C();
     o->v18(c);
-    fn_8007E154();
-    fn_8007E720(-1.0f);
-    fn_8007E174(0, (u16)(o->flags | 3));
-    fn_8007E164();
+    gfxStateBegin();
+    gfxDepthAdd(-1.0f);
+    gfxStateLoadTexture(0, (u16)(o->flags | 3));
+    gfxStateEnd();
     y = (s16)(o->ty + 0x4e);
     x = o->tx;
-    fn_800CB0FC(1.0f, -1);
-    fn_8007E154();
-    fn_8007E174(0, (u16)(o->flags | 3));
-    fn_8007E164();
+    textLineHeightScaled(1.0f, -1);
+    gfxStateBegin();
+    gfxStateLoadTexture(0, (u16)(o->flags | 3));
+    gfxStateEnd();
     v = GET(o->a70, a1e);
-    o->v60(0, x, y, lbl_80371974 + 0xb1, (u8)fn_80110DA8(o->a70), v);
+    o->v60(0, x, y, lbl_80371974 + 0xb1, (u8)itemSlotMight(o->a70), v);
     y += o->a54;
     v = GET(o->a70, a1f);
-    o->v60(1, x, y, lbl_80371974 + 0xb8, (u8)fn_80110E00(o->a70), v);
+    o->v60(1, x, y, lbl_80371974 + 0xb8, (u8)itemSlotHit(o->a70), v);
     y += o->a54;
     v = GET(o->a70, a20);
-    o->v60(2, x, y, lbl_80371974 + 0xbf, (u8)fn_80110E58(o->a70), v);
+    o->v60(2, x, y, lbl_80371974 + 0xbf, (u8)itemSlotCrit(o->a70), v);
     y += o->a54;
     v = GET(o->a70, a21);
-    o->v60(3, x, y, lbl_80371974 + 0xc7, (u8)fn_80110EB0(o->a70), v);
+    o->v60(3, x, y, lbl_80371974 + 0xc7, (u8)itemSlotWeight(o->a70), v);
     setR(o, 0, 0, o->ix1 - o->ix0, o->ty + 0x4e);
-    fn_801E2204(o, &o->a58, &o->a58);
-    fn_801E2204(o, &o->a5c, &o->a5c);
-    fn_8007E154();
-    fn_8007E74C(fn_801E2104, &o->a58);
-    fn_8007E164();
+    uiNodeMapPoint(o, &o->a58, &o->a58);
+    uiNodeMapPoint(o, &o->a5c, &o->a5c);
+    gfxStateBegin();
+    gfxSetStateCallback(uiWindowApplyScissor, &o->a58);
+    gfxStateEnd();
     o->a60->x = o->x0 + o->ix0;
     o->a60->y = o->y0 + o->iy0;
     o->a60->w = o->ix1 - o->ix0;
@@ -156,23 +157,23 @@ void fn_8021ABE4(MV* o, void* c) {
         fn_8031292C(m, 1.0f, 1.0f, 1.0f);
         fn_803128E0(m, o->a64 + 0x10, 0.0f, 0.0f, -10.0f);
     }
-    fn_80008F10(o->a64, 0x80, 0x80, 0x80);
-    CHAIN(o, sy, fn_801E33B4, a, b, d, e)
-    fn_80008F20(o->a64, (u8)(255.99f * a));
-    fn_80007C58(o->a64);
-    fn_8007E154();
-    fn_8007E174(0, (u16)(o->flags | 0x410));
-    CHAIN(o, sy, fn_801E33B4, e, d, b, a)
-    fn_8007E7DC((u8)(255.99f * e));
-    CHAIN(o, sz, fn_801E3468, e, d, b, a)
-    fn_8007E7E8((u8)(128.99f * e));
-    fn_8007E164();
-    fn_800800D4(0xb);
-    fn_80080910(fn_802170E8, o->a60);
-    fn_80080308();
-    fn_8007E154();
-    fn_8007E7B4();
-    fn_8007E164();
+    gActorSetRgb(o->a64, 0x80, 0x80, 0x80);
+    CHAIN(o, sy, uiWindowChainAlpha, a, b, d, e)
+    gActorSetAlpha(o->a64, (u8)(255.99f * a));
+    gActorPoseUpdate(o->a64);
+    gfxStateBegin();
+    gfxStateLoadTexture(0, (u16)(o->flags | 0x410));
+    CHAIN(o, sy, uiWindowChainAlpha, e, d, b, a)
+    gfxSetAlphaScale((u8)(255.99f * e));
+    CHAIN(o, sz, uiWindowChainBrightness, e, d, b, a)
+    gfxSetRgbScale((u8)(128.99f * e));
+    gfxStateEnd();
+    gfxDrawBegin(0xb);
+    drawStateCallbackSet(shopPreviewModelDraw, o->a60);
+    gfxDrawEnd();
+    gfxStateBegin();
+    gfxClearStateCallback();
+    gfxStateEnd();
     {
         FnT g;
         LNode* sent;

@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rS_8023FD30/types.h"
 /* Talk list window: rebuild from the talk table. */
 struct Empty { Empty() {} char c; };
@@ -43,16 +44,16 @@ int fn_80290B48(void*, const char*, ...);
 void fn_80291BD0(void);
 void fn_80079210(void*);
 void* fn_80079150(int);
-int fn_800A06F8(void);
-int fn_800A07B8(int);
-int fn_800A08F0(int);
-const char** fn_8006074C(void*);
-const char* fn_800A074C(int);
+int conversationNodeCount(void);
+int conversationNodeFlagIsSet(int);
+int conversationNodeRun(int);
+const char** gameDataCurrentChapterRecord(void*);
+const char* conversationNodeNameAt(int);
 u32 strlen(const char*);
-void fn_80024EFC(MslString*, u32);
-void fn_800250B0(MslString*, u32, u32, const char*, const char*, Empty);
-void* fn_80076F54(const char*);
-void fn_8024076C(LW*, int);
+void stringReserveGrow(MslString*, u32);
+void stringReplaceRange(MslString*, u32, u32, const char*, const char*, Empty);
+void* residentSymbolFind(const char*);
+void conversationListScrollToIndex(LW*, int);
 }
 static inline u32 strSize(MslString* s) {
     return s->l.isLong == 0 ? s->s.size : s->l.size;
@@ -62,12 +63,12 @@ static inline const char* strData(MslString* s) {
 }
 static inline void strInit(MslString* s, const char* const& p, u32& n) {
     n = strlen(p);
-    fn_80024EFC(s, n);
-    fn_800250B0(s, 0, 0, p, p + n, Empty());
+    stringReserveGrow(s, n);
+    stringReplaceRange(s, 0, 0, p, p + n, Empty());
 }
 static inline void strApp(MslString* s, const char* const& p, u32& n) {
     n = strSize(s);
-    fn_800250B0(s, n, 0, p, p + strlen(p), Empty());
+    stringReplaceRange(s, n, 0, p, p + strlen(p), Empty());
 }
 #if TARGET_PC
 class Gd {
@@ -128,16 +129,16 @@ static inline void pushFront(LW* w, Deletable* const& v) {
 }
 #endif
 #if TARGET_PC
-/* Host: the talk list window is an rI WF-family object (fn_80241F3C, L78 in the host WF layout:
+/* Host: the talk list window is an rI WF-family object (conversationListBuild, L78 in the host WF layout:
    Wii offsets past 0x3C sit 8 bytes later); its items keep the Wii layout of their methods
-   (fn_80241B38..fn_80240444: vt +0, kind +4, idx +8, cfg +0xC, 4-byte vptr); the MSL string
+   (conversationInfoStarCount..conversationInfoSeenThunk: vt +0, kind +4, idx +8, cfg +0xC, 4-byte vptr); the MSL string
    is only a temporary name, built with snprintf. */
 extern "C" {
 int snprintf(char*, unsigned long, const char*, ...);
 struct LWh { u8 pad00[0x56]; s16 cursor; u8 pad58[0x6C - 0x58]; s32 count; FE10_P32(LNode) prev; FE10_P32(LNode) next; };
 struct TItemh { uint32_t vt; int kind; int idx; FE10_P32(void) cfg; };
 static inline void delItem(void* d) { fe10_vcall_vt<void>(d, *(uint32_t*)d, 0x08, 1); }
-void fn_8024044C(LW* lw) {
+void conversationListRebuild(LW* lw) {
     LWh* w = (LWh*)lw;
     s16 cur = w->cursor;
     while (w->count != 0) {
@@ -149,13 +150,13 @@ void fn_8024044C(LW* lw) {
         fn_80079210(n);
         w->count--;
     }
-    int cnt = fn_800A06F8();
+    int cnt = conversationNodeCount();
     for (int i = 0; i < cnt; i++) {
-        if (fn_800A07B8(i) != 0 || fn_800A08F0(i) != 0) {
-            const char* cid = (const char*)fe10_p32(fe10_ld32(fn_8006074C(lbl_803CAB38)));   /* ChapterData: big-endian */
+        if (conversationNodeFlagIsSet(i) != 0 || conversationNodeRun(i) != 0) {
+            const char* cid = (const char*)fe10_p32(fe10_ld32(gameDataCurrentChapterRecord(lbl_803CAB38)));   /* ChapterData: big-endian */
             char name[0x80];
-            snprintf(name, sizeof name, "%s%s%s%s", lbl_80372780 + 0x2d, cid, lbl_80372780 + 0x3d, fn_800A074C(i));
-            void* cfg = fn_80076F54(name);
+            snprintf(name, sizeof name, "%s%s%s%s", lbl_80372780 + 0x2d, cid, lbl_80372780 + 0x3d, conversationNodeNameAt(i));
+            void* cfg = residentSymbolFind(name);
             TItemh* it = (TItemh*)fn_80079150(0x10);
             if (it) {
                 it->kind = 1;
@@ -173,13 +174,13 @@ void fn_8024044C(LW* lw) {
             w->count++;
         }
     }
-    fn_8024076C(lw, cur);
+    conversationListScrollToIndex(lw, cur);
 }
 }
 #else
 extern "C" {
 #pragma use_lmw_stmw on
-void fn_8024044C(LW* w) {
+void conversationListRebuild(LW* w) {
     /*P*/
     int cnt;
     const char* nm2;
@@ -206,11 +207,11 @@ void fn_8024044C(LW* w) {
         fn_80079210(n);
         w->count--;
     }
-    cnt = fn_800A06F8();
+    cnt = conversationNodeCount();
     for (i = 0; i < cnt; i++) {
-        if (fn_800A07B8(i) != 0 || fn_800A08F0(i) != 0) {
-            nm = fn_8006074C(lbl_803CAB38);
-            q = fn_800A074C(i);
+        if (conversationNodeFlagIsSet(i) != 0 || conversationNodeRun(i) != 0) {
+            nm = gameDataCurrentChapterRecord(lbl_803CAB38);
+            q = conversationNodeNameAt(i);
             MslString s;
             lit = lbl_80372780 + 0x2d;
             *(u32*)&s = 0;
@@ -221,13 +222,13 @@ void fn_8024044C(LW* w) {
             lit2 = lbl_80372780 + 0x3d;
             strApp(&s, lit2, n3);
             strApp(&s, q, n4);
-            pushFront(w, newItem(i, fn_80076F54(strData(&s))));
+            pushFront(w, newItem(i, residentSymbolFind(strData(&s))));
             if (s.l.isLong) {
                 fn_80079210(s.l.data);
             }
         }
     }
-    fn_8024076C(w, cur);
+    conversationListScrollToIndex(w, cur);
 }
 }
 #endif

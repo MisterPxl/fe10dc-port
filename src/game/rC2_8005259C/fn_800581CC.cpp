@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rC2_8005259C/decls.h"
 #pragma use_lmw_stmw on
 
@@ -12,9 +13,9 @@ typedef struct Obj4C_fn_800581CC {
     void* p4c;
 } Obj4C_fn_800581CC;
 #endif
-extern "C" void fn_800581CC(Obj4C_fn_800581CC* p) {
+extern "C" void procHoldCountDecIfPresent(Obj4C_fn_800581CC* p) {
     if (p->p4c) {
-        fn_800893AC(p->p4c);
+        procChildCountDec(p->p4c);
     }
 }
 
@@ -29,8 +30,8 @@ typedef struct Obj4C_fn_800581E0 {
     void* p4c;
 } Obj4C_fn_800581E0;
 #endif
-extern "C" void fn_800581E0(Obj4C_fn_800581E0* p) {
+extern "C" void procHoldCountIncIfPresent(Obj4C_fn_800581E0* p) {
     if (p->p4c) {
-        fn_8008939C(p->p4c);
+        procChildCountInc(p->p4c);
     }
 }

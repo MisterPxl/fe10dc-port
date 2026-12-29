@@ -1,4 +1,5 @@
-/* fn_800F002C: 7 of 504 words. Only the first Lookup (case 1 of the first switch) has i and n swapped: the original has i r31, n r28. */
+#include "game/names.h"
+/* unitWeaponAnimKindId: 7 of 504 words. Only the first Lookup (case 1 of the first switch) has i and n swapped: the original has i r31, n r28. */
 #include "game/rE_800E5DE4/types.h"
 #pragma auto_inline off
 
@@ -17,10 +18,10 @@ typedef struct UF { u32 f0; u32 f4; } UF;
 
 extern "C" {
 extern void* lbl_804CB7C4;
-extern u32 fn_80109A2C(void**);
+extern u32 bufReadBE16(void**);
 extern int fn_80291188(const char*, const char*);
-extern u8 fn_801108D8(UData*);
-extern UF* fn_801116B8(Unit*);
+extern u8 itemMaxRangeBase(UData*);
+extern UF* itemSlotAttrsPtr(Unit*);
 
 #pragma pool_strings on
 void pool_74b4() {
@@ -169,10 +170,10 @@ static inline int Spec(const char* s) {
 }
 static inline int Lookup(const char* s) {
     void* b = lbl_804CB7C4;
-    int n = (u16)fn_80109A2C(&b);
+    int n = (u16)bufReadBE16(&b);
     Pair* t;
     int i;
-    fn_80109A2C(&b);
+    bufReadBE16(&b);
     t = (Pair*)b;
     for (i = 0; i < n; i++, t++) {
         if (fn_80291188(t->name, s) == 0) return i;
@@ -182,9 +183,9 @@ static inline int Lookup(const char* s) {
 static inline int Lookup2(const char* s) {
     int i;
     void* b = lbl_804CB7C4;
-    int n = (u16)fn_80109A2C(&b);
+    int n = (u16)bufReadBE16(&b);
     Pair* t;
-    fn_80109A2C(&b);
+    bufReadBE16(&b);
     t = (Pair*)b;
     for (i = 0; i < n; i++, t++) {
         if (fn_80291188(t->name, s) == 0) return i;
@@ -194,10 +195,10 @@ static inline int Lookup2(const char* s) {
 static inline int Kind(Unit* u) {
     return u->d ? u->d->kind : 0x13;
 }
-int fn_800F002C(Unit* u, int a) {
+int unitWeaponAnimKindId(Unit* u, int a) {
     if (u == 0) goto def;
     if (u->d == 0) goto def;
-    if (a == 0 && fn_801108D8(u->d) > 1 && !(fn_801116B8(u)->f4 & 0x200)) {
+    if (a == 0 && itemMaxRangeBase(u->d) > 1 && !(itemSlotAttrsPtr(u)->f4 & 0x200)) {
         switch (Kind(u)) {
         case 1:
             return Lookup2("\x8e""\xe8""\x91""\x84""");
@@ -205,7 +206,7 @@ int fn_800F002C(Unit* u, int a) {
             return Lookup("\x8e""\xe8""\x95""\x80""");
         }
     }
-    if (fn_801116B8(u)->f0 & 0x4000000) {
+    if (itemSlotAttrsPtr(u)->f0 & 0x4000000) {
         return Lookup("\x8f""\xf1""");
     }
     switch (Kind(u)) {

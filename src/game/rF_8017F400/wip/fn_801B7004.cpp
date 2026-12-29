@@ -1,5 +1,6 @@
-/* near miss (not tuned): fn_801B7004, 12 words short; switch needs cases 1, 2 and a range; the mode 2 test has the same `srawi r0,r25,31; or.` shape as wip/fn_801B6B18.cpp. Declarations in ../fn_801B7644.cpp */
-void fn_801B7004(LView* p) {
+#include "game/names.h"
+/* near miss (not tuned): unitListRowsDraw, 12 words short; switch needs cases 1, 2 and a range; the mode 2 test has the same `srawi r0,r25,31; or.` shape as wip/fn_801B6B18.cpp. Declarations in ../fn_801B7644.cpp */
+void unitListRowsDraw(LView* p) {
 /*P*/
     int y;
     LEnt* e;
@@ -31,18 +32,18 @@ void fn_801B7004(LView* p) {
                 else if (*(u32*)(u + 0x10C) & 0x10000) col = 0x3F;
                 break;
             }
-            fn_801B5EB4(1, col, fn_80118C44(*(void**)(u + 0xEC)), x0, fy);
+            unitListTextDrawShaded(1, col, personDisplayName(*(void**)(u + 0xEC)), x0, fy);
         }
     }
-    fn_8007E154();
-    fn_8007E4E4(526.0f, 32.0f, 300.0f, 1.0f);
-    fn_8007E174(0, 0x13);
-    fn_8007E7B4();
-    fn_8007E7DC(0xFF);
-    fn_8007E164();
-    fn_801B6EBC(0, 0, 2, lbl_8036DEB0 + 0x6A, p->x63 + 1);
-    fn_801B6EBC(0xC, 0, 2, lbl_8036DEB0 + 0x6D);
-    fn_801B6EBC(0x18, 0, 2, lbl_8036DEB0 + 0x6A, p->x6D);
-    if (p->x67 < 0) fn_801791D8(p->x48, 4);
-    else fn_801791D8(p->x48, 8);
+    gfxStateBegin();
+    transformSetTranslateScale(526.0f, 32.0f, 300.0f, 1.0f);
+    gfxStateLoadTexture(0, 0x13);
+    gfxClearStateCallback();
+    gfxSetAlphaScale(0xFF);
+    gfxStateEnd();
+    textDrawFormatted(0, 0, 2, lbl_8036DEB0 + 0x6A, p->x63 + 1);
+    textDrawFormatted(0xC, 0, 2, lbl_8036DEB0 + 0x6D);
+    textDrawFormatted(0x18, 0, 2, lbl_8036DEB0 + 0x6A, p->x6D);
+    if (p->x67 < 0) scrollArrowSetDirection(p->x48, 4);
+    else scrollArrowSetDirection(p->x48, 8);
 }

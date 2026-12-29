@@ -1,4 +1,5 @@
-/* NOT MATCHING, not compiled. fn_8011F70C (10 words: gauge/base load registers), fn_8011F9C4 (about 125 words: needs fewer saved registers), fn_8011FFD0 (not refined). */
+#include "game/names.h"
+/* NOT MATCHING, not compiled. unitAutoLevelRandomStats (10 words: gauge/base load registers), unitAutoLevelFromTable (about 125 words: needs fewer saved registers), unitApplyClassChange (not refined). */
 /* Level-up by table or by growths, class change, 8011F70C, 8011F9C4, 8011FFD0. */
 #include "game/rH_80112B48/unit.h"
 #pragma auto_inline off
@@ -9,34 +10,34 @@ extern u8 lbl_803CAB38[];
 extern char lbl_80369010[];
 extern void* lbl_804CA5BC;
 extern void* lbl_804CA6F8;
-extern void* fn_8006074C(void*);
-extern int fn_80092C84(void*);
-extern int fn_80089C88(int);
-extern u8* fn_80077064(void*);
-extern u16 fn_80109A2C(void*);
+extern void* gameDataCurrentChapterRecord(void*);
+extern int settingsAutoLevelGet(void*);
+extern int scriptGetRnd(int);
+extern u8* residentDataFindByName(void*);
+extern u16 bufReadBE16(void*);
 extern int fn_80291188(const char*, const char*);
-extern u8 fn_80126BA4(Unit*);
-extern int fn_8011B77C(void*, void*);
-extern void fn_8011B32C(void*, void*);
-extern void fn_8011B958(void*, void*);
-extern void fn_8011A36C(void*);
-extern void fn_8011B430(void*, void*);
-extern void fn_80126B80(Unit*, int);
-extern s16 fn_801237EC(Unit*);
-extern void fn_80126D9C(Unit*, int);
+extern u8 unitEffectiveLevel(Unit*);
+extern int skillTableHasName(void*, void*);
+extern void skillTableRemoveKey(void*, void*);
+extern void skillTableMerge(void*, void*);
+extern void skillTableCompact(void*);
+extern void skillTableRemoveByName(void*, void*);
+extern void unitSetExperience(Unit*, int);
+extern s16 unitEffectiveMaxHp(Unit*);
+extern void unitSetHp(Unit*, int);
 
 #define B(p, o) (*((u8*)(p) + (o)))
 static inline int Cl(int a, int b) { return a > b ? b : a; }
 static inline int Share(int a) {
-    int r = 10 - fn_80089C88(20);
+    int r = 10 - scriptGetRnd(20);
     return a * (100 - r) / 10000;
 }
 #define SHARE(a) Share(a)
 
 #pragma push
 #pragma use_lmw_stmw on
-BOOL fn_8011F70C(Unit* u) {
-    int n = fn_80092C84(fn_8006074C(lbl_803CAB38));
+BOOL unitAutoLevelRandomStats(Unit* u) {
+    int n = settingsAutoLevelGet(gameDataCurrentChapterRecord(lbl_803CAB38));
     if (u->team[8] != 1) {
         n = 0;
     }
@@ -90,13 +91,13 @@ struct LvEnt {
 #endif
 
 static inline LvEnt* LvFind(const char* name) {
-    u8* p = fn_80077064(lbl_80369010 + 0x1d);
+    u8* p = residentDataFindByName(lbl_80369010 + 0x1d);
     if (p) {
         u16 n;
         LvEnt* e;
         int i;
-        n = fn_80109A2C(&p);
-        fn_80109A2C(&p);
+        n = bufReadBE16(&p);
+        bufReadBE16(&p);
         e = (LvEnt*)p;
         for (i = 0; i < n; i++) {
             if (fn_80291188(name, e->name) == 0) {
@@ -110,13 +111,13 @@ static inline LvEnt* LvFind(const char* name) {
 
 #define LV_MIN(a, b) ((a) > (b) ? (b) : (a))
 
-BOOL fn_8011F9C4(Unit* u) {
+BOOL unitAutoLevelFromTable(Unit* u) {
     LvEnt* e = 0;
     if (u->team[8] != 1) {
         e = LvFind(u->person->name);
     }
     if (e) {
-        int lv = (u8)fn_80126BA4(u) - e->lo;
+        int lv = (u8)unitEffectiveLevel(u) - e->lo;
         int span = e->hi - e->lo;
         u8 (*t)[8] = e->tbl;
         Job* j = u->job;
@@ -146,7 +147,7 @@ struct S8S {
     s8 v[8];
 };
 
-void fn_8011FFD0(Unit* u) {
+void unitApplyClassChange(Unit* u) {
 #if TARGET_PC
     struct Sl {
         FE10_P32(void) item;
@@ -164,14 +165,14 @@ void fn_8011FFD0(Unit* u) {
     Job* j;
     for (i = 0; i < 18; i++) {
         if (q && q->item && q->b4 == 1) {
-            fn_8011B32C(u->skills, q->item);
+            skillTableRemoveKey(u->skills, q->item);
         }
         q++;
     }
     j = (Job*)u->job->p14;
     u->job = j;
-    fn_8011B958(u->skills, (u8*)j + 0x24);
-    fn_8011A36C(u->skills);
+    skillTableMerge(u->skills, (u8*)j + 0x24);
+    skillTableCompact(u->skills);
     j = u->job;
     {
         u8 s0 = u->stat[0] += B(j, 0x114);
@@ -206,9 +207,9 @@ void fn_8011FFD0(Unit* u) {
         u->stat[6] = s6 + c.v[6];
         u->stat[7] = s7 + c.v[7];
     }
-    if (!fn_8011B77C(u->skills, lbl_804CA5BC)) {
-        fn_8011B430(u->skills, lbl_804CA6F8);
-        fn_8011A36C(u->skills);
+    if (!skillTableHasName(u->skills, lbl_804CA5BC)) {
+        skillTableRemoveByName(u->skills, lbl_804CA6F8);
+        skillTableCompact(u->skills);
     }
     {
         u32 k;
@@ -220,9 +221,9 @@ void fn_8011FFD0(Unit* u) {
         }
     }
     u->gauge = 1;
-    fn_80126B80(u, 0);
+    unitSetExperience(u, 0);
     u->flags &= ~(u64)0x40000;
-    fn_80126D9C(u, fn_801237EC(u));
+    unitSetHp(u, unitEffectiveMaxHp(u));
 }
 #pragma pop
 

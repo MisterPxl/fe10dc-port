@@ -1,4 +1,5 @@
-/* fn_8014EAC4: exact (round m2, agent m2-a). From equiv/fn_8014EAC4.cpp: the loop walks a Fog* that steps by sizeof(Layer) and reads l->l[0] (the original's strength-reduced pointer starts as a copy of p, offsets 0x30..), which puts the counter's li before the copy and fixes the r29/r30 swap. */
+#include "game/names.h"
+/* procSandUpdate: exact (round m2, agent m2-a). From equiv/fn_8014EAC4.cpp: the loop walks a Fog* that steps by sizeof(Layer) and reads l->l[0] (the original's strength-reduced pointer starts as a copy of p, offsets 0x30..), which puts the counter's li before the copy and fixes the r29/r30 swap. */
 /* Fog layer process and message-log text ring, 8014EABC..8014FC6C. */
 #include "game/rM_8014C9F8/types.h"
 #if TARGET_PC
@@ -122,43 +123,43 @@ extern Msg lbl_80413F10;
 extern u8 lbl_80386DB8[];
 extern char lbl_804CA798[8];
 extern void fn_803080DC(int, int, int, int);
-extern void* fn_80078CCC(int, char*, int);
-extern void* fn_80179660(void*);
-extern void fn_8017980C(void*, int, int, int);
-extern void fn_80179854(void*, f32);
-extern void fn_8017985C(void*, int);
-extern void fn_80179864(void*, int);
-extern void fn_8014F288(Msg*, void*);
-extern void fn_8007E7DC(u8);
-extern void fn_8007E174(void*, int);
-extern void fn_800803F0(f32, f32, f32, f32);
-extern void fn_800804D4(int, int, int, int);
+extern void* heapAllocActive(int, char*, int);
+extern void* scrollbarCtor(void*);
+extern void scrollbarSetRect(void*, int, int, int);
+extern void scrollbarSetDepth(void*, f32);
+extern void scrollbarSetTotalRows(void*, int);
+extern void scrollbarSetPageRows(void*, int);
+extern void messageLogBuildFromText(Msg*, void*);
+extern void gfxSetAlphaScale(u8);
+extern void gfxStateLoadTexture(void*, int);
+extern void gfxSetQuadCorners(f32, f32, f32, f32);
+extern void gfxSetColour(int, int, int, int);
 #if TARGET_PC
-extern FE10_PROTO void fn_8007E74C(ptr32<const void>, ptr32<const void>);
+extern FE10_PROTO void gfxSetStateCallback(ptr32<const void>, ptr32<const void>);
 #else
-extern void fn_8007E74C(void (*)(void), void*);
+extern void gfxSetStateCallback(void (*)(void), void*);
 #endif
-extern void fn_80080330(f32, f32);
-extern Color* fn_800CD204(int);
-extern void fn_80080508(Color);
+extern void gfxSetQuadPos(f32, f32);
+extern Color* textColourGet(int);
+extern void gfxSetColourPacked(Color);
 extern char* fn_80291314(const char*, int);
 extern int fn_80290DDC(char*, const char*, ...);
-extern void fn_80080C24(const char*);
-extern void fn_8007E7B4(void);
-extern void fn_80179A7C(void*, int);
-extern void fn_80179888(void*, int);
-extern void fn_80179A84(void*);
-extern char* fn_80148728(u8**);
+extern void gfxAppendText(const char*);
+extern void gfxClearStateCallback(void);
+extern void scrollbarSetAlpha(void*, int);
+extern void scrollbarSetScrollRow(void*, int);
+extern void scrollGaugeDraw(void*);
+extern char* messageReadToken(u8**);
 extern char* strcpy(char*, const char*);
 extern char* fn_80291110(char*, const char*);
-extern void fn_8006074C(void*);
+extern void gameDataCurrentChapterRecord(void*);
 #if TARGET_PC
-extern FE10_PROTO char * fn_8009283C(void*);
+extern FE10_PROTO char * nameStringOrBlank(void*);
 #else
-extern int fn_8009283C(void*);
+extern int nameStringOrBlank(void*);
 #endif
 extern u8 lbl_803CAB38[];
-extern void fn_8014FF44(Msg*);
+extern void messageLogWindowDraw(Msg*);
 extern u32 lbl_804CB700;
 extern u8* lbl_804CB888;
 extern char lbl_80369C30[];
@@ -169,25 +170,25 @@ extern Color lbl_804CE220;
 extern Color lbl_804CE224;
 extern char lbl_80369FE8[];
 
-extern void fn_8007E154(void);
-extern void fn_8007E164(void);
-extern void fn_8007E4E4(f32, f32, f32, f32);
+extern void gfxStateBegin(void);
+extern void gfxStateEnd(void);
+extern void transformSetTranslateScale(f32, f32, f32, f32);
 #if TARGET_PC
-extern FE10_PROTO void fn_8007E374(u8*, p32arg, int);
+extern FE10_PROTO void gfxStateLoadSheetTexture(u8*, p32arg, int);
 #else
-extern void fn_8007E374(u8*, int, int);
+extern void gfxStateLoadSheetTexture(u8*, int, int);
 #endif
-extern void fn_800800D4(int);
-extern void fn_80080388(f32, f32, f32, f32);
-extern void fn_800803C8(f32, f32, f32, f32);
-extern void fn_80080308(void);
-extern void fn_80080578(int);
-extern void fn_80080940(Color, Color, Color, Color);
-extern void fn_800068A0(void*, char*);
-extern void fn_80006A2C(void*);
+extern void gfxDrawBegin(int);
+extern void gfxSetQuadRect(f32, f32, f32, f32);
+extern void gfxSetQuadUvRect(f32, f32, f32, f32);
+extern void gfxDrawEnd(void);
+extern void drawStateQuadFinish(int);
+extern void gfxSetVertexColours(Color, Color, Color, Color);
+extern void tplLoadAndBind(void*, char*);
+extern void tplRelease(void*);
 extern int fn_80291188(const char*, const char*);
 extern char* fn_802910CC(char*, const char*, u32);
-extern char* fn_800C4058(const char*);
+extern char* portraitNameForKey(const char*);
 
 static inline Color WithA(u8 a) {
     Color c = {0xFF, 0xFF, 0xFF, a};
@@ -195,11 +196,11 @@ static inline Color WithA(u8 a) {
 }
 
 static inline int Min(int a, int b) { return a < b ? a : b; }
-void fn_8014EABC(void);
+void procSandDtor(void);
 
-void fn_8014ECD4(f32 z, void* parent);
+void fxSandStrongCreate(f32 z, void* parent);
 
-void fn_8014ED80(f32 z, void* parent);
+void procSandSpawn(f32 z, void* parent);
 
 
 #define LINE(m, n) ((m)->lines[((n) + 0x100) & 0xFF])
@@ -233,47 +234,47 @@ static inline void MsgPuts(Msg* m, const char* s) {
         }
     }
 }
-void fn_8014EE28(Msg* m, char c);
+void messageLogPushChar(Msg* m, char c);
 
-void fn_8014EE88(Msg* m);
+void messageLogCloseLine(Msg* m);
 
-void fn_8014EEEC(Msg* m);
+void messageLogResetAndCloseLine(Msg* m);
 
-void fn_8014EF58(Msg* m);
+void messageLogCloseLineAlt(Msg* m);
 
-void fn_8014EFBC(Msg* m, const char* s);
+void messageLogSetSpeaker(Msg* m, const char* s);
 
 
 
 #pragma push
 #pragma use_lmw_stmw on
 
-int fn_8014FA18(Msg* m, u8** pp);
+int messageLogParseControlCode(Msg* m, u8** pp);
 
 #pragma pop
 
-void fn_8014FC58(void);
-void fn_8014FC6C(Msg* m);
+void messageLogSetScissor(void);
+void messageLogDrawLines(Msg* m);
 
-void fn_8014FC58(void);
+void messageLogSetScissor(void);
 
-void fn_801503AC(Msg* m);
+void messageLogScrollInput(Msg* m);
 
-void fn_8015055C(Msg* m);
+void messageLogWindowSetup(Msg* m);
 
-void fn_80150668(void);
+void procLogVDraw(void);
 
-void fn_80150684(Proc* p);
+void procLogVUpdate(Proc* p);
 
-void fn_80150710(void);
+void procLogVStep(void);
 
-void fn_8015071C(void);
+void procLogVDtor(void);
 
-void fn_80150790(void* parent);
+void messageLogWindowSpawn(void* parent);
 
-void fn_801507A0(void* a, void* parent);
+void messageLogOpen(void* a, void* parent);
 
-void fn_80150990(void);
+void messageLogClear(void);
 
 
 }
@@ -283,7 +284,7 @@ void fn_80150990(void);
 /* ---- from build/tmp/r20small/rM/frag_fn_8014EAC4.cpp ---- */
 extern "C" {
 /* from fn_8014EABC.cpp */
-void fn_8014EAC4(Fog* p) {
+void procSandUpdate(Fog* p) {
     int i;
     Fog* l;
     for (i = 0, l = p; i < 2; i++, l = (Fog*)((u8*)l + sizeof(Layer))) {
@@ -295,16 +296,16 @@ void fn_8014EAC4(Fog* p) {
         l->l[0].y += l->l[0].vy;
 #endif
         f32 z = p->z - (f32)i;
-        fn_8007E154();
-        fn_8007E4E4(0.0f, 0.0f, z, 1.0f);
-        fn_8007E374(lbl_804CB888, 5, 0x11);
-        fn_8007E164();
-        fn_800800D4(3);
-        fn_80080388(0.0f, 0.0f, 608.0f, 448.0f);
-        fn_800803C8(l->l[0].x / 8, l->l[0].y / 8, 304.0f, 224.0f);
-        fn_80080940(WHITE(l->l[0].a0), WHITE(l->l[0].a0), WHITE(l->l[0].a1), WHITE(l->l[0].a1));
-        fn_80080578(0);
-        fn_80080308();
+        gfxStateBegin();
+        transformSetTranslateScale(0.0f, 0.0f, z, 1.0f);
+        gfxStateLoadSheetTexture(lbl_804CB888, 5, 0x11);
+        gfxStateEnd();
+        gfxDrawBegin(3);
+        gfxSetQuadRect(0.0f, 0.0f, 608.0f, 448.0f);
+        gfxSetQuadUvRect(l->l[0].x / 8, l->l[0].y / 8, 304.0f, 224.0f);
+        gfxSetVertexColours(WHITE(l->l[0].a0), WHITE(l->l[0].a0), WHITE(l->l[0].a1), WHITE(l->l[0].a1));
+        drawStateQuadFinish(0);
+        gfxDrawEnd();
     }
 }
 }

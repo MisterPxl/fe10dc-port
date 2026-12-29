@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rA_800068A0/types.h"
 
 /* GActor.c: base actor object (size 0x9C). */
@@ -142,7 +143,7 @@ typedef struct GChildList {
 struct GActor {
     u32 flags;          FE10_P32(GActor) parent;     /* 0x04 */
     GColor color;       /* 0x08 */
-    u8 xC[4];           /* 0x0C: initialised by fn_8001E540(.., 7) */
+    u8 xC[4];           /* 0x0C: initialised by gWordSetAtZero(.., 7) */
     u8 x10[0x30];       FE10_P32(struct GModel) model;   FE10_P32(struct GRes44) x44;
     FE10_P32(struct GRes48) x48;
     FE10_P32(void) x4C;
@@ -170,7 +171,7 @@ struct GActor {
     u32 flags;          /* 0x00: bit0 = heap allocated */
     GActor* parent;     /* 0x04 */
     GColor color;       /* 0x08 */
-    u8 xC[4];           /* 0x0C: initialised by fn_8001E540(.., 7) */
+    u8 xC[4];           /* 0x0C: initialised by gWordSetAtZero(.., 7) */
     u8 x10[0x30];       /* 0x10: initialised by fn_80312318 */
     struct GModel* model;   /* 0x40 */
     struct GRes44* x44;
@@ -201,54 +202,54 @@ struct GActor {
 extern f32 lbl_804CA040;
 extern char lbl_80360AAC[];
 
-extern void fn_8001E008(const char* file, int line, const char* msg);
-extern void fn_8001E540(void* p, int n);
+extern void gAssertStub(const char* file, int line, const char* msg);
+extern void gWordSetAtZero(void* p, int n);
 extern void fn_80312318(void* p);
-extern void* fn_80078CCC(u32 size, const char* name, u32 flags);
-extern void fn_80078E24(void* p);
-extern void fn_80007374(GActor* a);
-extern void* fn_80078D9C(u32 size, const char* name, u32 flags);
-extern void* fn_80079940(u32 size, u32 align);
-extern void fn_80079978(void* p);
-extern s32 fn_8001CD54(void* p);
+extern void* heapAllocActive(u32 size, const char* name, u32 flags);
+extern void gameHeapFree(void* p);
+extern void gActorTearDown(GActor* a);
+extern void* heapAllocFileCacheMode(u32 size, const char* name, u32 flags);
+extern void* heapAllocAligned(u32 size, u32 align);
+extern void heapFreeAligned(void* p);
+extern s32 gActorSkinBufferSize(void* p);
 extern void fn_80312344(void* src, void* dst); /* PSMTXCopy */
 extern void DCFlushRange(void* p, u32 size);
-extern void fn_8001528C(GActor* a);
-extern void fn_8000EC2C(GModel* p);
-extern void fn_80018094(GRes48* p);
-extern void fn_8001D424(void* p);
-extern void fn_8000BE20(GRes44* p);
-extern void fn_8001561C(GActor* a);
-extern BOOL fn_8001E548(const char* a, const char* b);
-extern void fn_8001D44C(void* p, Mtx m);
+extern void gParticleSystemBuild(GActor* a);
+extern void gAnimSkeletonClose(GModel* p);
+extern void gModelResourceRelease(GRes48* p);
+extern void sheetHandleRelease(void* p);
+extern void gAnimClipClose(GRes44* p);
+extern void gParticleStateFree(GActor* a);
+extern BOOL nameHasTag(const char* a, const char* b);
+extern void objectLocalMatrixBuild(void* p, Mtx m);
 extern void fn_80312378(Mtx a, Mtx b, Mtx ab);
 extern void fn_80312DB4(Mtx m, Vec* src, Vec* dst); /* PSMTXMultVec */
-extern void fn_8001E6D0(Mtx src, Mtx dst);
+extern void matrixCopyWithoutTranslation(Mtx src, Mtx dst);
 extern void fn_803134C4(Vec* src, Vec* dst); /* PSVECNormalize */
 extern f32 fn_80313508(Vec* v);              /* PSVECMag */
-extern void fn_8000C920(GActor* a);
-extern void fn_8000EC30(GNode* nodes, Mtx30* mtx, void* buf64);
-extern void fn_8001C904(GActor* a);
-extern void fn_8001CD78(GActor* a);
-extern void fn_800158FC(GActor* a);
-extern void fn_800180F0(GActor* a);
-extern u8* fn_8000F470(void);
+extern void gAnimModelUpdate(GActor* a);
+extern void gAnimNodeWorldMatricesBuild(GNode* nodes, Mtx30* mtx, void* buf64);
+extern void modelMorphApply(GActor* a);
+extern void gActorSkinVerticesCompute(GActor* a);
+extern void gParticleAnimStep(GActor* a);
+extern void gModelQueueLayers(GActor* a);
+extern u8* gCameraGetActive(void);
 #if TARGET_PC
 extern FE10_PROTO char * fn_80291480(const char* a, const char* b);
 #else
 extern BOOL fn_80291480(const char* a, const char* b);
 #endif
-extern GKeySet* fn_80009CD0(GRes44* anim, s32 frame);
-extern void fn_80017DA8(GActor* a, f32 frame);
-extern s32 fn_80009FD0(GRes44* anim, s32 a, u32 id);
-extern s32 fn_80009EF8(GRes44* anim, s32 a, s32 b);
-extern GRes44* fn_8000BDB0(void* src, u32 x);
-extern GRes48* fn_80017FD0(void* src, u32 x);
-extern GModel* fn_8000EBCC(void* src, u32 x);
-extern void* fn_8001D3EC(void* src, u16 x);
-extern void fn_800161E0(GActor* src, GActor* dst);
+extern GKeySet* gAnimEventEntryAtTime(GRes44* anim, s32 frame);
+extern void gParticleEmittersSetTime(GActor* a, f32 frame);
+extern s32 gAnimKeyEventAfter(GRes44* anim, s32 a, u32 id);
+extern s32 gAnimKeyEventBefore(GRes44* anim, s32 a, s32 b);
+extern GRes44* gAnimClipOpen(void* src, u32 x);
+extern GRes48* gModelResourceOpenMode(void* src, u32 x);
+extern GModel* gAnimSkeletonOpen(void* src, u32 x);
+extern void* sheetLoadWithPalette(void* src, u16 x);
+extern void gParticleGroupsCopy(GActor* src, GActor* dst);
 extern s32 fn_80291188(const char* a, const char* b); /* strcmp */
-extern void fn_80009454(GActor* a, s32 n, u8 mode); /* GActor_CreateTrail, see wip/ */
+extern void gActorTrailBuild(GActor* a, s32 n, u8 mode); /* GActor_CreateTrail, see wip/ */
 extern const Vec lbl_80360AA0;               /* {1, 1, 1} */
 
 #if TARGET_PC
@@ -257,13 +258,13 @@ static inline void GActor_FreeBuf(GActor* a, void* slot) {
     u32* pp = (u32*)slot;
     if (*pp != 0) {
         if (a->flags & 0x40000) {
-            fn_80078E24(fe10_p32(*pp));
+            gameHeapFree(fe10_p32(*pp));
             *pp = 0;
         }
         if (a->flags & 0x80000) {
-            fn_80079978(fe10_p32(*pp));
+            heapFreeAligned(fe10_p32(*pp));
         }
-        fn_80078E24(fe10_p32(*pp));
+        gameHeapFree(fe10_p32(*pp));
         *pp = 0;
     }
 }
@@ -271,34 +272,34 @@ static inline void GActor_FreeBuf(GActor* a, void* slot) {
 static inline void GActor_FreeBuf(GActor* a, void** pp) {
     if (*pp != NULL) {
         if (a->flags & 0x40000) {
-            fn_80078E24(*pp);
+            gameHeapFree(*pp);
             *pp = NULL;
         }
         if (a->flags & 0x80000) {
-            fn_80079978(*pp);
+            heapFreeAligned(*pp);
         }
-        fn_80078E24(*pp);
+        gameHeapFree(*pp);
         *pp = NULL;
     }
 }
 #endif
 
-f32 fn_80006CF8(void) {
+f32 animTimeScaleGet(void) {
     return lbl_804CA040;
 }
 
-void fn_80006D00(f32 v) {
+void animTimeScaleSet(f32 v) {
     lbl_804CA040 = v;
 }
 
-f32 fn_80006D08(GActor* a) {
-    return a->scale * fn_80006CF8();
+f32 gAnimScaledSpeed(GActor* a) {
+    return a->scale * animTimeScaleGet();
 }
 
 /* GActor_Init */
-GActor* fn_80006D18(GActor* a) {
+GActor* gModelInstanceReset(GActor* a) {
     if (a == NULL) {
-        fn_8001E008(lbl_80360AAC, 0x2B, lbl_80360AAC + 9);
+        gAssertStub(lbl_80360AAC, 0x2B, lbl_80360AAC + 9);
     }
     a->flags = 0;
     a->parent = NULL;
@@ -334,44 +335,44 @@ GActor* fn_80006D18(GActor* a) {
     a->keys[2].val = 0;
     a->keys[3].id = 0xFFFF;
     a->keys[3].val = 0;
-    fn_8001E540(a->xC, 7);
+    gWordSetAtZero(a->xC, 7);
     fn_80312318(a->x10);
     return a;
 }
 
 /* GActor_New */
-GActor* fn_80006E1C(void) {
-    GActor* a = (GActor*)fn_80078CCC(0x9C, lbl_80360AAC + 0x24, 0);
+GActor* gActorCreate(void) {
+    GActor* a = (GActor*)heapAllocActive(0x9C, lbl_80360AAC + 0x24, 0);
     if (a == NULL) {
-        fn_8001E008(lbl_80360AAC, 0x5D, lbl_80360AAC + 0x25);
+        gAssertStub(lbl_80360AAC, 0x5D, lbl_80360AAC + 0x25);
     }
-    fn_80006D18(a);
+    gModelInstanceReset(a);
     a->flags |= 1;
     return a;
 }
 
-void fn_80006E94(GActor* a) {
+void gActorReset(GActor* a) {
     if (a == NULL) {
-        fn_8001E008(lbl_80360AAC, 0x67, lbl_80360AAC + 9);
+        gAssertStub(lbl_80360AAC, 0x67, lbl_80360AAC + 9);
     }
-    fn_80006D18(a);
+    gModelInstanceReset(a);
 }
 
 /* GActor_Delete */
-void fn_80006EE0(GActor* a) {
-    fn_80007374(a);
+void gActorDestroy(GActor* a) {
+    gActorTearDown(a);
     if (a->flags & 1) {
-        fn_80078E24(a);
+        gameHeapFree(a);
     }
 }
 
 static inline void* GActor_Alloc(GActor* a, u32 size) {
     if (a->flags & 0x40000) {
-        return fn_80078D9C(size, lbl_80360AAC + 0x24, 0);
+        return heapAllocFileCacheMode(size, lbl_80360AAC + 0x24, 0);
     } else if (a->flags & 0x80000) {
-        return fn_80079940(size, 0x40);
+        return heapAllocAligned(size, 0x40);
     } else {
-        return fn_80078CCC(size, lbl_80360AAC + 0x24, 0);
+        return heapAllocActive(size, lbl_80360AAC + 0x24, 0);
     }
 }
 
@@ -411,7 +412,7 @@ static inline GRes44* GActor_Find44(GActor* a) {
     return NULL;
 }
 
-void fn_80006F20(GActor* a) {
+void gActorBuffersAllocate(GActor* a) {
     GModel* model;
     GRes48* r48;
     GRes50* r50;
@@ -421,7 +422,7 @@ void fn_80006F20(GActor* a) {
     GNode* node;
 
     if (a == NULL) {
-        fn_8001E008(lbl_80360AAC, 0x91, lbl_80360AAC + 9);
+        gAssertStub(lbl_80360AAC, 0x91, lbl_80360AAC + 9);
     }
     GActor_FreeBuf(a, (void**)&a->x60);
 #if TARGET_PC
@@ -448,7 +449,7 @@ void fn_80006F20(GActor* a) {
         }
     }
     if (r48 != NULL && r48->x48 != NULL) {
-        s32 n = fn_8001CD54(r48->x48);
+        s32 n = gActorSkinBufferSize(r48->x48);
         s32 size;
         a->x64 = GActor_Alloc(a, model->nodeCount * 0x30);
         size = n * 2;
@@ -469,7 +470,7 @@ void fn_80006F20(GActor* a) {
     if (r44 != NULL) {
         a->x58 = r44->start;
     }
-    fn_8001528C(a);
+    gParticleSystemBuild(a);
 }
 
 static inline void GActor_FreeChildren(GActor* a) {
@@ -478,27 +479,27 @@ static inline void GActor_FreeChildren(GActor* a) {
     if (a != NULL && a->children != NULL) {
         for (i = 0; i < a->children->count; i++) {
             c = a->children->items[i];
-            fn_80006EE0(c);
+            gActorDestroy(c);
             a->children->items[i] = NULL;
         }
-        fn_80078E24(a->children->items);
+        gameHeapFree(a->children->items);
         a->children->items = NULL;
-        fn_80078E24(a->children);
+        gameHeapFree(a->children);
         a->children = NULL;
     }
 }
 
 /* GActor_Destroy */
 #pragma use_lmw_stmw on
-void fn_80007374(GActor* a) {
+void gActorTearDown(GActor* a) {
     if (a == NULL) {
-        fn_8001E008(lbl_80360AAC, 0xD8, lbl_80360AAC + 9);
+        gAssertStub(lbl_80360AAC, 0xD8, lbl_80360AAC + 9);
     }
     if (a->parent != NULL && a->parent->child == a) {
         a->parent->child = NULL;
     }
     if (a->child != NULL) {
-        fn_80006EE0(a->child);
+        gActorDestroy(a->child);
         a->child = NULL;
     }
     if (a->children != NULL) {
@@ -514,18 +515,18 @@ void fn_80007374(GActor* a) {
     GActor_FreeBuf(a, (void**)&a->x68);
     GActor_FreeBuf(a, (void**)&a->x6C);
     if (a->model != NULL) {
-        fn_8000EC2C(a->model);
+        gAnimSkeletonClose(a->model);
     }
     if (a->x48 != NULL) {
-        fn_80018094(a->x48);
+        gModelResourceRelease(a->x48);
     }
     if (a->x4C != NULL) {
-        fn_8001D424(a->x4C);
+        sheetHandleRelease(a->x4C);
     }
     if (a->x44 != NULL) {
-        fn_8000BE20(a->x44);
+        gAnimClipClose(a->x44);
     }
-    fn_8001561C(a);
+    gParticleStateFree(a);
     a->x64 = NULL;
     a->x60 = NULL;
     a->x68 = NULL;
@@ -558,13 +559,13 @@ static inline GNode* GModel_GetNode(GModel* m, s32 idx) {
 }
 
 /* GActor_FindNodeByName */
-s32 fn_80007630(GActor* a, const char* name) {
+s32 gActorFindBoneByName(GActor* a, const char* name) {
     GModel* model = GActor_FindModel(a);
     GNode* node = model->nodes;
     s32 i;
     if (name != NULL) {
         for (i = 0; i < model->nodeCount; i++, node++) {
-            if ((node->flags & 0x80000000) && fn_8001E548(node->name, name)) {
+            if ((node->flags & 0x80000000) && nameHasTag(node->name, name)) {
                 return i;
             }
         }
@@ -573,7 +574,7 @@ s32 fn_80007630(GActor* a, const char* name) {
 }
 
 /* GActor_GetNodeWorldPos */
-Vec fn_800076E8(GActor* a, s32 idx) {
+Vec gActorBoneWorldPosition(GActor* a, s32 idx) {
     GNode* node;
     Mtx30* buf;
     Mtx anim;
@@ -581,14 +582,14 @@ Vec fn_800076E8(GActor* a, s32 idx) {
     Mtx m;
 
     if (a == NULL) {
-        fn_8001E008(lbl_80360AAC, 0x130, lbl_80360AAC + 9);
+        gAssertStub(lbl_80360AAC, 0x130, lbl_80360AAC + 9);
     }
     {
     Vec v = {0};
     node = GModel_GetNode(GActor_FindModel(a), idx);
     if (node != NULL) {
         buf = GActor_FindMtxBuf(a);
-        fn_8001D44C(a->xC, local);
+        objectLocalMatrixBuild(a->xC, local);
         fn_80312344(&buf[idx], anim);
         if (node->flags & 0x80) {
             v.x = node->pos.x;
@@ -607,9 +608,9 @@ Vec fn_800076E8(GActor* a, s32 idx) {
 }
 
 /* GActor_GetNodeMtx */
-void fn_80007860(GActor* a, s32 idx, Mtx out) {
+void gActorBoneSocketWorldPlace(GActor* a, s32 idx, Mtx out) {
     Mtx30* buf = GActor_FindMtxBuf(a);
-    fn_8001D44C(a->xC, out);
+    objectLocalMatrixBuild(a->xC, out);
 #if TARGET_PC
     fn_80312378(out, *(Mtx*)&buf[idx], out);
 #else
@@ -618,22 +619,22 @@ void fn_80007860(GActor* a, s32 idx, Mtx out) {
 }
 
 /* GActor_GetNode */
-GNode* fn_800078E4(GActor* a, s32 idx) {
+GNode* gActorBoneAt(GActor* a, s32 idx) {
     return GModel_GetNode(GActor_FindModel(a), idx);
 }
 
 /* GActor_GetNodeScale */
-f32 fn_8000793C(GActor* a, s32 idx) {
+f32 gActorBoneWorldScale(GActor* a, s32 idx) {
     Mtx30* buf = GActor_FindMtxBuf(a);
     Vec v;
     Mtx m;
-    fn_8001D44C(a->xC, m);
+    objectLocalMatrixBuild(a->xC, m);
 #if TARGET_PC
     fn_80312378(m, *(Mtx*)&buf[idx], m);
 #else
     fn_80312378(m, (void*)&buf[idx], m);
 #endif
-    fn_8001E6D0(m, m);
+    matrixCopyWithoutTranslation(m, m);
     v = lbl_80360AA0;
     fn_803134C4(&v, &v);
     fn_80312DB4(m, &v, &v);
@@ -641,7 +642,7 @@ f32 fn_8000793C(GActor* a, s32 idx) {
 }
 
 /* GActor_SetNodeFlags */
-void fn_80007A00(GActor* a, u32 mask) {
+void gActorBonesSetFlags(GActor* a, u32 mask) {
     GModel* model = GActor_FindModel(a);
     GNode* node;
     s32 i;
@@ -655,7 +656,7 @@ void fn_80007A00(GActor* a, u32 mask) {
 }
 
 /* GActor_ClearNodeFlags */
-void fn_80007A5C(GActor* a, u32 mask) {
+void gActorBonesClearFlagsFromChain(GActor* a, u32 mask) {
     GModel* model = GActor_FindModel(a);
     GNode* node;
     s32 i;
@@ -670,7 +671,7 @@ void fn_80007A5C(GActor* a, u32 mask) {
 
 #pragma use_lmw_stmw on
 /* GActor_SetNodeModeAlt */
-void fn_80007ABC(GActor* a, BOOL on) {
+void gActorBonesShiftStateSet(GActor* a, BOOL on) {
     GModel* model = GActor_FindModel(a);
     GNode* node;
     s32 i;
@@ -712,14 +713,14 @@ static inline void* GActor_Find64(GActor* a) {
 
 #pragma use_lmw_stmw on
 /* GActor_Update */
-void fn_80007C58(GActor* a) {
+void gActorPoseUpdate(GActor* a) {
     GModel* model;
     GRes48* r48;
     GRes50* r50;
     Mtx30* mtx;
     void* buf64;
     if (a == NULL) {
-        fn_8001E008(lbl_80360AAC, 0x1D2, lbl_80360AAC + 9);
+        gAssertStub(lbl_80360AAC, 0x1D2, lbl_80360AAC + 9);
     }
     if (a->x60 != NULL) {
         model = GActor_FindModel(a);
@@ -728,47 +729,47 @@ void fn_80007C58(GActor* a) {
         r50 = GActor_Find50(a);
         mtx = GActor_FindMtxBuf(a);
         buf64 = GActor_Find64(a);
-        fn_8000C920(a);
-        fn_8000EC30(model->nodes, mtx, buf64);
+        gAnimModelUpdate(a);
+        gAnimNodeWorldMatricesBuild(model->nodes, mtx, buf64);
         if (r50 != NULL) {
-            fn_8001C904(a);
+            modelMorphApply(a);
         }
         if (r48 != NULL && r48->x48 != NULL) {
-            fn_8001CD78(a);
+            gActorSkinVerticesCompute(a);
         }
         if (a->x54 != 0) {
-            fn_800158FC(a);
+            gParticleAnimStep(a);
         }
     }
 }
 #pragma use_lmw_stmw off
 
-void fn_80007DE8(GActor* a) {
+void gActorPoseUpdateNoSkin(GActor* a) {
     GRes48* r48;
     void* save48;
     u32 save54;
     if (a == NULL) {
-        fn_8001E008(lbl_80360AAC, 0x1F7, lbl_80360AAC + 9);
+        gAssertStub(lbl_80360AAC, 0x1F7, lbl_80360AAC + 9);
     }
     r48 = GActor_Find48(a);
     save48 = r48->x48;
     save54 = a->x54;
     r48->x48 = NULL;
     a->x54 = 0;
-    fn_80007C58(a);
+    gActorPoseUpdate(a);
     r48->x48 = save48;
     a->x54 = save54;
 }
 
-void fn_80007E90(GActor* a) {
+void gActorUpdateAndQueueDraw(GActor* a) {
     if (a == NULL) {
-        fn_8001E008(lbl_80360AAC, 0x20C, lbl_80360AAC + 9);
+        gAssertStub(lbl_80360AAC, 0x20C, lbl_80360AAC + 9);
     }
-    fn_80007C58(a);
-    fn_800180F0(a);
+    gActorPoseUpdate(a);
+    gModelQueueLayers(a);
 }
 
-GModel* fn_80007EE4(GActor* a) {
+GModel* gActorOwnerSkeleton(GActor* a) {
     for (; a != NULL; a = a->parent) {
         if (a->model != NULL) {
             return a->model;
@@ -777,7 +778,7 @@ GModel* fn_80007EE4(GActor* a) {
     return NULL;
 }
 
-GRes44* fn_80007F10(GActor* a) {
+GRes44* gActorOwnerClip(GActor* a) {
     for (; a != NULL; a = a->parent) {
         if (a->x44 != NULL) {
             return a->x44;
@@ -786,7 +787,7 @@ GRes44* fn_80007F10(GActor* a) {
     return NULL;
 }
 
-GRes48* fn_80007F3C(GActor* a) {
+GRes48* gActorOwnerMeshData(GActor* a) {
     for (; a != NULL; a = a->parent) {
         if (a->x48 != NULL) {
             return a->x48;
@@ -795,7 +796,7 @@ GRes48* fn_80007F3C(GActor* a) {
     return NULL;
 }
 
-void* fn_80007F68(GActor* a) {
+void* gActorOwnerTexturePack(GActor* a) {
     for (; a != NULL; a = a->parent) {
         if (a->x4C != NULL) {
             return a->x4C;
@@ -804,7 +805,7 @@ void* fn_80007F68(GActor* a) {
     return NULL;
 }
 
-GRes50* fn_80007F94(GActor* a) {
+GRes50* gActorOwnerMorphData(GActor* a) {
     for (; a != NULL; a = a->parent) {
         if (a->x50 != NULL) {
             return a->x50;
@@ -813,7 +814,7 @@ GRes50* fn_80007F94(GActor* a) {
     return NULL;
 }
 
-u8* fn_80007FC0(GActor* a) {
+u8* gActorSkinVertexBuffer(GActor* a) {
     u8* buf;
     for (; a != NULL; a = a->parent) {
         if (a->x68 != NULL) {
@@ -823,13 +824,13 @@ u8* fn_80007FC0(GActor* a) {
     }
     return NULL;
 found:
-    if (fn_8000F470()[3] & 1) {
-        buf += fn_8001CD54(GActor_Find48(a)->x48) & ~3;
+    if (gCameraGetActive()[3] & 1) {
+        buf += gActorSkinBufferSize(GActor_Find48(a)->x48) & ~3;
     }
     return buf;
 }
 
-u8* fn_80008060(GActor* a) {
+u8* gActorInheritedVertexBuffer(GActor* a) {
     for (; a != NULL; a = a->parent) {
         if (a->x6C != NULL) {
             return a->x6C;
@@ -838,7 +839,7 @@ u8* fn_80008060(GActor* a) {
     return NULL;
 }
 
-u8* fn_8000808C(GActor* a) {
+u8* gActorInheritedNormalBuffer(GActor* a) {
     for (; a != NULL; a = a->parent) {
         if (a->x70 != NULL) {
             return a->x70;
@@ -847,7 +848,7 @@ u8* fn_8000808C(GActor* a) {
     return NULL;
 }
 
-Mtx30* fn_800080B8(GActor* a) {
+Mtx30* gActorInheritedPoseMatrices(GActor* a) {
     for (; a != NULL; a = a->parent) {
         if (a->x60 != NULL) {
             return a->x60;
@@ -856,7 +857,7 @@ Mtx30* fn_800080B8(GActor* a) {
     return NULL;
 }
 
-void* fn_800080E4(GActor* a) {
+void* gActorInheritedBoneMatrices(GActor* a) {
     for (; a != NULL; a = a->parent) {
         if (a->x64 != NULL) {
             return a->x64;
@@ -866,21 +867,21 @@ void* fn_800080E4(GActor* a) {
 }
 
 
-f32 fn_800081B4(GActor* a) {
+f32 gAnimGetTime(GActor* a) {
     return a->x58;
 }
 
-f32 fn_800081BC(GActor* a) {
+f32 gAnimGetWeight(GActor* a) {
     return a->x78;
 }
 
 /* GActor_SetMtx */
-void fn_800081C4(GActor* a, Mtx m) {
+void gActorSetMatrix(GActor* a, Mtx m) {
     fn_80312344(m, a->x10);
 }
 
 /* GActor_SetFrame */
-void fn_8000866C(GActor* a, f32 frame) {
+void gAnimSetTime(GActor* a, f32 frame) {
     GRes44* anim = GActor_Find44(a);
     GKeySet* ks;
     if (anim != NULL) {
@@ -900,7 +901,7 @@ void fn_8000866C(GActor* a, f32 frame) {
         a->keys[2].val = 0;
         a->keys[3].id = 0xFFFF;
         a->keys[3].val = 0;
-        ks = fn_80009CD0(anim, frame);
+        ks = gAnimEventEntryAtTime(anim, frame);
         if (ks != NULL) {
             s32 i;
             for (i = 0; i < ks->count; i++) {
@@ -909,26 +910,26 @@ void fn_8000866C(GActor* a, f32 frame) {
             }
         }
         a->x58 = frame;
-        fn_80017DA8(a, frame);
+        gParticleEmittersSetTime(a, frame);
     }
 }
 
 /* GActor_SetFrameById */
-BOOL fn_800087FC(GActor* a, u32 id) {
+BOOL gAnimSeekToEventAfter(GActor* a, u32 id) {
     s32 idx;
     if (id == 0xFFFF) {
         return 0;
     }
-    idx = fn_80009FD0(GActor_Find44(a), -1, id);
+    idx = gAnimKeyEventAfter(GActor_Find44(a), -1, id);
     if (idx < 0) {
         return 0;
     }
-    fn_8000866C(a, idx);
+    gAnimSetTime(a, idx);
     return 1;
 }
 
 /* GActor_SetScale */
-void fn_800088A0(GActor* a, f32 scale) {
+void gAnimSetSpeed(GActor* a, f32 scale) {
     if (a == NULL) {
         return;
     }
@@ -936,13 +937,13 @@ void fn_800088A0(GActor* a, f32 scale) {
 }
 
 /* GActor_PushAnim: keeps up to 4 blended animation layers in the child chain */
-void fn_800088B0(GActor* a, GRes44* anim) {
+void gActorBlendCreate(GActor* a, GRes44* anim) {
     s32 n;
     GActor* c;
     GActor* prev;
     GActor* last;
     if (a == NULL) {
-        fn_8001E008(lbl_80360AAC, 0x3D6, lbl_80360AAC + 0x42);
+        gAssertStub(lbl_80360AAC, 0x3D6, lbl_80360AAC + 0x42);
     }
     n = 1;
     for (c = a; (c = c->child) != NULL;) {
@@ -956,11 +957,11 @@ void fn_800088B0(GActor* a, GRes44* anim) {
             last = last->child;
         }
         if (prev != last) {
-            fn_80006EE0(last);
+            gActorDestroy(last);
             prev->child = NULL;
         }
     }
-    c = fn_80006E1C();
+    c = gActorCreate();
     {
         GActor* tmp = a->child;
         a->child = c;
@@ -976,29 +977,29 @@ void fn_800088B0(GActor* a, GRes44* anim) {
     a->x78 = 0.0f;
     a->scale = 1.0f;
     a->x44 = anim;
-    fn_8000866C(a, 0.0f);
+    gAnimSetTime(a, 0.0f);
 }
 
 /* GActor_DeleteChain. Self-recursion is inlined exactly 3 levels deep in the
  * original; inline_depth(3) reproduces that. */
 #pragma push
 #pragma inline_depth(3)
-void fn_80008A38(GActor* a) {
+void gActorBlendChainDestroy(GActor* a) {
     if (a != NULL) {
         if (a->child != NULL) {
-            fn_80008A38(a->child);
+            gActorBlendChainDestroy(a->child);
             a->child = NULL;
         }
-        fn_80007374(a);
+        gActorTearDown(a);
         if (a->flags & 1) {
-            fn_80078E24(a);
+            gameHeapFree(a);
         }
     }
 }
 #pragma pop
 
 /* GActor_HasKey */
-BOOL fn_80008C98(GActor* a, u16 id) {
+BOOL gActorHasEventId(GActor* a, u16 id) {
     GKey* k = a->keys;
     s32 i;
     for (i = 0; i < 4; i++, k++) {
@@ -1010,7 +1011,7 @@ BOOL fn_80008C98(GActor* a, u16 id) {
 }
 
 /* GActor_GetKeyValue */
-s32 fn_80008CF0(GActor* a, u16 id) {
+s32 gActorEventSlotValue(GActor* a, u16 id) {
     GKey* k = a->keys;
     s32 i;
     for (i = 0; i < 4; i++, k++) {
@@ -1022,7 +1023,7 @@ s32 fn_80008CF0(GActor* a, u16 id) {
 }
 
 /* GActor_FindKeyInList */
-u16 fn_80008D48(GActor* a, const u16* list) {
+u16 gActorTagIdsFindInList(GActor* a, const u16* list) {
     s32 i;
     for (i = 0; i < 4; i++) {
         u16 id = a->keys[i].id;
@@ -1038,20 +1039,20 @@ u16 fn_80008D48(GActor* a, const u16* list) {
     return 0xFFFF;
 }
 
-s32 fn_80008E28(GActor* a, u32 id) {
-    return fn_80009FD0(GActor_Find44(a), -1, id);
+s32 gAnimChainFirstEventTime(GActor* a, u32 id) {
+    return gAnimKeyEventAfter(GActor_Find44(a), -1, id);
 }
 
-s32 fn_80008E5C(GActor* a, s32 x, s32 y) {
-    return fn_80009EF8(GActor_Find44(a), x, y);
+s32 gAnimChainPrevEventTime(GActor* a, s32 x, s32 y) {
+    return gAnimKeyEventBefore(GActor_Find44(a), x, y);
 }
 
-s32 fn_80008E88(GActor* a, s32 x, u32 id) {
-    return fn_80009FD0(GActor_Find44(a), x, id);
+s32 gAnimChainNextEventTime(GActor* a, s32 x, u32 id) {
+    return gAnimKeyEventAfter(GActor_Find44(a), x, id);
 }
 
 /* GActor_HasAnyKey */
-BOOL fn_80008EB4(GActor* a) {
+BOOL gActorHasAnyEvent(GActor* a) {
     s32 i;
     for (i = 0; i < 4; i++) {
         if (a->keys[i].id != 0xFFFF) {
@@ -1062,14 +1063,14 @@ BOOL fn_80008EB4(GActor* a) {
 }
 
 /* GActor_SetColor */
-void fn_80008F10(GActor* a, s32 r, s32 g, s32 b) {
+void gActorSetRgb(GActor* a, s32 r, s32 g, s32 b) {
     a->color.r = r;
     a->color.g = g;
     a->color.b = b;
 }
 
 /* GActor_SetAlpha */
-void fn_80008F20(GActor* a, u8 alpha) {
+void gActorSetAlpha(GActor* a, u8 alpha) {
     a->color.a = alpha;
     if (alpha != 0xFF) {
         a->flags |= 0x100;
@@ -1078,123 +1079,123 @@ void fn_80008F20(GActor* a, u8 alpha) {
     }
 }
 
-void fn_80008F4C(GActor* a, GActor* parent) {
+void gActorSetParent(GActor* a, GActor* parent) {
     a->parent = parent;
 }
 
-void fn_80008F54(GActor* a, u8 v) {
+void gActorSetDrawPriority(GActor* a, u8 v) {
     a->x82 = v;
 }
 
-void fn_80008F5C(GActor* a, s8 v) {
+void gActorLightGroupSet(GActor* a, s8 v) {
     a->x81 = v;
 }
 
-void fn_80008F64(GActor* a, u8 v) {
+void gActorSetAltAlpha(GActor* a, u8 v) {
     a->x80 = v;
 }
 
 /* GActor_SetAnimRes */
-void fn_80008F6C(GActor* a, void* src) {
+void gActorClipSwap(GActor* a, void* src) {
     GRes44* old = a->x44;
-    GRes44* anim = fn_8000BDB0(src, 0);
+    GRes44* anim = gAnimClipOpen(src, 0);
     if (anim != a->x44) {
         a->x44 = anim;
         if (a->scale < 0.0f) {
-            fn_8000866C(a, anim->end);
+            gAnimSetTime(a, anim->end);
         } else {
-            fn_8000866C(a, anim->start);
+            gAnimSetTime(a, anim->start);
         }
     }
     if (old != NULL) {
-        fn_8000BE20(old);
+        gAnimClipClose(old);
     }
 }
 
-void fn_80009030(GActor* a, void* src) {
+void gActorMaterialsReplace(GActor* a, void* src) {
     GRes48* old = a->x48;
-    GRes48* r = fn_80017FD0(src, 0);
+    GRes48* r = gModelResourceOpenMode(src, 0);
     if (r != a->x48) {
         a->x48 = r;
     }
     if (old != NULL) {
-        fn_80018094(old);
+        gModelResourceRelease(old);
     }
 }
 
-void fn_80009090(GActor* a, void* src) {
+void gActorSkeletonReplace(GActor* a, void* src) {
     GModel* old = a->model;
-    GModel* r = fn_8000EBCC(src, 0);
+    GModel* r = gAnimSkeletonOpen(src, 0);
     if (r != a->model) {
         a->model = r;
     }
     if (old != NULL) {
-        fn_8000EC2C(old);
+        gAnimSkeletonClose(old);
     }
 }
 
-void fn_800090F0(GActor* a, void* src) {
+void gActorSheetReplaceWithPalette(GActor* a, void* src) {
     void* old = a->x4C;
-    void* r = fn_8001D3EC(src, 0);
+    void* r = sheetLoadWithPalette(src, 0);
     if (r != a->x4C) {
         a->x4C = r;
     }
     if (old != NULL) {
-        fn_8001D424(old);
+        sheetHandleRelease(old);
     }
 }
 
-void fn_80009150(GActor* a, void* src, u32 x) {
+void gActorClipSwapMode(GActor* a, void* src, u32 x) {
     GRes44* old = a->x44;
-    GRes44* anim = fn_8000BDB0(src, x);
+    GRes44* anim = gAnimClipOpen(src, x);
     if (anim != a->x44) {
         a->x44 = anim;
         if (a->scale < 0.0f) {
-            fn_8000866C(a, anim->end);
+            gAnimSetTime(a, anim->end);
         } else {
-            fn_8000866C(a, anim->start);
+            gAnimSetTime(a, anim->start);
         }
     }
     if (old != NULL) {
-        fn_8000BE20(old);
+        gAnimClipClose(old);
     }
 }
 
-void fn_80009214(GActor* a, void* src, u32 x) {
+void gActorMaterialsReplaceMode(GActor* a, void* src, u32 x) {
     GRes48* old = a->x48;
-    GRes48* r = fn_80017FD0(src, x);
+    GRes48* r = gModelResourceOpenMode(src, x);
     if (r != a->x48) {
         a->x48 = r;
     }
     if (old != NULL) {
-        fn_80018094(old);
+        gModelResourceRelease(old);
     }
 }
 
-void fn_80009274(GActor* a, void* src, u32 x) {
+void gActorSkeletonReplaceMode(GActor* a, void* src, u32 x) {
     GModel* old = a->model;
-    GModel* r = fn_8000EBCC(src, x);
+    GModel* r = gAnimSkeletonOpen(src, x);
     if (r != a->model) {
         a->model = r;
     }
     if (old != NULL) {
-        fn_8000EC2C(old);
+        gAnimSkeletonClose(old);
     }
 }
 
-void fn_800092D4(GActor* a, void* src, u32 x) {
+void gActorSheetReplaceWithPaletteIndex(GActor* a, void* src, u32 x) {
     void* old = a->x4C;
-    void* r = fn_8001D3EC(src, x);
+    void* r = sheetLoadWithPalette(src, x);
     if (r != a->x4C) {
         a->x4C = r;
     }
     if (old != NULL) {
-        fn_8001D424(old);
+        sheetHandleRelease(old);
     }
 }
 
 /* GActor_CopyPose */
-void fn_80009334(GActor* src, GActor* dst) {
+void gAnimPoseCopy(GActor* src, GActor* dst) {
     GModel* model;
     s32 i;
     if (src == NULL || dst == NULL) {
@@ -1208,11 +1209,11 @@ void fn_80009334(GActor* src, GActor* dst) {
         for (i = 0; i < model->nodeCount; i++) {
             fn_80312344(&((Mtx30*)src->x64)[i], &((Mtx30*)dst->x64)[i]);
         }
-        fn_8001CD78(dst);
+        gActorSkinVerticesCompute(dst);
     }
     fn_80312344(src->x10, dst->x10);
     if (src->x54 != 0) {
-        fn_800161E0(src, dst);
+        gParticleGroupsCopy(src, dst);
     }
     dst->x58 = src->x58;
 }
@@ -1220,24 +1221,24 @@ void fn_80009334(GActor* src, GActor* dst) {
 
 #pragma use_lmw_stmw on
 /* GActor_ResetTrail */
-void fn_800096E4(GActor* a, s32 n) {
+void gActorTrailRebuildFlaggedParts(GActor* a, s32 n) {
     if (a != NULL) {
         GActor_FreeChildren(a);
-        fn_80009454(a, n, 0);
+        gActorTrailBuild(a, n, 0);
     }
 }
 
 /* GActor_ResetTrailMode1 */
-void fn_800097B0(GActor* a, s32 n) {
+void gActorTrailRebuildWhole(GActor* a, s32 n) {
     if (a != NULL) {
         GActor_FreeChildren(a);
-        fn_80009454(a, n, 1);
+        gActorTrailBuild(a, n, 1);
     }
 }
 #pragma use_lmw_stmw off
 
 /* GActor_SetTrailColor */
-void fn_8000987C(GActor* a, const GColor* c) {
+void gActorTrailSetColour(GActor* a, const GColor* c) {
     GChildList* list;
     s32 i;
     if (a == NULL || (list = a->children) == NULL) {
@@ -1246,38 +1247,38 @@ void fn_8000987C(GActor* a, const GColor* c) {
     list->color = *c;
     for (i = 0; i < list->count; i++) {
 #if TARGET_PC
-    /* port: x2 can be 0 (see fn_80009454): PPC divw by 0 gives 0, x86 traps */
+    /* port: x2 can be 0 (see gActorTrailBuild): PPC divw by 0 gives 0, x86 traps */
         s32 al = a->color.a - (list->x2 ? (a->color.a * i) / list->x2 : 0);
 #else
         s32 al = a->color.a - (a->color.a * i) / list->x2;
 #endif
         al = al * c->a / 255;
-        fn_80008F20(list->items[i], al);
-        fn_80008F10(list->items[i], c->r, c->g, c->b);
+        gActorSetAlpha(list->items[i], al);
+        gActorSetRgb(list->items[i], c->r, c->g, c->b);
     }
 }
 
 #pragma use_lmw_stmw on
 /* GActor_DeleteTrail */
-void fn_80009974(GActor* a) {
+void gActorTrailFree(GActor* a) {
     s32 i;
     if (a == NULL || a->children == NULL) {
         return;
     }
     for (i = 0; i < a->children->count; i++) {
-        fn_80006EE0(a->children->items[i]);
+        gActorDestroy(a->children->items[i]);
         a->children->items[i] = NULL;
     }
-    fn_80078E24(a->children->items);
+    gameHeapFree(a->children->items);
     a->children->items = NULL;
-    fn_80078E24(a->children);
+    gameHeapFree(a->children);
     a->children = NULL;
 }
 #pragma use_lmw_stmw off
 
 
 /* GActor_FindNodeByName2 */
-s32 fn_80009BC8(GActor* a, const char* name) {
+s32 gActorBoneIndexByName(GActor* a, const char* name) {
     s32 n;
     GModel* model = GActor_FindModel(a);
     GNode* node = model->nodes;
@@ -1294,7 +1295,7 @@ s32 fn_80009BC8(GActor* a, const char* name) {
 }
 
 /* GActor_SetEntryFlags */
-void fn_80009C7C(GActor* a, u16 mask) {
+void gActorMeshPartsSetFlags(GActor* a, u16 mask) {
     GRes48* r = GActor_Find48(a);
     GEntry20* e = r->entries;
     s32 i;
@@ -1312,7 +1313,7 @@ static inline void fd(GActor* a, GRes48** r) {
     *r = NULL;
 }
 #pragma use_lmw_stmw on
-GEntry20* fn_80008110(GActor* a, const char* name) {
+GEntry20* gAnimAncestorFindEntry(GActor* a, const char* name) {
 
     u16 n;
     GRes48* r;

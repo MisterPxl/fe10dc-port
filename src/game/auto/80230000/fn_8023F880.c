@@ -1,10 +1,11 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
-s8 * fn_8023DCC0(void *);
+s8 * fileTableFindByName(void *);
 
-s32 fn_8023F880(void *arg0) {
+s32 fileTableIsReady(void *arg0) {
     s8 *temp_r3;
 
-    temp_r3 = fn_8023DCC0(arg0);
+    temp_r3 = fileTableFindByName(arg0);
     if (temp_r3 == NULL) {
         return 1;
     }

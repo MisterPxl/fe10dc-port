@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Bonus experience tally (names guessed): sum of the awards, and sum plus the
    amount carried over. */
 #include "game/rJ_800799AC/types.h"
@@ -20,7 +21,7 @@ struct Tally {
 };
 
 extern "C" {
-int fn_8008DB58(Tally* t) {
+int achievementWorthTotal(Tally* t) {
     int s = 0;
     int i;
     for (i = 0; i < t->n; i++) {
@@ -29,7 +30,7 @@ int fn_8008DB58(Tally* t) {
     return s;
 }
 
-int fn_8008DC34(Tally* t) {
+int achievementWorthTotalWithExtra(Tally* t) {
     return t->base + t->sum();
 }
 }

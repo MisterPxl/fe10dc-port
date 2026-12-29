@@ -1,8 +1,9 @@
-/* fn_8010436C: exact (round m6). PA() is the inline of fn_800FD7F0.cpp with animation mode 8.
+#include "game/names.h"
+/* procMuBumpReturnInit: exact (round m6). PA() is the inline of fn_800FD7F0.cpp with animation mode 8.
    Levers: the slow factor is a named float computed first (`f32 k = 1.0f - p->slow;`), and the step count is
-   scaled with the compound assignment `n *= k;` (as in fn_800FDDE8): the first conversion result then stays
+   scaled with the compound assignment `n *= k;` (as in muWalkStart): the first conversion result then stays
    in n's own register (lwz r5; xoris r0,r5), and the float registers and the store schedule follow. */
-/* fn_8010436C: start of a straight-line unit move (when not already set up): remember the start position,
+/* procMuBumpReturnInit: start of a straight-line unit move (when not already set up): remember the start position,
    take the centre of the target tile as the goal, compute the step count from the speed and play the walk animation. */
 #include "game/rE_800E5DE4/mapunit.h"
 #pragma auto_inline off
@@ -45,12 +46,12 @@ typedef struct Mv2 {
 #endif
 extern "C" {
 extern u8 lbl_80367D50[];
-extern int fn_800F0994(char*);
-extern void fn_80102928(MapUnit*, int, int, int, int);
+extern int animModeIndexByName(char*);
+extern void unitAnimRecordStart(MapUnit*, int, int, int, int);
 static inline void PA(MapUnit* u, char* name) {
-    fn_80102928(u, fn_800F0994(name), 8, 0x20, 0);
+    unitAnimRecordStart(u, animModeIndexByName(name), 8, 0x20, 0);
 }
-void fn_8010436C(Mv2* p) {
+void procMuBumpReturnInit(Mv2* p) {
     if (p->ready == 0) {
         int n;
         MapUnit* u = p->unit;

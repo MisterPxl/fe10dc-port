@@ -1,4 +1,5 @@
-/* Round 20 draft, NOT at a counted level (check_regs.py: other): fn_800FAE08. Self-contained, complete source. Instruction count ours 36 orig 36. What differs: same size; frame 0x20 vs 0x10 (the original reuses one conversion slot) and float load order. */
+#include "game/names.h"
+/* Round 20 draft, NOT at a counted level (check_regs.py: other): unitIsOffItsSquare. Self-contained, complete source. Instruction count ours 36 orig 36. What differs: same size; frame 0x20 vs 0x10 (the original reuses one conversion slot) and float load order. */
 #include "game/rE_800E5DE4/mapunit.h"
 
 
@@ -35,59 +36,59 @@ typedef struct ObjPair {
     s32 count;        /* 0x18 */
 } ObjPair;
 
-extern void fn_800F280C(GXColor c, f32 x, f32 y, int z);
-extern void fn_8012D78C(void);
-extern void fn_80079978(void*);
-extern void fn_80078E24(void*);
-extern void fn_8001D424(void*);
+extern void mapSplatColourAt(GXColor c, f32 x, f32 y, int z);
+extern void unitsStopModelsAllArmies(void);
+extern void heapFreeAligned(void*);
+extern void gameHeapFree(void*);
+extern void sheetHandleRelease(void*);
 extern void* lbl_804CB730;
 extern void* lbl_804CB734;
 extern void* lbl_804CB738;
 extern ObjPair* lbl_804CB748;
 extern u8 lbl_804CB743;
 extern GXColor lbl_804CB744;
-extern void fn_801764F8(int, int, int, int, void*);
-extern void fn_8017659C(f32, int, int, int, int, u8, void*, void*);
+extern void screenCopyToTexture(int, int, int, int, void*);
+extern void textureRectBlurDraw(f32, int, int, int, int, u8, void*, void*);
 extern u8 lbl_804CB740;
 extern f32 lbl_803E8FD8[3];
 extern f32 lbl_803E8FE4[3];
 extern u8 lbl_803CAB38[];
-extern void fn_8001E9E4(void*, Vec*);
+extern void matrixGetTranslation(void*, Vec*);
 extern void fn_80313460(Vec*, Vec*, Vec*);
-extern void fn_800081D4(void*);
-extern void fn_80007C58(void*);
-extern u64 fn_8017DA30(u64);
-extern void fn_8007E154(void);
-extern void fn_8007E164(void);
-extern void fn_8007E4E4(f32, f32, f32, f32);
-extern void fn_8007E174(void*, u16);
-extern void fn_8007E7DC(u8);
-extern void fn_800800D4(int);
+extern void gAnimClockAdvance(void*);
+extern void gActorPoseUpdate(void*);
+extern u64 savedTimestampGetStub(u64);
+extern void gfxStateBegin(void);
+extern void gfxStateEnd(void);
+extern void transformSetTranslateScale(f32, f32, f32, f32);
+extern void gfxStateLoadTexture(void*, u16);
+extern void gfxSetAlphaScale(u8);
+extern void gfxDrawBegin(int);
 #if TARGET_PC
-extern FE10_PROTO void fn_80080910(int, int);
+extern FE10_PROTO void drawStateCallbackSet(int, int);
 #else
-extern void fn_80080910(void*, int);
+extern void drawStateCallbackSet(void*, int);
 #endif
-extern void fn_80080308(void);
-extern void fn_8007E7F4(void);
+extern void gfxDrawEnd(void);
+extern void gfxResetState(void);
 #if TARGET_PC
-extern FE10_PROTO void fn_8000F9C8(void *, u16, u16, u16, u16);
+extern FE10_PROTO void gCameraSetScissorBox(void *, u16, u16, u16, u16);
 #else
-extern void fn_8000F9C8(int, u16, u16, u16, u16);
+extern void gCameraSetScissorBox(int, u16, u16, u16, u16);
 #endif
-extern void fn_8000FF74(void*);
+extern void gCameraSetScreenSpace(void*);
 #if TARGET_PC
-extern FE10_PROTO void fn_800104DC(void *);
-extern FE10_PROTO void fn_80010788(void*, int, void*, int);   /* (int, int, void*, void*) in the definition: same registers */
+extern FE10_PROTO void gCameraResetScreenRect(void *);
+extern FE10_PROTO void sceneCallbackRegister(void*, int, void*, int);   /* (int, int, void*, void*) in the definition: same registers */
 #else
-extern void fn_800104DC(int);
-extern void fn_80010788(void*, int, void*, int);
+extern void gCameraResetScreenRect(int);
+extern void sceneCallbackRegister(void*, int, void*, int);
 #endif
 typedef struct MapState {
     u8 pad0[0xB4];
     u32 flags; /* 0xB4 */
 } MapState;
-extern void fn_800F8430(void);
+extern void minimapPaneRender(void);
 #if TARGET_PC   /* Wii layout: 32-bit pointer slots */
 typedef struct AnimState {
     u8 pad0[0x3C];
@@ -103,7 +104,7 @@ typedef struct AnimState {
     void* unk44; /* 0x44 */
 } AnimState;
 #endif
-extern void fn_8001B254(void*);
+extern void gModelFlatGreyOverlayQueue(void*);
 #if TARGET_PC
 typedef struct GameFlags { /* 0x02000000 */
     u32 rest : 25;
@@ -152,19 +153,19 @@ typedef struct AnimInfo {
     u8 pad0[0x10];
     s32 unk10; /* 0x10 */
 } AnimInfo;
-extern void* fn_80060728(void*);
+extern void* gameDataSettingsPtr(void*);
 extern u8 lbl_804CB73C;
-extern void fn_800FA9C0(void);
-extern AnimInfo* fn_80007F10(void*);
-extern void fn_8000866C(void*, f32);
-extern int fn_80008C98(void*, int ev);
+extern void unitMarkerOverlayRender(void);
+extern AnimInfo* gActorOwnerClip(void*);
+extern void gAnimSetTime(void*, f32);
+extern int gActorHasEventId(void*, int ev);
 #if TARGET_PC
-extern FE10_PROTO void fn_800620A8(void*, f32, f32);
+extern FE10_PROTO void mapCursorSetTilePos(void*, f32, f32);
 #else
-extern void* fn_800620A8(void*, f32, f32);
+extern void* mapCursorSetTilePos(void*, f32, f32);
 #endif
-extern void fn_8012FED4(void*);
-extern f32 fn_80176A4C(f32, f32, f32, f32);
+extern void cameraSnapFocusToTarget(void*);
+extern f32 angleBetween(f32, f32, f32, f32);
 #if TARGET_PC   /* Wii layout: 32-bit pointer slots */
 typedef struct MUProc {
     u8 pad0[0x18];
@@ -188,24 +189,24 @@ typedef struct MUProc {
     u16 flags40;     /* 0x40 */
 } MUProc;
 #endif
-extern void fn_800FB398(void);
-extern s16 fn_8001E094(f32);
-extern void fn_80008B50(void*);
-extern void fn_80083B78(void*);
+extern void unitShadowBlobDraw(void);
+extern s16 floatToFixedS16(f32);
+extern void gActorBlendDelete(void*);
+extern void nodeUnblock(void*);
 #if TARGET_PC
-extern FE10_PROTO void fn_80102928(MapUnit*, s32, s32, u16, void *);
+extern FE10_PROTO void unitAnimRecordStart(MapUnit*, s32, s32, u16, void *);
 #else
-extern void fn_80102928(MapUnit*, s32, s32, u16, u32);
+extern void unitAnimRecordStart(MapUnit*, s32, s32, u16, u32);
 #endif
-extern void fn_8008A5C0(void*, u16);
-extern void fn_8008A5AC(void*, int);
-extern s16 fn_8008A1B4(void*);
-extern void fn_8008A1A0(void*);
-extern void fn_800180F0(void*);
-extern void fn_80008F64(void*, u8);
-extern int fn_80117A0C(void*, int, int);
-extern void fn_800F8880(MapUnit*);
-extern void fn_800F8C2C(MapUnit*);
+extern void streamWriteU16(void*, u16);
+extern void streamWriteU8(void*, int);
+extern s16 streamReadU16Be(void*);
+extern void streamReadU8(void*);
+extern void gModelQueueLayers(void*);
+extern void gActorSetAltAlpha(void*, u8);
+extern int mapCellIsOutside(void*, int, int);
+extern void unitStatusIconCycleDraw(MapUnit*);
+extern void unitHpBarDraw(MapUnit*);
 typedef union WGPipe {
     u8 u8;
     s8 s8;
@@ -236,98 +237,98 @@ static inline void GXTexCoord2f32(f32 s, f32 t) {
 }
 
 typedef f32 Mtx[3][4];
-extern double fn_801142F0(void*, f32, f32);
+extern double mapSurfaceHeightAt(void*, f32, f32);
 extern void fn_803128AC(Mtx, f32, f32, f32);
 extern void fn_80312444(void*, Mtx);
 extern void fn_80312378(void*, Mtx, Mtx);
-extern void* fn_8000FB88(void);
+extern void* sharedCameraViewMtx(void);
 extern void fn_80307E48(Mtx, int);
-extern void fn_80021784(int);
+extern void gfxSetCurrentMatrixCached(int);
 extern void fn_80304314(int, int, int);
-extern void fn_800FA264(void);
+extern void unitShadowsRender(void);
 extern void fn_80305A40(void*, void*, int, int, int, int, int, int);
 extern void fn_80305C94(void*, int, int, int, int, int, f32, f32, f32);
 extern s8 lbl_804CB742;
 extern u8 lbl_804CB741;
 extern u8 lbl_803EC898[];
-extern f32 fn_80113F00(void*, f32, f32);
-extern int fn_8013B9CC(void);
-extern void* fn_8013B9A8(void);
-extern int fn_8013818C(void*, int, int);
-extern int fn_8011F680(MapUnit*);
-extern void fn_80008F10(void*, u8, u8, u8);
-extern void fn_80008F20(void*, u8);
-extern void fn_80008F5C(void*, u8);
-extern int fn_8011B77C(void*, void*);
+extern f32 mapHeightAt(void*, f32, f32);
+extern int sceneryIsLoaded(void);
+extern void* sceneryRootGet(void);
+extern int sceneryEntryCoversTile(void*, int, int);
+extern int unitIsHiddenInFog(MapUnit*);
+extern void gActorSetRgb(void*, u8, u8, u8);
+extern void gActorSetAlpha(void*, u8);
+extern void gActorLightGroupSet(void*, u8);
+extern int skillTableHasName(void*, void*);
 extern void* lbl_804CA4E0;
 extern void* lbl_804CA4E4;
 extern void* lbl_804CA4E8;
 extern void* lbl_804CA4EC;
 extern u8 lbl_80367BA4[];
 #if TARGET_PC
-extern FE10_PROTO int fn_80007630(void*, char *);
+extern FE10_PROTO int gActorFindBoneByName(void*, char *);
 #else
-extern int fn_80007630(void*, int);
+extern int gActorFindBoneByName(void*, int);
 #endif
-extern Vec fn_800076E8(void*, int);
+extern Vec gActorBoneWorldPosition(void*, int);
 
 #if TARGET_PC
-extern FE10_PROTO int fn_80009BC8(void*, char *);
+extern FE10_PROTO int gActorBoneIndexByName(void*, char *);
 #else
-extern int fn_80009BC8(void*, int);
+extern int gActorBoneIndexByName(void*, int);
 #endif
-extern void* fn_8012759C(MapUnit*);
-extern int fn_800F002C(void*, int);
-extern void* fn_800F0AF4(int);
-extern void* fn_800F0B04(void*);
-extern int fn_800F0994(char*);
-extern int fn_800F130C(void*, int, int);
-extern void* fn_800F0CBC(void*, int, int);
-extern char* fn_800F0C68(void*, int);
-extern u32 fn_8023F9F4(char*);
+extern void* unitEquippedWeaponSlot(MapUnit*);
+extern int unitWeaponAnimKindId(void*, int);
+extern void* animRecordAt(int);
+extern void* residentRecordFindByName(void*);
+extern int animModeIndexByName(char*);
+extern int unitAnimSlotHasEntry(void*, int, int);
+extern void* unitAnimFilePathResolve(void*, int, int);
+extern char* unitModelTexturePathBuild(void*, int);
+extern u32 fileTableFlagsOfName(char*);
 extern char* lbl_804CA4A8;
-extern void fn_800F5090(MapUnit*);
+extern void unitAnimStateRebuild(MapUnit*);
 extern void fn_8031292C(f32*, f32, f32, f32);
-extern void* fn_800080B8(void*);
-extern void* fn_800078E4(void*, int);
-extern void fn_8000F1D4(void*, void*);
-extern void* fn_80007F3C(void*);
+extern void* gActorInheritedPoseMatrices(void*);
+extern void* gActorBoneAt(void*, int);
+extern void gAnimNodeSubtreeHide(void*, void*);
+extern void* gActorOwnerMeshData(void*);
 #if TARGET_PC
-extern FE10_PROTO void fn_80014E24(void*, char*, void*, void *);
+extern FE10_PROTO void gModelMaterialHookAddByName(void*, char*, void*, void *);
 #else
-extern void fn_80014E24(void*, char*, void*, int);
+extern void gModelMaterialHookAddByName(void*, char*, void*, int);
 #endif
-extern void fn_80014F64(void*, char*, void*);
+extern void gModelMaterialHookRemoveByName(void*, char*, void*);
 #if TARGET_PC
-extern FE10_PROTO void * fn_80008110(void*, char*);
+extern FE10_PROTO void * gAnimAncestorFindEntry(void*, char*);
 #else
-extern int fn_80008110(void*, char*);
+extern int gAnimAncestorFindEntry(void*, char*);
 #endif
-extern void fn_800FB9D0(void* m, void* b, void* a, void* t);
-extern void fn_800FBC90(void* m, void* b, void* c, void* d);
+extern void unitModelMaterialBuildPrimary(void* m, void* b, void* a, void* t);
+extern void unitModelMaterialBuildSecondary(void* m, void* b, void* c, void* d);
 #if TARGET_PC
-extern FE10_PROTO int fn_8023F8EC(void*);
+extern FE10_PROTO int fileTableDataOfName(void*);
 #else
-extern void* fn_8023F8EC(void*);
+extern void* fileTableDataOfName(void*);
 #endif
-extern void fn_8023F1A0(void*, int);
-extern BOOL fn_8023F880(void*);
-extern char* fn_800F0B08(void*, int);
-extern void fn_80104ABC(MapUnit*);
-extern void fn_80006EE0(void*);
+extern void filePreloadByName(void*, int);
+extern BOOL fileTableIsReady(void*);
+extern char* unitModelFilePathBuild(void*, int);
+extern void unitProcNodesDestroyForUnit(MapUnit*);
+extern void gActorDestroy(void*);
 #if TARGET_PC
-extern FE10_PROTO void fn_8023F1A8(void*);   /* u32 in the definition: w0 of a window pointer is the Wii address */
+extern FE10_PROTO void fileTableReleaseByHandle(void*);   /* u32 in the definition: w0 of a window pointer is the Wii address */
 #else
-extern void fn_8023F1A8(void*);
+extern void fileTableReleaseByHandle(void*);
 #endif
-extern void* fn_80007F68(void*);
-extern void fn_800F6AEC(MapUnit*, int);
-extern s16 fn_801237EC(MapUnit*);
-extern int fn_801092C4(void*);
-extern int fn_800F14A8(void*, int);
-void fn_800F3360(GXColor c, f32 x, f32 y, int z);
+extern void* gActorOwnerTexturePack(void*);
+extern void unitModelStart(MapUnit*, int);
+extern s16 unitEffectiveMaxHp(MapUnit*);
+extern int unitStatusAnyActiveAlt(void*);
+extern int unitAnimInfoHasFlag1(void*, int);
+void mapSplatColourAtByRecord(GXColor c, f32 x, f32 y, int z);
 
-void fn_800F3874(void);
+void unitAnimSystemTeardown(void);
 
 
 static inline void PoolReset(ObjPair* p) {
@@ -344,56 +345,56 @@ static inline void PoolReset(ObjPair* p) {
     p->head = NULL;
     p->tail = NULL;
 }
-void fn_800F3900(void);
+void unitAnimPoolReset(void);
 
-void fn_800F3984(void);
+void glowScreenCopyBlit(void);
 
-void fn_800F39DC(MapUnit* m);
+void unitMapPositionRefresh(MapUnit* m);
 
-void fn_800F3B50(MapUnit* m, f32 x, f32 y);
+void mapPositionSet(MapUnit* m, f32 x, f32 y);
 
 #if TARGET_PC
-FE10_PROTO void fn_800F3EB0(MapUnit* m, fe10_rgba);  /* FE10_PROTO: argument convention of the definition (tools/port/byvalfix.py) */
-#define fn_800F3EB0(a0, a1) fn_800F3EB0(a0, *(const fe10_rgba*)(a1))  /* FE10_PROTO */
+FE10_PROTO void unitFigureTintSet(MapUnit* m, fe10_rgba);  /* FE10_PROTO: argument convention of the definition (tools/port/byvalfix.py) */
+#define fn_800F3EB0(a0, a1) unitFigureTintSet(a0, *(const fe10_rgba*)(a1))  /* FE10_PROTO */
 #else
-void fn_800F3EB0(MapUnit* m, GXColor* c);
+void unitFigureTintSet(MapUnit* m, GXColor* c);
 #endif
 
-void fn_800F3F08(MapUnit* m, int a);
+void unitModelSetAlpha(MapUnit* m, int a);
 
-void fn_800F3F14(MapUnit* m, f32 v);
+void unitModelSetAnimSpeed(MapUnit* m, f32 v);
 
-void fn_800F3F1C(MapUnit* m, int a);
+void unitModelSetLightGroup(MapUnit* m, int a);
 
-void fn_800F3F28(MapUnit* m, s16 v);
+void unitModelSetAnimRecordId(MapUnit* m, s16 v);
 
-void fn_800F3F30(MapUnit* m, s8 v);
+void unitModelSetWeaponAnimSlot(MapUnit* m, s8 v);
 
-void fn_800F3F38(MapUnit* m, int dir);
+void unitModelSetHeadingFromDir(MapUnit* m, int dir);
 
-u8 fn_800F3FE4(MapUnit* m);
+u8 headingQuadrantBit(MapUnit* m);
 
-u8 fn_800F40F4(MapUnit* m);
+u8 headingOppositeOctant(MapUnit* m);
 
 
 static inline BOOL InMidRange(int v) {
     return v >= 15 && v < 30;
 }
-char* fn_800F416C(MapUnit* m);
+char* unitAnimSetName(MapUnit* m);
 
 #if TARGET_PC
-FE10_PROTO int fn_800F4284(MapUnit* m, char *);
+FE10_PROTO int unitModelFindBone(MapUnit* m, char *);
 #else
-int fn_800F4284(MapUnit* m, int k);
+int unitModelFindBone(MapUnit* m, int k);
 #endif
 
 
 static inline int MU_Joint(MapUnit* m, int k) {
     if (m->flags & 2) {
 #if TARGET_PC
-        return fn_80007630(m->model, (char*)(uintptr_t)k);
+        return gActorFindBoneByName(m->model, (char*)(uintptr_t)k);
 #else
-        return fn_80007630(m->model, k);
+        return gActorFindBoneByName(m->model, k);
 #endif
     }
     return -1;
@@ -402,7 +403,7 @@ static inline int MU_Joint(MapUnit* m, int k) {
 static inline BOOL MU_JointPos(MapUnit* m, int j, Vec* out) {
     if (j >= 0) {
         Vec v;
-        v = fn_800076E8(m->model, j);
+        v = gActorBoneWorldPosition(m->model, j);
         out->x = v.x;
         out->y = v.y;
         out->z = v.z;
@@ -410,49 +411,49 @@ static inline BOOL MU_JointPos(MapUnit* m, int j, Vec* out) {
     }
     return 0;
 }
-BOOL fn_800F42A0(MapUnit* m, int k, Vec* out);
+BOOL unitModelBonePosition(MapUnit* m, int k, Vec* out);
 
-BOOL fn_800F432C(MapUnit* m, int j, Vec* out);
+BOOL unitBoneWorldPosition(MapUnit* m, int j, Vec* out);
 
 #if TARGET_PC
-FE10_PROTO int fn_800F4394(MapUnit* m, char *);
+FE10_PROTO int unitModelBoneIndex(MapUnit* m, char *);
 #else
-int fn_800F4394(MapUnit* m, int k);
+int unitModelBoneIndex(MapUnit* m, int k);
 #endif
 
-int fn_800F43B0(MapUnit* m);
+int unitWeaponAnimSlot(MapUnit* m);
 
-void* fn_800F43F0(MapUnit* m);
+void* unitAnimRecordForUnit(MapUnit* m);
 
-void fn_800F446C(MapUnit* m, int k);
+void unitAnimFilePathLookup(MapUnit* m, int k);
 
-void fn_800F4544(MapUnit* m, char* name);
+void unitAnimFilePathLookupByName(MapUnit* m, char* name);
 
-int fn_800F4628(MapUnit* m, int k);
+int unitAnimRecordHasSlot(MapUnit* m, int k);
 
-int fn_800F4700(MapUnit* m, char* name);
+int unitAnimRecordHasSlotByName(MapUnit* m, char* name);
 
-struct UnitRef* fn_800F47F4(MapUnit* m);
+struct UnitRef* unitCurrentAnimRecord(MapUnit* m);
 
-char* fn_800F47FC(MapUnit* m, int k);
+char* unitVoiceSheetPath(MapUnit* m, int k);
 
-void fn_800F5088(MapUnit* m, u8 v);
+void unitAnimModeSetAndRefresh(MapUnit* m, u8 v);
 
-void fn_800F629C(MapUnit* m, void* mdl);
+void unitModelHideListedParts(MapUnit* m, void* mdl);
 
-void fn_800F64D4(MapUnit* m);
+void unitAnimFieldsInit(MapUnit* m);
 
-void fn_800F651C(MapUnit* m, int k);
+void unitAnimFilesPreload(MapUnit* m, int k);
 
-void fn_800F6604(MapUnit* m, char* name);
+void unitAnimFilesPreloadByName(MapUnit* m, char* name);
 
-BOOL fn_800F66F8(MapUnit* m, int k);
+BOOL unitAnimFilesReady(MapUnit* m, int k);
 
-BOOL fn_800F67E4(MapUnit* m, char* name);
+BOOL unitAnimFilesReadyByName(MapUnit* m, char* name);
 
-void fn_800F68DC(MapUnit* m, int k);
+void unitModelFilesPreload(MapUnit* m, int k);
 
-BOOL fn_800F69E4(MapUnit* m);
+BOOL unitModelFilesReady(MapUnit* m);
 
 
 /* The volatile read on the test is a workaround, not recovered source: the
@@ -461,40 +462,40 @@ BOOL fn_800F69E4(MapUnit* m);
 static inline void MU_Release(MapUnit* m) {
     if (*(volatile u16*)&m->flags & 2) {
         m->flags &= ~2;
-        fn_80104ABC(m);
-        fn_80006EE0(m->model);
+        unitProcNodesDestroyForUnit(m);
+        gActorDestroy(m->model);
         if (m->unkE0) {
-            fn_8023F1A8(m->unkE0);
+            fileTableReleaseByHandle(m->unkE0);
             m->unkE0 = NULL;
         }
         m->unkDC = NULL;
     }
 }
-void fn_800F7410(MapUnit* m, int reinit);
+void unitModelStop(MapUnit* m, int reinit);
 
-void fn_800F74D0(MapUnit* m, int k);
+void unitModelRestartIfChanged(MapUnit* m, int k);
 
-int fn_800F760C(MapUnit* m);
+int unitAnimLowHpModeCheck(MapUnit* m);
 
-BOOL fn_800F7724(MapUnit* m);
+BOOL unitFigureIsShown(MapUnit* m);
 
-Vec fn_800F7790(MapUnit* m);
+Vec unitModelCentrePosition(MapUnit* m);
 
-void fn_800F7D04(MapUnit* m);
+void unitModelAnimAdvance(MapUnit* m);
 
-void fn_800F7D30(void);
+void glowBoxReset(void);
 
-void fn_800F7D5C(void);
+void glowBoxFinish(void);
 
-void fn_800F7E40(int h);
+void modelGlowRender(int h);
 
-void fn_800F7F04(void);
+void mapGlowCopyStep(void);
 
-void fn_800F8030(void* a);
+void mapGlowCallbackRegister(void* a);
 
-void fn_800F87CC(void);
+void minimapRenderSchedule(void);
 
-void fn_800F8810(void* a);
+void minimapTexObjInit(void* a);
 
 
 static inline u8 TileShade(MapUnit* m) {
@@ -506,19 +507,19 @@ static inline u8 TileShade(MapUnit* m) {
 static inline int MapCheck2(MapUnit* m) {
     s8 x = m->x;
     s8 y = m->y;
-    return fn_80117A0C(lbl_803EC898, x, y);
+    return mapCellIsOutside(lbl_803EC898, x, y);
 }
-void fn_800F91B8(MapUnit* m);
+void unitFigureDraw(MapUnit* m);
 
-void fn_800F9890(void);
+void unitFadeLevelStep(void);
 
-void fn_800F98CC(void);
+void unitShadowCallbackRegister(void);
 
-void fn_800FAD48(void);
+void unitMarkerOverlayRegister(void);
 
-BOOL fn_800FADA0(MapUnit* m);
+BOOL unitModelIsLoaded(MapUnit* m);
 
-BOOL fn_800FADB8(MapUnit* m);
+BOOL unitIsOutsideMap(MapUnit* m);
 
 
 static inline ModelHdr* MU_Hdr(MapUnit* m) {
@@ -536,13 +537,13 @@ static inline u32 ModelBit5(ModelHdr* h) {
 #pragma push
 #pragma auto_inline off
 
-BOOL fn_800FAE98(MapUnit* m);
+BOOL unitAnimIsIdleOrBlocked(MapUnit* m);
 
 #pragma pop
 
-void fn_800FAF78(MapUnit* m);
+void unitAnimJumpToEnd(MapUnit* m);
 
-int fn_800FAFD4(MapUnit* m, int ev);
+int unitModelNodeMatches(MapUnit* m, int ev);
 
 
 static inline f32 MU_AngleTo(MapUnit* m, f32 x, f32 y) {
@@ -552,24 +553,24 @@ static inline f32 MU_AngleTo(MapUnit* m, f32 x, f32 y) {
     {
         f32 my = m->y;
         f32 mx = m->x;
-        return fn_80176A4C(mx, my, x, y);
+        return angleBetween(mx, my, x, y);
     }
 }
-f32 fn_800FB08C(MapUnit* m, MapUnit* o);
+f32 unitHeadingToUnit(MapUnit* m, MapUnit* o);
 
-f32 fn_800FB100(MapUnit* m, f32 x, f32 y);
+f32 unitHeadingToPoint(MapUnit* m, f32 x, f32 y);
 
-Vec fn_800FB178(MapUnit* m, f32 s);
+Vec unitModelCardOffset(MapUnit* m, f32 s);
 
-void fn_800FB228(MapUnit* m, BOOL on);
+void unitModelSetFlag8(MapUnit* m, BOOL on);
 
-void fn_800FB258(MapUnit* m, BOOL on);
+void unitModelSetFlag10(MapUnit* m, BOOL on);
 
-void fn_800FB288(MapUnit* m, BOOL on);
+void unitModelSetFlag20(MapUnit* m, BOOL on);
 
-void fn_800FB2B8(MapUnit* m, void* w);
+void unitHeadingWrite(MapUnit* m, void* w);
 
-void fn_800FB304(MapUnit* m, void* r);
+void unitAnimFieldsInitFromRecord(MapUnit* m, void* r);
 
 
 static inline PoolNode* Pool_Next(ObjPair* p, PoolNode* n) {
@@ -597,7 +598,7 @@ static inline void Pool_Free(ObjPair* p, PoolNode* n) {
         p->used--;
     }
 }
-void fn_800FB824(void);
+void unitShadowBlobsRender(void);
 
 
 static inline PoolNode* Pool_Alloc(ObjPair* p) {
@@ -618,18 +619,18 @@ static inline PoolNode* Pool_Alloc(ObjPair* p) {
     p->used++;
     return n;
 }
-void fn_800FB904(s16 id, f32 x, f32 y);
+void unitShadowBlobAdd(s16 id, f32 x, f32 y);
 
-void fn_800FC550(MUProc* q);
+void procMuBlendEnd(MUProc* q);
 
-void fn_800FC56C(MUProc* q);
+void muTransferWaitAnimDone(MUProc* q);
 
 
 #pragma use_lmw_stmw off
 /* ---- from rE_800E5DE4/wip/fn_800FAE08.c ---- */
 /* Uses the MapUnit struct and externs from ../fn_800F3360.c. */
-/* fn_800FAE08: 13 of 36 words differ: FP load order / fcmpu operand order. The original loads offX before x and reuses one 0x8 conversion slot; a TileCenter(s8) inline fixes the stack slot but not the order. */
-BOOL fn_800FAE08(MapUnit* m) {
+/* unitIsOffItsSquare: 13 of 36 words differ: FP load order / fcmpu operand order. The original loads offX before x and reuses one 0x8 conversion slot; a TileCenter(s8) inline fixes the stack slot but not the order. */
+BOOL unitIsOffItsSquare(MapUnit* m) {
     if (0.5f + (f32)m->mapX != m->x + m->offX) {
         return 1;
     }

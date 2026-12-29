@@ -1,4 +1,5 @@
-/* fn_80202344, zero-idiom family, round 20 copy: complete self-contained draft, class `other`.
+#include "game/names.h"
+/* sellShopSellListBuild, zero-idiom family, round 20 copy: complete self-contained draft, class `other`.
  * Source: wip/r15a/fn_80202344.cpp, improved this round: 374 of 374 instructions (was 373, frame 0x10 too big).
  * Fixes: the header row's v2C takes the 12-byte constant lbl_8038E4B0 {0,0x60,0} by value (was a local
  * initialiser), position set through one setXY inline, v38 takes no argument.
@@ -8,22 +9,22 @@
  */
 #include "game/rI_801DD7D4/fn_wf.h"
 extern "C" {
-void* fn_801E5640(void*, int, int);
-void fn_801E5734(void*, void*);
+void* uiTaskWindowFindById(void*, int, int);
+void uiSlideTaskMoveEntryToEnd(void*, void*);
 void fn_8028BFD8(void*, void*, void*, int, int);
-void fn_80204454(void* p);
-void fn_801ECD88(void* p, void* arg);
+void sellShopRowListInit(void* p);
+void scrollListNodesFreeDtor(void* p, void* arg);
 void* memset(void*, int, u32);
 extern u8 lbl_8038E548[], lbl_8038CED8[], lbl_8038E518[], lbl_8038E4E8[];
 extern char lbl_8036FBC0[];
 extern u8 lbl_803CAB38[];
-int fn_80060754(void*);
-void* fn_801059B0(void);
-void fn_8014BED4(void*, void*);
-void* fn_800D4188(const char*, void*);
-void fn_800D3BCC(void*, int);
+int gameDataHasConvoy(void*);
+void* convoyListForCurrentArmy(void);
+void talkOpenById(void*, void*);
+void* menuObjectSpawn(const char*, void*);
+void rectFadeProcSpawnIn(void*, int);
 struct Z8 { u8 v; };
-void fn_802044F4(void*, Z8*);
+void sellShopRowListMergeSort(void*, Z8*);
 }
 struct El { void f(); u8 p[0xc]; };
 typedef void (El::*MF)();
@@ -96,7 +97,7 @@ static inline BB* mkB() {
         b->x80 = 0.0f;
         b->x84 = 0;
         b->x86 = 0;
-        fn_8028BFD8(b->arr, fn_80204454, fn_801ECD88, 0xc, 8);
+        fn_8028BFD8(b->arr, sellShopRowListInit, scrollListNodesFreeDtor, 0xc, 8);
         b->xf0 = 0;
         memset(b->x58, 0, 0x10);
         memset(b->x68, 0, 0x10);
@@ -125,7 +126,7 @@ static inline BB* mkB() {
             b->xf8->x1 = b->xf8->x0 + (s16)(b->w.x1 - b->w.x0);
             b->xf8->flags |= 0x10;
             ((VA*)b->xf8)->v2C(lbl_8038E4B0);
-            fn_801E2F40(b, b->xf8);
+            uiWindowAddChild(b, b->xf8);
             b->w.tx = 0x12;
             b->w.ty = 8;
             b->x7e = 6;
@@ -133,7 +134,7 @@ static inline BB* mkB() {
     }
     return b;
 }
-extern "C" void fn_80202344(Sc* o) {
+extern "C" void sellShopSellListBuild(Sc* o) {
     BB* b = mkB();
     o->x40 = b;
     if (b) b->w.rc++;
@@ -159,8 +160,8 @@ extern "C" void fn_80202344(Sc* o) {
             }
         }
     }
-    if (fn_80060754(lbl_803CAB38)) {
-        int* c = (int*)fn_801059B0();
+    if (gameDataHasConvoy(lbl_803CAB38)) {
+        int* c = (int*)convoyListForCurrentArmy();
         VL* l = (VL*)o->x40;
         int k = 0;
         for (int i = 0; i < c[0]; i++) {
@@ -172,17 +173,17 @@ extern "C" void fn_80202344(Sc* o) {
     {
         BB* q = o->x40;
         int i = 0;
-        while (1) { ZC e; fn_802044F4((u8*)q + i * 0xc + 0x88, (Z8*)&e); if (++i == 8) break; }
+        while (1) { ZC e; sellShopRowListMergeSort((u8*)q + i * 0xc + 0x88, (Z8*)&e); if (++i == 8) break; }
     }
     o->x40->x51 = 0;
     ((VM38*)o->x40)->v38();
-    fn_801E5448(o, o->x40);
-    fn_8014BED4(o->x48->x0, o);
-    o->x4c = fn_800D4188(lbl_8036FBC0 + 0xc, o);
-    fn_800D3BCC(o->x4c, 0xc);
+    uiSlideTaskInsertEntry(o, o->x40);
+    talkOpenById(o->x48->x0, o);
+    o->x4c = menuObjectSpawn(lbl_8036FBC0 + 0xc, o);
+    rectFadeProcSpawnIn(o->x4c, 0xc);
     {
     int s = o->x48->x30;
-    void* w = fn_801E5640(o, -0x1000, 0);
+    void* w = uiTaskWindowFindById(o, -0x1000, 0);
     if (w) *(int*)((u8*)w + 0x64) = s;
     }
 }

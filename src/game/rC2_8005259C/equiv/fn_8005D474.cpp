@@ -1,4 +1,5 @@
-/* EQUIVALENT (sched, round 19b): fn_8005D474. Adds the same screen object as the fn_8005B508 family unless the command context byte +0xC is 0x81.
+#include "game/names.h"
+/* EQUIVALENT (sched, round 19b): prepCaptionBarBuildUnlessAction81. Adds the same screen object as the prepOutfitBackdropWindowBuild family unless the command context byte +0xC is 0x81.
  * Moved instructions (checked with dd.py): the same three constant loads in the inlined sprite constructor as in equiv/fn_8005B508.cpp (copy of that constructor below). */
 #include "game/rC2_8005259C/decls.h"
 #pragma use_lmw_stmw on
@@ -64,23 +65,23 @@ static inline void sprAdd(void* proc) {
     p->f38 |= 0x10;
     p->f60 = 0;
     p->f28 = 8;
-    fn_801E5448(proc, p);
-    q = fn_801E5640(proc, -0x1000, 0);
+    uiSlideTaskInsertEntry(proc, p);
+    q = uiTaskWindowFindById(proc, -0x1000, 0);
     if (q) {
         q->f60 = 1;
     }
 }
 
-extern "C" void fn_80058094(void);
-extern "C" void fn_8005D474(void* proc) {
+extern "C" void armyListMoveFlaggedLast(void);
+extern "C" void prepCaptionBarBuildUnlessAction81(void* proc) {
     switch (((u8*)&lbl_803CA870)[0xc]) {
     case 0x81:
-        fn_80083DC4(proc, 0x27);
+        procScriptGotoState(proc, 0x27);
         break;
     default:
         sprAdd(proc);
-        fn_80058094();
-        fn_80083B78(proc);
+        armyListMoveFlaggedLast();
+        nodeUnblock(proc);
         break;
     }
 }

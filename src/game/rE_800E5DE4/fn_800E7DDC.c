@@ -1,12 +1,13 @@
+#include "game/names.h"
 /* NEAR MISS (size 0x90 vs 0x94): the original materialises the pool string
- * base+0x46 into r31 before calling fn_8002DD1C (string-literal + inline
+ * base+0x46 into r31 before calling battleEffectAttackerSideSelect (string-literal + inline
  * artefact). With extern lbl_8036707C + offset the add is sunk into the else
  * branch. Probably needs the real string literals of the pool. */
 #include "game/rE_800E5DE4/types.h"
-extern EvProc* fn_80081194(void* type, void* parent);
-extern void fn_800E5DE4(EvProc* p, void (*cb)(EvProc*), const char* name);
-extern int fn_8002DD1C(void*);
-extern s8 fn_800F0994(const char*);
+extern EvProc* spriteCreateActive(void* type, void* parent);
+extern void battleEffectTaskSetup(EvProc* p, void (*cb)(EvProc*), const char* name);
+extern int battleEffectAttackerSideSelect(void*);
+extern s8 animModeIndexByName(const char*);
 extern u8 lbl_803C8E80[];
 extern u8 lbl_8036707C[];
 
@@ -56,17 +57,17 @@ void pool_707c() {
     s = ""; /* 0x20b */
 }
 static inline void EvProc_SetSkill(EvProc* p, const char* name) {
-    if (fn_8002DD1C(lbl_803C8E80) == 2) {
+    if (battleEffectAttackerSideSelect(lbl_803C8E80) == 2) {
         p->unk6E = -1;
     } else {
-        p->unk6E = fn_800F0994(name);
+        p->unk6E = animModeIndexByName(name);
     }
 }
 
 extern u8 lbl_80384618[];
 
-void fn_800E7DDC(void* parent, void (*cb)(EvProc*)) {
-    EvProc* p = fn_80081194(lbl_80384618, parent);
-    fn_800E5DE4(p, cb, "EID_HEALINGHAND_HEAL");
+void healingHandHealEffect(void* parent, void (*cb)(EvProc*)) {
+    EvProc* p = spriteCreateActive(lbl_80384618, parent);
+    battleEffectTaskSetup(p, cb, "EID_HEALINGHAND_HEAL");
     EvProc_SetSkill(p, "\x89""\x9c""\x8b""`\x82""T");
 }

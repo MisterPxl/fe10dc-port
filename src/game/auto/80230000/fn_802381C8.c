@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 M2C_UNK DCInvalidateRange();
 M2C_UNK fn_8031D284();
@@ -7,7 +8,7 @@ extern u8 lbl_80423120[0x20];
 extern u8 lbl_80423140[0x2338];
 
 #if TARGET_PC
-void fn_802381C8(void) {
+void fileCopyThreadLoop(void) {
     /* host: the job {u32 dst, u32 src, u32 size, u32, u32 callback, u32 arg} holds window
        addresses (callback: Wii text address); memmove/the callback get host pointers */
     s8 *sp8;
@@ -26,7 +27,7 @@ void fn_802381C8(void) {
     }
 }
 #else
-void fn_802381C8(void) {
+void fileCopyThreadLoop(void) {
     s8 *sp8;
     M2C_UNK (*temp_r12)(s32, s32, s32, s32);
 

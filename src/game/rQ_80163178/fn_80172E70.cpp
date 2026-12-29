@@ -1,32 +1,33 @@
+#include "game/names.h"
 #include "game/rQ_80163178/common.h"
 struct Sb { u8 d[0xC]; };
 extern "C" {
 extern u8 lbl_80387308[];
 extern struct Sb* lbl_804CB814;
 extern u8 lbl_803CAB38[];
-int fn_8010E2F4(void*);
+int unitLinkChainLength(void*);
 extern u8 lbl_803872F8[];
 extern u8 lbl_80387338[];
 void* memset(void*, int, u32);
-void fn_80163010(AiCfg*, Unit*);
-void fn_80045120(AiAct*, Unit*);
-void fn_80045548(AiAct*);
-void fn_80166720(Unit*);
-void fn_8010E41C(u8*, int);
-int fn_80152C20(void*, void*, int);
+void aiHookNop(AiCfg*, Unit*);
+void moveSessionStartForUnit(AiAct*, Unit*);
+void moveSessionRestorePosition(AiAct*);
+void aiBuildDangerMap(Unit*);
+void armyRelationTableBuild(u8*, int);
+int aiSearchAttack(void*, void*, int);
 }
 static inline BOOL IsNz(int v) {
     return v != 0;
 }
 static inline BOOL SideOn(int i, int k) {
     BOOL r = 0;
-    if (fn_8010E2F4(&lbl_804CB814[i]) > 0 && lbl_803CAB38[k] == 1) {
+    if (unitLinkChainLength(&lbl_804CB814[i]) > 0 && lbl_803CAB38[k] == 1) {
         r = 1;
     }
     return r;
 }
 static inline bool Not(bool v) { return !v; }
-extern "C" u8 fn_80172E70(void) {
+extern "C" u8 aiPickUnitSeqStart(void) {
     AiAct* act;
     int m;
     Unit* best;
@@ -48,7 +49,7 @@ extern "C" u8 fn_80172E70(void) {
     x = x | SideOn(2, 0x16);
     m = 0x80000000;
     best = 0;
-    fn_8010E41C(tbl, 0);
+    armyRelationTableBuild(tbl, 0);
     y = Not(x);
     for (id = 1; id <= 0xFE; id++) {
         v = UnitGet(id);
@@ -56,11 +57,11 @@ extern "C" u8 fn_80172E70(void) {
             if (tbl[v->team[8]] && !(v->flags10C & 0x9D)) {
                 v->m3D0[0] = 0x40;
                 v->b3BC = 0;
-                fn_80163010(&lbl_804183F0, v);
+                aiHookNop(&lbl_804183F0, v);
                 lbl_804183F0.done = 0;
                 memset(lbl_804183F0.res, 0, 0x14);
-                fn_80045120(act, v);
-                fn_80166720(v);
+                moveSessionStartForUnit(act, v);
+                aiBuildDangerMap(v);
                 {
                     Filt* s;
                     a1.u = v;
@@ -73,13 +74,13 @@ extern "C" u8 fn_80172E70(void) {
                     }
                     b1.vt = lbl_80387338;
                     b1.u = v;
-                    if (fn_80152C20(s, &b1, 0xF) && (v->b3BC & 2) && v->h3BE > m) {
+                    if (aiSearchAttack(s, &b1, 0xF) && (v->b3BC & 2) && v->h3BE > m) {
                         m = v->h3BE;
                         best = v;
                     }
                 }
                 lbl_804183F0.done = 0;
-                fn_80045548(act);
+                moveSessionRestorePosition(act);
             }
         }
     }
@@ -87,11 +88,11 @@ extern "C" u8 fn_80172E70(void) {
         Filt* s;
         best->m3D0[0] = 0x40;
         best->b3BC = 0;
-        fn_80163010(&lbl_804183F0, best);
+        aiHookNop(&lbl_804183F0, best);
         lbl_804183F0.done = 0;
         memset(lbl_804183F0.res, 0, 0x14);
-        fn_80045120(act, best);
-        fn_80166720(best);
+        moveSessionStartForUnit(act, best);
+        aiBuildDangerMap(best);
         a.u = best;
         a.vt = lbl_80387308;
         c.u = best;
@@ -102,7 +103,7 @@ extern "C" u8 fn_80172E70(void) {
         }
         b.vt = lbl_80387338;
         b.u = best;
-        fn_80152C20(s, &b, 0xF);
+        aiSearchAttack(s, &b, 0xF);
     }
     return lbl_804183F0.done;
 }

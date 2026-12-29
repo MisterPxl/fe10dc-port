@@ -1,3 +1,4 @@
+#include "game/names.h"
 #ifndef RB_RANGE_H
 #define RB_RANGE_H
 #include "game/rB_8002E1C4/types.h"
@@ -58,30 +59,30 @@ typedef struct Functor {
 } Functor;
 
 extern u8 lbl_803E7320[];
-void fn_800CFB34(void* map);
+void pairListInit(void* map);
 #if TARGET_PC
-FE10_PROTO void fn_800CFC50(void* layer, s8 x, s8 y, u8 v, void *);
+FE10_PROTO void recordListAppendInit(void* layer, s8 x, s8 y, u8 v, void *);
 #ifdef __cplusplus
-#define fn_800CFC50(l, x, y, v, m) fn_800CFC50(l, x, y, v, (void*)(uintptr_t)(m))   /* C++: int argument in a pointer slot */
+#define fn_800CFC50(l, x, y, v, m) recordListAppendInit(l, x, y, v, (void*)(uintptr_t)(m))   /* C++: int argument in a pointer slot */
 #endif
 #else
-void fn_800CFC50(void* layer, s8 x, s8 y, u8 v, int mode);
+void recordListAppendInit(void* layer, s8 x, s8 y, u8 v, int mode);
 #endif
-MapUnit* fn_8012CF28(s8 x, s8 y);
-int fn_8010E398(void* a, void* b);   /* same side? */
-s16 fn_801237EC(MapUnit* u);         /* max HP */
-int fn_80108F68(void* p);
-int fn_8011B77C(void* skills, void* sid); /* has skill */
-int fn_80111F5C(Item* s);
+MapUnit* unitFindAtTile(s8 x, s8 y);
+int armyRelation(void* a, void* b);   /* same side? */
+s16 unitEffectiveMaxHp(MapUnit* u);         /* max HP */
+int unitStatusAnyActive(void* p);
+int skillTableHasName(void* skills, void* sid); /* has skill */
+int itemSlotRepairable(Item* s);
 
 static inline void markT(MapUnit* t, int mode)
 {
-    fn_800CFC50(lbl_803E7320, t->x, t->y, t->xfc, mode);
+    recordListAppendInit(lbl_803E7320, t->x, t->y, t->xfc, mode);
 }
 
 static inline u8 sameSide(Functor* self, MapUnit* t)
 {
-    return (u8)fn_8010E398(self->u->xf4, t->xf4);
+    return (u8)armyRelation(self->u->xf4, t->xf4);
 }
 
 #endif

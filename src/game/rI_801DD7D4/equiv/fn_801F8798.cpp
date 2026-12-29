@@ -1,24 +1,25 @@
-/* fn_801F8798 (0x898): builds the widgets of the convoy unit-select screen: the unit list (0x84, id 0x100,
- * starts above the screen with sz 0.5), the selector (0x7c, id 0x103, callback fn_801F7F28), a caption
+#include "game/names.h"
+/* useItemScreenOpen (0x898): builds the widgets of the convoy unit-select screen: the unit list (0x84, id 0x100,
+ * starts above the screen with sz 0.5), the selector (0x7c, id 0x103, callback useItemHolderItemUsableCheck), a caption
  * (0x50, id 0x102), a detail box (0x50, id 0x101) and two info panels (0x58 id 0x107, 0x50 id 0x108).
- * Sibling of fn_801F19A0. Class `regs` (round 20): same instructions, order and references.
+ * Sibling of outfitSelectUnitStep. Class `regs` (round 20): same instructions, order and references.
  * Note: this function was listed with the zero-idiom family in earlier notes, but it contains no list
  * sort and no `mr rZ,rI` idiom.
  * Caveat: constructors are inlines over plain structs (fn_wf.h); the two info panels are used without a
  * null check after allocation, as in the original. */
-/* (declarations shared with fn_801F19A0): builds the four widgets of a unit-list screen (0x84 unit list, 0x7c selector,
+/* (declarations shared with outfitSelectUnitStep): builds the four widgets of a unit-list screen (0x84 unit list, 0x7c selector,
    0x50 caption, 0x50 detail box) and fills the list from both unit chains. */
 #include "game/rI_801DD7D4/fn_wf.h"
 #pragma auto_inline off
 extern "C" {
-int fn_8002460C(void);
-void fn_801EA538(void*, void*);
-void fn_801E5734(void*, void*);
+int reinforceProcIsRunning(void);
+void unitPanelModelAttach(void*, void*);
+void uiSlideTaskMoveEntryToEnd(void*, void*);
 extern u8 lbl_8038CDE8[], lbl_8038CA50[], lbl_8038CA18[], lbl_8038CEA8[], lbl_8038CE68[], lbl_8038CE30[];
 extern u8 lbl_803CA870[];
-void fn_801E7938(void*, void*);
-void fn_801F7F28(void* p, void* arg);
-void* fn_801E5640(void*, int, int);
+void unitListWindowCursorToEntry(void*, void*);
+void useItemHolderItemUsableCheck(void* p, void* arg);
+void* uiTaskWindowFindById(void*, int, int);
 extern char lbl_8036F03C[];
 }
 #if TARGET_PC
@@ -135,10 +136,10 @@ static inline void addAll(VA* l, u8* n) { while (n != NULL) { l->v30(n); n = ((u
 static inline void addAll(VA* l, u8* n) { while (n != NULL) { l->v30(n); n = *(u8**)(n + 0xe8); } }
 #endif
 static inline void setHelp(void* s, const char* const& t) {
-    HH* h = (HH*)fn_801E5640(s, -0x1000, 0);
+    HH* h = (HH*)uiTaskWindowFindById(s, -0x1000, 0);
     if (h != NULL) h->a64 = t;
 }
-extern "C" void fn_801F8798(Sc* o) {
+extern "C" void useItemScreenOpen(Sc* o) {
 #if TARGET_PC
     void* g = ((void*)fe10_p32(*(u32*)(lbl_803CA870)));
 #else
@@ -151,9 +152,9 @@ extern "C" void fn_801F8798(Sc* o) {
     }
     o->x40->w.a28 = 8;
     o->x40->w.id = 0x100;
-    if (fn_8002460C() == 0) addAll((VA*)o->x40, ((Units*)lbl_804CB814)->h0);
+    if (reinforceProcIsRunning() == 0) addAll((VA*)o->x40, ((Units*)lbl_804CB814)->h0);
     addAll((VA*)o->x40, ((Units*)lbl_804CB814)->h3c);
-    fn_801E7938(o->x40, g);
+    unitListWindowCursorToEntry(o->x40, g);
     o->x40->w.sz = 0.5f;
     {
         L7C* p = newN();
@@ -162,17 +163,17 @@ extern "C" void fn_801F8798(Sc* o) {
     }
     o->x4c->w.a28 = 8;
     o->x4c->w.id = 0x103;
-    ((VA*)o->x4c)->v34(fn_801E7A28(o->x40));
+    ((VA*)o->x4c)->v34(unitListWindowEntryAtCursor(o->x40));
     o->x4c->a4c = 1;
     o->x4c->a68 = 1;
     o->x4c->a4e = 0;
     {
         L7C* l = o->x4c;
-        l->a74 = (void*)fn_801F7F28;
+        l->a74 = (void*)useItemHolderItemUsableCheck;
         l->a78 = g;
     }
     o->x4c->a50 = ((int*)lbl_803CA870)[7];
-    fn_801E5448(o, o->x4c);
+    uiSlideTaskInsertEntry(o, o->x4c);
     {
         L50a* p = newC();
         o->x48 = p;
@@ -188,23 +189,23 @@ extern "C" void fn_801F8798(Sc* o) {
     }
     o->x44->w.id = 0x101;
     o->x44->w.a28 = 8;
-    fn_801EA538(o->x44, fn_801E7A28(o->x40));
+    unitPanelModelAttach(o->x44, unitListWindowEntryAtCursor(o->x40));
     {
         K58* k = newK58();
         k->w.id = 0x107;
-        k->a40 = fn_801E7A28(o->x40);
+        k->a40 = unitListWindowEntryAtCursor(o->x40);
         k->a44 = 1;
         k->w.a28 = 8;
-        fn_801E5448(o, k);
+        uiSlideTaskInsertEntry(o, k);
     }
     {
         K50* k = newK50();
         k->w.id = 0x108;
         k->a44 = 0;
-        k->a40 = fn_801E7A28(o->x40);
+        k->a40 = unitListWindowEntryAtCursor(o->x40);
         k->w.a28 = 8;
-        fn_801E5448(o, k);
+        uiSlideTaskInsertEntry(o, k);
     }
-    fn_801E5734(o, o->x4c);
+    uiSlideTaskMoveEntryToEnd(o, o->x4c);
     setHelp(o, lbl_8036F03C + 0x15b);
 }

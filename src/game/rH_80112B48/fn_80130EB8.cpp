@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Camera script tick: advance the time, ease it by the key's curve and apply the keys, 80130EB8. */
 #include "game/rH_80112B48/types.h"
 #pragma auto_inline off
@@ -40,11 +41,11 @@ struct Evs {
 };
 #endif
 extern u32 lbl_804CB700;
-extern void fn_80083DC4(Evs*, int);
-extern void fn_80130BB4(Evs*, f32);
-extern f32 fn_8001EF30(f32, f32, f32, f32);
-extern f32 fn_8001ECE4(int, f32, f32, f32, f32);
-extern f32 fn_8001EBC8(int, f32, f32, f32, f32);
+extern void procScriptGotoState(Evs*, int);
+extern void eventCameraStep(Evs*, f32);
+extern f32 lerpFloat(f32, f32, f32, f32);
+extern f32 easeInCurve(int, f32, f32, f32, f32);
+extern f32 easeOutCurve(int, f32, f32, f32, f32);
 static inline int Idx(Evs* s, f32 t) {
     Ev* e;
     int r;
@@ -65,7 +66,7 @@ static inline Ev* Get(Evs* s, int i) {
     if (i >= s->cnt[4]) return 0;
     return &s->first[4][i];
 }
-void fn_80130EB8(Evs* s) {
+void eventCameraTick(Evs* s) {
     /*P*/
     int k;
     f32 t;
@@ -82,7 +83,7 @@ void fn_80130EB8(Evs* s) {
     if (s->t34 >= s->maxk) {
         s->t34 = s->maxk;
         s->done = 1;
-        fn_80083DC4(s, 0);
+        procScriptGotoState(s, 0);
     }
     k = -1;
     t = s->t34;
@@ -105,33 +106,33 @@ void fn_80130EB8(Evs* s) {
     l = b - a;
     switch (mode) {
     case 0:
-        t = fn_8001EF30(a, b, l, d);
+        t = lerpFloat(a, b, l, d);
         break;
     case 1:
-        t = fn_8001EF30(a, b, l, d);
-        t = fn_8001EF30(t, fn_8001ECE4(2, a, b, l, d), l, d);
+        t = lerpFloat(a, b, l, d);
+        t = lerpFloat(t, easeInCurve(2, a, b, l, d), l, d);
         break;
     case 2:
-        t = fn_8001EF30(a, b, l, d);
-        t = fn_8001EF30(t, fn_8001EBC8(2, a, b, l, d), l, d);
+        t = lerpFloat(a, b, l, d);
+        t = lerpFloat(t, easeOutCurve(2, a, b, l, d), l, d);
         break;
     case 3: {
         f32 h = l / 2.0f;
         if (d < h) {
-            t = fn_8001ECE4(2, a, l / 2.0f + a, h, d);
+            t = easeInCurve(2, a, l / 2.0f + a, h, d);
         } else {
-            t = fn_8001EBC8(2, l / 2.0f + a, b, h, d - l / 2.0f);
+            t = easeOutCurve(2, l / 2.0f + a, b, h, d - l / 2.0f);
         }
         break;
     }
     }
     switch (k) {
     case 0:
-        t = fn_8001EF30(fn_8001EF30(a, b, l, d), t, l, d);
+        t = lerpFloat(lerpFloat(a, b, l, d), t, l, d);
         break;
     default:
         break;
     }
-    fn_80130BB4(s, t);
+    eventCameraStep(s, t);
 }
 }

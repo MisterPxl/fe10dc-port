@@ -1,4 +1,5 @@
-/* NOT MATCHING, not compiled. fn_80117E30: size 0x15C vs 0x144; needs the cur grid base and index computed like the original (lwz cur; slwi; add). */
+#include "game/names.h"
+/* NOT MATCHING, not compiled. mapRangeClipToSide: size 0x15C vs 0x144; needs the cur grid base and index computed like the original (lwz cur; slwi; add). */
 /* Clear a side of the move grids, 80117E30. Support gain, 8012EAB4 tried. */
 #include "game/rH_80112B48/unit.h"
 #include "game/rH_80112B48/map.h"
@@ -14,7 +15,7 @@ extern Map lbl_803EC898;
 
 #pragma push
 #pragma use_lmw_stmw on
-void fn_80117E30(Map* m, s8 x, s8 y, int d) {
+void mapRangeClipToSide(Map* m, s8 x, s8 y, int d) {
     /*P*/
     Map* g = &lbl_803EC898;
     int j;

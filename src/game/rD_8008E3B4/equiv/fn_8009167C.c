@@ -1,4 +1,5 @@
-/* EQUIVALENT (register-only, round 19): fn_8009167C at regs level (30 words in the unrolled inner loop); wip fragment made self-contained. */
+#include "game/names.h"
+/* EQUIVALENT (register-only, round 19): scriptUnitAddSkillWhatever at regs level (30 words in the unrolled inner loop); wip fragment made self-contained. */
 #include "game/rD_8008E3B4/types.h"
 
 /* The original uses stmw/lmw for multi-register saves, not _savegpr calls. */
@@ -7,124 +8,124 @@
 extern u8* lbl_804CB810;
 extern u8* lbl_804CB814;
 
-void fn_80126B80(void* u, int v);
-void fn_80128558(void* u, s8 v);
-void fn_80126D9C(void* u, int v);
-void fn_8011FF10(void* u, u8 v);
-u8 fn_8010E2F4(void* p);
-void* fn_8012CE54(void* pid);
-s8 fn_8012E9B4(void* a, void* b);
-void fn_8012E8A0(void* a, int i);
-int fn_8012E8BC(void* a, s8 i);
-void* fn_8024BC94(void);
-int fn_802457BC(void* p);
-void* fn_8024BCA0(void);
-int fn_80118098(void* map, s8 x, s8 y);
-void fn_801151BC(void* map, void* u);
-void* fn_8010B23C(void* x);
-int fn_8011B680(void* list, void* skill);
-int fn_8011AB30(void* list);
-int fn_80127A90(void* u);
-int fn_8011B8A4(void* list);
-void fn_8011B32C(void* list, void* skill);
-void fn_8011A36C(void* list);
+void unitSetExperience(void* u, int v);
+void unitSetTransformGauge(void* u, s8 v);
+void unitSetHp(void* u, int v);
+void unitSetBelong(void* u, u8 v);
+u8 unitLinkChainLength(void* p);
+void* unitFindByPersonName(void* pid);
+s8 unitSupportIndexOfUnit(void* a, void* b);
+void unitGetSupportPoints(void* a, int i);
+int unitSupportRankAt(void* a, s8 i);
+void* saveSystemBlockAddress(void);
+int saveGetRoundCount(void* p);
+void* saveGameBlockAddress(void);
+int mapCellTerrainId(void* map, s8 x, s8 y);
+void mapMoveCostGridBuildForUnit(void* map, void* u);
+void* skillRecordByName(void* x);
+int skillTableHasKey(void* list, void* skill);
+int skillTableCountRestricted(void* list);
+int unitSkillCapacityMax(void* u);
+int skillTableCapacityUsed(void* list);
+void skillTableRemoveKey(void* list, void* skill);
+void skillTableCompact(void* list);
 #if TARGET_PC
-FE10_PROTO void fn_8011AEA0(void* p, void *, int a, int b);
+FE10_PROTO void skillTableAddByName(void* p, void *, int a, int b);
 #else
-void fn_8011AEA0(void* p, int v, int a, int b);
+void skillTableAddByName(void* p, int v, int a, int b);
 #endif
-void fn_8011FF20(void* u, u8 v);
-void fn_80111B34(void* item);
-void fn_80111C24(void* item, int flag);
-void* fn_8010599C(u8 army);
-int fn_80060754(void* p);
-void* fn_801059B0(void);
-void fn_801053EC(void* p, void* item);
-void fn_80110D00(void* item, u8 v);
-int fn_801116F4(void* item);
-void* fn_801116B8(void* item);
-s8 fn_80127520(void* u);
-s8 fn_80127640(void* u);
-int fn_8012B35C(void* u, void* data);
-void fn_8012A088(void* u, int v);
-void fn_80103D50(void* u, int v);
+void unitSetTeamByte(void* u, u8 v);
+void itemSlotClearReturnSelf(void* item);
+void itemSlotDtor(void* item, int flag);
+void* convoyListForArmy(u8 army);
+int gameDataHasConvoy(void* p);
+void* convoyListForCurrentArmy(void);
+void itemListStoreDiscardingCheapest(void* p, void* item);
+void itemSlotSetUses(void* item, u8 v);
+int itemSlotWorth(void* item);
+void* itemSlotAttrsPtr(void* item);
+s8 unitEquippedWeaponIndex(void* u);
+s8 unitAccessorySlotIndexNone(void* u);
+int unitCanActOnItem(void* u, void* data);
+void unitEquipItem(void* u, int v);
+void unitAnimRecordStartOrReset(void* u, int v);
 #if TARGET_PC
-FE10_PROTO void fn_80110BFC(void* item, char *);
+FE10_PROTO void itemSlotInitByName(void* item, char *);
 #else
-void fn_80110BFC(void* item, int v);
+void itemSlotInitByName(void* item, int v);
 #endif
-int fn_8012BE78(void* u);
-int fn_8012BEF4(void* u);
+int unitWeaponCount(void* u);
+int unitUsableItemCount(void* u);
 #if TARGET_PC
-FE10_PROTO void fn_8012A440(void* u, void *);
+FE10_PROTO void unitAddItemByName(void* u, void *);
 #else
-void fn_8012A440(void* u, int v);
+void unitAddItemByName(void* u, int v);
 #endif
-void fn_8012A80C(void* u, s8 v);
-void fn_80110D38(void* item);
-void fn_8012A850(void* u);
-void* fn_8010B228(void* x);
-int fn_8012BD30(void* u, void* item);
-void fn_8010E41C(u8* mask, int v);
-int fn_8011F5B4(void* u);
-int fn_8011F6F8(void* u);
+void unitRemoveItemSlot(void* u, s8 v);
+void itemSlotClear(void* item);
+void unitCompactItems(void* u);
+void* itemRecordByName(void* x);
+int unitFindItemSlotById(void* u, void* item);
+void armyRelationTableBuild(u8* mask, int v);
+int unitIsScriptMovable(void* u);
+int unitIsUnderScenery(void* u);
 #if TARGET_PC
-FE10_PROTO void fn_801293F0(void* u, void *);
-FE10_PROTO void fn_80129438(void* u, void *);
-FE10_PROTO void fn_80129480(void* u, void *);
-FE10_PROTO void fn_801294C8(void* u, void *);
-FE10_PROTO void fn_80129510(void* u, void *);
-FE10_PROTO void fn_8011FE74(void* u, unsigned int);
-FE10_PROTO int * fn_8010B180(int v);
-FE10_PROTO void fn_8006234C(void* p, int a, char *);
+FE10_PROTO void unitSetAiAttackSeq(void* u, void *);
+FE10_PROTO void unitSetAiMoveSeq(void* u, void *);
+FE10_PROTO void unitSetAiTwiceMoveSeq(void* u, void *);
+FE10_PROTO void unitSetAiHealSeq(void* u, void *);
+FE10_PROTO void unitSetAiMoveTypeTable(void* u, void *);
+FE10_PROTO void unitMoveToStateList(void* u, unsigned int);
+FE10_PROTO int * groupRecordAt(int v);
+FE10_PROTO void chapterLoseTermSet(void* p, int a, char *);
 #else
-void fn_801293F0(void* u, int v);
-void fn_80129438(void* u, int v);
-void fn_80129480(void* u, int v);
-void fn_801294C8(void* u, int v);
-void fn_80129510(void* u, int v);
-void fn_8011FE74(void* u, void* x);
-int fn_8010B180(int v);
-void fn_8006234C(void* p, int a, int b);
+void unitSetAiAttackSeq(void* u, int v);
+void unitSetAiMoveSeq(void* u, int v);
+void unitSetAiTwiceMoveSeq(void* u, int v);
+void unitSetAiHealSeq(void* u, int v);
+void unitSetAiMoveTypeTable(void* u, int v);
+void unitMoveToStateList(void* u, void* x);
+int groupRecordAt(int v);
+void chapterLoseTermSet(void* p, int a, int b);
 #endif
-void fn_80061584(void* p, u8 v);
-void fn_80061A78(void* p, u8 a, u8 b, u8 c, u8 d);
-void fn_800615DC(void* p, int v);
-void fn_800626E0(void* p);
-void fn_80061808(void* p, f32 v);
-void fn_80062780(void* p);
+void gameDataChapterSet(void* p, u8 v);
+void gameDataTantoSet(void* p, u8 a, u8 b, u8 c, u8 d);
+void gameDataMoneySet(void* p, int v);
+void gameDataMoneyGet(void* p);
+void gameDataBonusExpSet(void* p, f32 v);
+void gameDataBonusExpGetInt(void* p);
 #if TARGET_PC
-FE10_PROTO void fn_80062318(void* p, int a, char *);
+FE10_PROTO void chapterWinTermSet(void* p, int a, char *);
 #else
-void fn_80062318(void* p, int a, int b);
+void chapterWinTermSet(void* p, int a, int b);
 #endif
-void fn_800453B4(void* p, u8 id);
+void actionStateSet(void* p, u8 id);
 extern void* lbl_804CA4E8;
-int fn_8011F428(void* u);
-void* fn_8012CECC(void* pid);
-void* fn_8010B200(void* x);
+int unitCanJoinParty(void* u);
+void* unitFindByPersonId(void* pid);
+void* jobRecordByName(void* x);
 extern u32 lbl_804CB700;
-void* fn_8009E898(void);
-void fn_80186F3C(void* u, void* x);
-void* fn_800C3558(void);
-void fn_80126EB0(void* u, s8 x, s8 y);
-void fn_8011E294(void* a, void* b);
-void fn_80114D00(void* p);
+void* eventParentGet(void);
+void classChangeSpawnKind5(void* u, void* x);
+void* scriptVmGetCurrent(void);
+void unitSetTilePosition(void* u, s8 x, s8 y);
+void unitLinkCarryPair(void* a, void* b);
+void mapUnitsAndFogRefresh(void* p);
 extern u8 lbl_803EC898[];
 extern void* lbl_804CA594;
-void fn_8011FFD0(void* u);
-void fn_800F74D0(void* u, int x);
-void fn_800F39DC(void* u);
-void fn_8011E300(void* u, s8 x, s8 y, int z);
-void* fn_8002C590(void* x);
+void unitApplyClassChange(void* u);
+void unitModelRestartIfChanged(void* u, int x);
+void unitMapPositionRefresh(void* u);
+void unitDropCarriedPartner(void* u, s8 x, s8 y, int z);
+void* battleDownedCombatant(void* x);
 extern u8 lbl_803C8E80[];
-void* fn_8010B1D8(void* x);
-void* fn_8012CF28(int x, int y);
-void* fn_8012D2B0(int x);
+void* personRecordByName(void* x);
+void* unitFindAtTile(int x, int y);
+void* armyFindHeroUnit(int x);
 #if TARGET_PC
-FE10_PROTO void* fn_8012D290(int);
+FE10_PROTO void* armyFirstUnitGroupLeader(int);
 #else
-void* fn_8012D290(void* x);
+void* armyFirstUnitGroupLeader(void* x);
 #endif
 
 static inline u8* GetUnit(u8 id)
@@ -137,61 +138,61 @@ static inline u8* GetUnit(u8 id)
 
 extern f32 lbl_804CD1B8;
 extern void* lbl_804CA4EC;
-u8 fn_80126B0C(void* u);
-int fn_8011B77C(void* p, void* q);
-s8 fn_801284C4(void* u);
-f32 fn_8012786C(void* u);
-u8 fn_801278F8(void* u);
-s16 fn_801237EC(void* u);
-s16 fn_8012386C(void* u);
-s16 fn_80123998(void* u);
-s16 fn_80123AC4(void* u);
-s16 fn_80123BF0(void* u);
-s16 fn_80123D1C(void* u);
-s16 fn_80123DC4(void* u);
-s16 fn_80123EF0(void* u);
-s8 fn_8012401C(void* u);
-s8 fn_8012408C(void* u);
-s8 fn_801241F4(void* u);
-u8 fn_80106E30(void* p);
-s16 fn_8012C250(void* u, int stat);
-int fn_8008E3B4(int id, u32 field);
+u8 unitGetExperience(void* u);
+int skillTableHasName(void* p, void* q);
+s8 unitGetTransformGauge(void* u);
+f32 unitBiorhythmRatio(void* u);
+u8 unitStat3WithBiorhythm(void* u);
+s16 unitEffectiveMaxHp(void* u);
+s16 unitEffectiveStrength(void* u);
+s16 unitEffectiveMagic(void* u);
+s16 unitEffectiveSkill(void* u);
+s16 unitEffectiveSpeed(void* u);
+s16 unitEffectiveLuck(void* u);
+s16 unitEffectiveDefense(void* u);
+s16 unitEffectiveResistance(void* u);
+s8 unitWeightBase(void* u);
+s8 unitEffectiveMovement(void* u);
+s8 unitEffectiveVision(void* u);
+u8 unitControlMode(void* p);
+s16 unitWeaponRankFor(void* u, int stat);
+int scriptUnitGet(int id, u32 field);
 
-int fn_8008E768(int id, u32 field, int value);
+int scriptUnitSet(int id, u32 field, int value);
 
-u8 fn_8008E844(int i);
+u8 scriptForceGetFirst(int i);
 
-u8 fn_8008E880(int i);
+u8 scriptForceGetCount(int i);
 
-u8 fn_8008E8AC(void* pid);
+u8 scriptUnitGetByPID(void* pid);
 
-u8 fn_8008E8E0(int id);
+u8 scriptUnitGetParent(int id);
 
-u8 fn_8008E930(int id);
+u8 scriptUnitGetChild(int id);
 
-u8 fn_8008E980(int i, void* x);
+u8 scriptForceUnitGetByPID(int i, void* x);
 
-u8 fn_8008E9E8(int x, int y);
+u8 scriptUnitGetByPos(int x, int y);
 
-u8 fn_8008EA1C(void);
+u8 scriptUnitGetHero(void);
 
-u8 fn_8008EA64(void);
+u8 scriptUnitGetDie(void);
 
-u8 fn_8008EAAC(int id);
+u8 scriptUnitGetNext(int id);
 
-u8 fn_8008EAF8(int id);
+u8 scriptUnitGetForce(int id);
 
-u32 fn_8008EB40(int id);
+u32 scriptUnitGetStatus(int id);
 
-int fn_8008EB84(int id, int mask);
+int scriptUnitClrStatus(int id, int mask);
 
-int fn_8008EBE8(int id, int mask);
+int scriptUnitSetStatus(int id, int mask);
 
-u32 fn_8008EC44(int id, u32 mask);
+u32 scriptUnitTstStatus(int id, u32 mask);
 
-int fn_8008EC8C(int id);
+int scriptUnitBreakup(int id);
 
-int fn_8008ED74(int id1, int id2);
+int scriptUnitPairup(int id1, int id2);
 
 
 static inline u8* GetUnitEE50(int id)
@@ -200,7 +201,7 @@ static inline u8* GetUnitEE50(int id)
     if (unit == NULL || *(int*)(unit + 0xec) == 0) {
         return NULL;
     }
-    if (!fn_8011B77C(unit + 0x12c, lbl_804CA594)) {
+    if (!skillTableHasName(unit + 0x12c, lbl_804CA594)) {
         return NULL;
     }
 #if TARGET_PC
@@ -213,29 +214,29 @@ static inline u8* GetUnitEE50(int id)
     }
     return unit;
 }
-int fn_8008EE50(int id);
+int scriptInstantUnitClassChange(int id);
 
-int fn_8008EF10(int id);
+int scriptUnitClassChange(int id);
 
-int fn_8008F07C(int id);
+int scriptUnitGetX(int id);
 
-int fn_8008F0C4(int id);
+int scriptUnitGetY(int id);
 
-int fn_8008F10C(int id);
+int scriptUnitGetDispX(int id);
 
-int fn_8008F164(int id);
+int scriptUnitGetDispY(int id);
 
-int fn_8008F1BC(int id);
+int scriptUnitGetMaxHP(int id);
 
-int fn_8008F21C(int id);
+int scriptUnitGetHP(int id);
 
-int fn_8008F264(int id, int v);
+int scriptUnitSetHP(int id, int v);
 
-int fn_8008F2C4(int id, int v);
+int scriptUnitSetEXP(int id, int v);
 
-BOOL fn_8008F324(int id, void* x);
+BOOL scriptUnitQueryPID(int id, void* x);
 
-BOOL fn_8008F398(int id, void* x);
+BOOL scriptUnitQueryJID(int id, void* x);
 
 
 #if TARGET_PC
@@ -292,19 +293,19 @@ typedef struct UnitPair803CA870 {
 } UnitPair803CA870;
 
 extern UnitPair803CA870 lbl_803CA870;
-u8 fn_8008F59C(void);
+u8 scriptMindGetMe(void);
 
-u8 fn_8008F5BC(void);
+u8 scriptMindGetTarget(void);
 
-int fn_8008F5E0(int id);
+int scriptMindSetMind(int id);
 
-u8 fn_8008F61C(void);
+u8 scriptMindGetMind(void);
 
-int fn_8008F62C(int id);
+int scriptUnitGetRace(int id);
 
-int fn_8008F6B4(int id);
+int scriptUnitCanParty(int id);
 
-BOOL fn_8008F6F8(void* x);
+BOOL scriptPIDisAlive(void* x);
 
 
 typedef struct Struct803CAB38 {
@@ -316,37 +317,37 @@ typedef struct Struct803CAB38 {
 } Struct803CAB38;
 
 extern Struct803CAB38 lbl_803CAB38;
-void fn_8008F73C(s16 v);
+void scriptBMSetTurn(s16 v);
 
-int fn_8008F74C(void);
+int scriptBMGetTurn(void);
 
-void fn_8008F75C(u8 v);
+void scriptBMSetPhase(u8 v);
 
-u8 fn_8008F76C(void);
+u8 scriptBMGetPhase(void);
 
-int fn_8008F77C(int a, int b, int c, int d);
+int scriptBMSetTanto(int a, int b, int c, int d);
 
-u8 fn_8008F7C4(int i);
+u8 scriptBMGetTanto(int i);
 
-int fn_8008F7D8(int v);
+int scriptBMSetMoney(int v);
 
-void fn_8008F814(void);
+void scriptBMGetMoney(void);
 
-int fn_8008F820(int v);
+int scriptBMSetScore(int v);
 
-void fn_8008F874(void);
+void scriptBMGetScore(void);
 
-int fn_8008F880(int a, int b);
+int scriptBMSetWinTerm(int a, int b);
 
-int fn_8008F8B8(int a, int b);
+int scriptBMSetLoseTerm(int a, int b);
 
-int fn_8008F8F0(int i);
+int scriptBMGetValue(int i);
 
-int fn_8008F904(int i, int v);
+int scriptBMSetValue(int i, int v);
 
-int fn_8008F91C(int v);
+int scriptBMSetChapter(int v);
 
-u8 fn_8008F958(void);
+u8 scriptBMGetChapter(void);
 
 
 extern s16 lbl_803E9288[];
@@ -361,26 +362,26 @@ static inline void AddClamp803E9288(u8 i, s16 amt)
         lbl_803E9288[i] = 0;
     }
 }
-int fn_8008F968(int i);
+int scriptBMAddForgeLevel(int i);
 
 
 extern s16 lbl_803E50B0[];
-int fn_8008F9C0(void);
+int scriptEventGetX(void);
 
-int fn_8008F9CC(void);
+int scriptEventGetY(void);
 
 
 #define UNIT_FLAGS(u) (*(unsigned long long*)((u) + 0x108))
 
-int fn_8008F9DC(int id, void* x);
+int scriptUnitTransferToForce(int id, void* x);
 
-int fn_8008FAAC(int id, int set);
+int scriptUnitSetLeader(int id, int set);
 
-int fn_8008FB28(int id, int v);
+int scriptUnitSetBelong(int id, int v);
 
-int fn_8008FBBC(int v);
+int scriptUnitGetBelongCount(int v);
 
-int fn_8008FC7C(int id, u8 v);
+int scriptUnitSetOrigin(int id, u8 v);
 
 
 #if TARGET_PC
@@ -413,7 +414,7 @@ int name(int id, int v)                                         \
 }
 #endif
 
-int fn_8008FF1C(int id, int set);
+int scriptUnitSetCpForceNoMoveFlag(int id, int set);
 
 
 
@@ -435,17 +436,17 @@ int fn_8008FF1C(int id, int set);
     }
 #endif
 
-u32 fn_8008FF9C(int id, u32 mask);
+u32 scriptUnitSetCpFlag(int id, u32 mask);
 
-u32 fn_80090000(int id, u32 mask);
+u32 scriptUnitTstCpFlag(int id, u32 mask);
 
-u32 fn_80090060(int id, u32 mask);
+u32 scriptUnitClrCpFlag(int id, u32 mask);
 
-int fn_800900C4(int id, void* x);
+int scriptUnitSearchItem(int id, void* x);
 
-int fn_80090138(int id, int v);
+int scriptUnitAddItem(int id, int v);
 
-int fn_80090198(int id, int v);
+int scriptUnitDelItem(int id, int v);
 
 
 #if TARGET_PC
@@ -477,79 +478,79 @@ typedef struct UnitItem {
     u8 pad6[0x28 - 6];
 } UnitItem;
 #endif
-int fn_8009020C(int id);
+int scriptUnitDelAllItems(int id);
 
-int fn_800902A8(int id, int slot, int v);
+int scriptUnitReplaceItem(int id, int slot, int v);
 
-u8 fn_80090318(int id);
+u8 scriptUnitGetWeaponCount(int id);
 
-int fn_80090378(int id);
+int scriptUnitGetItemCount(int id);
 
-BOOL fn_800903FC(int id, int slot);
+BOOL scriptUnitQueryEquip(int id, int slot);
 
-int fn_80090458(int id, int slot);
+int scriptUnitCanUseIt(int id, int slot);
 
-int fn_800904B4(int id, int v);
+int scriptUnitSetEquip(int id, int v);
 
-int fn_8009054C(int id);
+int scriptUnitGetEquipWepI(int id);
 
-int fn_800905AC(int id);
+int scriptUnitGetEquipAccI(int id);
 
-int fn_8009060C(int id);
+int scriptUnitSetWeaponAway(int id);
 
-int fn_800906D8(int id);
+int scriptUnitSetAccAway(int id);
 
-int fn_80090764(int id, int slot);
+int scriptUnitItemSetDrop(int id, int slot);
 
-int fn_8009081C(int id, int slot);
+int scriptUnitItemSetSealSteal(int id, int slot);
 
-int fn_80090890(int id, int slot);
+int scriptUnitItemGetValuation(int id, int slot);
 
-int fn_800908F8(int id, int slot);
+int scriptUnitItemSetBless(int id, int slot);
 
-int fn_800909C0(int id);
+int scriptUnitItemClrAllSubItems(int id);
 
-int fn_80090B1C(int id, int slot, int v);
+int scriptUnitItemSetEndurance(int id, int slot, int v);
 
 
 static inline BOOL ItemIsKept(UnitItem* item)
 {
     BOOL kept = 1;
-    if (!(*(u32*)fn_801116B8(item) & 0x1000000) && item->flag04 == 0) {
+    if (!(*(u32*)itemSlotAttrsPtr(item) & 0x1000000) && item->flag04 == 0) {
         kept = 0;
     }
     return kept;
 }
-int fn_80090BBC(int id);
+int scriptUnitItemSendtoCurrentWarehouseAll(int id);
 
-int fn_80090CC0(int id, int slot);
+int scriptUnitItemSendtoCurrentWarehouse(int id, int slot);
 
-int fn_80090DFC(int v);
+int scriptAddToCurrentWarehouseWhatever(int v);
 
-int fn_80090EDC(int army, int id);
+int scriptUnitItemSendtoWarehouseAll(int army, int id);
 
-int fn_80090FEC(int army, int id, int slot);
+int scriptUnitItemSendtoWarehouse(int army, int id, int slot);
 
-int fn_8009111C(int army, int v);
+int scriptAddToWarehouseWhatever(int army, int v);
 
-int fn_80091208(int army, void* x);
+int scriptDelItemsFromForce(int army, void* x);
 
 
 typedef struct ItemList {
     int count;
     UnitItem* items;
 } ItemList;
-int fn_800912CC(void* x);
+int scriptDelItemsFromCurrentWarehouse(void* x);
 
-u8 fn_800913A4(int id);
+u8 scriptUnitGetTeam(int id);
 
-int fn_800913E8(int id, int v);
+int scriptUnitSetTeam(int id, int v);
 
-int fn_8009144C(int v);
+int scriptUnitGetTeamCommander(int v);
 
-int fn_80091538(int v);
+int scriptUnitGetTeamCount(int v);
 
-int fn_80091610(int id, int v);
+int scriptUnitAddSkill(int id, int v);
 
 
 
@@ -583,33 +584,33 @@ typedef struct SkillEntry {
     u8 pad6[2];
 } SkillEntry;
 #endif
-int fn_80091854(int id, void* x);
+int scriptUnitTstSkill(int id, void* x);
 
-int fn_800918C8(int id, s8* name);
+int scriptUnitClrSkill(int id, s8* name);
 
-int fn_800919B0(int id);
+int scriptUnitReorderSkill(int id);
 
-u16 fn_80091A14(void* x);
+u16 scriptItemGetIndex(void* x);
 
-u8 fn_80091A48(s8 x, s8 y);
+u8 scriptMapGetTerrain(s8 x, s8 y);
 
-u8 fn_80091A84(s8 x, s8 y);
+u8 scriptMapGetSight(s8 x, s8 y);
 
-int fn_80091AA8(int id, int i);
+int scriptUnitGetMoveCost(int id, int i);
 
-u32 fn_80091B40(void);
+u32 scriptGCST(void);
 
-u32 fn_80091B48(void);
+u32 scriptGetBattleType(void);
 
-int fn_80091B58(void);
+int scriptSysGetRound(void);
 
-int fn_80091B80(void);
+int scriptSysGetEventFlag(void);
 
-u8 fn_80091B88(void);
+u8 scriptGameGetRound(void);
 
-u32 fn_80091DC4(int id);
+u32 scriptCpClrNoMoveFlag(int id);
 
-int fn_80091E10(void);
+int scriptGetLanguage(void);
 
 
 /* ---- from build/tmp/r19hpbs/frag_167c.c ---- */
@@ -633,19 +634,19 @@ static inline SkillEntry* FindCheapestSkill(SkillEntry* e)
     return best;
 }
 
-int fn_8009167C(int id, int v) {
+int scriptUnitAddSkillWhatever(int id, int v) {
     u8* unit = GetUnit(id);
     if (unit == NULL || *(int*)(unit + 0xec) == 0) {
         return 0;
     }
 #if TARGET_PC
-    fn_8011AEA0(unit + 0x12c, fe10_i2p(v), 2, 0);
+    skillTableAddByName(unit + 0x12c, fe10_i2p(v), 2, 0);
 #else
-    fn_8011AEA0(unit + 0x12c, v, 2, 0);
+    skillTableAddByName(unit + 0x12c, v, 2, 0);
 #endif
-    while ((u8)fn_8011AB30(unit + 0x12c) > 6 || fn_80127A90(unit) - fn_8011B8A4(unit + 0x12c) < 0) {
-        fn_8011B32C(unit + 0x12c, FindCheapestSkill((SkillEntry*)(unit + 0x12c))->skill);
-        fn_8011A36C(unit + 0x12c);
+    while ((u8)skillTableCountRestricted(unit + 0x12c) > 6 || unitSkillCapacityMax(unit) - skillTableCapacityUsed(unit + 0x12c) < 0) {
+        skillTableRemoveKey(unit + 0x12c, FindCheapestSkill((SkillEntry*)(unit + 0x12c))->skill);
+        skillTableCompact(unit + 0x12c);
     }
     return 1;
 }

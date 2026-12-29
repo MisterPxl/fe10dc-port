@@ -12,10 +12,10 @@
                                              unit on the map, written before any test call
                             PREFIX.txt       one line per call, see below
                             calls, each from a fixed random state (a, b, c) = seed(s):
-                              roll V B s     fn_8006D2C8(V, B): one level-up stat roll
-                              lv U s         fn_8006D380(bu, d): the 8 gains of a level-up
-                              bexp U s       fn_8006D790(bu, d): BEXP level-up (three stats)
-                              auto U s       fn_8011F70C(bu): auto-level, the changed bytes
+                              roll V B s     statGrowthRollCount(V, B): one level-up stat roll
+                              lv U s         levelUpGainsRoll(bu, d): the 8 gains of a level-up
+                              bexp U s       levelUpGainsApply(bu, d): BEXP level-up (three stats)
+                              auto U s       unitAutoLevelRandomStats(bu): auto-level, the changed bytes
                             each line ends with the random state after the call.
      tabledump PATH         persons, classes, items and skills through the game's getters
                             (tables.py compares them with FE10Data.cms on the disc)
@@ -31,71 +31,72 @@
 
 #include "fe10/endian.h"
 #include "fe10/host.h"
+#include "fe10/names.h"
 
 extern "C" {
 extern uint8_t* lbl_804CB810;      /* unit table, 0x3F0 per unit */
 struct VRng { uint16_t a, b, c; };
 extern VRng lbl_804CB5D0;          /* game RNG state (rD fn_80089AA8.cpp) */
-int fn_8006D2C8(short v, int blossom);
-void fn_8006D380(void* bu, uint8_t* d);
-void fn_8006D790(void* bu, uint8_t* d);
-int fn_8011F70C(void* unit);
-void fn_80026C44(void* battle, void* a, void* d);
-void fn_8002B2AC(void* battle, int action, int n);
+int statGrowthRollCount(short v, int blossom);
+void levelUpGainsRoll(void* bu, uint8_t* d);
+void levelUpGainsApply(void* bu, uint8_t* d);
+int unitAutoLevelRandomStats(void* unit);
+void battleInitDuelFromTemplates(void* battle, void* a, void* d);
+void battleSequenceRunCommand(void* battle, int action, int n);
 struct VRec7 { uint8_t v[7]; };
-void fn_800275C4(void* b, int a, int k);
-void fn_800282A0(void* b, void* a, void* d, int quiet);
-float fn_80127868(void* bu);
-VRec7 fn_801278B8(void* bu, float bio);
-void fn_80030988(void* bu);
-void fn_8002B828(void* b);
-void fn_8002C86C(void* b);
-void fn_8002CD5C(void* b);
-void fn_8002CEB0(void* b);
-void fn_80119424(void* d, uint32_t x, uint32_t y);
-void fn_8002FC64(void* p, void* b, int force);
-void fn_8002A8A4(void* b, void* a, void* d);
-void fn_8002AFBC(void* b, void* a, void* d);
-void fn_8002ABE0(void* b, void* a, void* d);
-void fn_8002F220(void* a, void* d);
-void fn_8002FAB0(void* a);
-void fn_8002FB78(void* a);
+void battleCommandSequencer(void* b, int a, int k);
+void battleStatsPrepare(void* b, void* a, void* d, int quiet);
+float unitBiorhythmValue(void* bu);
+VRec7 unitBiorhythmBonus(void* bu, float bio);
+void battleSequenceHookNop(void* bu);
+void battleExchangeRun(void* b);
+void battleScriptedPairFlagsSet(void* b);
+void battleFacingFlagsCompute(void* b);
+void battleSceneRecordFill(void* b);
+void unitAffinityBonusFill(void* d, uint32_t x, uint32_t y);
+void unitSupportBonusCollect(void* p, void* b, int force);
+void weaponTriangleBonus(void* b, void* a, void* d);
+void battleBowRangeModCompute(void* b, void* a, void* d);
+void battleHeightAdvantageCompute(void* b, void* a, void* d);
+void battleForecastCompute(void* a, void* d);
+void unitSupportBonusApply(void* a);
+void battleStatsAffinityBonusFill(void* a);
 extern uint8_t lbl_803CAB38[];
-void* fn_80111B34(void* it);
-int fn_80110BB4(void* it, void* rec);
-void* fn_80111C24(void* it, int del);
-void fn_80026E64(void* b, void* it);
-void fn_80027228(void* b, void* u, void* it);
-void fn_8006C440(void* b);
-void fn_8002BCC4(void* b);
-void fn_8002697C(void* b); void fn_80026CD8(void* b, void* u, int k); void fn_8002C170(void* b); void fn_8002BE64(void* b, int a);
-void fn_8002DBA0(void* b, int action);
-void fn_8005449C(void* u);
-void fn_800CFB34(void* list);
+void* itemSlotClearReturnSelf(void* it);
+int itemSlotInit(void* it, void* rec);
+void* itemSlotDtor(void* it, int del);
+void equipFlagsCheckAndSet(void* b, void* it);
+void battleInitFromTable(void* b, void* u, void* it);
+void battleExpAwardForUnit(void* b);
+void battleResultsWriteBack(void* b);
+void battleFieldsResetAll(void* b); void battleInitFromTableWithUnit(void* b, void* u, int k); void battleActionPrepare(void* b); void battleHpChangeFirst(void* b, int a);
+void battleGuardAllyReplay(void* b, int action);
+void unitTurnStartHealQueue(void* u);
+void pairListInit(void* list);
 extern uint8_t lbl_803E7320[];
-void fn_8006DE18(void* b);
-void* fn_8010B204(int id);
-void* fn_8010B228(const char* iid);
-void fn_8011E300(void* u, int x, int y, int f);
-void* fn_801059B0(void);
-int fn_801051D8(void* convoy, void* slot);
-int fn_80105194(void* convoy);
-void fn_8011B060(void* list, const char* sid, uint8_t uses, uint8_t flags);
-int fn_80096808(char* a, char* b);
-int fn_800968A8(char* a, char* b, char* c);
-int fn_80096AA0(char* a, char* b, char* c, char* d);
-int fn_80122E8C(void* u, int i);
-int fn_80122F14(void* u, int i);
-int fn_80122E40(void* u);
-int fn_801237EC(void*); int fn_8012386C(void*); int fn_80123998(void*); int fn_80123AC4(void*);
-int fn_80123BF0(void*); int fn_80123D1C(void*); int fn_80123DC4(void*); int fn_80123EF0(void*);
-int fn_8012401C(void* u);
+void battleTransformGaugeAdvanceBoth(void* b);
+void* itemRecordById(int id);
+void* itemRecordByName(const char* iid);
+void unitDropCarriedPartner(void* u, int x, int y, int f);
+void* convoyListForCurrentArmy(void);
+int itemListAddItem(void* convoy, void* slot);
+int itemListFirstEmptySlot(void* convoy);
+void skillTableAddByNameIfAbsent(void* list, const char* sid, uint8_t uses, uint8_t flags);
+int scriptDialog2Items(char* a, char* b);
+int scriptDialog3Items(char* a, char* b, char* c);
+int scriptDialog4Items(char* a, char* b, char* c, char* d);
+int unitStatBonusByIndex(void* u, int i);
+int unitStatRoomToCap(void* u, int i);
+int unitMovementClamped(void* u);
+int unitEffectiveMaxHp(void*); int unitEffectiveStrength(void*); int unitEffectiveMagic(void*); int unitEffectiveSkill(void*);
+int unitEffectiveSpeed(void*); int unitEffectiveLuck(void*); int unitEffectiveDefense(void*); int unitEffectiveResistance(void*);
+int unitWeightBase(void* u);
 extern int lbl_804CB7A0;
 extern uint8_t lbl_803C8E80[];     /* battle context: 3 x 0x4A0 combatants, log at 0xDE0 */
 extern uint8_t lbl_803C8DA0[];     /* battle roll state */
 }
 
-/* data files the game loaded (IS containers, fn_80075874): their data stays big-endian in port
+/* data files the game loaded (IS containers, residentDataLink): their data stays big-endian in port
    memory, ppcdiff must not swap it. Newer files replace older ones they overlap (heap reuse). */
 static std::vector<std::pair<uint32_t, uint32_t>> gFiles;
 extern "C" void fe10_verify_note_file(const void* p, uint32_t n) {
@@ -108,100 +109,100 @@ extern "C" void fe10_verify_note_file(const void* p, uint32_t n) {
 
 /* stat getters of rH fn_80122460.cpp (one Unit* argument), for gtest */
 extern "C" {
-int fn_8012246C(void* u);
-int fn_801224BC(void* u);
-int fn_8012250C(void* u);
-int fn_8012255C(void* u);
-int fn_801225AC(void* u);
-int fn_801225FC(void* u);
-int fn_8012264C(void* u);
-int fn_8012269C(void* u);
-int fn_801226EC(void* u);
-int fn_80122720(void* u);
-int fn_80122770(void* u);
-int fn_80122880(void* u);
-int fn_80122990(void* u);
-int fn_80122AA0(void* u);
-int fn_80122BB0(void* u);
-int fn_80122C20(void* u);
-int fn_80122D30(void* u);
-int fn_80122E40(void* u);
-int fn_80123288(void* u);
-int fn_80123318(void* u);
-int fn_801233A8(void* u);
-int fn_80123438(void* u);
-int fn_801234C8(void* u);
-int fn_80123558(void* u);
-int fn_801235E8(void* u);
-int fn_80123678(void* u);
-int fn_80123708(void* u);
-int fn_80123780(void* u);
-int fn_801237EC(void* u);
-int fn_8012386C(void* u);
-int fn_80123998(void* u);
-int fn_80123AC4(void* u);
-int fn_80123BF0(void* u);
-int fn_80123D1C(void* u);
-int fn_80123DC4(void* u);
-int fn_80123EF0(void* u);
-int fn_8012401C(void* u);
-int fn_8012408C(void* u);
-int fn_80124144(void* u);
+int unitBaseMaxHp(void* u);
+int unitBaseStrength(void* u);
+int unitBaseMagic(void* u);
+int unitBaseSkill(void* u);
+int unitBaseSpeed(void* u);
+int unitBaseLuck(void* u);
+int unitBaseDefense(void* u);
+int unitBaseResistance(void* u);
+int unitBaseMovementClamped(void* u);
+int unitLaguzMaxHp(void* u);
+int unitLaguzStrength(void* u);
+int unitLaguzMagic(void* u);
+int unitLaguzSkill(void* u);
+int unitLaguzSpeed(void* u);
+int unitLaguzLuck(void* u);
+int unitLaguzDefense(void* u);
+int unitLaguzResistance(void* u);
+int unitMovementClamped(void* u);
+int unitCapRoomMaxHp(void* u);
+int unitCapRoomStrength(void* u);
+int unitCapRoomMagic(void* u);
+int unitCapRoomSkill(void* u);
+int unitCapRoomSpeed(void* u);
+int unitCapRoomLuck(void* u);
+int unitCapRoomDefense(void* u);
+int unitCapRoomResistance(void* u);
+int unitCapRoomWeight(void* u);
+int unitCapRoomMovement(void* u);
+int unitEffectiveMaxHp(void* u);
+int unitEffectiveStrength(void* u);
+int unitEffectiveMagic(void* u);
+int unitEffectiveSkill(void* u);
+int unitEffectiveSpeed(void* u);
+int unitEffectiveLuck(void* u);
+int unitEffectiveDefense(void* u);
+int unitEffectiveResistance(void* u);
+int unitWeightBase(void* u);
+int unitEffectiveMovement(void* u);
+int unitWeightEffective(void* u);
 }
 namespace {
 typedef int (*GetFn)(void*);
 struct Getter { const char* name; GetFn fn; int bits; };
 /* skill-dependent unit functions outside fn_80122460.cpp: Celerity/Provoke/Shade (move, visibility
    weights), Paragon/Blossom EXP gate and EXP scaling */
-extern "C" int fn_801264E8(void*);
-extern "C" int fn_801267F8(void*);
-extern "C" int fn_80126934(void*);
-extern "C" int fn_801204E8(void*);
-extern "C" int fn_801207B4(void*, int);
+extern "C" int unitItemModifierResistance(void*);
+extern "C" int unitItemModifierWeight(void*);
+extern "C" int unitItemModifierMovement(void*);
+extern "C" int unitExpUntilLevelCapClamped(void*);
+extern "C" int unitAdjustExpGain(void*, int);
 const Getter kGetters[] = {
-    {"fn_801264E8", (GetFn)fn_801264E8, 8},
-    {"fn_801267F8", (GetFn)fn_801267F8, 8},
-    {"fn_80126934", (GetFn)fn_80126934, 8},
-    {"fn_801204E8", (GetFn)fn_801204E8, 8},
-    {"fn_8012246C", (GetFn)fn_8012246C, 16},
-    {"fn_801224BC", (GetFn)fn_801224BC, 16},
-    {"fn_8012250C", (GetFn)fn_8012250C, 16},
-    {"fn_8012255C", (GetFn)fn_8012255C, 16},
-    {"fn_801225AC", (GetFn)fn_801225AC, 16},
-    {"fn_801225FC", (GetFn)fn_801225FC, 16},
-    {"fn_8012264C", (GetFn)fn_8012264C, 16},
-    {"fn_8012269C", (GetFn)fn_8012269C, 16},
-    {"fn_801226EC", (GetFn)fn_801226EC, 8},
-    {"fn_80122720", (GetFn)fn_80122720, 16},
-    {"fn_80122770", (GetFn)fn_80122770, 16},
-    {"fn_80122880", (GetFn)fn_80122880, 16},
-    {"fn_80122990", (GetFn)fn_80122990, 16},
-    {"fn_80122AA0", (GetFn)fn_80122AA0, 16},
-    {"fn_80122BB0", (GetFn)fn_80122BB0, 16},
-    {"fn_80122C20", (GetFn)fn_80122C20, 16},
-    {"fn_80122D30", (GetFn)fn_80122D30, 16},
-    {"fn_80122E40", (GetFn)fn_80122E40, 8},
-    {"fn_80123288", (GetFn)fn_80123288, 16},
-    {"fn_80123318", (GetFn)fn_80123318, 16},
-    {"fn_801233A8", (GetFn)fn_801233A8, 16},
-    {"fn_80123438", (GetFn)fn_80123438, 16},
-    {"fn_801234C8", (GetFn)fn_801234C8, 16},
-    {"fn_80123558", (GetFn)fn_80123558, 16},
-    {"fn_801235E8", (GetFn)fn_801235E8, 16},
-    {"fn_80123678", (GetFn)fn_80123678, 16},
-    {"fn_80123708", (GetFn)fn_80123708, 8},
-    {"fn_80123780", (GetFn)fn_80123780, 8},
-    {"fn_801237EC", (GetFn)fn_801237EC, 16},
-    {"fn_8012386C", (GetFn)fn_8012386C, 16},
-    {"fn_80123998", (GetFn)fn_80123998, 16},
-    {"fn_80123AC4", (GetFn)fn_80123AC4, 16},
-    {"fn_80123BF0", (GetFn)fn_80123BF0, 16},
-    {"fn_80123D1C", (GetFn)fn_80123D1C, 16},
-    {"fn_80123DC4", (GetFn)fn_80123DC4, 16},
-    {"fn_80123EF0", (GetFn)fn_80123EF0, 16},
-    {"fn_8012401C", (GetFn)fn_8012401C, 8},
-    {"fn_8012408C", (GetFn)fn_8012408C, 8},
-    {"fn_80124144", (GetFn)fn_80124144, 8}
+    {"fn_801264E8", (GetFn)unitItemModifierResistance, 8},
+    {"fn_801267F8", (GetFn)unitItemModifierWeight, 8},
+    {"fn_80126934", (GetFn)unitItemModifierMovement, 8},
+    {"fn_801204E8", (GetFn)unitExpUntilLevelCapClamped, 8},
+    {"fn_8012246C", (GetFn)unitBaseMaxHp, 16},
+    {"fn_801224BC", (GetFn)unitBaseStrength, 16},
+    {"fn_8012250C", (GetFn)unitBaseMagic, 16},
+    {"fn_8012255C", (GetFn)unitBaseSkill, 16},
+    {"fn_801225AC", (GetFn)unitBaseSpeed, 16},
+    {"fn_801225FC", (GetFn)unitBaseLuck, 16},
+    {"fn_8012264C", (GetFn)unitBaseDefense, 16},
+    {"fn_8012269C", (GetFn)unitBaseResistance, 16},
+    {"fn_801226EC", (GetFn)unitBaseMovementClamped, 8},
+    {"fn_80122720", (GetFn)unitLaguzMaxHp, 16},
+    {"fn_80122770", (GetFn)unitLaguzStrength, 16},
+    {"fn_80122880", (GetFn)unitLaguzMagic, 16},
+    {"fn_80122990", (GetFn)unitLaguzSkill, 16},
+    {"fn_80122AA0", (GetFn)unitLaguzSpeed, 16},
+    {"fn_80122BB0", (GetFn)unitLaguzLuck, 16},
+    {"fn_80122C20", (GetFn)unitLaguzDefense, 16},
+    {"fn_80122D30", (GetFn)unitLaguzResistance, 16},
+    {"fn_80122E40", (GetFn)unitMovementClamped, 8},
+    {"fn_80123288", (GetFn)unitCapRoomMaxHp, 16},
+    {"fn_80123318", (GetFn)unitCapRoomStrength, 16},
+    {"fn_801233A8", (GetFn)unitCapRoomMagic, 16},
+    {"fn_80123438", (GetFn)unitCapRoomSkill, 16},
+    {"fn_801234C8", (GetFn)unitCapRoomSpeed, 16},
+    {"fn_80123558", (GetFn)unitCapRoomLuck, 16},
+    {"fn_801235E8", (GetFn)unitCapRoomDefense, 16},
+    {"fn_80123678", (GetFn)unitCapRoomResistance, 16},
+    {"fn_80123708", (GetFn)unitCapRoomWeight, 8},
+    {"fn_80123780", (GetFn)unitCapRoomMovement, 8},
+    {"fn_801237EC", (GetFn)unitEffectiveMaxHp, 16},
+    {"fn_8012386C", (GetFn)unitEffectiveStrength, 16},
+    {"fn_80123998", (GetFn)unitEffectiveMagic, 16},
+    {"fn_80123AC4", (GetFn)unitEffectiveSkill, 16},
+    {"fn_80123BF0", (GetFn)unitEffectiveSpeed, 16},
+    {"fn_80123D1C", (GetFn)unitEffectiveLuck, 16},
+    {"fn_80123DC4", (GetFn)unitEffectiveDefense, 16},
+    {"fn_80123EF0", (GetFn)unitEffectiveResistance, 16},
+    {"fn_8012401C", (GetFn)unitWeightBase, 8},
+    {"fn_8012408C", (GetFn)unitEffectiveMovement, 8},
+    {"fn_80124144", (GetFn)unitWeightEffective, 8}
 };
 }
 
@@ -296,7 +297,7 @@ void vtest(const std::string& prefix, int seeds) {
         for (int b = 0; b < 2; b++)
             for (int v = -2; v <= 262; v += (s < 4 ? 1 : 13)) {
                 seed(s);
-                int r = fn_8006D2C8((short)v, b);
+                int r = statGrowthRollCount((short)v, b);
                 fprintf(f, "roll %d %d %d -> %d", v, b, s, r);
                 rngtail(f);
             }
@@ -307,10 +308,10 @@ void vtest(const std::string& prefix, int seeds) {
             fprintf(f, "get %s %d %d 0 -> %d | -\n", g.name, ids[k], g.bits, v);
         }
         for (int e : {1, 9, 10, 30, 50, 100})
-            fprintf(f, "get fn_801207B4:%d %d 8 0 -> %d | -\n", e, ids[k], (int8_t)fn_801207B4(bus[k], e));
+            fprintf(f, "get fn_801207B4:%d %d 8 0 -> %d | -\n", e, ids[k], (int8_t)unitAdjustExpGain(bus[k], e));
         for (int i = 0; i < 8; i++)
             fprintf(f, "get fn_80122E8C:%d %d 16 0 -> %d | -\nget fn_80122F14:%d %d 16 0 -> %d | -\n", i, ids[k],
-                    (int16_t)fn_80122E8C(bus[k], i), i, ids[k], (int16_t)fn_80122F14(bus[k], i));
+                    (int16_t)unitStatBonusByIndex(bus[k], i), i, ids[k], (int16_t)unitStatRoomToCap(bus[k], i));
     }
     std::vector<uint8_t> keep(kBuSize);
     for (size_t k = 0; k < bus.size(); k++) {
@@ -320,14 +321,14 @@ void vtest(const std::string& prefix, int seeds) {
             for (int which = 0; which < 2; which++) {
                 uint8_t d[8] = {0};
                 seed(s);
-                if (which == 0) fn_8006D380(bu, d); else fn_8006D790(bu, d);
+                if (which == 0) levelUpGainsRoll(bu, d); else levelUpGainsApply(bu, d);
                 fprintf(f, "%s %d %d ->", which == 0 ? "lv" : "bexp", ids[k], s);
                 for (int i = 0; i < 8; i++) fprintf(f, " %d", (int8_t)d[i]);
                 rngtail(f);
                 memcpy(bu, keep.data(), kBuSize);
             }
             seed(s);
-            int r = fn_8011F70C(bu);
+            int r = unitAutoLevelRandomStats(bu);
             fprintf(f, "auto %d %d -> %d", ids[k], s, r);
             for (uint32_t o = 0; o < kBuSize; o++)
                 if (bu[o] != keep[o]) fprintf(f, " %x:%02x", o, bu[o]);
@@ -402,19 +403,19 @@ void btest(const std::string& prefix, int seeds, int maxpairs, int only = 0) {
             sn.put();
             a[0x102] = (uint8_t)ax;
             a[0x103] = (uint8_t)ay;
-            fn_80026C44(lbl_803C8E80, a, d);
+            battleInitDuelFromTemplates(lbl_803C8E80, a, d);
             if (s < 0) {
                 fprintf(f, "setup %d %d %d %d 0 ->", pr.first.id, pr.second.id, ax, ay);
             } else if (s % 2 == 0) {
                 seed(s);
-                fn_8002B2AC(lbl_803C8E80, 15, 0);
+                battleSequenceRunCommand(lbl_803C8E80, 15, 0);
                 fprintf(f, "sim %d %d %d %d %d ->", pr.first.id, pr.second.id, ax, ay, s);
-            } else {   /* the game's whole attack action (fn_8004564C case 15): results, EXP, level-up */
+            } else {   /* the game's whole attack action (actionExecuteMain case 15): results, EXP, level-up */
                 seed(s);
-                fn_8002B2AC(lbl_803C8E80, 15, 0);
-                fn_8002DBA0(lbl_803C8E80, 15);
-                fn_8006C440(lbl_803C8E80);
-                fn_8006DE18(lbl_803C8E80);
+                battleSequenceRunCommand(lbl_803C8E80, 15, 0);
+                battleGuardAllyReplay(lbl_803C8E80, 15);
+                battleExpAwardForUnit(lbl_803C8E80);
+                battleTransformGaugeAdvanceBoth(lbl_803C8E80);
                 fprintf(f, "full %d %d %d %d %d ->", pr.first.id, pr.second.id, ax, ay, s);
             }
             diffs(f, sn, "B", lbl_803C8E80, 0x1648);
@@ -431,7 +432,7 @@ void btest(const std::string& prefix, int seeds, int maxpairs, int only = 0) {
 }
 /* itest PREFIX SEEDS MAXUSERS: every consumable (type 14) and staff (type 11) item, used by
    player units through the game's own path (battle setup with the item, simulation, apply:
-   fn_80027228 / fn_80026C44+fn_80026E64+fn_8002B2AC, then fn_8002BCC4, staves also fn_8006C440 + fn_8006DE18). The user
+   battleInitFromTable / battleInitDuelFromTemplates+equipFlagsCheckAndSet+battleSequenceRunCommand, then battleResultsWriteBack, staves also battleExpAwardForUnit + battleTransformGaugeAdvanceBoth). The user
    and the target (the next player unit) are set to 1 HP first, so heals show. */
 void itest(const std::string& prefix, int seeds, int maxusers) {
     uint8_t* table = lbl_804CB810;
@@ -452,7 +453,7 @@ void itest(const std::string& prefix, int seeds, int maxusers) {
     Snap sn;
     sn.take();
     char e[200];
-    snprintf(e, sizeof e, ",\"item_buf\":%u,\"items\":%u", slo, fe10_c32(fn_8010B204(1)));
+    snprintf(e, sizeof e, ",\"item_buf\":%u,\"items\":%u", slo, fe10_c32(itemRecordById(1)));
     std::string meta = std::string("{\"source\":\"port\",\"endian\":\"little\",\"kind\":\"itest\",\"scratch\":[") +
                        std::to_string(slo) + "," + std::to_string(slo + 0x1000) + "]" + e + filesJson() + "}";
     if (!dump(prefix + ".fe10dump", meta, slo, slo + 0x1000)) return;
@@ -464,7 +465,7 @@ void itest(const std::string& prefix, int seeds, int maxusers) {
         uint8_t* u = table + (iu - 1) * kUnitSize;
         uint8_t* t = table + (it - 1) * kUnitSize;
         for (int id = 1; id <= lbl_804CB7A0; id++) {
-            uint8_t* rec = (uint8_t*)fn_8010B204(id);
+            uint8_t* rec = (uint8_t*)itemRecordById(id);
             int type = (int8_t)rec[0x12];
             if (type != 11 && type != 14) continue;
             for (int s = 0; s < seeds; s++) {
@@ -472,20 +473,20 @@ void itest(const std::string& prefix, int seeds, int maxusers) {
                 memset(itb, 0, 0x28);
                 u[0x114] = 1;
                 t[0x114] = 1;
-                fn_80111B34(itb);
-                fn_80110BB4(itb, rec);
+                itemSlotClearReturnSelf(itb);
+                itemSlotInit(itb, rec);
                 seed(s);
                 if (type == 11) {
-                    fn_80026C44(lbl_803C8E80, u, t);
-                    fn_80026E64(lbl_803C8E80, itb);
-                    fn_8002B2AC(lbl_803C8E80, 0xF, 0);
+                    battleInitDuelFromTemplates(lbl_803C8E80, u, t);
+                    equipFlagsCheckAndSet(lbl_803C8E80, itb);
+                    battleSequenceRunCommand(lbl_803C8E80, 0xF, 0);
                 } else {
-                    fn_80027228(lbl_803C8E80, u, itb);
+                    battleInitFromTable(lbl_803C8E80, u, itb);
                 }
-                fn_8002BCC4(lbl_803C8E80);   /* results back to the units */
+                battleResultsWriteBack(lbl_803C8E80);   /* results back to the units */
                 if (type == 11) {
-                    fn_8006C440(lbl_803C8E80);   /* staff EXP, level-up */
-                    fn_8006DE18(lbl_803C8E80);
+                    battleExpAwardForUnit(lbl_803C8E80);   /* staff EXP, level-up */
+                    battleTransformGaugeAdvanceBoth(lbl_803C8E80);
                 }
                 fprintf(f, "item %d %d %d %d %d ->", iu, it, id, type, s);
                 diffs(f, sn, "B", lbl_803C8E80, 0x1648);
@@ -502,7 +503,7 @@ void itest(const std::string& prefix, int seeds, int maxusers) {
     fprintf(stderr, "fe10-verify: itest %s: %d uses\n", prefix.c_str(), n);
 }
 
-/* ttest PREFIX: turn-start heal (fn_8005449C: terrain, Renewal, Cure, Mantle, healing items) for every
+/* ttest PREFIX: turn-start heal (unitTurnStartHealQueue: terrain, Renewal, Cure, Mantle, healing items) for every
    unit on the map at 1 HP; the result entry goes to the cell list lbl_803E7320 */
 void ttest(const std::string& prefix) {
     uint8_t* table = lbl_804CB810;
@@ -520,29 +521,29 @@ void ttest(const std::string& prefix) {
         if (!ld(u + 0xEC) || !ld(u + 0xF0) || !ld(u + 0xF4)) continue;
         if ((int8_t)u[0x102] < 0 || (ld(u + 0x10C) & 0x4)) continue;
         sn.put();
-        fn_800CFB34(lbl_803E7320);
+        pairListInit(lbl_803E7320);
         u[0x114] = 1;
-        fn_8005449C(u);
+        unitTurnStartHealQueue(u);
         fprintf(f, "turn %u 0 ->", i + 1);
         diffs(f, sn, "C", lbl_803E7320, 0x1208);
         diffs(f, sn, "A", u, kUnitSize);
         fprintf(f, " | -\n");
         n++;
-        /* the heal applied at the phase start (process script lbl_8037DD88: fn_800549F0 ->
-           fn_8002697C, fn_80026CD8(-1), fn_8002C170, fn_8002BE64(heal); fn_80054B28 ->
-           fn_8002BCC4) on a damaged unit, heal = 10% and 20% of max HP */
-        int mx = (int16_t)fn_801237EC(u);
+        /* the heal applied at the phase start (process script lbl_8037DD88: roundHPStep ->
+           battleFieldsResetAll, battleInitFromTableWithUnit(-1), battleActionPrepare, battleHpChangeFirst(heal); roundHpStepWriteBack ->
+           battleResultsWriteBack) on a damaged unit, heal = 10% and 20% of max HP */
+        int mx = (int16_t)unitEffectiveMaxHp(u);
         for (int hp : {1, mx * 3 / 8, mx - 3}) {
             for (int pct : {10, 20}) {
                 if (hp < 1) continue;
                 sn.put();
                 u[0x114] = (uint8_t)hp;
                 int d = mx * pct / 100;
-                fn_8002697C(lbl_803C8E80);
-                fn_80026CD8(lbl_803C8E80, u, -1);
-                fn_8002C170(lbl_803C8E80);
-                fn_8002BE64(lbl_803C8E80, d);
-                fn_8002BCC4(lbl_803C8E80);
+                battleFieldsResetAll(lbl_803C8E80);
+                battleInitFromTableWithUnit(lbl_803C8E80, u, -1);
+                battleActionPrepare(lbl_803C8E80);
+                battleHpChangeFirst(lbl_803C8E80, d);
+                battleResultsWriteBack(lbl_803C8E80);
                 fprintf(f, "heal %u %d %d 0 ->", i + 1, hp, d);
                 diffs(f, sn, "B", lbl_803C8E80, 0x1648);
                 diffs(f, sn, "A", u, kUnitSize);
@@ -556,7 +557,7 @@ void ttest(const std::string& prefix) {
     fprintf(stderr, "fe10-verify: ttest %s: %d units\n", prefix.c_str(), n);
 }
 
-/* btrace A D: the steps of fn_8002B2AC one by one, hit/avoid of both combatants after each */
+/* btrace A D: the steps of battleSequenceRunCommand one by one, hit/avoid of both combatants after each */
 void btrace(int ia, int id) {
     uint8_t* a = lbl_804CB810 + (ia - 1) * kUnitSize;
     uint8_t* d = lbl_804CB810 + (id - 1) * kUnitSize;
@@ -571,14 +572,14 @@ void btrace(int ia, int id) {
         memcpy(&v[2], B + 0x4A0 + 0x44E, 2); memcpy(&v[3], B + 0x4A0 + 0x450, 2);
         fprintf(stderr, "fe10-verify: btrace %-16s a hit %d avo %d | d hit %d avo %d\n", w, v[0], v[1], v[2], v[3]);
     };
-    fn_80026C44(B, a, d); pr("setup");
+    battleInitDuelFromTemplates(B, a, d); pr("setup");
     {
         uint8_t ba[10] = {0}, bd[10] = {0}, ca[10] = {0}, cd[10] = {0};
         int m = lbl_803CAB38[0x92];
         int afa = (int8_t)B[0x118] == -1 ? ((uint8_t*)fe10_p32(ld(B + 0xEC)))[0xE1] : B[0x118];
         int afd = (int8_t)B[0x4A0 + 0x118] == -1 ? ((uint8_t*)fe10_p32(ld(B + 0x4A0 + 0xEC)))[0xE1] : B[0x4A0 + 0x118];
-        fn_80119424(ba, afa, m); fn_80119424(bd, afd, m);
-        fn_8002FC64(B, ca, 0); fn_8002FC64(B + 0x4A0, cd, 0);
+        unitAffinityBonusFill(ba, afa, m); unitAffinityBonusFill(bd, afd, m);
+        unitSupportBonusCollect(B, ca, 0); unitSupportBonusCollect(B + 0x4A0, cd, 0);
         fprintf(stderr, "fe10-verify: btrace m %d aff a %d d %d | aff bonus a", m, afa, afd);
         for (int i = 4; i < 10; i++) fprintf(stderr, " %d", (int8_t)ba[i]);
         fprintf(stderr, " d");
@@ -590,31 +591,31 @@ void btrace(int ia, int id) {
         fprintf(stderr, "\n");
     }
     seed(0);
-    fn_800275C4(B, 15, 0); pr("800275C4");
+    battleCommandSequencer(B, 15, 0); pr("800275C4");
     {
         Snap s2; s2.take();
-        fn_8002A8A4(B, B, B + 0x4A0); pr(" 8002A8A4");
-        fn_8002AFBC(B, B, B + 0x4A0); pr(" 8002AFBC");
-        fn_8002ABE0(B, B, B + 0x4A0); pr(" 8002ABE0");
-        fn_8002F220(B, B + 0x4A0); pr(" 8002F220");
-        fn_8002F220(B + 0x4A0, B); pr(" 8002F220 d");
-        fn_8002FAB0(B); fn_8002FAB0(B + 0x4A0); pr(" 8002FAB0");
-        fn_8002FB78(B); fn_8002FB78(B + 0x4A0); pr(" 8002FB78");
+        weaponTriangleBonus(B, B, B + 0x4A0); pr(" 8002A8A4");
+        battleBowRangeModCompute(B, B, B + 0x4A0); pr(" 8002AFBC");
+        battleHeightAdvantageCompute(B, B, B + 0x4A0); pr(" 8002ABE0");
+        battleForecastCompute(B, B + 0x4A0); pr(" 8002F220");
+        battleForecastCompute(B + 0x4A0, B); pr(" 8002F220 d");
+        unitSupportBonusApply(B); unitSupportBonusApply(B + 0x4A0); pr(" 8002FAB0");
+        battleStatsAffinityBonusFill(B); battleStatsAffinityBonusFill(B + 0x4A0); pr(" 8002FB78");
         s2.put();
     }
-    fn_800282A0(B, B, B + 0x4A0, 0); pr("800282A0");
-    float ba = fn_80127868(B); fn_801278B8(B, ba);
-    float bb = fn_80127868(B + 0x4A0); fn_801278B8(B + 0x4A0, bb);
+    battleStatsPrepare(B, B, B + 0x4A0, 0); pr("800282A0");
+    float ba = unitBiorhythmValue(B); unitBiorhythmBonus(B, ba);
+    float bb = unitBiorhythmValue(B + 0x4A0); unitBiorhythmBonus(B + 0x4A0, bb);
     fprintf(stderr, "fe10-verify: btrace bio %f %f\n", ba, bb); pr("bio");
-    fn_80030988(B); fn_80030988(B + 0x4A0); pr("80030988");
-    fn_8002B828(B); pr("8002B828");
-    fn_8002C86C(B); pr("8002C86C");
-    fn_8002CD5C(B); fn_8002CEB0(B); pr("end");
+    battleSequenceHookNop(B); battleSequenceHookNop(B + 0x4A0); pr("80030988");
+    battleExchangeRun(B); pr("8002B828");
+    battleScriptedPairFlagsSet(B); pr("8002C86C");
+    battleFacingFlagsCompute(B); battleSceneRecordFill(B); pr("end");
     sn.put();
 }
 }  // namespace
 
-/* FE10_BHOOK=PREFIX: every real battle simulation (fn_8002B2AC entry/exit, rB fn_8002B2AC.cpp)
+/* FE10_BHOOK=PREFIX: every real battle simulation (battleSequenceRunCommand entry/exit, rB fn_8002B2AC.cpp)
    writes PREFIX_N.fe10dump (memory at entry) and PREFIX_N.txt ("real A N RNG -> changes | RNG"),
    so ppcdiff.py replays exactly the game's own fights (enemy phase, AI weapon and tile). */
 namespace {
@@ -671,11 +672,11 @@ extern "C" int fe10_verify_cmd(const char* op, const char* text) {
         btest(pre, seeds, maxp, only);
         return 1;
     }
-    if (!strcmp(op, "addskill")) {   /* addskill U SID: the game's own add (fn_8011B060) on the unit's list */
+    if (!strcmp(op, "addskill")) {   /* addskill U SID: the game's own add (skillTableAddByNameIfAbsent) on the unit's list */
         int u = 0;
         char sid[64] = {0};
         sscanf(t.c_str(), "%d %63s", &u, sid);
-        fn_8011B060(lbl_804CB810 + (u - 1) * kUnitSize + 0x12C, sid, 0, 0);
+        skillTableAddByNameIfAbsent(lbl_804CB810 + (u - 1) * kUnitSize + 0x12C, sid, 0, 0);
         return 1;
     }
     if (!strcmp(op, "dlg")) {   /* dlg A B [C [D]]: event commands Dialog2Items/Dialog3Items/Dialog4Items */
@@ -685,31 +686,31 @@ extern "C" int fe10_verify_cmd(const char* op, const char* text) {
         char* k[4] = {0, 0, 0, 0};
         int n = sscanf(t.c_str(), "%63s %63s %63s %63s", iid[0], iid[1], iid[2], iid[3]);
         for (int i = 0; i < n; i++) {
-            uint8_t* rec = (uint8_t*)fn_8010B228(iid[i]);
+            uint8_t* rec = (uint8_t*)itemRecordByName(iid[i]);
             k[i] = rec ? (char*)fe10_p32(ld(rec + 4)) : 0;
         }
-        int r = n == 2 ? fn_80096808(k[0], k[1]) : n == 3 ? fn_800968A8(k[0], k[1], k[2])
-              : n == 4 ? fn_80096AA0(k[0], k[1], k[2], k[3]) : -1;
+        int r = n == 2 ? scriptDialog2Items(k[0], k[1]) : n == 3 ? scriptDialog3Items(k[0], k[1], k[2])
+              : n == 4 ? scriptDialog4Items(k[0], k[1], k[2], k[3]) : -1;
         fprintf(stderr, "fe10-verify: dlg %d items -> %d\n", n, r);
         return 1;
     }
-    if (!strcmp(op, "convoyadd")) {   /* convoyadd IID: the game's convoy store (fn_801051D8) of a fresh item */
+    if (!strcmp(op, "convoyadd")) {   /* convoyadd IID: the game's convoy store (itemListAddItem) of a fresh item */
         char iid[64] = {0};
         sscanf(t.c_str(), "%63s", iid);
-        uint8_t* rec = (uint8_t*)fn_8010B228(iid);
+        uint8_t* rec = (uint8_t*)itemRecordByName(iid);
         static uint8_t* slot = (uint8_t*)fe10_alloc(0x40, 16);
         if (!rec) { fprintf(stderr, "fe10-verify: convoyadd: no item %s\n", iid); return 1; }
         memset(slot, 0, 0x28);
-        fn_80111B34(slot);
-        fn_80110BB4(slot, rec);
-        int r = fn_801051D8(fn_801059B0(), slot);
-        fprintf(stderr, "fe10-verify: convoyadd %s -> %d, convoy count %d\n", iid, r, fn_80105194(fn_801059B0()));
+        itemSlotClearReturnSelf(slot);
+        itemSlotInit(slot, rec);
+        int r = itemListAddItem(convoyListForCurrentArmy(), slot);
+        fprintf(stderr, "fe10-verify: convoyadd %s -> %d, convoy count %d\n", iid, r, itemListFirstEmptySlot(convoyListForCurrentArmy()));
         return 1;
     }
-    if (!strcmp(op, "place")) {   /* place U X Y: the game's unit move (fn_8011E300, as the dispos/event moves) */
+    if (!strcmp(op, "place")) {   /* place U X Y: the game's unit move (unitDropCarriedPartner, as the dispos/event moves) */
         int u = 0, x = 0, y = 0;
         sscanf(t.c_str(), "%d %d %d", &u, &x, &y);
-        fn_8011E300(lbl_804CB810 + (u - 1) * kUnitSize, x, y, 1);
+        unitDropCarriedPartner(lbl_804CB810 + (u - 1) * kUnitSize, x, y, 1);
         fprintf(stderr, "fe10-verify: place unit %d at %d,%d\n", u, x, y);
         return 1;
     }
@@ -718,7 +719,7 @@ extern "C" int fe10_verify_cmd(const char* op, const char* text) {
         char iid[64] = {0};
         sscanf(t.c_str(), "%d %d %63s %d", &u, &slot, iid, &uses);
         uint8_t* un = lbl_804CB810 + (u - 1) * kUnitSize;
-        uint8_t* rec = (uint8_t*)fn_8010B228(iid);
+        uint8_t* rec = (uint8_t*)itemRecordByName(iid);
         if (!rec) { fprintf(stderr, "fe10-verify: give: no item %s\n", iid); return 1; }
         uint8_t* sl = un + 0x1BC + slot * 0x28;
         memset(sl, 0, 0x28);
@@ -736,11 +737,11 @@ extern "C" int fe10_verify_cmd(const char* op, const char* text) {
         fprintf(stderr, "fe10-verify: ustat %d %s lv %d exp %d hp %d gains", u, lab, (int8_t)un[0xFE], un[0xFF], (int8_t)un[0x114]);
         for (int i = 0; i < 8; i++) fprintf(stderr, " %d", (int8_t)un[0x119 + i]);
         fprintf(stderr, " | b115-118 %d %d %d %d | stat/cap", un[0x115], (int8_t)un[0x116], un[0x117], un[0x118]);
-        for (int i = 0; i < 8; i++) fprintf(stderr, " %d/%d", (int16_t)fn_80122E8C(un, i), (int16_t)fn_80122F14(un, i));
-        fprintf(stderr, " mov %d con %d", (int8_t)fn_80122E40(un), (int8_t)fn_8012401C(un));
-        fprintf(stderr, " | total %d %d %d %d %d %d %d %d", (int16_t)fn_801237EC(un), (int16_t)fn_8012386C(un),
-                (int16_t)fn_80123998(un), (int16_t)fn_80123AC4(un), (int16_t)fn_80123BF0(un), (int16_t)fn_80123D1C(un),
-                (int16_t)fn_80123DC4(un), (int16_t)fn_80123EF0(un));
+        for (int i = 0; i < 8; i++) fprintf(stderr, " %d/%d", (int16_t)unitStatBonusByIndex(un, i), (int16_t)unitStatRoomToCap(un, i));
+        fprintf(stderr, " mov %d con %d", (int8_t)unitMovementClamped(un), (int8_t)unitWeightBase(un));
+        fprintf(stderr, " | total %d %d %d %d %d %d %d %d", (int16_t)unitEffectiveMaxHp(un), (int16_t)unitEffectiveStrength(un),
+                (int16_t)unitEffectiveMagic(un), (int16_t)unitEffectiveSkill(un), (int16_t)unitEffectiveSpeed(un), (int16_t)unitEffectiveLuck(un),
+                (int16_t)unitEffectiveDefense(un), (int16_t)unitEffectiveResistance(un));
         uint8_t* job = (uint8_t*)fe10_p32(ld(un + 0xF0));
         fprintf(stderr, " class %s skills", job ? (const char*)fe10_p32(ld(job)) : "?");
         for (int k = 0; k < 18; k++) {   /* {SkillData record (file form), u8, u8} */

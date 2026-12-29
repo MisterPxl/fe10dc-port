@@ -1,6 +1,7 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 #pragma use_lmw_stmw on
-void fn_801D0C48(
+void scriptVmPushWord(
 #if TARGET_PC
 s8 *arg0, void *arg1
 #else

@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rB_8002E1C4/types.h"
 
 /* Functor runners over the map. The functor's vtable is at +0: slot +8 visits a
@@ -34,7 +35,7 @@ static inline MapUnit* unitAt(s8 x, s8 y) {
 }
 
 #pragma use_lmw_stmw on
-void fn_800392FC(RangeFunctor* f, s8 x, s8 y) {
+void neighbourUnitsOpenVisit(RangeFunctor* f, s8 x, s8 y) {
     u16* d = &lbl_803EC898.dir[x + y * 64];
     if (*d & 8) {
         MapUnit* u = unitAt(x, y - 1);
@@ -55,7 +56,7 @@ void fn_800392FC(RangeFunctor* f, s8 x, s8 y) {
 }
 
 #pragma use_lmw_stmw reset
-void fn_800394E0(RangeFunctor* f, s8 x, s8 y) {
+void neighboursTilesOpenVisit(RangeFunctor* f, s8 x, s8 y) {
     u16* d = &lbl_803EC898.dir[x + y * 64];
     if (*d & 8) f->visitTile(x, y - 1);
     if (*d & 2) f->visitTile(x + 1, y);
@@ -63,7 +64,7 @@ void fn_800394E0(RangeFunctor* f, s8 x, s8 y) {
     if (*d & 1) f->visitTile(x - 1, y);
 }
 
-void fn_800395F4(RangeFunctor* f, s8 x, s8 y) {
+void neighboursTilesOpenVisitWide(RangeFunctor* f, s8 x, s8 y) {
     u16* d = &lbl_803EC898.dir[x + y * 64];
     if (*d & 0x808) f->visitTile(x, y - 1);
     if (*d & 0x202) f->visitTile(x + 1, y);
@@ -71,7 +72,7 @@ void fn_800395F4(RangeFunctor* f, s8 x, s8 y) {
     if (*d & 0x101) f->visitTile(x - 1, y);
 }
 
-void fn_80039708(RangeFunctor* f, s8 x, s8 y) {
+void neighboursTilesVisitAll(RangeFunctor* f, s8 x, s8 y) {
     if (y - 1 >= 0) f->visitTile(x, y - 1);
     if (x + 1 < lbl_803EC898.w) f->visitTile(x + 1, y);
     if (y + 1 < lbl_803EC898.h) f->visitTile(x, y + 1);
@@ -79,7 +80,7 @@ void fn_80039708(RangeFunctor* f, s8 x, s8 y) {
 }
 
 #pragma use_lmw_stmw on
-void fn_80039800(RangeFunctor* f, s8 v) {
+void unitsInReachVisit(RangeFunctor* f, s8 v) {
     s8 y;
     for (y = 0; y < lbl_803EC898.h; y++) {
         s8 x;
@@ -92,7 +93,7 @@ void fn_80039800(RangeFunctor* f, s8 v) {
     }
 }
 
-void fn_800398E0(RangeFunctor* f, s8 v) {
+void tilesInReachVisit(RangeFunctor* f, s8 v) {
     s8 y;
     for (y = 0; y < lbl_803EC898.h; y++) {
         s8 x;

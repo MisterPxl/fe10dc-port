@@ -1,7 +1,8 @@
+#include "game/names.h"
 /* Support links: index of a person in a unit's support list, 8012E944 and 8012E9B4. */
 #include "game/rH_80112B48/types.h"
 extern "C" {
-#if TARGET_PC   /* RelianceData: big-endian FE10Data records (as fn_801198C8) */
+#if TARGET_PC   /* RelianceData: big-endian FE10Data records (as supportResolvePartners) */
 struct SupEnt {
     FE10_BP32(void) person;
     u8 pad4[4];
@@ -68,7 +69,7 @@ static inline s8 SupIdx(SPer* const& p, void* who) {
     }
     return r;
 }
-s8 fn_8012E944(SUnit* u, void* pid) {
+s8 unitSupportIndexOfPerson(SUnit* u, void* pid) {
     s8 r = -1;
     int i;
     for (i = 0; i < SupN(u->person); i++) {
@@ -79,7 +80,7 @@ s8 fn_8012E944(SUnit* u, void* pid) {
     }
     return r;
 }
-s8 fn_8012E9B4(SUnit* a, SUnit* b) {
+s8 unitSupportIndexOfUnit(SUnit* a, SUnit* b) {
     return SupIdx(a->person, b->person);
 }
 }

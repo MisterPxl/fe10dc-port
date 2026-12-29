@@ -1,23 +1,24 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
 #pragma use_lmw_stmw on
-s32 fn_80105194(void *);
+s32 itemListFirstEmptySlot(void *);
 #if TARGET_PC
-FE10_PROTO s32 fn_801F15A4(void *);
+FE10_PROTO s32 outfitNothingToStore(void *);
 #else
-s32 fn_801F15A4(s32);
+s32 outfitNothingToStore(s32);
 #endif
-void *fn_801059B0(void);
+void *convoyListForCurrentArmy(void);
 extern s32 lbl_803CA870[0x40];
-s32 fn_801FD690(u8 *arg0) {
+s32 outfitMenuIsActiveStore(u8 *arg0) {
 #if TARGET_PC
-    if (fn_801F15A4(fe10_i2p(lbl_803CA870[0])) != 0) {
+    if (outfitNothingToStore(fe10_i2p(lbl_803CA870[0])) != 0) {
 #else
-    if (fn_801F15A4(lbl_803CA870[0]) != 0) {
+    if (outfitNothingToStore(lbl_803CA870[0]) != 0) {
 #endif
         arg0[4] = 0;
         return 2;
     }
-    if (fn_80105194(fn_801059B0()) < 0) {
+    if (itemListFirstEmptySlot(convoyListForCurrentArmy()) < 0) {
         arg0[4] = 1;
         return 2;
     }

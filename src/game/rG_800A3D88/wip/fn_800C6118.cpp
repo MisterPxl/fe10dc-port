@@ -1,3 +1,4 @@
+#include "game/names.h"
 // original keeps a frame (r31) and shuffles args through r9..r12; ours tail-less but no r31. All-register miss.
 static inline int FreeSlot() {
     if (lbl_803E50D0[0] == NULL) {
@@ -27,7 +28,7 @@ static inline int FreeSlot() {
     return -1;
 }
 
-void fn_800C6118(void* a, void* b, void* c, void* d, void* e) {
-    fn_800C5EA4(FreeSlot(), a, b, c, d, 0);
+void faceCreateInFreeSlot(void* a, void* b, void* c, void* d, void* e) {
+    faceCreateInSlot(FreeSlot(), a, b, c, d, 0);
 }
 

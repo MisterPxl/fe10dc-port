@@ -1,5 +1,6 @@
-/* fn_80019504: 4 of 363 words differ. seen[n++] = idx gives the sthx with a stride register; the xE store must stay before it (sth before sthx) and the scheduler moves it after. */
-/* fn_80019504: near miss, 7 of 363 words differ. The last store must be sthx with a stride register and a recomputed stack address (li r31,0; addi r3,r1,0x2c; sthx r22,r3,r31; addi r31,r31,2), but the compiler merges base and index into one pointer here. */
+#include "game/names.h"
+/* gModelNodeSlotsAssign: 4 of 363 words differ. seen[n++] = idx gives the sthx with a stride register; the xE store must stay before it (sth before sthx) and the scheduler moves it after. */
+/* gModelNodeSlotsAssign: near miss, 7 of 363 words differ. The last store must be sthx with a stride register and a recomputed stack address (li r31,0; addi r3,r1,0x2c; sthx r22,r3,r31; addi r31,r31,2), but the compiler merges base and index into one pointer here. */
 #include "game/rA_800068A0/types.h"
 extern "C" {
 typedef f32 Mtx[3][4];
@@ -14,9 +15,9 @@ typedef struct GMd { u8 x0[8]; int count; } GMd;
 extern char lbl_80360EEC[];
 extern Vec lbl_80360E30;
 extern s16 lbl_803788A8[];
-extern void fn_8001E008(const char* file, int line, const char* msg);
-extern void* fn_8000FB88(void);
-extern GNd* fn_8000F3D4(GMd* m, s32 idx);
+extern void gAssertStub(const char* file, int line, const char* msg);
+extern void* sharedCameraViewMtx(void);
+extern GNd* gAnimSkeletonNodeAt(GMd* m, s32 idx);
 extern void fn_80312344(const void* a, void* b);
 extern void fn_80312378(const void* a, const void* b, void* c);
 extern void fn_80312444(const void* a, void* b);
@@ -26,20 +27,20 @@ extern void fn_803128AC(void* m, f32 x, f32 y, f32 z);
 extern void fn_8031292C(void* m, f32 x, f32 y, f32 z);
 extern void fn_80312954(const void* a, void* b, f32 x, f32 y, f32 z);
 extern void fn_80312DB4(const void* a, const Vec* b, Vec* c);
-extern void fn_8001E70C(const void* a, void* b);
-extern void fn_8001E694(const void* a, void* b);
-extern void fn_8001E638(const void* a, void* b);
-extern void fn_8001E6D0(const void* a, void* b);
-extern void fn_8001E8E8(const void* a, void* b);
-extern void fn_80018E48(const void* a, void* b, f32 t);
-extern void fn_8000FBA0(void* c, void* m);
-extern void fn_8000FD20(void* c, void* m);
-extern u16* fn_8000F470(void);
+extern void matrixRotationRemover(const void* a, void* b);
+extern void matrixTranslationOnly(const void* a, void* b);
+extern void matrixStripRotation(const void* a, void* b);
+extern void matrixCopyWithoutTranslation(const void* a, void* b);
+extern void matrixYawToFaceCamera(const void* a, void* b);
+extern void gModelBillboardRotationBuild(const void* a, void* b, f32 t);
+extern void gCameraNearPlaneMatrix(void* c, void* m);
+extern void gCameraFarPlaneMatrix(void* c, void* m);
+extern u16* gCameraGetActive(void);
 extern void fn_80312318(void* m);
 extern void fn_80307E48(const void* m, int id);
 extern void fn_80307E98(const void* m, int id);
-extern void fn_800217C0(void);
-void fn_80019504(u32* a, GPrim* p, GMd* md, const Mtx view, const Mtx* bones) {
+extern void gxCurrentMtxCacheReset(void);
+void gModelNodeSlotsAssign(u32* a, GPrim* p, GMd* md, const Mtx view, const Mtx* bones) {
 
     s16* q;
     s16* o;
@@ -76,7 +77,7 @@ void fn_80019504(u32* a, GPrim* p, GMd* md, const Mtx view, const Mtx* bones) {
     s16 seen[10];
     Vec v4e0;
     Vec v4ec;
-    vp = fn_8000FB88();
+    vp = sharedCameraViewMtx();
     seen[0] = -1;
     seen[1] = -1;
     seen[2] = -1;
@@ -100,7 +101,7 @@ void fn_80019504(u32* a, GPrim* p, GMd* md, const Mtx view, const Mtx* bones) {
                 goto next;
             }
         }
-        nd = fn_8000F3D4(md, idx);
+        nd = gAnimSkeletonNodeAt(md, idx);
         if (p->x8 & 1) {
             fn_80312318(mb0);
         } else {
@@ -109,15 +110,15 @@ void fn_80019504(u32* a, GPrim* p, GMd* md, const Mtx view, const Mtx* bones) {
         switch (nd->flags & 0x1F0000) {
         case 0x40000:
             v4ec = nd->pivot;
-            fn_8001E70C(view, m410);
-            fn_80312444(fn_8000FB88(), m380);
+            matrixRotationRemover(view, m410);
+            fn_80312444(sharedCameraViewMtx(), m380);
             fn_80312378(m380, m410, m410);
             fn_80312378(view, mb0, m380);
             fn_80312DB4(m380, &v4ec, &v4ec);
             fn_803128AC(m3b0, -v4ec.x, -v4ec.y, -v4ec.z);
             fn_803128AC(m3e0, v4ec.x, v4ec.y, v4ec.z);
             if (nd->flags & 0x200000) {
-                fn_80018E48(m410, m410, 0.5f);
+                gModelBillboardRotationBuild(m410, m410, 0.5f);
             }
             fn_80312378(m3b0, m380, m380);
             fn_80312378(m410, m380, m380);
@@ -129,9 +130,9 @@ void fn_80019504(u32* a, GPrim* p, GMd* md, const Mtx view, const Mtx* bones) {
             fn_80312DB4(mb0, &v4e0, &v4e0);
             fn_803128AC(m320, -v4e0.x, -v4e0.y, -v4e0.z);
             fn_803128AC(m350, v4e0.x, v4e0.y, v4e0.z);
-            fn_8001E694(mb0, m2f0);
-            fn_8001E638(mb0, m2c0);
-            fn_8001E8E8(view, m290);
+            matrixTranslationOnly(mb0, m2f0);
+            matrixStripRotation(mb0, m2c0);
+            matrixYawToFaceCamera(view, m290);
             fn_80312378(m2f0, m2c0, m260);
             fn_80312378(m320, m260, m260);
             fn_80312378(m290, m260, m260);
@@ -140,27 +141,27 @@ void fn_80019504(u32* a, GPrim* p, GMd* md, const Mtx view, const Mtx* bones) {
             fn_80312378(vp, m260, out);
             break;
         case 0xC0000:
-            fn_8001E694(view, m230);
-            fn_8001E638(view, m200);
-            fn_80312444(fn_8000FB88(), m1d0);
+            matrixTranslationOnly(view, m230);
+            matrixStripRotation(view, m200);
+            fn_80312444(sharedCameraViewMtx(), m1d0);
             fn_80312378(m200, mb0, m1a0);
             fn_80312378(m1d0, m1a0, m1a0);
             fn_80312378(m230, m1a0, m1a0);
             fn_80312378(vp, m1a0, out);
             break;
         case 0x100000:
-            fn_8001E8E8(view, m170);
+            matrixYawToFaceCamera(view, m170);
             fn_80312378(m170, mb0, m140);
             fn_80312378(view, m140, m140);
             fn_80312378(vp, m140, out);
             break;
         case 0x10000:
-            fn_8000FBA0(0, m110);
+            gCameraNearPlaneMatrix(0, m110);
             fn_80312378(m110, mb0, m110);
             fn_80312378(vp, m110, out);
             break;
         case 0x20000:
-            fn_8000FD20(0, mb1);
+            gCameraFarPlaneMatrix(0, mb1);
             fn_80312378(mb1, mb0, mb1);
             fn_80312378(vp, mb1, out);
             break;
@@ -169,9 +170,9 @@ void fn_80019504(u32* a, GPrim* p, GMd* md, const Mtx view, const Mtx* bones) {
             fn_80312378(vp, m4a0, out);
             break;
         }
-        if ((*a & 0x200000) && (*fn_8000F470() & 4)) {
-            fn_8001E694(out, m440);
-            fn_8001E6D0(out, out);
+        if ((*a & 0x200000) && (*gCameraGetActive() & 4)) {
+            matrixTranslationOnly(out, m440);
+            matrixCopyWithoutTranslation(out, out);
             fn_8031292C(m470, 0.75000006f, 1.0f, 1.0f);
             fn_80312378(m470, out, out);
             fn_80312378(m440, out, out);
@@ -180,7 +181,7 @@ void fn_80019504(u32* a, GPrim* p, GMd* md, const Mtx view, const Mtx* bones) {
         fn_8031258C(out, out);
         if (p->x10 & 0x800) {
             Vec v4f8 = lbl_80360E30;
-            fn_8001E638(out, m4d0);
+            matrixStripRotation(out, m4d0);
             if (fn_80312494(m4d0, m4d0)) {
                 fn_80312DB4(m4d0, &v4f8, &v4f8);
             }

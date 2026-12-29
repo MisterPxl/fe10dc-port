@@ -1,7 +1,8 @@
+#include "game/names.h"
 /* Terrain id to base terrain group. */
 extern "C" {
 
-int fn_8011D260(int x) {
+int terrainTypeGroupBase(int x) {
     switch (x) {
     case 8: case 9: case 10: case 11: case 12:
     case 0x5f: case 0x60: case 0x61: case 0x62: case 0x63: case 0x64:

@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rD_8008E3B4/script.h"
 #if TARGET_PC
 #include <stdio.h>
@@ -66,12 +67,12 @@ public:
 
 extern "C" {
 
-void fn_80253EE4(char* name, f32 v);
-void fn_802549C4(char* name, Vec* pos, f32 v);
-void fn_80255060(char* name, f32 v);
-f32 fn_801142F0(void* map, f32 x, f32 y);
+void soundSfxStart(char* name, f32 v);
+void soundSfxStartAt(char* name, Vec* pos, f32 v);
+void soundSfxStopByName(char* name, f32 v);
+f32 mapSurfaceHeightAt(void* map, f32 x, f32 y);
 
-int fn_80098AB8(char* name)
+int scriptSFXPlay(char* name)
 {
     if (!IsValidPtr(name)) {
         return 0;
@@ -79,11 +80,11 @@ int fn_80098AB8(char* name)
     if (lbl_804CB700 & 3) {
         return 0;
     }
-    fn_80253EE4(name, 0.0f);
+    soundSfxStart(name, 0.0f);
     return 1;
 }
 
-int fn_80098B2C(char* name, int x, int y, int z)
+int scriptSFXPlay3D(char* name, int x, int y, int z)
 {
     Vec pos;
     Vec tmp;
@@ -97,27 +98,27 @@ int fn_80098B2C(char* name, int x, int y, int z)
     pos.y = 0.5f + y;
     pos.z = z;
     if (z <= -1000) {
-        pos.z = fn_801142F0(lbl_803EC898, x, y);
+        pos.z = mapSurfaceHeightAt(lbl_803EC898, x, y);
     }
     tmp = pos;
-    fn_802549C4(name, &tmp, 0.0f);
+    soundSfxStartAt(name, &tmp, 0.0f);
     return 1;
 }
 
-int fn_80098C54(char* name)
+int scriptSFXStop(char* name)
 {
     if (!IsValidPtr(name)) {
         return 0;
     }
-    fn_80255060(name, 0.0f);
+    soundSfxStopByName(name, 0.0f);
     return 1;
 }
 
 
-int fn_802501A4(char* name);
-void fn_80250E38(int ch, f32 vol, f32 time);
+int soundSfxCountPlaying(char* name);
+void soundEnvVolumeRamp(int ch, f32 vol, f32 time);
 
-int fn_80098CB4(char* name)
+int scriptIsSFXPlay(char* name)
 {
     if (!IsValidPtr(name)) {
         return 0;
@@ -125,20 +126,20 @@ int fn_80098CB4(char* name)
     if (lbl_804CB700 & 3) {
         return 0;
     }
-    return fn_802501A4(name);
+    return soundSfxCountPlaying(name);
 }
 
 #define SE_VOL(name, vol)               \
 int name(int t)                         \
 {                                       \
-    fn_80250E38(6, vol, t);             \
+    soundEnvVolumeRamp(6, vol, t);             \
     return 1;                           \
 }
 
-SE_VOL(fn_80098D08, 0.5f)
-SE_VOL(fn_80098D50, 1.0f)
+SE_VOL(scriptENVQuietOn, 0.5f)
+SE_VOL(scriptENVQuietOff, 1.0f)
 
-int fn_80098D98(int t)
+int scriptENVSilentOn(int t)
 {
     if (t < 0) {
         t = 0;
@@ -146,19 +147,19 @@ int fn_80098D98(int t)
     if (lbl_804CB700 & 3) {
         t = 0;
     }
-    fn_80250E38(6, 0.0f, t);
+    soundEnvVolumeRamp(6, 0.0f, t);
     return 1;
 }
 
-SE_VOL(fn_80098DFC, 1.0f)
-SE_VOL(fn_80098E44, 1.2f)
-SE_VOL(fn_80098E8C, 1.0f)
+SE_VOL(scriptENVSilentOff, 1.0f)
+SE_VOL(scriptENVNoisyOn, 1.2f)
+SE_VOL(scriptENVNoisyOff, 1.0f)
 
 
-s8 fn_80252C38(char* name, f32 v);
-s8 fn_80253848(char* name, Vec* pos, f32 v);
+s8 soundEnvStart(char* name, f32 v);
+s8 soundEnvStartAt(char* name, Vec* pos, f32 v);
 
-int fn_80098ED4(char* name, int v)
+int scriptENVPlay(char* name, int v)
 {
     if (!IsValidPtr(name)) {
         return -1;
@@ -166,10 +167,10 @@ int fn_80098ED4(char* name, int v)
     if (lbl_804CB700 & 1) {
         return -1;
     }
-    return fn_80252C38(name, v);
+    return soundEnvStart(name, v);
 }
 
-int fn_80098F60(char* name, int x, int y, int z, int v)
+int scriptENVPlay3D(char* name, int x, int y, int z, int v)
 {
     Vec pos;
     Vec tmp;
@@ -183,35 +184,35 @@ int fn_80098F60(char* name, int x, int y, int z, int v)
     pos.y = 0.5f + y;
     pos.z = z;
     if (z <= -1000) {
-        pos.z = fn_801142F0(lbl_803EC898, x, y);
+        pos.z = mapSurfaceHeightAt(lbl_803EC898, x, y);
     }
     tmp = pos;
-    return fn_80253848(name, &tmp, v);
+    return soundEnvStartAt(name, &tmp, v);
 }
 
 
-SndObj* fn_8024F484(s8 ch);
+SndObj* soundEnvSlotGet(s8 ch);
 
-int fn_800990A4(int ch, int vol, int time)
+int scriptENVSetVol(int ch, int vol, int time)
 {
     SndObj* snd;
     if (ch < 0) {
         return 0;
     }
-    snd = fn_8024F484(ch);
+    snd = soundEnvSlotGet(ch);
     if (snd != NULL && snd->v10() != 0) {
         snd->v38(vol / 100.0f, time);
     }
     return 1;
 }
 
-int fn_8009916C(int ch, int t)
+int scriptENVStop(int ch, int t)
 {
     SndObj* snd;
     if (ch < 0) {
         return 0;
     }
-    snd = fn_8024F484(ch);
+    snd = soundEnvSlotGet(ch);
     if (snd != NULL && snd->v10() != 0) {
         snd->v24(t);
         return 1;
@@ -220,35 +221,35 @@ int fn_8009916C(int ch, int t)
 }
 
 
-s8 fn_80255368(char* name, f32 v);
-void fn_802568F0(char* name, f32 v);
-void fn_80256A78(f32 v);
-int fn_802502E0(char* name);
+s8 soundVoiceStart(char* name, f32 v);
+void soundVoiceStopByName(char* name, f32 v);
+void soundVoiceStopAll(f32 v);
+int soundVoiceCountPlaying(char* name);
 
-int fn_800991FC(char* name)
+int scriptVOICEPlay(char* name)
 {
     if (!IsValidPtr(name)) {
         return -1;
     }
-    return fn_80255368(name, 0.0f);
+    return soundVoiceStart(name, 0.0f);
 }
 
-int fn_8009925C(char* name)
+int scriptVOICEStop(char* name)
 {
     if (!IsValidPtr(name)) {
         return -1;
     }
-    fn_802568F0(name, 0.0f);
+    soundVoiceStopByName(name, 0.0f);
     return 1;
 }
 
-int fn_800992BC(int t)
+int scriptVOICEAllStop(int t)
 {
-    fn_80256A78(t);
+    soundVoiceStopAll(t);
     return 1;
 }
 
-int fn_800992FC(char* name)
+int scriptIsVOICEPlay(char* name)
 {
     if (!IsValidPtr(name)) {
         return 0;
@@ -256,36 +257,36 @@ int fn_800992FC(char* name)
     if (lbl_804CB700 & 3) {
         return 0;
     }
-    return fn_802502E0(name);
+    return soundVoiceCountPlaying(name);
 }
 
 
-void* fn_8013B9A8(void);
+void* sceneryRootGet(void);
 #if TARGET_PC
-FE10_PROTO void fn_8013AB10(void* p, p32arg);
-FE10_PROTO void fn_8013ABAC(void* p, p32arg);
+FE10_PROTO void scenerySoundsPause(void* p, p32arg);
+FE10_PROTO void scenerySoundsResume(void* p, p32arg);
 #else
-void fn_8013AB10(void* p, int v);
-void fn_8013ABAC(void* p, int v);
+void scenerySoundsPause(void* p, int v);
+void scenerySoundsResume(void* p, int v);
 #endif
 
-int fn_80099350(int v)
+int scriptMapEnvPause(int v)
 {
-    void* p = fn_8013B9A8();
+    void* p = sceneryRootGet();
     if (p == NULL) {
         return 0;
     }
-    fn_8013AB10(p, v);
+    scenerySoundsPause(p, v);
     return 1;
 }
 
-int fn_80099398(int v)
+int scriptMapEnvResume(int v)
 {
-    void* p = fn_8013B9A8();
+    void* p = sceneryRootGet();
     if (p == NULL) {
         return 0;
     }
-    fn_8013ABAC(p, v);
+    scenerySoundsResume(p, v);
     return 1;
 }
 
@@ -297,59 +298,59 @@ typedef struct GameState {
 } GameState;
 
 extern u8 lbl_803CAB38[];
-GameState* fn_80060728(void* t);
+GameState* gameDataSettingsPtr(void* t);
 
-u8 fn_800993E0(void)
+u8 scriptGetRank(void)
 {
-    return fn_80060728(lbl_803CAB38)->mode;
+    return gameDataSettingsPtr(lbl_803CAB38)->mode;
 }
 
-BOOL fn_8009940C(void)
+BOOL scriptEasy(void)
 {
-    return fn_80060728(lbl_803CAB38)->mode == 3;
+    return gameDataSettingsPtr(lbl_803CAB38)->mode == 3;
 }
 
-BOOL fn_80099444(void)
+BOOL scriptNormal(void)
 {
-    return fn_80060728(lbl_803CAB38)->mode == 0;
+    return gameDataSettingsPtr(lbl_803CAB38)->mode == 0;
 }
 
-BOOL fn_80099478(void)
+BOOL scriptHard(void)
 {
-    return fn_80060728(lbl_803CAB38)->mode == 1;
+    return gameDataSettingsPtr(lbl_803CAB38)->mode == 1;
 }
 
-BOOL fn_800994B0(void)
+BOOL scriptManiac(void)
 {
-    return fn_80060728(lbl_803CAB38)->mode == 2;
+    return gameDataSettingsPtr(lbl_803CAB38)->mode == 2;
 }
 
 /* Milliseconds to frames. */
-int fn_800994E8(int ms)
+int scriptMStoF(int ms)
 {
     return ms / 16.666666f;
 }
 
-void fn_800D1D14(void* p, int a, int b);
+void moviePlayWithCaptions(void* p, int a, int b);
 
-void fn_80099524(u8* p)
+void procMoviePlayWithCaptions(u8* p)
 {
-    fn_800D1D14(p + 0x30, 0, 1);
+    moviePlayWithCaptions(p + 0x30, 0, 1);
 }
 
 
-int fn_800D2150(void);
+int movieProcIsActive(void);
 extern u8 lbl_803818A8[0x14];
 char* strcpy(char* dst, const char* src);
 
-void fn_80099534(void* proc)
+void movieWaitUpdate(void* proc)
 {
-    if (fn_800D2150() == 0 || (lbl_804CB700 & 1)) {
-        fn_80083B78(proc);
+    if (movieProcIsActive() == 0 || (lbl_804CB700 & 1)) {
+        nodeUnblock(proc);
     }
 }
 
-int fn_8009957C(char* name)
+int scriptMoviePlay(char* name)
 {
     u8* proc;
     if (!IsValidPtr(name)) {
@@ -358,44 +359,44 @@ int fn_8009957C(char* name)
     if (lbl_804CB700 & 1) {
         return 0;
     }
-    proc = (u8*)fn_80081194(lbl_803818A8, fn_8009E898());
+    proc = (u8*)spriteCreateActive(lbl_803818A8, eventParentGet());
     strcpy((char*)(proc + 0x30), name);
-    setFlag1C(fn_800C3558());
+    setFlag1C(scriptVmGetCurrent());
     return 1;
 }
 
-void* fn_800D25D4(void* buf, const char* path);
-void fn_800D1EDC(void* p, u8 mode, int a, int b);
-void fn_800D2578(void* p);
+void* movieFileNameForAspect(void* buf, const char* path);
+void moviePlayWithCaptionsVolume(void* p, u8 mode, int a, int b);
+void chapterNamePlayStart(void* p);
 
-void fn_80099620(u8* proc)
+void chapterMovieStartStep(u8* proc)
 {
     u8 buf[0x80];
-    u8 mode = fn_80060728(lbl_803CAB38)->b0e;
-    fn_800D1EDC(fn_800D25D4(buf, lbl_80363B74 + 0x2e), mode, 0, 0); /* "Movie/chapter.thp" */
+    u8 mode = gameDataSettingsPtr(lbl_803CAB38)->b0e;
+    moviePlayWithCaptionsVolume(movieFileNameForAspect(buf, lbl_80363B74 + 0x2e), mode, 0, 0); /* "Movie/chapter.thp" */
 #if TARGET_PC
-    fn_800D2578(fe10_p32(*(u32*)(proc + 0x54)));   /* proc +0x54: 32-bit slot (lwz) */
+    chapterNamePlayStart(fe10_p32(*(u32*)(proc + 0x54)));   /* proc +0x54: 32-bit slot (lwz) */
 #else
-    fn_800D2578(*(void**)(proc + 0x54));
+    chapterNamePlayStart(*(void**)(proc + 0x54));
 #endif
 }
 
 
-int fn_800D20EC(void);
+int movieIsPlaying(void);
 extern u8 lbl_803818E0[0x14];
 
-void fn_8009968C(void* proc)
+void nodeWaitMovieDone(void* proc)
 {
-    if (fn_800D20EC() == 0 || (lbl_804CB700 & 1)) {
-        fn_80083B78(proc);
+    if (movieIsPlaying() == 0 || (lbl_804CB700 & 1)) {
+        nodeUnblock(proc);
     }
 }
 
-void fn_800996D4(void)
+void procEndNop(void)
 {
 }
 
-int fn_800996D8(void* p)
+int scriptChapterMoviePlay(void* p)
 {
     u8* proc;
     if (!IsValidPtr(p)) {
@@ -404,13 +405,13 @@ int fn_800996D8(void* p)
     if (lbl_804CB700 & 1) {
         return 0;
     }
-    proc = (u8*)fn_80081194(lbl_803818E0, fn_8009E898());
+    proc = (u8*)spriteCreateActive(lbl_803818E0, eventParentGet());
 #if TARGET_PC
     *(u32*)(proc + 0x54) = fe10_c32(p);   /* proc +0x54: 32-bit slot (stw) */
 #else
     *(void**)(proc + 0x54) = p;
 #endif
-    setFlag1C(fn_800C3558());
+    setFlag1C(scriptVmGetCurrent());
     return 1;
 }
 
@@ -440,17 +441,17 @@ extern u8 lbl_80380928[];  /* MemWriter vtable */
 extern u8 lbl_80380940[];  /* MemStream vtable */
 extern u8* lbl_804CB618;   /* save buffer */
 
-void* fn_80079958(u32 size, int align);
-void fn_80079978(void* p);
-void fn_80078E24(void* p);
-void fn_8012D38C(MemStream* s);
-void fn_8012CBF0(void);
-void fn_8012D78C(void);
-void fn_8008A48C(MemStream* s, void* buf);
-void fn_8012D3EC(MemStream* s);
-void fn_80113370(void);
-void fn_8012D620(void);
-void fn_8012D908(void);
+void* heapAllocAlignedTail(u32 size, int align);
+void heapFreeAligned(void* p);
+void gameHeapFree(void* p);
+void unitsSaveAll(MemStream* s);
+void armiesInit(void);
+void unitsStopModelsAllArmies(void);
+void streamInitRead(MemStream* s, void* buf);
+void unitsLoadAll(MemStream* s);
+void scriptMapStep(void);
+void unitsStartModelsActiveArmies(void);
+void unitsRefreshMapPositionsActiveArmies(void);
 
 static inline void MemWriterInit(MemStream* s, u8* buf, u32 size)
 {
@@ -465,59 +466,59 @@ static inline void MemStreamDtor(MemStream* s)
 {
     s->vtbl = lbl_80380940;
     if (s->owned) {
-        fn_80078E24(s->base);
+        gameHeapFree(s->base);
         s->base = NULL;
         s->owned = 0;
     }
 }
 
-int fn_80099774(void)
+int scriptUnitsPush(void)
 {
     MemStream s;
-    u8* buf = (u8*)fn_80079958(0x18000, 0x40);
+    u8* buf = (u8*)heapAllocAlignedTail(0x18000, 0x40);
     lbl_804CB618 = buf;
     MemWriterInit(&s, buf, 0x18000);
-    fn_8012D38C(&s);
-    fn_8012CBF0();
+    unitsSaveAll(&s);
+    armiesInit();
     MemStreamDtor(&s);
     return 1;
 }
 
-int fn_80099808(void)
+int scriptUnitsPushUninitialize(void)
 {
     MemStream s;
-    u8* buf = (u8*)fn_80079958(0x18000, 0x40);
+    u8* buf = (u8*)heapAllocAlignedTail(0x18000, 0x40);
     lbl_804CB618 = buf;
     MemWriterInit(&s, buf, 0x18000);
-    fn_8012D38C(&s);
+    unitsSaveAll(&s);
     MemStreamDtor(&s);
     return 1;
 }
 
-int fn_80099898(void)
+int scriptUnitsPop(void)
 {
     MemStream s;
-    fn_8012D78C();
-    fn_8008A48C(&s, lbl_804CB618);
-    fn_8012D3EC(&s);
-    fn_80113370();
-    fn_8012D620();
-    fn_8012D908();
-    fn_80079978(lbl_804CB618);
+    unitsStopModelsAllArmies();
+    streamInitRead(&s, lbl_804CB618);
+    unitsLoadAll(&s);
+    scriptMapStep();
+    unitsStartModelsActiveArmies();
+    unitsRefreshMapPositionsActiveArmies();
+    heapFreeAligned(lbl_804CB618);
     lbl_804CB618 = NULL;
     MemStreamDtor(&s);
     return 1;
 }
 
-int fn_8009991C(void)
+int scriptUnitsPopWithoutMap(void)
 {
     MemStream s;
-    fn_8012D78C();
-    fn_8008A48C(&s, lbl_804CB618);
-    fn_8012D3EC(&s);
-    fn_8012D620();
-    fn_8012D908();
-    fn_80079978(lbl_804CB618);
+    unitsStopModelsAllArmies();
+    streamInitRead(&s, lbl_804CB618);
+    unitsLoadAll(&s);
+    unitsStartModelsActiveArmies();
+    unitsRefreshMapPositionsActiveArmies();
+    heapFreeAligned(lbl_804CB618);
     lbl_804CB618 = NULL;
     MemStreamDtor(&s);
     return 1;
@@ -526,66 +527,66 @@ int fn_8009991C(void)
 
 extern u8 lbl_803C8E80[0x1648];
 extern u8 lbl_803CB770[];
-void fn_8024C2B4(MemStream* s);
-void fn_8024C434(MemStream* s);
-void fn_8002697C(void* battle);
-void fn_80114D00(void* map);
-void fn_80063C30(void* p);
-void fn_800660C4(void* p);
-int fn_80060754(void* p);
-void* fn_801059B0(void);
-void fn_80105704(void* p);
-void fn_801097FC(void* p);
+void gameSnapshotWrite(MemStream* s);
+void gameSnapshotRead(MemStream* s);
+void battleFieldsResetAll(void* battle);
+void mapUnitsAndFogRefresh(void* map);
+void gameDataFlagArraysClear(void* p);
+void mapObjTableClear(void* p);
+int gameDataHasConvoy(void* p);
+void* convoyListForCurrentArmy(void);
+void itemListClear(void* p);
+void optionsApplyAll(void* p);
 
 
-int fn_80099A90(void)
+int scriptAllPop(void)
 {
     MemStream s;
-    fn_80063C30(lbl_803CAB38 + 0x144);
-    fn_8012D78C();
-    fn_8008A48C(&s, lbl_804CB618);
-    fn_8024C434(&s);
-    fn_801097FC(fn_80060728(lbl_803CAB38));
-    fn_80079978(lbl_804CB618);
+    gameDataFlagArraysClear(lbl_803CAB38 + 0x144);
+    unitsStopModelsAllArmies();
+    streamInitRead(&s, lbl_804CB618);
+    gameSnapshotRead(&s);
+    optionsApplyAll(gameDataSettingsPtr(lbl_803CAB38));
+    heapFreeAligned(lbl_804CB618);
     lbl_804CB618 = NULL;
     MemStreamDtor(&s);
     return 1;
 }
 
-int fn_80099B24(void)
+int scriptUnitDispReload(void)
 {
-    fn_8012D78C();
-    fn_8012D620();
-    fn_8012D908();
+    unitsStopModelsAllArmies();
+    unitsStartModelsActiveArmies();
+    unitsRefreshMapPositionsActiveArmies();
     return 1;
 }
 
-int fn_80099B50(void)
+int scriptUnitsInitialize(void)
 {
-    fn_8012D78C();
-    fn_8002697C(lbl_803C8E80);
-    fn_8012CBF0();
-    fn_80114D00(lbl_803EC898);
+    unitsStopModelsAllArmies();
+    battleFieldsResetAll(lbl_803C8E80);
+    armiesInit();
+    mapUnitsAndFogRefresh(lbl_803EC898);
     return 1;
 }
 
 extern u8 lbl_803E50B0[];
 
-u8 fn_80099B90(void)
+u8 scriptCheck(void)
 {
     return lbl_803E50B0[0xa];
 }
 
 
-int fn_801554B4(void* unit);
-void fn_8010C8EC(void* p, s8 v);
-void fn_8010CA94(void* p);
-void fn_800F68DC(void* unit, int v);
-void fn_800F6AEC(void* unit, int v);
-void fn_800F7410(void* unit, int v);
-void fn_800581F4(void* parent);
+int aiHasAttackableTarget(void* unit);
+void disposJoinSpawn(void* p, s8 v);
+void disposModelsPreload(void* p);
+void unitModelFilesPreload(void* unit, int v);
+void unitModelStart(void* unit, int v);
+void unitModelStop(void* unit, int v);
+void sallyProcStart(void* parent);
 
-int fn_80099BA0(int id)
+int scriptCheckAttackable(int id)
 {
     u8* unit = GetUnit(id);
 #if TARGET_PC
@@ -595,10 +596,10 @@ int fn_80099BA0(int id)
 #endif
         return 0;
     }
-    return fn_801554B4(unit);
+    return aiHasAttackableTarget(unit);
 }
 
-int fn_80099BE4(void* p, int v)
+int scriptJoin(void* p, int v)
 {
 #if TARGET_PC
     if (getenv("FE10_TRACE_DISPOS")) fprintf(stderr, "fe10: Join %p %d valid %d\n", p, v, (int)IsValidPtr(p));
@@ -606,8 +607,8 @@ int fn_80099BE4(void* p, int v)
     if (!IsValidPtr(p)) {
         return 0;
     }
-    fn_8010C8EC(p, v);
-    fn_8010CA94(p);
+    disposJoinSpawn(p, v);
+    disposModelsPreload(p);
     return 1;
 }
 
@@ -641,71 +642,71 @@ int name(int army)                                    \
 }
 #endif
 
-ARMY_EACH(fn_80099C5C, fn_800F68DC)
-ARMY_EACH(fn_80099CAC, fn_800F6AEC)
-ARMY_EACH(fn_80099CFC, fn_800F7410)
+ARMY_EACH(scriptDispPreLoadWholeForce, unitModelFilesPreload)
+ARMY_EACH(scriptDispLoadWholeForce, unitModelStart)
+ARMY_EACH(scriptDispFreeWholeForce, unitModelStop)
 
-int fn_80099D4C(void)
+int scriptSelectSally(void)
 {
-    fn_800581F4(fn_8009E898());
-    setFlag1C(fn_800C3558());
+    sallyProcStart(eventParentGet());
+    setFlag1C(scriptVmGetCurrent());
     return 1;
 }
 
 
-void fn_8005840C(int v, void* parent);
-void fn_800244C4(char* s, void* parent);
-char* fn_8010DE10(void* x, u8 mode);
+void sallyProcCreateIfAllowed(int v, void* parent);
+void reinforceSelectCreate(char* s, void* parent);
+char* disposRankNameForKind(void* x, u8 mode);
 
-int fn_80099D80(int v)
+int scriptSelectSallyEx(int v)
 {
-    fn_8005840C(v, fn_8009E898());
-    setFlag1C(fn_800C3558());
+    sallyProcCreateIfAllowed(v, eventParentGet());
+    setFlag1C(scriptVmGetCurrent());
     return 1;
 }
 
-int fn_80099DC8(char* s)
+int scriptSelectAuxiliary(char* s)
 {
     if (!IsValidPtr(s)) {
         return 0;
     }
-    fn_800244C4(s, fn_8009E898());
-    setFlag1C(fn_800C3558());
+    reinforceSelectCreate(s, eventParentGet());
+    setFlag1C(scriptVmGetCurrent());
     return 1;
 }
 
-int fn_80099E48(void* x)
+int scriptSelectAuxiliaryRank(void* x)
 {
-    return fn_80099DC8(fn_8010DE10(x, fn_80060728(lbl_803CAB38)->mode));
+    return scriptSelectAuxiliary(disposRankNameForKind(x, gameDataSettingsPtr(lbl_803CAB38)->mode));
 }
 
 
-void fn_8019F85C(void* parent);
-void fn_8026A1CC(void* parent);
-u8* fn_8024BC94(void);
-int fn_802450BC(void* sys);
-void fn_8024BA84(s8 v, void* parent);
-f32 fn_8017F68C(int mode, f32 from, f32 to, f32 t, f32 d);
+void fileMenuSpawnSave(void* parent);
+void procDivForceSpawn(void* parent);
+u8* saveSystemBlockAddress(void);
+int saveSystemHeaderIsValid(void* sys);
+void saveStartWriteSuspend(s8 v, void* parent);
+f32 easeValue(int mode, f32 from, f32 to, f32 t, f32 d);
 
-int fn_80099EEC(void)
+int scriptSaveMenu(void)
 {
-    fn_8019F85C(fn_8009E898());
-    setFlag1C(fn_800C3558());
+    fileMenuSpawnSave(eventParentGet());
+    setFlag1C(scriptVmGetCurrent());
     return 1;
 }
 
-int fn_80099F20(void)
+int scriptDivideForce(void)
 {
-    fn_8026A1CC(fn_8009E898());
-    setFlag1C(fn_800C3558());
+    procDivForceSpawn(eventParentGet());
+    setFlag1C(scriptVmGetCurrent());
     return 1;
 }
 
 
 /* intplGetValue */
-int fn_80099FB4(int mode, int from, int to, int t, int d)
+int scriptIntplGetValue(int mode, int from, int to, int t, int d)
 {
-    return fn_8017F68C(mode, from, to, t, d);
+    return easeValue(mode, from, to, t, d);
 }
 
 
@@ -729,15 +730,15 @@ typedef struct SysFlags {
 } SysFlags;
 #endif
 
-SysFlags* fn_8024BCA0(void);
-void fn_800444F4(int v);
-void fn_80084F0C(char* s);
-void fn_800846BC(void* p);
+SysFlags* saveGameBlockAddress(void);
+void mapMainGoto(int v);
+void nodeTableDestroyByName(char* s);
+void nodeTableDestroyByScript(void* p);
 extern u8 lbl_803873C8[];
 
-int fn_8009A030(int mode)
+int scriptCompleteSubChapter(int mode)
 {
-    SysFlags* sf = fn_8024BCA0();
+    SysFlags* sf = saveGameBlockAddress();
     u8 v = 0;
     switch (mode) {
     case 1:
@@ -765,62 +766,62 @@ int fn_8009A030(int mode)
         break;
     }
     lbl_803CAB38[0x9c] = v;
-    fn_800444F4(2);
-    fn_80084F0C(lbl_80363B74 + 0x40); /* "E_BMapPlph" */
-    fn_800846BC(lbl_803873C8);
+    mapMainGoto(2);
+    nodeTableDestroyByName(lbl_80363B74 + 0x40); /* "E_BMapPlph" */
+    nodeTableDestroyByScript(lbl_803873C8);
     return 1;
 }
 
-u8 fn_8009A110(void)
+u8 scriptSallyGetSurplus(void)
 {
     return lbl_803CAB38[0x9e];
 }
 
-void fn_80061A8C(void* p, s8 a, s8 b);
-void fn_80061AB8(void* p, char* v);
+void deploySquaresSetByPos(void* p, s8 a, s8 b);
+void deploySquaresSetFromTable(void* p, char* v);
 
-int fn_8009A120(int a, int b)
+int scriptSallySetByPos(int a, int b)
 {
-    fn_80061A8C(lbl_803CAB38, a, b);
+    deploySquaresSetByPos(lbl_803CAB38, a, b);
     return 1;
 }
 
-int fn_8009A15C(char* v)
+int scriptSallySetByGroup(char* v)
 {
-    fn_80061AB8(lbl_803CAB38, v);
+    deploySquaresSetFromTable(lbl_803CAB38, v);
     return 1;
 }
 
 
-void fn_80061D98(void* p, s8 a, s8 b);
-void fn_80061DD0(void* p, char* v);
+void deploySquaresAddByPos(void* p, s8 a, s8 b);
+void deploySquaresAddFromTable(void* p, char* v);
 void OSReport(const char* fmt, ...);
 
-int fn_8009A18C(void* x)
+int scriptSallySetByGroupRank(void* x)
 {
-    fn_80061AB8(lbl_803CAB38, fn_8010DE10(x, fn_80060728(lbl_803CAB38)->mode));
+    deploySquaresSetFromTable(lbl_803CAB38, disposRankNameForKind(x, gameDataSettingsPtr(lbl_803CAB38)->mode));
     return 1;
 }
 
-int fn_8009A1E8(int a, int b)
+int scriptSallyAddByPos(int a, int b)
 {
-    fn_80061D98(lbl_803CAB38, a, b);
+    deploySquaresAddByPos(lbl_803CAB38, a, b);
     return 1;
 }
 
-int fn_8009A224(char* v)
+int scriptSallyAddByGroup(char* v)
 {
-    fn_80061DD0(lbl_803CAB38, v);
+    deploySquaresAddFromTable(lbl_803CAB38, v);
     return 1;
 }
 
-int fn_8009A254(void* x)
+int scriptSallyAddByGroupRank(void* x)
 {
-    fn_80061DD0(lbl_803CAB38, fn_8010DE10(x, fn_80060728(lbl_803CAB38)->mode));
+    deploySquaresAddFromTable(lbl_803CAB38, disposRankNameForKind(x, gameDataSettingsPtr(lbl_803CAB38)->mode));
     return 1;
 }
 
-int fn_8009A2B0(char* s)
+int scriptReport(char* s)
 {
     if (!IsValidPtr(s)) {
         return 0;
@@ -833,34 +834,34 @@ int fn_8009A2B0(char* s)
 extern PadObj* lbl_804CB5B8;
 extern u8 lbl_8038192C[0x14];
 
-void fn_8009A310(void* proc)
+void nodeWaitButtonPress(void* proc)
 {
     if (lbl_804CB5B8->getTrig() & 0xfff0) {
-        fn_80083B78(proc);
+        nodeUnblock(proc);
     }
 }
 
-int fn_8009A35C(void)
+int scriptWaitPressAnyKey(void)
 {
-    fn_80081194(lbl_8038192C, fn_8009E898());
-    setFlag1C(fn_800C3558());
+    spriteCreateActive(lbl_8038192C, eventParentGet());
+    setFlag1C(scriptVmGetCurrent());
     return 1;
 }
 
-int fn_8009A39C(int ms)
+int scriptMSEC2FRAME(int ms)
 {
     return ms / 16.666666f;
 }
 
 
-int fn_8009A414(void)
+int scriptBeginFinale(void)
 {
     lbl_804CB5B8->setMask(0xfff0);
     lbl_804CB700 |= 0x2000;
     return 1;
 }
 
-int fn_8009A45C(void)
+int scriptEndFinale(void)
 {
     lbl_804CB5B8->resetMask(0xfff0);
     lbl_804CB700 &= ~0x2000;
@@ -874,46 +875,46 @@ int name(void)             \
     return v;              \
 }
 
-RET_CONST(fn_8009A4A4, 0)
-RET_CONST(fn_8009A4AC, 0)
-RET_CONST(fn_8009A4B4, 0)
-RET_CONST(fn_8009A4BC, 1)
-RET_CONST(fn_8009A4C4, 0)
-RET_CONST(fn_8009A4CC, 1)
-RET_CONST(fn_8009A4D4, 0)
+RET_CONST(scriptIsE3Version, 0)
+RET_CONST(scriptIsPrivateViewVersion, 0)
+RET_CONST(scriptIsShowVersion, 0)
+RET_CONST(scriptIsFinalVersion, 1)
+RET_CONST(scriptIsJPVersion, 0)
+RET_CONST(scriptIsNOAVersion, 1)
+RET_CONST(scriptIsNOEVersion, 0)
 
-int fn_80245DFC(void* sys);
+int saveHeaderIsValid(void* sys);
 
-u32 fn_8009A4DC(void)
+u32 scriptIsInheritFE8Data(void)
 {
-    u8* sf = (u8*)fn_8024BCA0();
-    if (fn_80245DFC(sf) != 0) {
+    u8* sf = (u8*)saveGameBlockAddress();
+    if (saveHeaderIsValid(sf) != 0) {
         return *(u32*)(sf + 0x40) & 1;
     }
     return 0;
 }
 
-int fn_8009A524(void)
+int scriptSetAvailableGrandOpening(void)
 {
-    *(u32*)(fn_8024BC94() + 0x20) |= 0x20;
+    *(u32*)(saveSystemBlockAddress() + 0x20) |= 0x20;
     return 1;
 }
 
-RET_CONST(fn_8009A554, 0)
+RET_CONST(scriptIsExtraTutoIn, 0)
 
-void fn_801D0E18(void* p);
+void scriptVmRunAndPop(void* p);
 #if TARGET_PC
-FE10_PROTO void * fn_800C357C(void);
+FE10_PROTO void * scriptVmStatus(void);
 #else
-int fn_800C357C(void);
+int scriptVmStatus(void);
 #endif
-void fn_80081A90(void* proc);
+void nodeDestroy(void* proc);
 
-void fn_8009A55C(u8* proc)
+void vmcThreadUpdate(u8* proc)
 {
-    fn_801D0E18(proc + 0x30);
-    if (*(int*)(proc + 0x3c) == 0 || fn_800C357C() == 0) {
-        fn_80081A90(proc);
+    scriptVmRunAndPop(proc + 0x30);
+    if (*(int*)(proc + 0x3c) == 0 || scriptVmStatus() == 0) {
+        nodeDestroy(proc);
     }
 }
 
@@ -938,50 +939,50 @@ typedef struct ScriptProc {
 } ScriptProc;
 #endif
 
-void fn_80079474(void* p);
-void* fn_800791B0(u32 size);
+void heapFreeMainTwin(void* p);
+void* heapAllocMain(u32 size);
 #if TARGET_PC
-FE10_PROTO void fn_801D0BAC(void* ctx, ptr32<const void>, p32arg);
+FE10_PROTO void scriptVmContextInit(void* ctx, ptr32<const void>, p32arg);
 #else
-void fn_801D0BAC(void* ctx, void* stack, int n);
+void scriptVmContextInit(void* ctx, void* stack, int n);
 #endif
-void fn_801D0C48(void* ctx, void* v);
-void fn_801D0C88(void* ctx, void* v);
+void scriptVmPushWord(void* ctx, void* v);
+void scriptVmLoadByName(void* ctx, void* v);
 extern u8 lbl_80381940[0x14];
 
-void fn_8009A5AC(ScriptProc* proc)
+void vmcThreadDestroy(ScriptProc* proc)
 {
     if (proc->stack != NULL) {
-        fn_80079474(proc->stack);
+        heapFreeMainTwin(proc->stack);
         proc->stack = NULL;
     }
 }
 
-ScriptProc* fn_8009A5F0(void* entry)
+ScriptProc* scriptCreateVMCThread(void* entry)
 {
-    ScriptProc* proc = (ScriptProc*)fn_80081050(lbl_80381940, fn_8009E898());
-    void* stack = fn_800791B0(0x100);
+    ScriptProc* proc = (ScriptProc*)procCreate(lbl_80381940, eventParentGet());
+    void* stack = heapAllocMain(0x100);
     proc->stack = stack;
-    fn_801D0BAC(proc->ctx, stack, 0x40);
+    scriptVmContextInit(proc->ctx, stack, 0x40);
     proc->self = proc;
-    fn_801D0C88(proc->ctx, entry);
+    scriptVmLoadByName(proc->ctx, entry);
     if (proc->running == 0) {
-        fn_80081A90(proc);
+        nodeDestroy(proc);
     }
     return proc;
 }
 
-ScriptProc* fn_8009A67C(void* entry, void* arg)
+ScriptProc* scriptCreateVMCThread1(void* entry, void* arg)
 {
-    ScriptProc* proc = (ScriptProc*)fn_80081050(lbl_80381940, fn_8009E898());
-    void* stack = fn_800791B0(0x100);
+    ScriptProc* proc = (ScriptProc*)procCreate(lbl_80381940, eventParentGet());
+    void* stack = heapAllocMain(0x100);
     proc->stack = stack;
-    fn_801D0BAC(proc->ctx, stack, 0x40);
+    scriptVmContextInit(proc->ctx, stack, 0x40);
     proc->self = proc;
-    fn_801D0C48(proc->ctx, arg);
-    fn_801D0C88(proc->ctx, entry);
+    scriptVmPushWord(proc->ctx, arg);
+    scriptVmLoadByName(proc->ctx, entry);
     if (proc->running == 0) {
-        fn_80081A90(proc);
+        nodeDestroy(proc);
     }
     return proc;
 }

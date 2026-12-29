@@ -1,4 +1,5 @@
-/* Round 20 draft, NOT at a counted level (check_regs.py: other): fn_800DC9D4. Self-contained, complete source. Instruction count ours 49 orig 64. What differs: incomplete, same missing look-at copy block as fn_800DC824. */
+#include "game/names.h"
+/* Round 20 draft, NOT at a counted level (check_regs.py: other): scriptInstantPastMapCamera. Self-contained, complete source. Instruction count ours 49 orig 64. What differs: incomplete, same missing look-at copy block as scriptPastMapCamera. */
 /* Event commands not reached in fn_800D7D74.cpp: map camera save and restore,
  * rescue/drop/child-send, hide point, tile highlight and post effect colour. */
 #include "game/rK_800CF8BC/types.h"
@@ -163,61 +164,61 @@ extern u8 lbl_803841E8[];
 extern u8 lbl_80384200[];
 
 extern "C" {
-Cam* fn_8012FCD0();
-void fn_8012F580(Cam*, f32);
-void fn_800620A8(CurData*, f32, f32);
-void fn_800893E4(void*, void*, void*);
-void fn_80081A90(void*);
-void fn_80083B78(void*);
-PostObj* fn_8017C2B0(u16);
-XForm* fn_8000F470(MProc*);
-void fn_800E48C8(MProc*, const Vec*);
-void fn_800E49AC(MProc*, f32);
-int fn_8011F5B4(UX*);
-void* fn_800078E4(void*, int);
-void fn_80007860(void*, int, Mtx34*);
-void fn_8000F328(void*, Mtx34*);
+Cam* cameraGetActive();
+void cameraSnapDistance(Cam*, f32);
+void mapCursorSetTilePos(CurData*, f32, f32);
+void nodeTableFirstResultForScript(void*, void*, void*);
+void nodeDestroy(void*);
+void nodeUnblock(void*);
+PostObj* postEffectFindByTagNumber(u16);
+XForm* gCameraGetActive(MProc*);
+void effectSetPositionFromVec(MProc*, const Vec*);
+void effectSetAngleYOrRandom(MProc*, f32);
+int unitIsScriptMovable(UX*);
+void* gActorBoneAt(void*, int);
+void gActorBoneSocketWorldPlace(void*, int, Mtx34*);
+void gAnimNodeAncestorRotationInverse(void*, Mtx34*);
 void fn_80312378(const Mtx34*, const Mtx34*, Mtx34*);
 void fn_80312344(const Mtx34*, Mtx34*);
-int fn_800F432C(UX*, int, Vec*);
-f32 fn_8001EF30(f32, f32, f32, f32);
-f32 fn_8001EF44(int, int, f32, f32);
-f32 fn_801146A8(void*, s8, s8, int);
-void fn_800106AC(int, void*, void*);
-extern u8 fn_800DFD3C[];
+int unitBoneWorldPosition(UX*, int, Vec*);
+f32 lerpFloat(f32, f32, f32, f32);
+f32 lerpPingPongFloat(int, int, f32, f32);
+f32 mapGridCornerHeightChecked(void*, s8, s8, int);
+void gCameraRenderCommandAppend(int, void*, void*);
+extern u8 scriptPointMarkerDraw[];
 void fn_803031CC();
 void fn_80302B80(int, int);
 void fn_80303200(int, int, int, int, int);
-void fn_80021B2C(int);
-void fn_80021A08(int, int, int, int, int, int, int);
-void fn_80021BF4(int);
-void fn_80021EF8(int, int);
-void fn_80021CB4(int, int, int, int);
-void fn_80021C34(int);
-void fn_80021F7C(int, int, int, int);
-void fn_80021B68(int);
+void gfxSetNumChansCached(int);
+void gfxSetChannelControlCached(int, int, int, int, int, int, int);
+void gfxSetCombinerStageCountCached(int);
+void gfxSetCombinerOpCached(int, int);
+void gfxSetCombinerOrderCached(int, int, int, int);
+void gfxSetTextureGeneratorCountCached(int);
+void gfxSetTextureCoordGenCached(int, int, int, int);
+void gfxSetCullModeCached(int);
 void fn_803128AC(Mtx34*, f32, f32, f32);
-Mtx34* fn_8000FB88();
+Mtx34* sharedCameraViewMtx();
 void fn_80307E48(Mtx34*, int);
-void fn_80021784(int);
-void fn_80021BA4(int, int, int, int);
+void gfxSetCurrentMatrixCached(int);
+void gfxSetBlendModeCached(int, int, int, int);
 void fn_80304314(int, int, int);
-void fn_80011838(int);
-f32 fn_800FB08C(UX*, UX*);
-void fn_8011E294(UX*, UX*);
-void fn_800F39DC(UX*);
-void fn_80114D00(void*);
-void* fn_80083B84(void*);
-void* fn_800A237C();
-void* fn_8009E898();
-void* fn_80081050(void*, void*);
-void* fn_80103684(UX*, UX*, void*);
-void fn_8011EB4C(UX*, s8*, s8*);
-void fn_8011E300(UX*, int, int, int);
-void fn_801037D4(UX*, int, int, int, int, void*);
-void fn_800F3F38(UX*, u8);
-void fn_801036D0(UX*, UX*, int, int, void*);
-void* fn_80103778(UX*, UX*, UX*, void*);
+void gSceneDrawPassSet(int);
+f32 unitHeadingToUnit(UX*, UX*);
+void unitLinkCarryPair(UX*, UX*);
+void unitMapPositionRefresh(UX*);
+void mapUnitsAndFogRefresh(void*);
+void* procFindByScript(void*);
+void* procTutEventFind();
+void* eventParentGet();
+void* procCreate(void*, void*);
+void* muRescueSpawnAlt(UX*, UX*, void*);
+void unitFindDropTile(UX*, s8*, s8*);
+void unitDropCarriedPartner(UX*, int, int, int);
+void muThrowSpawn(UX*, int, int, int, int, void*);
+void unitModelSetHeadingFromDir(UX*, u8);
+void muDropSpawn(UX*, UX*, int, int, void*);
+void* muSendSpawn(UX*, UX*, UX*, void*);
 
 static inline UX* unitGet(u8 id) {
     if (id) {
@@ -226,29 +227,29 @@ static inline UX* unitGet(u8 id) {
     return 0;
 }
 static inline void* Get30() {
-    void* p = fn_80083B84(lbl_80384030);
+    void* p = procFindByScript(lbl_80384030);
     if (p) {
         return p;
     }
     {
-        void* q = fn_800A237C();
+        void* q = procTutEventFind();
         if (!q) {
-            q = fn_8009E898();
+            q = eventParentGet();
         }
-        return fn_80081050(lbl_80384030, q);
+        return procCreate(lbl_80384030, q);
     }
 }
-void fn_800DEF6C(MProc* p);
+void effectFollowUnitBoneStep(MProc* p);
 
-void fn_800DF250(MProc* p);
+void effectFollowCameraStep(MProc* p);
 
-void fn_800E0024(TileFx* p);
+void scriptPointProcUpdate(TileFx* p);
 
-int fn_800E02FC(HideProc* p, HideArg* a);
+int scriptPointHideMatch(HideProc* p, HideArg* a);
 
-int fn_800E0394(int x, int y);
+int scriptHidePoint(int x, int y);
 
-int fn_800E0604(int ia, int ib);
+int scriptUnitRescue(int ia, int ib);
 
 
 static inline int dirX(u8 d) {
@@ -272,13 +273,13 @@ static inline int dirY(u8 d) {
 
 #pragma use_lmw_stmw on
 
-int fn_800E07B0(int id, int dir);
+int scriptUnitDropOff(int id, int dir);
 
 #pragma use_lmw_stmw off
 
-int fn_800E0A40(int ia, int ib);
+int scriptUnitChildSend(int ia, int ib);
 
-int fn_800E0CDC(int id, u8 r, u8 g, u8 b);
+int scriptPostEffectColor(int id, u8 r, u8 g, u8 b);
 
 }
 
@@ -286,12 +287,12 @@ int fn_800E0CDC(int id, u8 r, u8 g, u8 b);
 /* ---- from rK_800CF8BC/wip/fn_800DC770.cpp ---- */
 extern "C" {
 /* Near misses from fn_800DC770.cpp. Same declarations as that file.
- * fn_800DC770 (CopyMapCamera): 5 words, f0/f2 colouring of two float loads.
- * fn_800DC824 (PastMapCamera), fn_800DC9D4 (InstantPastMapCamera): the look-at
+ * scriptCopyMapCamera (CopyMapCamera): 5 words, f0/f2 colouring of two float loads.
+ * scriptPastMapCamera (PastMapCamera), scriptInstantPastMapCamera (InstantPastMapCamera): the look-at
  *   copy wants `lfs f1; frsp f3,f1; stfs f1,0x44; stfs f3,0x38`. No spelling tried
  *   emits the frsp, so they are 12 bytes short. camSet below is empty on purpose:
  *   its body was being varied by script.
- * fn_800DFD3C: 44 words, only the FIFO base: lis 0xCC01 should be r6 above the
+ * scriptPointMarkerDraw: 44 words, only the FIFO base: lis 0xCC01 should be r6 above the
  *   four colour bytes, but it lands in r5 and the alpha byte takes r6. */
 #if TARGET_PC
 #define WGF fe10_wgpipe.f32
@@ -320,12 +321,12 @@ static inline void camLook(Cam* c, const Vec& v) {
     c->x10 = c->x4;                         \
     c->x8 = s->x8;                          \
     c->x14 = c->x8;                         \
-    fn_8012F580(c, s->xC);                  \
+    cameraSnapDistance(c, s->xC);                  \
     {                                       \
         Vec t = s->v;                       \
         camLook(c, t);                      \
     }                                       \
-    fn_800620A8(&lbl_803CAB38, s->tx, s->ty);
+    mapCursorSetTilePos(&lbl_803CAB38, s->tx, s->ty);
 
 static inline void restoreB(Cam* c, SavedCam* s) {
     c->x4 = s->x4;
@@ -335,12 +336,12 @@ static inline void restoreB(Cam* c, SavedCam* s) {
         Vec t = s->v;
         c->v44 = t;
     }
-    fn_800620A8(&lbl_803CAB38, s->tx, s->ty);
+    mapCursorSetTilePos(&lbl_803CAB38, s->tx, s->ty);
 }
 
-int fn_800DC9D4() {
+int scriptInstantPastMapCamera() {
     if (lbl_803E8F78.valid) {
-        Cam* c = fn_8012FCD0();
+        Cam* c = cameraGetActive();
         if (c) {
             SavedCam* s = &lbl_803E8F78;
             RESTORE_A(c, s)

@@ -1,12 +1,13 @@
+#include "game/names.h"
 // WIP, does not match: 13/430 lines, right size. Only a_i (r24 wanted) against a_j1/a_k1 (r26 wanted) in the first case. Named ColW locals fixed the stack and the byte scheduling. Replaces wip/fn_800AF584.cpp.
 #include "game/rG_800A3D88/efflookup.h"
 
 // Fade process on a battle character's tint.
 extern "C" {
-void fn_80008F10(Mdl*, u8, u8, u8);
-void fn_80008F20(Mdl*, u8);
+void gActorSetRgb(Mdl*, u8, u8, u8);
+void gActorSetAlpha(Mdl*, u8);
 union ColW { Col c; u32 w; };
-void fn_800C11B8(Eff*, ColW*);
+void fxWeaponSetRgb(Eff*, ColW*);
 struct TintP {
     u8 pad[0x30];
     ChrE* chr;
@@ -18,19 +19,19 @@ struct TintP {
 };
 #define SET_TINT(c, v, t, q, i, x, y, j3, q3, j2, q2, j1, q1, j0, k3, r3, k2, r2, k1, r1, k0) \
     if (m != NULL) { \
-        fn_80008F10(m, v.c.r, v.c.g, v.c.b); \
-        fn_80008F20(c->mdl, v.c.a); \
+        gActorSetRgb(m, v.c.r, v.c.g, v.c.b); \
+        gActorSetAlpha(c->mdl, v.c.a); \
         for (q = c, i = 0; i < 2; i++, ADV(q)) { \
             x = E4(c, i, q, j3, q3, j2, q2, j1, q1, j0, x); \
             if (x != NULL) { \
                 y = E4(c, i, q, k3, r3, k2, r2, k1, r1, k0, y); \
                 t.w = v.w; \
-                fn_800C11B8(y, &t); \
+                fxWeaponSetRgb(y, &t); \
             } \
         } \
     }
 #pragma use_lmw_stmw on
-void fn_800AF584(TintP* p) {
+void procBFadeActorEnd(TintP* p) {
 /*P*/
 ChrE* q;
 int a_j3;

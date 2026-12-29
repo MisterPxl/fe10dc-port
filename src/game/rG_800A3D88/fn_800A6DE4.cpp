@@ -1,8 +1,9 @@
-/* fn_800A6DE4: exact (round m3). From build/tmp/m2/m2-b/de4_a.cpp; the table index read goes through its own inline Id684 with a named local, which puts id in the original's register. Helpers from fn_800A7528.cpp (exported bodies removed). */
+#include "game/names.h"
+/* fxResourcePreloadForEntry: exact (round m3). From build/tmp/m2/m2-b/de4_a.cpp; the table index read goes through its own inline Id684 with a named local, which puts id in the original's register. Helpers from fn_800A7528.cpp (exported bodies removed). */
 #include "game/rG_800A3D88/types.h"
 
 // Data table accessors. Each table blob starts with a header that
-// fn_80109A2C (stream read/skip) consumes: the first read returns the entry count.
+// bufReadBE16 (stream read/skip) consumes: the first read returns the entry count.
 
 extern "C" {
 
@@ -17,26 +18,26 @@ extern u8* lbl_804CB67C;
 extern u8* lbl_804CB680;
 extern u8* lbl_804CB688;
 
-int fn_80109A2C(u8**);
+int bufReadBE16(u8**);
 int fn_80291188(const char*, const char*);
 
 static inline u16 Count(u8* tbl) {
     u8* r = tbl;
-    u16 n = fn_80109A2C(&r);
-    fn_80109A2C(&r);
+    u16 n = bufReadBE16(&r);
+    bufReadBE16(&r);
     return n;
 }
 
 static inline u8* Data(u8* tbl) {
     u8* r = tbl;
-    fn_80109A2C(&r);
-    fn_80109A2C(&r);
+    bufReadBE16(&r);
+    bufReadBE16(&r);
     return r;
 }
 
 /* Inside an inline, the same reads only colour correctly as bare blocks. */
-#define TBL_COUNT(n, tbl) { u8* r_ = tbl; n = (u16)fn_80109A2C(&r_); fn_80109A2C(&r_); }
-#define TBL_DATA(e, T, tbl) { u8* r_ = tbl; fn_80109A2C(&r_); fn_80109A2C(&r_); e = (T*)r_; }
+#define TBL_COUNT(n, tbl) { u8* r_ = tbl; n = (u16)bufReadBE16(&r_); bufReadBE16(&r_); }
+#define TBL_DATA(e, T, tbl) { u8* r_ = tbl; bufReadBE16(&r_); bufReadBE16(&r_); e = (T*)r_; }
 #if TARGET_PC   /* name lists: 32-bit pointer slots (FE10Battle.cms relocated natively) */
 #define FE10_STRSLOT FE10_P32(const char)
 #else
@@ -54,9 +55,9 @@ struct Entry154 {
     u8 pad[0x150];
 };
 #endif
-Entry154* fn_800A7528(const char* name);
+Entry154* battleUnitRecordByName(const char* name);
 
-u8* fn_800A7948(int i);
+u8* battleFootEffectAt(int i);
 
 
 #if TARGET_PC
@@ -106,11 +107,11 @@ static inline Entry10* At10(int i) {
     }
     return (Entry10*)Data(lbl_804CB668) + i;
 }
-Entry10* fn_800A7B38(const char* name);
+Entry10* battleMapDataByName(const char* name);
 
-int fn_800A7C28(const char* name);
+int battleSkyIndexByName(const char* name);
 
-Entry8* fn_800A7CE8(int i);
+Entry8* battleSkyAt(int i);
 
 
 #if TARGET_PC
@@ -150,9 +151,9 @@ static inline Entry14* At14(int i) {
     }
     return (Entry14*)Data(lbl_804CB670) + i;
 }
-Entry14* fn_800A7D44(const char* name);
+Entry14* battleSkillByName(const char* name);
 
-Entry14* fn_800A7E34(const char** name);
+Entry14* battleSkillBySecondName(const char** name);
 
 
 #if TARGET_PC
@@ -168,9 +169,9 @@ struct Entry24 {
     u8 pad[0x1C];
 };
 #endif
-int fn_800A7EEC(const char* name);
+int battleWeaponIndexByName(const char* name);
 
-Entry24* fn_800A7FAC(int i);
+Entry24* battleWeaponAt(int i);
 
 
 static inline int Index24(const char* name) {
@@ -196,11 +197,11 @@ static inline Entry24* At24(int i) {
     }
     return (Entry24*)Data(lbl_804CB674) + i;
 }
-Entry24* fn_800A8008(const char* name);
+Entry24* battleWeaponByName(const char* name);
 
-Entry24* fn_800A80F8(u8** p);
+Entry24* battleWeaponByItemId(u8** p);
 
-Entry8* fn_800A81AC(int i);
+Entry8* battleWeaponTypeAt(int i);
 
 
 #if TARGET_PC
@@ -214,17 +215,17 @@ struct EntryC {
     u8 pad[8];
 };
 #endif
-int fn_800A8208(const char* name);
+int battleMotionIndexByName(const char* name);
 
-EntryC* fn_800A82C8(int i);
+EntryC* battleMotionAt(int i);
 
-EntryC* fn_800A8324(const char* name);
+EntryC* battleCamFileByName(const char* name);
 
-Entry10* fn_800A83E4(const char* name);
+Entry10* battleCamEffectByName(const char* name);
 
-u32 fn_800A67EC(u8* p);
+u32 battleWeaponIndexOf(u8* p);
 
-u32 fn_800A6B7C(u8* p);
+u32 battleMotionIndexOf(u8* p);
 
 
 #if TARGET_PC   /* FE10Battle.cms data: big-endian numbers */
@@ -266,7 +267,7 @@ static inline int Index98(const char* name) {
     }
     return -1;
 }
-f32 fn_800A7370(Params* self, const char* name);
+f32 battleParamValue(Params* self, const char* name);
 
 
 static inline int Index94(const char* name) {
@@ -289,7 +290,7 @@ static inline int Index94(const char* name) {
 #pragma push
 #pragma use_lmw_stmw on
 
-u32 fn_800A7460(Params* self, const char* name);
+u32 fxEntryHasNamedFlag(Params* self, const char* name);
 
 #pragma pop
 
@@ -301,7 +302,7 @@ struct BitOwner {
     u8 pad[0x40];
     BitRow rows[1];
 };
-BOOL fn_800A7324(BitOwner* self, int i, int b);
+BOOL fxEntryFlagBitTest(BitOwner* self, int i, int b);
 
 
 extern u8* lbl_804CB65C;
@@ -318,7 +319,7 @@ struct Entry14b {
     u16 v[8];
 };
 #endif
-u8* fn_800A85CC(int a, int b);
+u8* battleSfxDataAt(int a, int b);
 
 
 extern u8* lbl_804CB664;
@@ -327,14 +328,14 @@ extern u8* lbl_804CB68C;
 extern char lbl_803651B0[];
 
 void fn_80290DDC(char*, const char*, ...);
-u32 fn_8023F9F4(char*);
-void fn_8023F1A0(char*, s32);
-u32 fn_80089ED0();
-void fn_800E24F8(void*);
-void fn_80257340(void*, s32);
-s32 fn_80257740();
+u32 fileTableFlagsOfName(char*);
+void filePreloadByName(char*, s32);
+u32 randStir();
+void effectRecordPreload(void*);
+void soundRequestAddByName(void*, s32);
+s32 soundRequestsAllDone();
 void fn_80320978(unsigned long long);
-int fn_800A64AC(const char* s);
+int battleDistanceKindByName(const char* s);
 
 
 #if TARGET_PC   /* FE10Battle.cms data: big-endian numbers */
@@ -356,7 +357,7 @@ static inline int AnimId(int v) {
     }
     return r;
 }
-u8* fn_800A66C4(CharAnim* a, int i);
+u8* battleMapDataModelForKind(CharAnim* a, int i);
 
 
 static inline u8* At658(int i) {
@@ -382,7 +383,7 @@ struct Ctl {
     u8 pad[0xC];
     u8 idx;
 };
-void fn_800A6588(Ctl* c);
+void battleFootEffectPreload(Ctl* c);
 
 
 #if TARGET_PC
@@ -408,9 +409,9 @@ struct Slot4 {
     void* s10;
 };
 #endif
-void fn_800A6618(Slot4* s);
+void fxSoundWaitLoaded(Slot4* s);
 
-void fn_800A6790(Slot4* s);
+void fxActionPreloadEffects(Slot4* s);
 
 
 #if TARGET_PC
@@ -431,12 +432,12 @@ static inline char* MakePath(Named4* e, char* buf) {
 #else
     fn_80290DDC(buf, lbl_803651B0 + 0x1F, e->name);
 #endif
-    if (fn_8023F9F4(buf) == 0x40000) {
+    if (fileTableFlagsOfName(buf) == 0x40000) {
         return NULL;
     }
     return buf;
 }
-char* fn_800A6BD4(Named4* e, char* buf);
+char* fxResourcePathFormat(Named4* e, char* buf);
 
 
 #if TARGET_PC
@@ -454,7 +455,7 @@ struct RandSet {
     u8* weights;
 };
 #endif
-u8* fn_800A6C38(RandSet* s);
+u8* fxEntryWeightedPick(RandSet* s);
 
 
 #if TARGET_PC   /* FE10Battle.cms data: big-endian numbers */
@@ -468,7 +469,7 @@ struct Lookups {
     s16 h[1];
 };
 #endif
-u8* fn_800A6D08(Lookups* l, int i);
+u8* battleCamGroupForEffect(Lookups* l, int i);
 
 
 #if TARGET_PC
@@ -482,7 +483,7 @@ struct Lookups2 {
     s8* t[1];
 };
 #endif
-u8* fn_800A6D7C(Lookups2* l, int i, int j);
+u8* battleCamGroupFromList(Lookups2* l, int i, int j);
 
 
 #if TARGET_PC   /* FE10Battle.cms data: big-endian numbers */
@@ -496,11 +497,11 @@ struct Lookups3 {
     s16 h[1];
 };
 #endif
-u8* fn_800A6F34(Lookups3* l, int i);
+u8* battleCamListAt(Lookups3* l, int i);
 
 
-extern void fn_800763E0(const char*);
-void fn_800A8B70();
+extern void fileEntryReleaseInternal(const char*);
+void fxDataUnload();
 
 
 
@@ -509,7 +510,7 @@ void fn_800A8B70();
 
 /* ---- from rG_800A3D88/wip/fn_800A6DE4.cpp ---- */
 extern "C" {
-// fn_800A6DE4: 13/84 words differ (buf at 0x18 not 0x14, colours). fn_800A75E8: 77/98, colours in the two Find154 inlines.
+// fxResourcePreloadForEntry: 13/84 words differ (buf at 0x18 not 0x14, colours). battleUnitRecordForUnit: 77/98, colours in the two Find154 inlines.
 static inline int Id684(s8** t, int j) {
     int id = (*t)[j];
     return id;
@@ -538,12 +539,12 @@ static inline void Inner(RandSet* s, char* buf) {
         Named4* e = Get680(s, j);
         if (e != NULL) {
             if (MakePath(e, buf) != NULL) {
-                fn_8023F1A0(buf, 0x40);
+                filePreloadByName(buf, 0x40);
             }
         }
     }
 }
-void fn_800A6DE4(Lookups2* l, int i) {
+void fxResourcePreloadForEntry(Lookups2* l, int i) {
     char buf[0x44];
     int n;
     TBL_COUNT(n, lbl_804CB67C);
@@ -560,7 +561,7 @@ void fn_800A6DE4(Lookups2* l, int i) {
 }
 #pragma pop
 
-void* fn_800F416C(void*);
+void* unitAnimSetName(void*);
 #if TARGET_PC
 struct Rule {
     u8 pad[0xC];
@@ -574,7 +575,7 @@ struct Rule {
     const char* b;
 };
 #endif
-Rule* fn_800A7770(void*, void*, void*);
+Rule* battleAnimDataFind(void*, void*, void*);
 
 #if TARGET_PC
 struct UnitChr {

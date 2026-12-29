@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rG_800A3D88/types.h"
 
 // Face fade processes and the shared face resource cache (lbl_803E7200).
@@ -15,17 +16,17 @@ extern u32 lbl_804CB700;
 extern const f32 lbl_804CD560;
 extern const f32 lbl_804CD588;
 
-f32 fn_8017F68C(int, f32, f32, f32, f32);
-void fn_80083B78(void*);
-void* fn_80081050(void*, void*);
-void* fn_80081194(void*, void*);
-void fn_80081A90(void*);
-void fn_800C3E70(void*, char*);
-void fn_80006A2C(void*);
-void* fn_800C3FD0(void*);
-void fn_800068EC(void*, char*, int);
-void fn_800C3EE0(void*, u16);
-void fn_800C3F64(void*);
+f32 easeValue(int, f32, f32, f32, f32);
+void nodeUnblock(void*);
+void* procCreate(void*, void*);
+void* spriteCreateActive(void*, void*);
+void nodeDestroy(void*);
+void facePathForSheet(void*, char*);
+void tplRelease(void*);
+void* faceIdDummy(void*);
+void tplLoadAndBindFlags(void*, char*, int);
+void faceFilePreloadForKey(void*, u16);
+void faceImageNameBuild(void*);
 
 struct FaceX {
     u8 pad[0x40];
@@ -42,19 +43,19 @@ struct FadeP {
     int from;
 };
 
-void fn_800C725C(FadeP* p) {
+void faceFadeInUpdate(FadeP* p) {
     FaceX* f = (FaceX*)lbl_803E50D0[p->idx];
     if (f != NULL) {
-        f->m42 = fn_8017F68C(0, lbl_804CD560, lbl_804CD588, p->t, p->n);
+        f->m42 = easeValue(0, lbl_804CD560, lbl_804CD588, p->t, p->n);
         if (p->n == p->t) {
-            fn_80083B78(p);
+            nodeUnblock(p);
         } else {
             p->t = p->t + 1;
         }
     }
 }
 
-FadeP* fn_800C7324(int idx, int n, void* parent) {
+FadeP* faceFadeInStart(int idx, int n, void* parent) {
     FaceX* f = (FaceX*)lbl_803E50D0[idx];
     if (f == NULL) {
         return NULL;
@@ -65,16 +66,16 @@ FadeP* fn_800C7324(int idx, int n, void* parent) {
     }
     FadeP* p;
     if (parent != NULL) {
-        p = (FadeP*)fn_80081050(lbl_803828B0, parent);
+        p = (FadeP*)procCreate(lbl_803828B0, parent);
     } else {
-        p = (FadeP*)fn_80081050(lbl_803828B0, (void*)3);
+        p = (FadeP*)procCreate(lbl_803828B0, (void*)3);
     }
     p->idx = idx;
     p->n = n;
     return p;
 }
 
-void fn_800C73D0(FadeP* p) {
+void faceFadeOutInit(FadeP* p) {
     FaceX* f = (FaceX*)lbl_803E50D0[p->idx];
     if (f != NULL) {
         p->t = 0;
@@ -82,15 +83,15 @@ void fn_800C73D0(FadeP* p) {
     }
 }
 
-void fn_800C7400(FadeP* p) {
+void faceFadeOutUpdate(FadeP* p) {
     FaceX* f = (FaceX*)lbl_803E50D0[p->idx];
     if (f != NULL) {
         if (lbl_804CB700 & 1) {
             p->t = p->n;
         }
-        f->m42 = fn_8017F68C(0, p->from, lbl_804CD560, p->t, p->n);
+        f->m42 = easeValue(0, p->from, lbl_804CD560, p->t, p->n);
         if (p->n == p->t) {
-            fn_80083B78(p);
+            nodeUnblock(p);
         } else {
             p->t = p->t + 1;
         }
@@ -101,20 +102,20 @@ static inline void FaceFree(FaceX* f) {
     if (f != NULL) {
         void** s = &lbl_803E50D0[f->id];
         if (*s != NULL) {
-            fn_80081A90(*s);
+            nodeDestroy(*s);
         }
         *s = NULL;
     }
 }
 
-void fn_800C74F0(FadeP* p) {
+void faceFadeReleaseHook(FadeP* p) {
     FaceX* f = (FaceX*)lbl_803E50D0[p->idx];
     if (f != NULL) {
         FaceFree(f);
     }
 }
 
-FadeP* fn_800C755C(int idx, int n, void* parent) {
+FadeP* faceFadeOutStart(int idx, int n, void* parent) {
     FaceX* f = (FaceX*)lbl_803E50D0[idx];
     if (f == NULL) {
         return NULL;
@@ -129,9 +130,9 @@ FadeP* fn_800C755C(int idx, int n, void* parent) {
     }
     FadeP* p;
     if (parent != NULL) {
-        p = (FadeP*)fn_80081194(lbl_803828D0, parent);
+        p = (FadeP*)spriteCreateActive(lbl_803828D0, parent);
     } else {
-        p = (FadeP*)fn_80081050(lbl_803828D0, (void*)3);
+        p = (FadeP*)procCreate(lbl_803828D0, (void*)3);
     }
     p->idx = idx;
     p->n = n;
@@ -149,9 +150,9 @@ struct DimP {
 };
 
 
-void fn_800C7680(DimP* p) {
+void faceBrightProcUpdate(DimP* p) {
     FaceX* f = (FaceX*)lbl_803E50D0[p->idx];
-    int v = (u8)(int)fn_8017F68C(p->mode, p->from, p->to, p->t, p->n);
+    int v = (u8)(int)easeValue(p->mode, p->from, p->to, p->t, p->n);
     if (v > 0xFF) {
         v = 0xFF;
     }
@@ -160,13 +161,13 @@ void fn_800C7680(DimP* p) {
     }
     f->m41 = v;
     if (p->t == p->n) {
-        fn_80083B78(p);
+        nodeUnblock(p);
     } else {
         p->t = p->t + 1;
     }
 }
 
-DimP* fn_800C777C(int idx, int to, int n, void* parent) {
+DimP* faceBrightSpawn(int idx, int to, int n, void* parent) {
     FaceX* f = (FaceX*)lbl_803E50D0[idx];
     if (f == NULL) {
         return NULL;
@@ -186,9 +187,9 @@ DimP* fn_800C777C(int idx, int to, int n, void* parent) {
     }
     DimP* p;
     if (parent != NULL) {
-        p = (DimP*)fn_80081050(lbl_803828F8, parent);
+        p = (DimP*)procCreate(lbl_803828F8, parent);
     } else {
-        p = (DimP*)fn_80081050(lbl_803828F8, (void*)3);
+        p = (DimP*)procCreate(lbl_803828F8, (void*)3);
     }
     p->idx = idx;
     p->n = n;
@@ -222,15 +223,15 @@ extern FaceCache lbl_803E7200;
 #pragma pop
 
 
-void fn_800C7B14() {
+void heapReleaseHookNop() {
 }
 
-void fn_800C7B18(void* name, int f) {
-    fn_800C3EE0(fn_800C3FD0(name), (u16)(f | 0x2000));
+void facePreloadForId(void* name, int f) {
+    faceFilePreloadForKey(faceIdDummy(name), (u16)(f | 0x2000));
 }
 
-void fn_800C7B50(void* name) {
-    fn_800C3F64(fn_800C3FD0(name));
+void faceFileIsReadyForId(void* name) {
+    faceImageNameBuild(faceIdDummy(name));
 }
 
 /* lbl_804CB6D4: pad/input state object */
@@ -243,11 +244,11 @@ struct PadS {
 
 extern PadS* lbl_804CB6D4;
 
-u32 fn_800C7F90() {
+u32 fadeOverlayIsRunning() {
     return lbl_804CB6D4->m32 & 1;
 }
 
-BOOL fn_800C7FA0() {
+BOOL scriptFadeIsBlackHolding() {
     BOOL r = 0;
     u16 v = lbl_804CB6D4->m32;
     if ((v & 2) && (v & 4)) {
@@ -256,7 +257,7 @@ BOOL fn_800C7FA0() {
     return r;
 }
 
-BOOL fn_800C7FC4() {
+BOOL scriptFadeIsWhiteHolding() {
     BOOL r = 0;
     u16 v = lbl_804CB6D4->m32;
     if ((v & 2) && (v & 8)) {
@@ -265,11 +266,11 @@ BOOL fn_800C7FC4() {
     return r;
 }
 
-u16 fn_800C7FE8() {
+u16 fadeOverlayGetStateBits() {
     return lbl_804CB6D4->m32;
 }
 
-u8 fn_800C7FF4() {
+u8 fadeOverlayGetKind() {
     return lbl_804CB6D4->m30;
 }
 

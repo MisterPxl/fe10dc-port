@@ -1,21 +1,22 @@
+#include "game/names.h"
 // Load the language-specific resource and remove the process once it is ready.
 extern "C" {
 extern const char* lbl_80392AE0[7][2];
-unsigned char* fn_8024BC94(void);
-int fn_801D09F0(void);
-void fn_8023F1A0(const char*, int);
-int fn_8023F880(const char*);
-void fn_80083B78(void*);
+unsigned char* saveSystemBlockAddress(void);
+int widescreenFlagGet(void);
+void filePreloadByName(const char*, int);
+int fileTableIsReady(const char*);
+void nodeUnblock(void*);
 
-void fn_80282720(void* process) {
+void clearRecordSheetPreloadWait(void* process) {
     const char* (*table)[2];
     signed char language;
-    language = (signed char)fn_8024BC94()[0x1BC8];
+    language = (signed char)saveSystemBlockAddress()[0x1BC8];
     table = lbl_80392AE0;
-    fn_8023F1A0(table[language][fn_801D09F0()], 0);
-    language = (signed char)fn_8024BC94()[0x1BC8];
-    if (fn_8023F880(table[language][fn_801D09F0()])) {
-        fn_80083B78(process);
+    filePreloadByName(table[language][widescreenFlagGet()], 0);
+    language = (signed char)saveSystemBlockAddress()[0x1BC8];
+    if (fileTableIsReady(table[language][widescreenFlagGet()])) {
+        nodeUnblock(process);
     }
 }
 }

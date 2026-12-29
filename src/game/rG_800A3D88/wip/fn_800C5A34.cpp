@@ -1,4 +1,5 @@
-// WIP, does not match: 42 lines, right size: ranks only. bx/by take r29/r30 where the original has r28/r27 with x/y in r30/r29; the int tw, th recipe that solved fn_800C57B0 does not reach it here.
+#include "game/names.h"
+// WIP, does not match: 42 lines, right size: ranks only. bx/by take r29/r30 where the original has r28/r27 with x/y in r30/r29; the int tw, th recipe that solved faceMouthDraw does not reach it here.
 #include "game/rG_800A3D88/types.h"
 
 // Face portrait: draw one sprite from the face sheet, flipped if needed.
@@ -10,22 +11,22 @@ struct Face { u8 p[0x30]; FE10_P32(void) m30; FE10_P32(FaceD) m34; u8 p38[8]; u8
 #else
 struct Face { u8 p[0x30]; void* m30; FaceD* m34; u8 p38[8]; u8 m40, m41; u8 p42[6]; u32 m48; };
 #endif
-Dim** fn_80006A0C(void*, int);
-void fn_8007E154();
-void fn_8007E164();
-void fn_8007E4E4(f32, f32, f32, f32);
+Dim** tplGetEntry(void*, int);
+void gfxStateBegin();
+void gfxStateEnd();
+void transformSetTranslateScale(f32, f32, f32, f32);
 #if TARGET_PC
-FE10_PROTO void fn_8007E41C(void*, p32arg, int, int);
+FE10_PROTO void renderTextureLoadFromTable(void*, p32arg, int, int);
 #else
-void fn_8007E41C(void*, int, int, int);
+void renderTextureLoadFromTable(void*, int, int, int);
 #endif
-void fn_800800D4(int);
-void fn_80080388(f32, f32, f32, f32);
-void fn_80080410(f32, f32, f32, f32);
-void fn_800804D4(u8, u8, u8, u8);
-void fn_80080308();
+void gfxDrawBegin(int);
+void gfxSetQuadRect(f32, f32, f32, f32);
+void gfxSetQuadUv(f32, f32, f32, f32);
+void gfxSetColour(u8, u8, u8, u8);
+void gfxDrawEnd();
 
-void fn_800C57B0(Face* f, int x, int y, int a, int k, int flag, f32 z) {
+void faceMouthDraw(Face* f, int x, int y, int a, int k, int flag, f32 z) {
     FaceD* d = f->m34;
     u8 g = f->m41;
     int tw, th;
@@ -39,7 +40,7 @@ void fn_800C57B0(Face* f, int x, int y, int a, int k, int flag, f32 z) {
         bx = d->m18 - d->m1c;
         by = d->m1a - d->m1e;
     } else {
-        Dim* t = *fn_80006A0C(f->m30, 1);
+        Dim* t = *tplGetEntry(f->m30, 1);
         FaceD* e = f->m34;
         w = t->m2;
         h = t->m0;
@@ -49,27 +50,27 @@ void fn_800C57B0(Face* f, int x, int y, int a, int k, int flag, f32 z) {
     if (f->m48 & 1) bx = w - bx;
     bx += x - (w >> 1);
     by += y - h;
-    Dim* t2 = *fn_80006A0C(f->m30, k);
+    Dim* t2 = *tplGetEntry(f->m30, k);
     tw = t2->m2;
     th = t2->m0;
     if (f->m48 & 1) bx = bx - tw;
-    fn_8007E154();
-    if (flag != 0) fn_8007E4E4(0.0f, 0.0f, 96.0f + z, 1.0f);
-    fn_8007E41C(f->m30, k, f->m40, 0x11);
-    fn_8007E164();
+    gfxStateBegin();
+    if (flag != 0) transformSetTranslateScale(0.0f, 0.0f, 96.0f + z, 1.0f);
+    renderTextureLoadFromTable(f->m30, k, f->m40, 0x11);
+    gfxStateEnd();
     z = tw;
-    fn_800800D4(1);
+    gfxDrawBegin(1);
     if (f->m48 & 1) {
-        fn_80080388(bx, by, z, th);
-        fn_80080410(tw, 0.0f, 0.0f, th);
+        gfxSetQuadRect(bx, by, z, th);
+        gfxSetQuadUv(tw, 0.0f, 0.0f, th);
     } else {
-        fn_80080388(bx, by, z, th);
-        fn_80080410(0.0f, 0.0f, tw, th);
+        gfxSetQuadRect(bx, by, z, th);
+        gfxSetQuadUv(0.0f, 0.0f, tw, th);
     }
-    fn_800804D4(g, g, g, a);
-    fn_80080308();
+    gfxSetColour(g, g, g, a);
+    gfxDrawEnd();
 }
-void fn_800C5A34(Face* f, int x, int y, int a, int mode, int kind, int flag, f32 z) {
+void faceEyeDraw(Face* f, int x, int y, int a, int mode, int kind, int flag, f32 z) {
     FaceD* d = f->m34;
     u8 g = f->m41;
 /*P*/
@@ -114,31 +115,31 @@ int h;
         w = 0xC0;
         h = 0x80;
     } else {
-        Dim* t = *fn_80006A0C(f->m30, 1);
+        Dim* t = *tplGetEntry(f->m30, 1);
         w = t->m2;
         h = t->m0;
     }
     if (f->m48 & 1) bx = w - bx;
     bx = bx + (x - (w >> 1));
     by = by + (y - h);
-    Dim* t2 = *fn_80006A0C(f->m30, n);
+    Dim* t2 = *tplGetEntry(f->m30, n);
     tw = t2->m2;
     th = t2->m0;
     if (f->m48 & 1) bx = bx - tw;
-    fn_8007E154();
-    if (flag != 0) fn_8007E4E4(0.0f, 0.0f, 96.0f + z, 1.0f);
-    fn_8007E41C(f->m30, n, f->m40, 0x11);
-    fn_8007E164();
+    gfxStateBegin();
+    if (flag != 0) transformSetTranslateScale(0.0f, 0.0f, 96.0f + z, 1.0f);
+    renderTextureLoadFromTable(f->m30, n, f->m40, 0x11);
+    gfxStateEnd();
     z = tw;
-    fn_800800D4(1);
+    gfxDrawBegin(1);
     if (f->m48 & 1) {
-        fn_80080388(bx, by, z, th);
-        fn_80080410(tw, 0.0f, 0.0f, th);
+        gfxSetQuadRect(bx, by, z, th);
+        gfxSetQuadUv(tw, 0.0f, 0.0f, th);
     } else {
-        fn_80080388(bx, by, z, th);
-        fn_80080410(0.0f, 0.0f, tw, th);
+        gfxSetQuadRect(bx, by, z, th);
+        gfxSetQuadUv(0.0f, 0.0f, tw, th);
     }
-    fn_800804D4(g, g, g, a);
-    fn_80080308();
+    gfxSetColour(g, g, g, a);
+    gfxDrawEnd();
 }
 }

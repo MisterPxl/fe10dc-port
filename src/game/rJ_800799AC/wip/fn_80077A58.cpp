@@ -1,10 +1,11 @@
+#include "game/names.h"
 /* Near misses from fn_80077360.cpp (fragments; SEEK is the macro there).
- * fn_80077A58: 16 of 98: font pointer should be r5 and the u16 key r4, swapped here.
- * fn_800776F8: 3 of 108: lbz r30,1(r3) then lbz r3,0(r3); here the first byte loads first into r6.
- * fn_80077D44: 3 of 27: wants srwi r4; addi r0,r4,1; add r3,r3,r0, but ptr + flag + 1 is always
+ * fontGlyphWidth: 16 of 98: font pointer should be r5 and the u16 key r4, swapped here.
+ * fontGlyphAdvanceNext: 3 of 108: lbz r30,1(r3) then lbz r3,0(r3); here the first byte loads first into r6.
+ * characterStepOver: 3 of 27: wants srwi r4; addi r0,r4,1; add r3,r3,r0, but ptr + flag + 1 is always
  * reassociated (about 20 spellings tried).
  */
-int fn_80077A58(const u8* s) {
+int fontGlyphWidth(const u8* s) {
 /*P*/
     Font* f;
     int half2;
@@ -31,7 +32,7 @@ int fn_80077A58(const u8* s) {
     return f->cur->adv;
 }
 
-u8* fn_800776F8(const u8* s, int* adv) {
+u8* fontGlyphAdvanceNext(const u8* s, int* adv) {
 /*P*/
     Font* f;
     int half2;
@@ -63,6 +64,6 @@ u8* fn_800776F8(const u8* s, int* adv) {
 }
 
 
-const u8* fn_80077D44(const u8* s) {
+const u8* characterStepOver(const u8* s) {
     return s + ((isSjis(s) != 0) + 1);
 }

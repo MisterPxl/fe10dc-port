@@ -486,7 +486,7 @@ void deliver();
 
 /* runs pending interrupt handlers on the CPU (gCpu held); then reschedules */
 std::atomic<unsigned> gPollSeq;
-/* fast forward, idle thread at a poll point: the game's idle function (fn_800227BC runs the
+/* fast forward, idle thread at a poll point: the game's idle function (taskRootIdleFunction runs the
    background process tree in a loop) only uses up the rest of the frame, so here the clock
    moves on to the next alarm and the handlers run right away (gCpu held, interrupts on) */
 void idleSkip() {
@@ -506,7 +506,7 @@ void idleSkip() {
 std::atomic<bool> gIdlePass{true};
 void poll();
 extern "C" void* lbl_803E4E60[10];   /* rJ process tree roots (host pointers); tree 9 = background */
-/* fn_800227BC: one idle-loop pass done. Fast forward with an empty background tree (the pass
+/* taskRootIdleFunction: one idle-loop pass done. Fast forward with an empty background tree (the pass
    ran nothing): skip right here. Waiting for the timer thread's poke (SIGUSR2) cost ~2 ms of
    each ~2.4 ms fast frame on a loaded Mac (thread wakeups of a few hundred us, pokes landing in
    host code are ignored). With background processes (AI turn decisions) the pokes still decide,
@@ -571,7 +571,7 @@ void deliver() {
 }
 
 /* Preemption (P3 round 2): a game thread that spins without calling into this layer (the
-   rT/rJ process-tree thread fn_800227BC runs `for (;;) fn_80083B58(9);`) would hold the CPU
+   rT/rJ process-tree thread taskRootIdleFunction runs `for (;;) taskRootUpdate(9);`) would hold the CPU
    forever; on the Wii the next interrupt preempts it. When interrupts are pending and the
    running thread has not polled for 2 ms, the timer thread interrupts it (SIGUSR2 on macOS,
    SuspendThread + GetThreadContext/SetThreadContext trampoline on Win64); the handler
@@ -1446,7 +1446,7 @@ void* OSSetPowerCallback(void* cb) { void* o = gPowerCb; gPowerCb = cb; return o
 uint32_t OSGetConsoleType(void) { return 0x10000006; /* retail RVL */ }
 
 /* ---------------- system font (IPL ROM font: not available on the host) ----------------
-   The game builds a glyph cache from it (fn_8008A868). Until a font is provided the glyphs
+   The game builds a glyph cache from it (glyphWidthTableBuild). Until a font is provided the glyphs
    are blank with a fixed advance width; good enough to boot. */
 uint16_t OSGetFontEncode(void) { return 0; /* OS_FONT_ENCODE_ANSI (US disc) */ }
 int OSLoadFont(void* fontData, void* temp) { (void)fontData; (void)temp; return 1; }
@@ -1563,7 +1563,7 @@ int64_t fn_8028C740(int64_t a, int s) { return (int64_t)((uint64_t)a << (s & 63)
 float fn_8028C764(int64_t a) { return (float)a; }                               /* __cvt_sll_flt */
 /* __cvt_fp2unsigned: on the Wii the value arrives in f1 (always double precision there); every
    game caller declares it `(f32)`, so on the host the argument comes in s0, not d0. Taking a
-   double read garbage (mostly 0): the table rotation mode 7 of rA fn_8001D748 then gave
+   double read garbage (mostly 0): the table rotation mode 7 of rA matrixFromEulerDegrees then gave
    identity rotations and the map unit models stood in their raw, unrotated joint pose. */
 uint32_t fn_8028C1A0(float f) { double d = f; return d <= 0 ? 0 : d >= 4294967295.0 ? 0xFFFFFFFFu : (uint32_t)d; }
 uint64_t fn_8028C818(double d) { return d <= 0 ? 0 : (uint64_t)d; }           /* __cvt_dbl_usll */

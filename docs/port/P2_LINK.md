@@ -118,15 +118,15 @@ Result per game function (`hostgen/selection.tsv`):
 | exact file, check_func OK | 8,705 |
 | equiv/ | 287 |
 | wip/ draft (incl. `main`) | 168 |
-| host replacement (dvd_folder.cpp: fn_8023BF78, fn_8023DE84, fn_8023E264, fn_8023FBEC) | 4 |
+| host replacement (dvd_folder.cpp: fileTableLoad, fileTableDebugDump, fileListPurge, fileGroupSet) | 4 |
 | no C definition, referenced -> stub | 18 |
 | no C definition, not referenced (MWCC-named `__nw__FUl`, `__dl__FPv`, `__sys_free`, `__dt__Q34nw4r3snd14Sound3DManagerFv`) | 4 |
 | **total** | **9,186** |
 
-The 18 game functions without any compilable definition: fn_8000D228, fn_8000DD0C,
-fn_8001AB10, fn_8001D024, fn_8001D144, fn_8001D2FC, fn_800AF584, fn_800CB69C, fn_8010830C,
-fn_80144BAC, fn_80145078, fn_80178364, fn_80182D24, fn_801AF2A8, fn_801B05F8, fn_8021BB04,
-fn_8022FD08, fn_802307F4 (only in rejected drafts or nowhere).
+The 18 game functions without any compilable definition: gAnimTrackSample, gAnimNodePoseSample,
+gSceneCaptureScreen, positionsTransformByBlend, normalsTransformByBlend, gModelBlendBoneMatrices, procBFadeActorEnd, textDrawGlyphRun, cc0TextureRecordDrawMaterial,
+particleStep, particleSpawn, trailRebuild, worldMapCurvesDraw, trialResultDrawStats, tutorialMenuInit, forgeCardPanelDrawScaled,
+forgeShopParamEditTick, forgeShopAskCoinShow (only in rejected drafts or nowhere).
 
 ### 3. Static initialisers
 
@@ -277,42 +277,42 @@ categories are suppressed by `FE10_GAME_FLAGS` as in M1 (`-Wno-int-conversion`,
    defines -> **first stub: `_ZN11SndLockableC1Ev`**, backtrace
    `_ZN11SndLockableC1Ev <- main (host_main.cpp, init loop)`. Boot does not reach `.ctors`.
 2. **`FE10_STUB_CONTINUE=1`:** all 7 static initialisers and all 38 game `.ctors` run
-   (fn_80025A74 ... fn_8025EBF0), then the game's `main` runs and calls, in order:
+   (mapMenuDefinitionsStaticInit ... soundManagerObjectsStaticInit), then the game's `main` runs and calls, in order:
    `OSGetCurrentThread`, `SCCheckStatus` (the wait loop exits because the stub returns 0),
-   `LCEnable`, `fn_8008BDDC` -> `VIInit`, `VIGetTvFormat`, `VISetVSyncTimingTest`,
+   `LCEnable`, `displayInit` -> `VIInit`, `VIGetTvFormat`, `VISetVSyncTimingTest`,
    `OSGetResetCode`, `VIGetDTVStatus`, `DVDInit`, `CARDInit`, MEM1/MEM2 arena get/set,
    `MEMCreateExpHeapEx`, `OSPanic`, `MEMInitAllocatorForExpHeap`, `MEMAllocFromAllocator`,
    `GXInit` and the GX/VI display set-up (`GXSetViewport` ... `VIWaitForRetrace`,
    `GXSetCopyClear`, `OSGetTime`), `SCGetAspectRatio`, `VIEnableDimming`,
-   `VISetTimeToDimming`, then inside `fn_8007A528` `PADInit`, `SISetSamplingRate`,
+   `VISetTimeToDimming`, then inside `inputSystemInit` `PADInit`, `SISetSamplingRate`,
    `WPADRegisterAllocator`, `KPADInit` (59 distinct stubs in all, list in `run_continue.log`),
-   and **crashes (SIGBUS) in the 9th call of main, `fn_8007A528`** (pad set-up,
+   and **crashes (SIGBUS) in the 9th call of main, `inputSystemInit`** (pad set-up,
    `rJ fn_8007A868.cpp:179`, inlined `mkPad`): the read address is the window base plus the
    full host address of the generated vtable `lbl_80380D28` (+0x18), i.e. a host vtable
    pointer that the code assigned by hand (`*(void***)p = lbl_80380D28`) is then used as a
-   window offset. The object itself came from the game allocator `fn_80079940` while the game
+   window offset. The object itself came from the game allocator `heapAllocAligned` while the game
    heap set-up had run over stubs (arena getters and `MEMCreateExpHeapEx` returned 0), so the
-   allocation is probably bogus as well. Backtrace: `fn_8007A528 <- fe10_game_main <- main`.
+   allocation is probably bogus as well. Backtrace: `inputSystemInit <- fe10_game_main <- main`.
    Main calls that ran before the crash: `fn_8031F69C`, `SCCheckStatus`, `fn_80318A80`,
-   `fn_8008BDDC` (video/heap/GX init, all game code over stubs), `fn_800CDF54`,
-   `fn_801D09E8`, `fn_8033161C`, `fn_80331670`; no DVD read was reached (the P2 exit
+   `displayInit` (video/heap/GX init, all game code over stubs), `gameControllerTimeStampStore`,
+   `widescreenFlagSet`, `fn_8033161C`, `fn_80331670`; no DVD read was reached (the P2 exit
    criterion of PORT_PLAN 7, "boot reaches the first DVD reads", is therefore not met yet).
 3. **`--sanitize` build, `FE10_STUB_CONTINUE=1`:** the first finding is in `.ctors`
-   `fn_8002DDD4` (static constructor of the battle context `lbl_803C8E80`, rT
+   `battleUnitsStaticInit` (static constructor of the battle context `lbl_803C8E80`, rT
    `wip/fn_8002DDD4.cpp:73`): UBSan "store to misaligned address ... for type `u8 *`" -- the
    draft's `CUnit` with pointer members is laid over Wii offsets/stride (0x4A0) inside the
-   generated bss. With `FE10_SKIP_INIT=1` the ASan build stops at the same `fn_8007A528` crash
+   generated bss. With `FE10_SKIP_INIT=1` the ASan build stops at the same `inputSystemInit` crash
    as above. ASan options set by `host_main.cpp`: `detect_odr_violation=0` (the merged
    same-named globals of 2) and `symbolize=0` (atos hangs on this binary; symbolize offline
    with `atos -o build/port-host-san/fe10_host <image address>`).
-4. Without the ptmf conversion (section 4), `.ctors` fn_8002DDD4 crashed earlier
-   (fn_801221E8 called through the MWCC pointer-to-member `lbl_80385D70`, read as an Itanium
+4. Without the ptmf conversion (section 4), `.ctors` battleUnitsStaticInit crashed earlier
+   (unitRecordReset called through the MWCC pointer-to-member `lbl_80385D70`, read as an Itanium
    one -> jump to NULL); with it the `.ctors` all run.
 
 ## Problems ranked by what blocks P3 (files / OS / memory boot)
 
 1. **OS / memory boot**: `main`'s first calls are OS/SC/VI/DVD/CARD/MEM/GX init; the game
-   heap set-up (`fn_8008BDDC`: MEM1/MEM2 arena + `MEMCreateExpHeapEx` +
+   heap set-up (`displayInit`: MEM1/MEM2 arena + `MEMCreateExpHeapEx` +
    `MEMInitAllocatorForExpHeap`) needs real OS arena and MEM expanded-heap implementations in
    the window (M1 has only a bump allocator for the exp heap, and the arena functions under
    their SDK names are stubs). Without it every allocation fails. Also `OSGetCurrentThread`,
@@ -332,7 +332,7 @@ categories are suppressed by `FE10_GAME_FLAGS` as in M1 (`-Wno-int-conversion`,
    static initialisers (`SoundHeap`, `Sound3DManager`, `DvdSoundArchive`, `FxReverbHi`
    constructors) -- P3 needs at least inert host versions or the real NW4R sources.
 6. **Files**: `DVDInit`/`DVDOpen`/`ARCOpen`/`NANDOpen` are stubs; M1's `dvd_folder.cpp`
-   replaces only the game's loader entry `fn_8023BF78` (synchronous), not the async file
+   replaces only the game's loader entry `fileTableLoad` (synchronous), not the async file
    thread (`fn_803208BC`/`OSCreateThread` path in `main`).
 7. **Threads**: `main` creates three threads (`OSCreateThread`/`OSResumeThread`, stubs) and
    loops on message queues; a thread model is needed for the first frame.

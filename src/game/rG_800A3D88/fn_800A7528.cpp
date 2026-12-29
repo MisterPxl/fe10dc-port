@@ -1,7 +1,8 @@
+#include "game/names.h"
 #include "game/rG_800A3D88/types.h"
 
 // Data table accessors. Each table blob starts with a header that
-// fn_80109A2C (stream read/skip) consumes: the first read returns the entry count.
+// bufReadBE16 (stream read/skip) consumes: the first read returns the entry count.
 
 extern "C" {
 
@@ -16,26 +17,26 @@ extern u8* lbl_804CB67C;
 extern u8* lbl_804CB680;
 extern u8* lbl_804CB688;
 
-int fn_80109A2C(u8**);
+int bufReadBE16(u8**);
 int fn_80291188(const char*, const char*);
 
 static inline u16 Count(u8* tbl) {
     u8* r = tbl;
-    u16 n = fn_80109A2C(&r);
-    fn_80109A2C(&r);
+    u16 n = bufReadBE16(&r);
+    bufReadBE16(&r);
     return n;
 }
 
 static inline u8* Data(u8* tbl) {
     u8* r = tbl;
-    fn_80109A2C(&r);
-    fn_80109A2C(&r);
+    bufReadBE16(&r);
+    bufReadBE16(&r);
     return r;
 }
 
 /* Inside an inline, the same reads only colour correctly as bare blocks. */
-#define TBL_COUNT(n, tbl) { u8* r_ = tbl; n = (u16)fn_80109A2C(&r_); fn_80109A2C(&r_); }
-#define TBL_DATA(e, T, tbl) { u8* r_ = tbl; fn_80109A2C(&r_); fn_80109A2C(&r_); e = (T*)r_; }
+#define TBL_COUNT(n, tbl) { u8* r_ = tbl; n = (u16)bufReadBE16(&r_); bufReadBE16(&r_); }
+#define TBL_DATA(e, T, tbl) { u8* r_ = tbl; bufReadBE16(&r_); bufReadBE16(&r_); e = (T*)r_; }
 #if TARGET_PC   /* name lists: 32-bit pointer slots (FE10Battle.cms relocated natively) */
 #define FE10_STRSLOT FE10_P32(const char)
 #else
@@ -54,7 +55,7 @@ struct Entry154 {
 };
 #endif
 
-Entry154* fn_800A7528(const char* name) {
+Entry154* battleUnitRecordByName(const char* name) {
     if (name == NULL) {
         return NULL;
     }
@@ -68,7 +69,7 @@ Entry154* fn_800A7528(const char* name) {
     return NULL;
 }
 
-u8* fn_800A7948(int i) {
+u8* battleFootEffectAt(int i) {
     if (i < 0) {
         return NULL;
     }
@@ -123,11 +124,11 @@ static inline Entry10* At10(int i) {
     return (Entry10*)Data(lbl_804CB668) + i;
 }
 
-Entry10* fn_800A7B38(const char* name) {
+Entry10* battleMapDataByName(const char* name) {
     return At10(Index10(name));
 }
 
-int fn_800A7C28(const char* name) {
+int battleSkyIndexByName(const char* name) {
     if (name == NULL) {
         return -1;
     }
@@ -141,7 +142,7 @@ int fn_800A7C28(const char* name) {
     return -1;
 }
 
-Entry8* fn_800A7CE8(int i) {
+Entry8* battleSkyAt(int i) {
     if (i < 0) {
         return NULL;
     }
@@ -186,7 +187,7 @@ static inline Entry14* At14(int i) {
     return (Entry14*)Data(lbl_804CB670) + i;
 }
 
-Entry14* fn_800A7D44(const char* name) {
+Entry14* battleSkillByName(const char* name) {
     return At14(Index14(name));
 }
 
@@ -203,7 +204,7 @@ static inline u32 EfName(const char* const* name) {
     return EfWii(b) ? b : v;
 }
 #endif
-Entry14* fn_800A7E34(const char** name) {
+Entry14* battleSkillBySecondName(const char** name) {
     if (name != NULL) {
         int n = Count(lbl_804CB670);
         Entry14* e = (Entry14*)Data(lbl_804CB670);
@@ -234,7 +235,7 @@ struct Entry24 {
 };
 #endif
 
-int fn_800A7EEC(const char* name) {
+int battleWeaponIndexByName(const char* name) {
     if (name == NULL) {
         return -1;
     }
@@ -248,7 +249,7 @@ int fn_800A7EEC(const char* name) {
     return -1;
 }
 
-Entry24* fn_800A7FAC(int i) {
+Entry24* battleWeaponAt(int i) {
     if (i < 0) {
         return NULL;
     }
@@ -279,11 +280,11 @@ static inline Entry24* At24(int i) {
     return (Entry24*)Data(lbl_804CB674) + i;
 }
 
-Entry24* fn_800A8008(const char* name) {
+Entry24* battleWeaponByName(const char* name) {
     return At24(Index24(name));
 }
 
-Entry24* fn_800A80F8(u8** p) {
+Entry24* battleWeaponByItemId(u8** p) {
 #if TARGET_PC   /* p is an item record: its first word is a 32-bit pointer to the id ("IID_...") */
     const char* s = (const char*)fe10_p32(*(u32*)p) + 4;
 #else
@@ -299,7 +300,7 @@ Entry24* fn_800A80F8(u8** p) {
     return NULL;
 }
 
-Entry8* fn_800A81AC(int i) {
+Entry8* battleWeaponTypeAt(int i) {
     if (i < 0) {
         return NULL;
     }
@@ -318,7 +319,7 @@ struct EntryC {
 };
 #endif
 
-int fn_800A8208(const char* name) {
+int battleMotionIndexByName(const char* name) {
     if (name == NULL) {
         return 0;
     }
@@ -332,14 +333,14 @@ int fn_800A8208(const char* name) {
     return -1;
 }
 
-EntryC* fn_800A82C8(int i) {
+EntryC* battleMotionAt(int i) {
     if (i < 0) {
         return NULL;
     }
     return (EntryC*)Data(lbl_804CB67C) + i;
 }
 
-EntryC* fn_800A8324(const char* name) {
+EntryC* battleCamFileByName(const char* name) {
     if (name == NULL) {
         return NULL;
     }
@@ -353,7 +354,7 @@ EntryC* fn_800A8324(const char* name) {
     return NULL;
 }
 
-Entry10* fn_800A83E4(const char* name) {
+Entry10* battleCamEffectByName(const char* name) {
     if (name == NULL) {
         return NULL;
     }
@@ -367,11 +368,11 @@ Entry10* fn_800A83E4(const char* name) {
     return NULL;
 }
 
-u32 fn_800A67EC(u8* p) {
+u32 battleWeaponIndexOf(u8* p) {
     return (u32)(p - Data(lbl_804CB674)) / 0x24;
 }
 
-u32 fn_800A6B7C(u8* p) {
+u32 battleMotionIndexOf(u8* p) {
     return (u32)(p - Data(lbl_804CB67C)) / 0xC;
 }
 
@@ -415,7 +416,7 @@ static inline int Index98(const char* name) {
     return -1;
 }
 
-f32 fn_800A7370(Params* self, const char* name) {
+f32 battleParamValue(Params* self, const char* name) {
     int i = Index98(name);
     if (i < 0) {
         return lbl_804CD2C8;
@@ -442,7 +443,7 @@ static inline int Index94(const char* name) {
 
 #pragma push
 #pragma use_lmw_stmw on
-u32 fn_800A7460(Params* self, const char* name) {
+u32 fxEntryHasNamedFlag(Params* self, const char* name) {
     int i = Index94(name);
     if (i < 0) {
         return 0;
@@ -460,7 +461,7 @@ struct BitOwner {
     BitRow rows[1];
 };
 
-BOOL fn_800A7324(BitOwner* self, int i, int b) {
+BOOL fxEntryFlagBitTest(BitOwner* self, int i, int b) {
 #if TARGET_PC
     /* FE10Battle.cms data (the unit's battle record): the motion bit rows are big-endian words.
        Read natively, bits 0-31 came out byte-swapped: "dam1"/"dog1"/"dead" (bits 18, 21, ...)
@@ -487,7 +488,7 @@ struct Entry14b {
 };
 #endif
 
-u8* fn_800A85CC(int a, int b) {
+u8* battleSfxDataAt(int a, int b) {
     Entry14b* p = (Entry14b*)Data(lbl_804CB65C) + a;
     if (p == NULL) {
         return NULL;
@@ -503,15 +504,15 @@ extern u8* lbl_804CB68C;
 extern char lbl_803651B0[];
 
 void fn_80290DDC(char*, const char*, ...);
-u32 fn_8023F9F4(char*);
-void fn_8023F1A0(char*, s32);
-u32 fn_80089ED0();
-void fn_800E24F8(void*);
-void fn_80257340(void*, s32);
-s32 fn_80257740();
+u32 fileTableFlagsOfName(char*);
+void filePreloadByName(char*, s32);
+u32 randStir();
+void effectRecordPreload(void*);
+void soundRequestAddByName(void*, s32);
+s32 soundRequestsAllDone();
 void fn_80320978(unsigned long long);
 
-int fn_800A64AC(const char* s) {
+int battleDistanceKindByName(const char* s) {
     if (s != NULL) {
         if (fn_80291188(s, lbl_803651B0) == 0) {
             return 0;
@@ -552,7 +553,7 @@ static inline int AnimId(int v) {
     return r;
 }
 
-u8* fn_800A66C4(CharAnim* a, int i) {
+u8* battleMapDataModelForKind(CharAnim* a, int i) {
     int id;
     if (i < 0 || i >= 5) {
         id = -1;
@@ -597,12 +598,12 @@ struct Ctl {
     u8 idx;
 };
 
-void fn_800A6588(Ctl* c) {
+void battleFootEffectPreload(Ctl* c) {
     Ent18* e = (Ent18*)At658(c->idx);
     if (e != NULL) {
         for (int i = 0; i < 5; i++) {
             if (e->s[i] != NULL) {
-                fn_800E24F8(e->s[i]);
+                effectRecordPreload(e->s[i]);
             }
         }
     }
@@ -632,24 +633,24 @@ struct Slot4 {
 };
 #endif
 
-void fn_800A6618(Slot4* s) {
+void fxSoundWaitLoaded(Slot4* s) {
     if (s->h != NULL) {
-        fn_80257340(s->h, 0x10000);
-        while (fn_80257740() == 0) {
+        soundRequestAddByName(s->h, 0x10000);
+        while (soundRequestsAllDone() == 0) {
             fn_80320978((OS_BUS_CLOCK / 4 / 1000) * 5LL);
         }
     }
 }
 
-void fn_800A6790(Slot4* s) {
+void fxActionPreloadEffects(Slot4* s) {
     if (s->s8 != NULL) {
-        fn_800E24F8(s->s8);
+        effectRecordPreload(s->s8);
     }
     if (s->sc != NULL) {
-        fn_800E24F8(s->sc);
+        effectRecordPreload(s->sc);
     }
     if (s->s10 != NULL) {
-        fn_800E24F8(s->s10);
+        effectRecordPreload(s->s10);
     }
 }
 
@@ -671,19 +672,19 @@ static inline char* MakePath(Named4* e, char* buf) {
 #else
     fn_80290DDC(buf, lbl_803651B0 + 0x1F, e->name);
 #endif
-    if (fn_8023F9F4(buf) == 0x40000) {
+    if (fileTableFlagsOfName(buf) == 0x40000) {
         return NULL;
     }
     return buf;
 }
 
-char* fn_800A6BD4(Named4* e, char* buf) {
+char* fxResourcePathFormat(Named4* e, char* buf) {
 #if TARGET_PC
     fn_80290DDC(buf, lbl_803651B0 + 0x1F, (const char*)(e->name));
 #else
     fn_80290DDC(buf, lbl_803651B0 + 0x1F, e->name);
 #endif
-    if (fn_8023F9F4(buf) == 0x40000) {
+    if (fileTableFlagsOfName(buf) == 0x40000) {
         return NULL;
     }
     return buf;
@@ -705,11 +706,11 @@ struct RandSet {
 };
 #endif
 
-u8* fn_800A6C38(RandSet* s) {
+u8* fxEntryWeightedPick(RandSet* s) {
     int n = s->n;
     int sel = 0;
     if (n > 1) {
-        int r = fn_80089ED0() % 100;
+        int r = randStir() % 100;
         for (int i = 0; i < n; i++) {
             r -= s->weights[i];
             if (r < 0) {
@@ -737,7 +738,7 @@ struct Lookups {
 };
 #endif
 
-u8* fn_800A6D08(Lookups* l, int i) {
+u8* battleCamGroupForEffect(Lookups* l, int i) {
     if (i < 0) {
         return NULL;
     }
@@ -760,7 +761,7 @@ struct Lookups2 {
 };
 #endif
 
-u8* fn_800A6D7C(Lookups2* l, int i, int j) {
+u8* battleCamGroupFromList(Lookups2* l, int i, int j) {
     int id = l->t[i][j];
     if (id < 0) {
         return NULL;
@@ -780,7 +781,7 @@ struct Lookups3 {
 };
 #endif
 
-u8* fn_800A6F34(Lookups3* l, int i) {
+u8* battleCamListAt(Lookups3* l, int i) {
     int id = l->h[i];
     if (id < 0) {
         return NULL;
@@ -788,10 +789,10 @@ u8* fn_800A6F34(Lookups3* l, int i) {
     return Data(lbl_804CB68C) + id * 0x48;
 }
 
-extern void fn_800763E0(const char*);
+extern void fileEntryReleaseInternal(const char*);
 
-void fn_800A8B70() {
-    fn_800763E0(lbl_803651B0 + 0x45);
+void fxDataUnload() {
+    fileEntryReleaseInternal(lbl_803651B0 + 0x45);
 }
 
 

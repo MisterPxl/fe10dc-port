@@ -16,22 +16,22 @@ Confidence labels:
 
 ## Loader overview (main.dol)
 
-`fn_80109B18` (0x80109B18) looks up each table label with `fn_80077064(name)` and
+`gameDatabaseLoad` (0x80109B18) looks up each table label with `residentDataFindByName(name)` and
 either keeps a pointer into the file or expands the records into heap structs:
 
 | Table | Loader | Runtime struct | Lookup |
 |---|---|---|---|
-| PersonData | `fn_80109DF8` | 0xfc bytes, array `lbl_804CB794` | `fn_8010B1B4(id)` (1-based), by PID string `fn_8010B1D8` |
-| JobData | `fn_8010A2FC` (+ `fn_801192F0` fixup) | 0x11c, `lbl_804CB79C` | `fn_8010B1DC(id)`, `fn_8010B200(JID)` |
-| ItemData | `fn_8010A958` | 0x50, `lbl_804CB7A4` | `fn_8010B204(id)`, `fn_8010B228(IID)` |
-| SkillData | kept in file, `lbl_804CB7AC` | 0x2c raw | `fn_8010B22C(idx)`, `fn_8010B23C(SID)` |
-| TerrainData | kept in file, `lbl_804CB7B0` | 0x10 raw | `fn_8010B240(idx & 0xff)` |
-| DivineData | kept in file, `lbl_804CB7D8` | 0xc raw | `fn_8010B250(idx)` |
-| ChapterData | stream copy, `lbl_804CB7D4` | 0xb4 (same as file) | `fn_8010B0CC(idx)`, `fn_8010B094(chapter_no)`, `fn_8010B100(CID)` |
-| GroupData | kept in file, `lbl_804CB7E0` | 0xc raw | `fn_8010B180(idx)` |
+| PersonData | `gameDatabasePersonsLoad` | 0xfc bytes, array `lbl_804CB794` | `personRecordById(id)` (1-based), by PID string `personRecordByName` |
+| JobData | `gameDatabaseJobsLoad` (+ `jobRecordResolvePointers` fixup) | 0x11c, `lbl_804CB79C` | `jobRecordById(id)`, `jobRecordByName(JID)` |
+| ItemData | `gameDatabaseItemsLoad` | 0x50, `lbl_804CB7A4` | `itemRecordById(id)`, `itemRecordByName(IID)` |
+| SkillData | kept in file, `lbl_804CB7AC` | 0x2c raw | `skillRecordAt(idx)`, `skillRecordByName(SID)` |
+| TerrainData | kept in file, `lbl_804CB7B0` | 0x10 raw | `terrainRecordById(idx & 0xff)` |
+| DivineData | kept in file, `lbl_804CB7D8` | 0xc raw | `divineRecordAt(idx)` |
+| ChapterData | stream copy, `lbl_804CB7D4` | 0xb4 (same as file) | `chapterRecordAt(idx)`, `chapterDataFind(chapter_no)`, `chapterRecordByName(CID)` |
+| GroupData | kept in file, `lbl_804CB7E0` | 0xc raw | `groupRecordAt(idx)` |
 | KiznaData | kept in file, `lbl_804CB7E4` | 0xc raw, scanned until null PID | functions around 0x80111A00 |
-| RelianceData | `fn_801198C8` | in place, PIDs resolved to person structs | person+0xdc → record |
-| RelianceParam | `fn_801198C8` → `lbl_804CB808` | 16 bytes | |
+| RelianceData | `supportResolvePartners` | in place, PIDs resolved to person structs | person+0xdc → record |
+| RelianceParam | `supportResolvePartners` → `lbl_804CB808` | 16 bytes | |
 | 3SukumiData | `fn_80110000` area (line ~1704 of 80110000.c) | | |
 | BioData | `80104000.c`, `80124000.c` | | |
 | NOBTL_* | `fn_8011C000` area, label built with `strcpy("NOBTL_")` + name | | |
@@ -43,13 +43,13 @@ the exception: it uses a u16 count.
 
 Common string enums (taken from DOL string compares):
 - Weapon-rank strings: 12 chars, one per weapon type in the order sword, lance, axe,
-  bow, knife, strike, fire, thunder, wind, light, dark, staff (`fn_801115A8`).
+  bow, knife, strike, fire, thunder, wind, light, dark, staff (`itemWeaponRankArrayFromName`).
   The letters map to weapon EXP thresholds: `-`=0, E=1, D=31, C=71, B=121, A=181,
-  S=251, `*`/SS=331. In an item's rank string, `N` means no rank (`fn_801112A8`).
-- Item type (`fn_8010F73C`): sword 0, lance 1, axe 2, bow 3, knife 4, blow 5,
+  S=251, `*`/SS=331. In an item's rank string, `N` means no rank (`weaponRankFromName`).
+- Item type (`weaponTypeFromName`): sword 0, lance 1, axe 2, bow 3, knife 4, blow 5,
   fang 5, flame 6, thunder 7, wind 8, light 9, dark 10, rod 11, ballista 13,
   item 14, acc 15, card 16, elemental 17, neutral 18.
-- Affinity (`fn_801194FC`): invalid -1, fire 1, thunder 2, wind 3, water 4,
+- Affinity (`affinityIndexFromName`): invalid -1, fire 1, thunder 2, wind 3, water 4,
   dark 5, light 6, heaven 7, telius 8 (= Earth).
 
 ## DatabaseHead (0x0)
@@ -59,7 +59,7 @@ u32 0, ptr build date string ("2007/08/22 15:25:05"), ptr author string.
 ## PersonData (0xc): characters, 461 records (verified)
 
 The table is a u32 count followed by variable-length records, laid out exactly as
-the loader `fn_80109DF8` walks them:
+the loader `gameDatabasePersonsLoad` walks them:
 
 | Off | Size | Type | Field | Runtime | Conf. |
 |---|---|---|---|---|---|
@@ -90,7 +90,7 @@ Stat block (offsets inside the 27-byte block):
 | 2 | u8 | unknown, 0xff for generics, mostly 8 | +0xe3 | guessed |
 | 3 | u8 | unknown bitmask (0/3/7/15/31) | +0xe0 | unknown |
 | 4 | u8 | authority stars (Ike 3, Sanaki 4, Caineghis 5, Dheginsea 5) | +0x21 | guessed (strong) |
-| 5..8 | s8×4 | laguz gauge: gain per turn, gain per battle, loss per turn, loss per battle (Tibarn 8,15,-4,-3) | +0xe8..0xeb (`fn_80119258`) | guessed (strong) |
+| 5..8 | s8×4 | laguz gauge: gain per turn, gain per battle, loss per turn, loss per battle (Tibarn 8,15,-4,-3) | +0xe8..0xeb (`personRecordSetBytesE8`) | guessed (strong) |
 | 9..16 | s8×8 | personal base modifiers HP Str Mag Skl Spd Lck Def Res, added to the class bases | +0x22..0x29 | verified |
 | 17 | s8 | con modifier, added to class con | +0x1f | verified (Edward -3 → 7, Sothe -2 → 8) |
 | 18 | s8 | unknown (always 0) | +0x20 | unknown |
@@ -105,7 +105,7 @@ How this was verified:
 
 ## JobData (0x924c): classes, 171 records (verified)
 
-The table is a u32 count followed by variable-length records, walked by `fn_8010A2FC`:
+The table is a u32 count followed by variable-length records, walked by `gameDatabaseJobsLoad`:
 
 | Off | Size | Type | Field | Runtime | Conf. |
 |---|---|---|---|---|---|
@@ -113,7 +113,7 @@ The table is a u32 count followed by variable-length records, walked by `fn_8010
 | 0x04 | 4 | ptr | MJID (name message) | +0x04 | verified |
 | 0x08 | 4 | ptr | Japanese internal name (half-width kana) | +0x08 | verified |
 | 0x0c | 4 | ptr | MH_J (help message) | +0x0c | verified |
-| 0x10 | 4 | ptr | previous class JID (promotes from); resolved to a pointer by `fn_801192F0` | +0x10 | verified |
+| 0x10 | 4 | ptr | previous class JID (promotes from); resolved to a pointer by `jobRecordResolvePointers` | +0x10 | verified |
 | 0x14 | 4 | ptr | next class JID (promotion) | +0x14 | verified |
 | 0x18 | 4 | ptr | alternate class JID (laguz transformed/untransformed) | +0x18 | guessed (strong) |
 | 0x1c | 4 | ptr | natural weapon IID (IID_NAIL1, IID_BEAK1, ...) | +0x1c | guessed (strong) |
@@ -121,7 +121,7 @@ The table is a u32 count followed by variable-length records, walked by `fn_8010
 | 0x24 | 4 | ptr | base weapon ranks (12-char) | u16[12] +0xb8, raw ptr +0xe8 | verified |
 | 0x28 | 4 | ptr | max weapon ranks | u16[12] +0xd0 | verified |
 | 0x2c | 1 | u8 | con | +0xf0 | verified (Brave 12, Myrmidon 10, Light Mage 5) |
-| 0x2d | 2 | u8,s8 | unknown pair #0 | +0xf1/0xf2 (`fn_80119358`) | code |
+| 0x2d | 2 | u8,s8 | unknown pair #0 | +0xf1/0xf2 (`jobRecordSetPair`) | code |
 | 0x2f | 2 | u8,s8 | unknown pair #1 | +0xf3/0xf4 | code |
 | 0x31 | 1 | u8 | skill count `n` | | verified |
 | 0x32 | 1 | u8 | class-type (SFXC) count `m` | | verified |
@@ -150,7 +150,7 @@ generic units (guessed).
 
 ## ItemData (0xdf24): items and weapons, 296 records
 
-The table is a u32 count followed by variable-length records (`fn_8010A958`):
+The table is a u32 count followed by variable-length records (`gameDatabaseItemsLoad`):
 
 | Off | Size | Type | Field | Runtime | Conf. |
 |---|---|---|---|---|---|
@@ -177,7 +177,7 @@ The table is a u32 count followed by variable-length records (`fn_8010A958`):
 | 0x35 | 1 | u8 | attribute count `a` | | verified |
 | 0x36 | 1 | u8 | effectiveness count `e` | | verified |
 | 0x37 | 1 | u8 | flags: bit0 stat bonus present, bit1 growth bonus present | | verified |
-| 0x38 | 4·a | ptr[] | attribute strings, turned into flag bits at +0x38/+0x3c by `fn_8010FFFC` (infinity, valuable, healing, twice, longfar, magsw, eqA, sealsteal, stormsw, ...) | | verified |
+| 0x38 | 4·a | ptr[] | attribute strings, turned into flag bits at +0x38/+0x3c by `itemFlagKeywordParse` (infinity, valuable, healing, twice, longfar, magsw, eqA, sealsteal, stormsw, ...) | | verified |
 | +0 | 4·e | ptr[] | SFXC_* effective-against classes | flags at +0x0c | verified |
 | +0 | 10 | s8 | (if flag bit0) bonus to HP Str Mag Skl Spd Lck Def Res Mov Con | +0x22..0x2b | verified |
 | +0 | 8 | s8 | (if flag bit1) growth bonus (unused in this file) | +0x2d..0x34 | code |
@@ -217,11 +217,11 @@ its own label `SID_*` in the container.
 ## TerrainData (0x14f20): 199 records × 0x10
 
 The table starts with u32 0 instead of a count. The game hard-codes 199 entries
-(`fn_8011D17C`).
+(`databaseTerrainHashAll`).
 
 | Off | Type | Field | Conf. |
 |---|---|---|---|
-| 0x00 | ptr | Japanese name (hashed by `fn_8011D17C`) | verified |
+| 0x00 | ptr | Japanese name (hashed by `databaseTerrainHashAll`) | verified |
 | 0x04 | ptr | MT_ message | verified |
 | 0x08 | ptr | parameter block (0x2c bytes, shared between variants) | verified |
 | 0x0c | u8 | terrain id | guessed |
@@ -253,7 +253,7 @@ The loader copies each record unchanged into a 0xb4-byte runtime struct.
 | 0x10 | ptr | message file name (`C0406` for 0406a/b) | guessed |
 | 0x14 | ptr×4 | always null | |
 | 0x24 | 3 × 0x20 | per-difficulty conditions: ptr[3] MW_* win conditions, ptr[5] ML_* lose conditions. The order is probably Easy/Normal/Hard in JP terms (Normal/Hard/Maniac in the US release) | guessed |
-| 0x84 | u8 | chapter number (lookup key in `fn_8010B094`), 0x50+ for tutorials | verified (code) |
+| 0x84 | u8 | chapter number (lookup key in `chapterDataFind`), 0x50+ for tutorials | verified (code) |
 | 0x85 | 3 | unknown | |
 | 0x88..0x8f | u8×8 | unknown; 0x89 and 0x8a look like small counts, 0x8b is s8 (-2), 0x8c..0x8f flags | unknown |
 | 0x90 | ptr | affinity string (chapter biorhythm/affinity?) | guessed |
@@ -270,7 +270,7 @@ The loader copies each record unchanged into a 0xb4-byte runtime struct.
 |---|---|---|
 | DivineData (0x146c4) | u32 count 9, then {ptr affinity, u8 atk, u8 def, u8 hit, u8 avoid, u8[4]}. Fire = Atk+1 Hit+5, Earth = Avoid+15, ... | guessed (strong) |
 | DivineParam (0x270fc) | u32 count 64 (8×8 affinity pairs), then {ptr aff_a, ptr aff_b, u8, u8, u16} | layout verified, meaning unknown |
-| RelianceData (0x1a2b4) | supports: u32 count 71, then {ptr PID, u32 n, n×{ptr partner PID, s8 unk (0/-1), u8 unk (0..4), u16 0}}. Each person lists itself first. `fn_801198C8` stores the record pointer in person+0xdc | layout verified (ends exactly at ChapterData); field meanings guessed |
+| RelianceData (0x1a2b4) | supports: u32 count 71, then {ptr PID, u32 n, n×{ptr partner PID, s8 unk (0/-1), u8 unk (0..4), u16 0}}. Each person lists itself first. `supportResolvePartners` stores the record pointer in person+0xdc | layout verified (ends exactly at ChapterData); field meanings guessed |
 | RelianceParam (0x146b4) | 16 bytes, `32 64 96 97 0f 1e 03 05 04 01 02 02 01 00 ff fe` (C/B/A thresholds 50/100/150?) | guessed |
 | GroupData (0x26cac) | u32 count 45, then {u32 id, ptr JP name, ptr MG_ message} (armies such as 暁の団) | verified |
 | KiznaData (0x26ecc) | bonds: u32 count 46, then {ptr PID a, ptr PID b, u8 unk (1), u8 value (10, 5), u16 0}. The runtime iterates until a null PID | layout verified |

@@ -1,16 +1,17 @@
+#include "game/names.h"
 #include "game/rC2_8005259C/more.h"
 #pragma use_lmw_stmw on
 
-extern "C" void fn_80054B7C(void) {
+extern "C" void roundHpStepUnitDefeatCount(void) {
     int t;
-    U5* u = (U5*)fn_800CFB0C(fn_800CFD3C(&lbl_803E7320));
+    U5* u = (U5*)armyUnitRecordFromIndex(recordListCurrent(&lbl_803E7320));
     if (u) {
         t = 0;
         u8 k = u->f4->b8;
-        if (!fn_8011B77C(u->x12c, lbl_804CA58C) && !u->b114) {
+        if (!skillTableHasName(u->x12c, lbl_804CA58C) && !u->b114) {
             t = 1;
         }
-        fn_8011E414(u);
+        unitHandleZeroHp(u);
         if (t) {
             switch (k) {
             case 0: GD->c8++; GD->hc0++; break;

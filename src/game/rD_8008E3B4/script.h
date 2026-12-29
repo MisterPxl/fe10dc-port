@@ -1,3 +1,4 @@
+#include "game/names.h"
 #ifndef RD_8008E3B4_SCRIPT_H
 #define RD_8008E3B4_SCRIPT_H
 
@@ -25,17 +26,17 @@ extern u8 lbl_803E5064[0x24];
 extern u8 lbl_803EC898[];    /* map */
 extern char lbl_80363B74[];  /* string pool */
 
-void* fn_8009E898(void);
-void* fn_80081050(void* cls, void* parent);
-void* fn_80081194(void* cls, void* parent);
-void fn_80083B78(void* proc);
-u8* fn_800C3558(void);
+void* eventParentGet(void);
+void* procCreate(void* cls, void* parent);
+void* spriteCreateActive(void* cls, void* parent);
+void nodeUnblock(void* proc);
+u8* scriptVmGetCurrent(void);
 #if TARGET_PC
-FE10_PROTO struct Proc * fn_80085708(const char* name);
+FE10_PROTO struct Proc * nodeTableFindByName(const char* name);
 #else
-int fn_80085708(const char* name);
+int nodeTableFindByName(const char* name);
 #endif
-void* fn_8010B228(void* x);
+void* itemRecordByName(void* x);
 
 static inline u8* GetUnit(u8 id)
 {

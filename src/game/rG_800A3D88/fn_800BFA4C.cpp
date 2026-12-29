@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rG_800A3D88/types.h"
 
 // Attached effect: follow the bones of the model it is attached to, then apply scale and offset.
@@ -45,18 +46,18 @@ struct Eff {
 };
 #endif
 extern char lbl_80365B64[];
-f32 fn_8001E064(int);
-u8* fn_800080B8(EMdl*);
-u8* fn_800080E4(EMdl*);
-u8 fn_800A6844(EDat*, int);
-int fn_80009BC8(EMdl*, const char*);
-Bone* fn_800078E4(EMdl*, int);
+f32 fixedS16ToFloat(int);
+u8* gActorInheritedPoseMatrices(EMdl*);
+u8* gActorInheritedBoneMatrices(EMdl*);
+u8 fxKindForMode(EDat*, int);
+int gActorBoneIndexByName(EMdl*, const char*);
+Bone* gActorBoneAt(EMdl*, int);
 void fn_80312344(const void*, void*);
 void fn_80312378(const void*, const void*, void*);
-void fn_800BF798(Bone*, Bone*, u8*, u8*, u8*, int);
-void fn_8001CD78(EMdl*);
-void fn_80007860(EMdl*, int, Mt);
-void fn_8000F328(Bone*, Mt);
+void fxWeaponJointMatrixChain(Bone*, Bone*, u8*, u8*, u8*, int);
+void gActorSkinVerticesCompute(EMdl*);
+void gActorBoneSocketWorldPlace(EMdl*, int, Mt);
+void gAnimNodeAncestorRotationInverse(Bone*, Mt);
 void fn_8031292C(Mt, f32, f32, f32);
 void fn_803128AC(Mt, f32, f32, f32);
 void fn_80312654(Mt, int, f32);
@@ -68,11 +69,11 @@ Bone* d;
 Bone* bb;
 Bone* ba;
 int ia;
-        ia = fn_80009BC8(src, n);
-        ib = fn_80009BC8(e->m34, n);
+        ia = gActorBoneIndexByName(src, n);
+        ib = gActorBoneIndexByName(e->m34, n);
         if (ia >= 0 && ib >= 0) {
-            ba = fn_800078E4(src, ia);
-            bb = fn_800078E4(e->m34, ib);
+            ba = gActorBoneAt(src, ia);
+            bb = gActorBoneAt(e->m34, ib);
             fn_80312344(MAT(ms, ba), MAT(md, bb));
             fn_80312378(MAT(md, bb), bb->m10, MAT(mc, bb));
             c = bb->m8;
@@ -81,10 +82,10 @@ int ia;
                 if (d != NULL) {
                     fn_80312344(MAT(ms, d), MAT(md, c));
                     fn_80312378(MAT(md, c), c->m10, MAT(mc, c));
-                    if (c->m4 != NULL && d->m4 != NULL) fn_800BF798(d->m4, c->m4, ms, md, mc, 2);
+                    if (c->m4 != NULL && d->m4 != NULL) fxWeaponJointMatrixChain(d->m4, c->m4, ms, md, mc, 2);
                     if (c->m8 != NULL) {
                         if (d->m8 != NULL) {
-                            fn_800BF798(d->m8, c->m8, ms, md, mc, 2);
+                            fxWeaponJointMatrixChain(d->m8, c->m8, ms, md, mc, 2);
                         } else {
                             fn_80312378(MAT(ms, d), c->m10, t2);
                             fn_80312378(t2, MAT(md, c->m8), MAT(md, c->m8));
@@ -95,10 +96,10 @@ int ia;
                     fn_80312378(t1, MAT(md, bb->m8), MAT(md, bb->m8));
                 }
             }
-            fn_8001CD78(e->m34);
+            gActorSkinVerticesCompute(e->m34);
         }
 }
-void fn_800BFA4C(Eff* e) {
+void fxWeaponPoseUpdate(Eff* e) {
     Mt m128, mf8, mc8, m98, m68;
 EMdl* src;
 Bone* c;
@@ -111,13 +112,13 @@ const char* n;
     if (a == NULL) return;
     if (e->m44 < 0) return;
     src = a->m30;
-    e->m34->m84 = (int)(256.0f * fn_8001E064(a->m5c));
+    e->m34->m84 = (int)(256.0f * fixedS16ToFloat(a->m5c));
     if (e->m34->m64 != NULL) {
-        ms = fn_800080B8(src);
-        md = fn_800080B8(e->m34);
-        mc = fn_800080E4(e->m34);
+        ms = gActorInheritedPoseMatrices(src);
+        md = gActorInheritedPoseMatrices(e->m34);
+        mc = gActorInheritedBoneMatrices(e->m34);
         n = NULL;
-        switch (fn_800A6844(e->m38, -1)) {
+        switch (fxKindForMode(e->m38, -1)) {
         case 0xA:
             n = lbl_80365B64 + 0x26;
             break;
@@ -129,9 +130,9 @@ const char* n;
         fn_80312344(src->m10, e->m34->m10);
     } else {
         if (e->m46 & 2) return;
-        Bone* b = fn_800078E4(src, e->m44);
-        fn_80007860(src, e->m44, mf8);
-        fn_8000F328(b, m128);
+        Bone* b = gActorBoneAt(src, e->m44);
+        gActorBoneSocketWorldPlace(src, e->m44, mf8);
+        gAnimNodeAncestorRotationInverse(b, m128);
         fn_80312378(mf8, m128, e->m34->m10);
     }
     f32 sc = e->m54;

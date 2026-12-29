@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Equip checks, 80129CB8..8012B104. Item flags at +0x38 are a u64. */
 #include "game/rH_80112B48/unit.h"
 #pragma auto_inline off
@@ -17,11 +18,11 @@ struct Item {
 #endif
 };
 
-extern int fn_8011B77C(void*, void*);
-extern u8* fn_801116B8(Inv*);
-extern s16 fn_8012C0A8(Unit*, int, int);
-extern void* fn_8010B200(const char*);
-extern Inv* fn_80129B20(Unit*, int);
+extern int skillTableHasName(void*, void*);
+extern u8* itemSlotAttrsPtr(Inv*);
+extern s16 unitWeaponRankAdjust(Unit*, int, int);
+extern void* jobRecordByName(const char*);
+extern Inv* unitMoveItemToFront(Unit*, int);
 extern char lbl_80369210[];
 extern void* lbl_804CA4D8;
 extern void* lbl_804CA4E8;
@@ -40,14 +41,14 @@ extern void* lbl_804CA570;
 extern void* lbl_804CA574;
 extern void* lbl_804CA578;
 
-int fn_8012ADC8(Unit* u, Item* it);
+int unitCanUseItem(Unit* u, Item* it);
 
 static inline BOOL ItemT(Unit* u, Item* it, u64 f) {
     if (f & 4) {
-        if (fn_8011B77C(u->skills, lbl_804CA4FC)) {
+        if (skillTableHasName(u->skills, lbl_804CA4FC)) {
             return 1;
         }
-        if (fn_8011B77C(u->skills, lbl_804CA4EC)) {
+        if (skillTableHasName(u->skills, lbl_804CA4EC)) {
             return 1;
         }
         return 0;
@@ -67,13 +68,13 @@ static inline BOOL ItemT(Unit* u, Item* it, u64 f) {
 static inline BOOL ItemA(Unit* u, Item* it) {
     u32 f = it->flags;
     if (f & 0x11) {
-        if (fn_8012ADC8(u, it)) {
+        if (unitCanUseItem(u, it)) {
             return 1;
         }
         return 0;
     }
     if (f & 0x60) {
-        return fn_8012ADC8(u, it);
+        return unitCanUseItem(u, it);
     }
     return 0;
 }
@@ -86,15 +87,15 @@ static inline BOOL ItemB(Unit* u, Item* it) {
     if (ItemT(u, it, f) == 0) {
         return 0;
     }
-    return fn_8012ADC8(u, it) != 0;
+    return unitCanUseItem(u, it) != 0;
 }
 
-Inv* fn_80129CB8(Unit* u, int idx) {
+Inv* unitEquipWeapon(Unit* u, int idx) {
         Inv* it;
     Inv* base;
     Inv* found;
 /*E*/
-    if (fn_8011B77C(u->skills, lbl_804CA4E8)) {
+    if (skillTableHasName(u->skills, lbl_804CA4E8)) {
         return u->inv;
     }
     base = u->inv;
@@ -104,7 +105,7 @@ Inv* fn_80129CB8(Unit* u, int idx) {
             if (it->item == 0) {
                 break;
             }
-            if (*(u32*)(fn_801116B8(it) + 4) & 0x11) {
+            if (*(u32*)(itemSlotAttrsPtr(it) + 4) & 0x11) {
                 it->equipped = 0;
             }
             it++;
@@ -118,7 +119,7 @@ Inv* fn_80129CB8(Unit* u, int idx) {
                 break;
             }
             if (ItemA(u, (Item*)base->item)) {
-                if (found == 0 && (*(u32*)(fn_801116B8(base) + 4) & 0x10)) {
+                if (found == 0 && (*(u32*)(itemSlotAttrsPtr(base) + 4) & 0x10)) {
                     found = base;
                 } else if (ItemB(u, (Item*)base->item)) {
                     found = base;
@@ -138,18 +139,18 @@ Inv* fn_80129CB8(Unit* u, int idx) {
     }
 equip:
     found->equipped = 1;
-    return fn_80129B20(u, -1);
+    return unitMoveItemToFront(u, -1);
     }
 }
 
 static inline BOOL ItemC(Unit* u, Item* it) {
     if (it->flags & 0x40) {
-        return fn_8012ADC8(u, it);
+        return unitCanUseItem(u, it);
     }
     return 0;
 }
 
-Inv* fn_80129F40(Unit* u, int idx) {
+Inv* unitEquipStaff(Unit* u, int idx) {
         Inv* it;
     Inv* e;
     Inv* base = u->inv;
@@ -160,7 +161,7 @@ Inv* fn_80129F40(Unit* u, int idx) {
             if (it == 0 || it->item == 0) {
                 break;
             }
-            if (*(u32*)(fn_801116B8(it) + 4) & 0x60) {
+            if (*(u32*)(itemSlotAttrsPtr(it) + 4) & 0x60) {
                 it->equipped = 0;
             }
             it++;
@@ -177,7 +178,7 @@ Inv* fn_80129F40(Unit* u, int idx) {
             if (base == 0 || base->item == 0) {
                 break;
             }
-            if ((*(u32*)(fn_801116B8(base) + 4) & 0x60) && ItemC(u, (Item*)base->item)) {
+            if ((*(u32*)(itemSlotAttrsPtr(base) + 4) & 0x60) && ItemC(u, (Item*)base->item)) {
                 base->equipped = 1;
                 return base;
             }
@@ -189,11 +190,11 @@ Inv* fn_80129F40(Unit* u, int idx) {
 #pragma pop
 
 #define NEED(mask, sk)                                                  \
-    if ((it->flags & (mask)) && !fn_8011B77C(u->skills, sk)) {          \
+    if ((it->flags & (mask)) && !skillTableHasName(u->skills, sk)) {          \
         return 0;                                                       \
     }
 
-int fn_8012ADC8(Unit* u, Item* it) {
+int unitCanUseItem(Unit* u, Item* it) {
     if (it->flags & 0x1FFFE00000ULL) {
         NEED(0x800000, lbl_804CA4D8)
         if ((it->flags & 0x1000000) && !(*(u16*)((u8*)u->job + 0xEE) & 0x20)) {
@@ -210,27 +211,27 @@ int fn_8012ADC8(Unit* u, Item* it) {
         NEED(0x200000000ULL, lbl_804CA56C)
         NEED(0x400000000ULL, lbl_804CA570)
         NEED(0x800000000ULL, lbl_804CA574)
-        if ((it->flags & 0x1000000000ULL) && fn_8011B77C(u->skills, lbl_804CA578)) {
+        if ((it->flags & 0x1000000000ULL) && skillTableHasName(u->skills, lbl_804CA578)) {
             return 0;
         }
         NEED(0x200000, lbl_804CA4FC)
         if (it->flags & 0x400000) {
             Job* j = u->job;
-            if (j != fn_8010B200(lbl_80369210)) {
+            if (j != jobRecordByName(lbl_80369210)) {
                 return 0;
             }
         }
     }
     switch (it->type) {
     case 0xd:
-        return fn_8011B77C(u->skills, lbl_804CA53C);
+        return skillTableHasName(u->skills, lbl_804CA53C);
     case 0xf:
         return 1;
     case 0xe:
     case 0x10:
         return 0;
     default: {
-s16 v = fn_8012C0A8(u, it->type, u->s2D4[it->type]); return v >= (s16)(it->rank + (it->rank == 0));
+s16 v = unitWeaponRankAdjust(u, it->type, u->s2D4[it->type]); return v >= (s16)(it->rank + (it->rank == 0));
     }
     }
 }

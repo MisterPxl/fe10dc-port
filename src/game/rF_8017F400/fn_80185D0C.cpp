@@ -1,4 +1,5 @@
-/* fn_80185D0C: class change event setup, with the battle unit constructor inlined three times. StringPool is scaffolding. */
+#include "game/names.h"
+/* classChangeEffectStart: class change event setup, with the battle unit constructor inlined three times. StringPool is scaffolding. */
 #include "game/rF_8017F400/types.h"
 #pragma pool_strings on
 extern "C" {
@@ -91,42 +92,42 @@ extern char lbl_80379438[];
 extern char lbl_80388140[];
 extern void* fn_80079150(u32);
 extern void fn_8028BFD8(void*, void*, void*, u32, u32);
-extern void fn_80111B34(void*);
-extern void fn_80111C24(void*, int);
-extern void fn_80129150(void*);
-extern void* fn_8002E3D4(void*);
-extern void fn_80026898(void*, void*);
-extern void fn_8006CE30(void*, void*);
-extern void fn_8011FFD0(void*);
-extern void fn_800A947C(Ev*);
-extern void* fn_800A75E8(void*, int);
-extern void fn_80083DC4(void*, int);
-extern PS* fn_80083B84(void*);
-extern EvE* fn_8006074C(void*);
-extern int fn_801347B0(void*);
-extern void* fn_80030CF4(void*);
-extern void fn_800AAB14(void*, int);
-extern int fn_800AA548(void*, const char*, int);
-extern void fn_800AAB1C(void*, int);
-extern void fn_800AE940(void*, int);
-extern void fn_800AAB38(void*, int);
-extern void fn_800B1120(void*);
-extern void fn_800B1628(void*, void*);
-extern void fn_800B540C(void*, void*);
-extern void fn_800B4574(void*, void*, int);
-extern void fn_800B54DC(void*, int);
-extern void fn_800B26B0(void*, const char*, int, u16);
-extern void fn_800B2958(void*, f32);
-extern void fn_800B29D0(void*);
-extern void fn_800A4B00(void*, void*);
-extern void* fn_800A8324(const char*);
-extern void fn_800A4420(void*, void*, int);
-extern void fn_800A5D34(void*, int);
-extern SprQ* fn_800E3810(const char*, void*);
-extern void fn_800E48C8(void*, void*);
-extern f32 fn_8001E064(int);
-extern void fn_800E49AC(void*, f32);
-#if TARGET_PC   /* fn_800B377C returns its struct by value on the host (arm64: registers / x8, not an out pointer) */
+extern void itemSlotClearReturnSelf(void*);
+extern void itemSlotDtor(void*, int);
+extern void unitEffectHandleClear(void*);
+extern void* battleFieldsReset(void*);
+extern void battleStateAssign(void*, void*);
+extern void battleClassChangeRecordSetup(void*, void*);
+extern void unitApplyClassChange(void*);
+extern void battleSceneSpawnActors(Ev*);
+extern void* battleUnitRecordForUnit(void*, int);
+extern void procScriptGotoState(void*, int);
+extern PS* procFindByScript(void*);
+extern EvE* gameDataCurrentChapterRecord(void*);
+extern int weatherIndexByName(void*);
+extern void* battleUnitSecondSlotPtr(void*);
+extern void battleMapActorSetSceneryKind(void*, int);
+extern int battleMapActorLoadModel(void*, const char*, int);
+extern void battleMapActorSetWeather(void*, int);
+extern void battleSkyLoadByIndex(void*, int);
+extern void battleMapActorActivateByPercent(void*, int);
+extern void fxEntityLoad(void*);
+extern void fxEntityPaletteApplyForUnit(void*, void*);
+extern void fxEntityFlagsFromUnit(void*, void*);
+extern void fxEntityHandEffectsSet(void*, void*, int);
+extern void fxEntityChildModelLoad(void*, int);
+extern void fxEntityMotionStartByKey(void*, const char*, int, u16);
+extern void fxEntitySetHeading(void*, f32);
+extern void effectStateReset(void*);
+extern void fxSeqSetOwner(void*, void*);
+extern void* battleCamFileByName(const char*);
+extern void bcamSetMove(void*, void*, int);
+extern void fxSeqActorSetFlag8(void*, int);
+extern SprQ* effectNodeCreateByName(const char*, void*);
+extern void effectSetPositionFromVec(void*, void*);
+extern f32 fixedS16ToFloat(int);
+extern void effectSetAngleYOrRandom(void*, f32);
+#if TARGET_PC   /* fxEntityJointPosFromName returns its struct by value on the host (arm64: registers / x8, not an out pointer) */
 #ifndef FE10_SRET_fn_800B377C
 #define FE10_SRET_fn_800B377C
 struct fe10_ret_fn_800B377C { f32 x, y, z; };
@@ -134,9 +135,9 @@ extern "C" fe10_ret_fn_800B377C fe10_sret_fn_800B377C(void*, int) FE10_ASM_SYM("
 #define fn_800B377C(o, ...) ((void)(*(fe10_ret_fn_800B377C*)(o) = fe10_sret_fn_800B377C(__VA_ARGS__)))
 #endif
 #else
-extern void fn_800B377C(W3*, void*, int);
+extern void fxEntityJointPosFromName(W3*, void*, int);
 #endif
-extern void fn_800A9E64(void*, int, int);
+extern void battleSceneLightFogChange(void*, int, int);
 static inline void* Ctor(BU* const& u) {
     u32 z = 0;
     u->x0 = z;
@@ -151,21 +152,21 @@ static inline void* Ctor(BU* const& u) {
             s++;
         } while (s < (Slot*)u->inv);
     }
-    fn_8028BFD8(u->inv, (void*)fn_80111B34, (void*)fn_80111C24, 0x28, 7);
+    fn_8028BFD8(u->inv, (void*)itemSlotClearReturnSelf, (void*)itemSlotDtor, 0x28, 7);
     u->v2ec = lbl_80379438;
     u->v348 = lbl_80379438;
     u->v358 = lbl_80379438;
     u->v368 = lbl_80379438;
     u->x382 = 0; u->x384 = 0; u->x386 = 0; u->x388 = 0; u->x38a = 0; u->x38c = 0; u->x38e = 0; u->x38f = 0;
-    fn_80129150(u->s3c4);
-    fn_80111B34(u->w1);
-    fn_80111B34(u->w2);
+    unitEffectHandleClear(u->s3c4);
+    itemSlotClearReturnSelf(u->w1);
+    itemSlotClearReturnSelf(u->w2);
     u->x45e = 0;
     u->c[7] = 0; u->c[6] = 0; u->c[5] = 0; u->c[4] = 0; u->c[3] = 0; u->c[2] = 0; u->c[1] = 0; u->c[0] = 0;
-    return fn_8002E3D4(u);
+    return battleFieldsReset(u);
 }
 static inline BOOL Active(void) {
-    PS* s = fn_80083B84(lbl_80388140);
+    PS* s = procFindByScript(lbl_80388140);
     if (s) {
         switch (s->x30) {
         case 1: case 2: case 3: case 4:
@@ -178,7 +179,7 @@ static inline Act* At(Ev* p, int i) {
     if (i < 0) return 0;
     return p->act[i];
 }
-void fn_80185D0C(Ev* p) {
+void classChangeEffectStart(Ev* p) {
     /*P*/
     Cam* c;
     int k2;
@@ -208,14 +209,14 @@ void fn_80185D0C(Ev* p) {
         }
     }
     p->x58 = m;
-    fn_80026898(m, lbl_803C8E80);
-    fn_8006CE30(lbl_803C8E80, p->x54);
-    fn_8011FFD0(p->x54);
-    fn_800A947C(p);
-    a = fn_800A75E8(lbl_803C8E80, 0);
-    b = fn_800A75E8(lbl_803C8E80 + 0x4a0, 0);
+    battleStateAssign(m, lbl_803C8E80);
+    battleClassChangeRecordSetup(lbl_803C8E80, p->x54);
+    unitApplyClassChange(p->x54);
+    battleSceneSpawnActors(p);
+    a = battleUnitRecordForUnit(lbl_803C8E80, 0);
+    b = battleUnitRecordForUnit(lbl_803C8E80 + 0x4a0, 0);
     if (a == 0 || b == 0) {
-        fn_80083DC4(p, 2);
+        procScriptGotoState(p, 2);
         return;
     }
     {
@@ -225,20 +226,20 @@ void fn_80185D0C(Ev* p) {
     name = g->x1624;
     }
     if (Active()) {
-        EvE* e = fn_8006074C(lbl_803CAB38);
+        EvE* e = gameDataCurrentChapterRecord(lbl_803CAB38);
         name = (const char*)e->x98;
-        k = fn_801347B0(e->x9c);
+        k = weatherIndexByName(e->x9c);
         j = 0;
     }
-    d = fn_80030CF4(lbl_803C8E80);
+    d = battleUnitSecondSlotPtr(lbl_803C8E80);
     p->x4c = 0;
-    fn_800AAB14(p->x30, 2);
-    if (fn_800AA548(p->x30, name, 0)) {
+    battleMapActorSetSceneryKind(p->x30, 2);
+    if (battleMapActorLoadModel(p->x30, name, 0)) {
         if (!(p->x30->x54->x8 & 2)) {
-            fn_800AAB1C(p->x30, k);
-            fn_800AE940(p->x34, k);
+            battleMapActorSetWeather(p->x30, k);
+            battleSkyLoadByIndex(p->x34, k);
         }
-        fn_800AAB38(p->x30, j);
+        battleMapActorActivateByPercent(p->x30, j);
     }
     p->act[0]->x78 = a;
     p->act[1]->x78 = b;
@@ -246,50 +247,50 @@ void fn_80185D0C(Ev* p) {
     k2 = 0x10000;
     for (i = 0; i < 2; i++) {
         At(p, i)->x50 |= 0x04000000;
-        fn_800B1120(At(p, i));
-        fn_800B1628(At(p, i), lbl_803C8E80);
-        fn_800B540C(At(p, i), lbl_803C8E80);
+        fxEntityLoad(At(p, i));
+        fxEntityPaletteApplyForUnit(At(p, i), lbl_803C8E80);
+        fxEntityFlagsFromUnit(At(p, i), lbl_803C8E80);
         At(p, i)->x57 = 0;
-        fn_800B4574(At(p, i), d, 0);
-        fn_800B54DC(At(p, i), -1);
-        fn_800B26B0(At(p, i), "\x8d\\\x82\xa6", -1, k2 - 1);
+        fxEntityHandEffectsSet(At(p, i), d, 0);
+        fxEntityChildModelLoad(At(p, i), -1);
+        fxEntityMotionStartByKey(At(p, i), "\x8d\\\x82\xa6", -1, k2 - 1);
         At(p, i)->x54 = -1;
         At(p, i)->x80 = 0;
-        fn_800B2958(At(p, i), 0.0f);
-        fn_800B29D0(At(p, i));
+        fxEntitySetHeading(At(p, i), 0.0f);
+        effectStateReset(At(p, i));
     }
     }
     p->x44->x76 = 0;
     p->x44->x75 = 0;
-    fn_800A4B00(p->x44, p->act[0]);
+    fxSeqSetOwner(p->x44, p->act[0]);
     {
     Vec3 r = { 0.0f, -90.0f, 0.0f };
     c = p->x44; c->rot = r;
     }
-    fn_800A4420(p->x44, fn_800A8324("\x83N\x83\x89\x83X\x8f\xe3\x8b\x89"), -1);
-    fn_800A5D34(p->x44, 1);
+    bcamSetMove(p->x44, battleCamFileByName("\x83N\x83\x89\x83X\x8f\xe3\x8b\x89"), -1);
+    fxSeqActorSetFlag8(p->x44, 1);
     {
-    q = fn_800E3810("EID_CLASSCHANGE1", p);
+    q = effectNodeCreateByName("EID_CLASSCHANGE1", p);
     if (q) {
         W3 w = p->act[0]->pos;
-        fn_800E48C8(q, &w);
-        fn_800E49AC(q, fn_8001E064(p->act[0]->x58));
+        effectSetPositionFromVec(q, &w);
+        effectSetAngleYOrRandom(q, fixedS16ToFloat(p->act[0]->x58));
         q->g->x18 &= ~0x8000;
         q->g->x4 = 6;
     }
     }
     {
-    q2 = fn_800E3810("EID_CLASSCHANGE1_ROOT", p);
+    q2 = effectNodeCreateByName("EID_CLASSCHANGE1_ROOT", p);
     if (q2) {
         W3 w;
         W3 t;
-        fn_800B377C(&t, p->act[0], -1);
+        fxEntityJointPosFromName(&t, p->act[0], -1);
         w = t;
-        fn_800E48C8(q2, &w);
-        fn_800E49AC(q2, fn_8001E064(p->act[0]->x58));
+        effectSetPositionFromVec(q2, &w);
+        effectSetAngleYOrRandom(q2, fixedS16ToFloat(p->act[0]->x58));
         q2->g->x18 &= ~0x8000;
     }
     }
-    fn_800A9E64(p, -1, 0x78);
+    battleSceneLightFogChange(p, -1, 0x78);
 }
 }

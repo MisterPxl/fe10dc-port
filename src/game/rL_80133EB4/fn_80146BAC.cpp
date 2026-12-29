@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rL_80133EB4/map3d.h"
 #if TARGET_PC
 #include "fe10/calm.h"   /* decoration keeps its tempo in turbo */
@@ -99,23 +100,23 @@ extern char lbl_80369B0D[];
 extern char lbl_804CA72C[8];
 extern char lbl_804CA728[4];
 extern char lbl_804CA724[4];
-extern void* fn_80083B84(void*);
-extern void* fn_80081050(void*, void*);
-extern void* fn_8001D3B4(void*);
-extern void fn_80082230(void*);
-extern MapModel* fn_8013B9A8(void);
+extern void* procFindByScript(void*);
+extern void* procCreate(void*, void*);
+extern void* sheetLoad(void*);
+extern void nodeDestroyChildren(void*);
+extern MapModel* sceneryRootGet(void);
 #if TARGET_PC
-extern FE10_PROTO void fn_80135F90(MapModel*, p32arg, void*, int, int, p32arg);
+extern FE10_PROTO void sceneryEntriesSetHookByFlags(MapModel*, p32arg, void*, int, int, p32arg);
 #else
-extern void fn_80135F90(MapModel*, int, void*, int, int, int);
+extern void sceneryEntriesSetHookByFlags(MapModel*, int, void*, int, int, int);
 #endif
-extern void fn_801444B8(void);
-extern void fn_801461D8(void*);
-extern void fn_8014531C(RainP*);
-extern void fn_80144888(void*);
-extern void* fn_800E4060(const char*, void*);
-extern int fn_8013B664(MapModel*);
-extern void* fn_80078CCC(int, const char*, int);
+extern void mapCloudDraw(void);
+extern void rainEffectSetup(void*);
+extern void particlePoolCreateForKind(RainP*);
+extern void sandStormLayersInit(void*);
+extern void* effectNodeCreateByNameFlagged(const char*, void*);
+extern int sceneryLampsLitPercent(MapModel*);
+extern void* heapAllocActive(int, const char*, int);
 extern void DCFlushRange(void*, u32);
 extern void fn_803134A8(f32, Vec*, Vec*);
 
@@ -131,17 +132,17 @@ struct WF { u8 pad0[0x30]; FE10_P32(u8) x30; };
 struct WF { u8 pad0[0x30]; u8* x30; };
 #endif
 
-void fn_80146BAC(WeatherP* w, int kind) {
+void weatherNodeSetKind(WeatherP* w, int kind) {
     if (w->x31 != kind) {
-        fn_80082230(w);
+        nodeDestroyChildren(w);
         w->x31 = kind;
         if (w->x32 == 0) {
             switch (kind = (u8)kind) {
             case 1:
             case 2:
             {
-                W1* a = (W1*)fn_80081050(s80386490, w);
-                WeatherP* b = (WeatherP*)fn_80083B84(s80386540);
+                W1* a = (W1*)procCreate(s80386490, w);
+                WeatherP* b = (WeatherP*)procFindByScript(s80386540);
                 b->x3c = 0.1f;
                 b->dir.x = 0.1f;
                 b->dir.y = 0.05f;
@@ -149,70 +150,70 @@ void fn_80146BAC(WeatherP* w, int kind) {
                 b->x34 = 0;
                 a->x30 = 0.0f;
                 a->x34 = 0.0f;
-                a->x38 = fn_8001D3B4(lbl_80369AF8);
-                fn_80135F90(fn_8013B9A8(), 0, (void*)fn_801444B8, 0, 0x40E0, 2);
+                a->x38 = sheetLoad(lbl_80369AF8);
+                sceneryEntriesSetHookByFlags(sceneryRootGet(), 0, (void*)mapCloudDraw, 0, 0x40E0, 2);
                 break;
             }
             case 4:
-                { void* q = fn_80081050(s803864F8, w); fn_801461D8(q); WeatherP* b = (WeatherP*)fn_80083B84(s80386540); b->x34 = 0x80; }
+                { void* q = procCreate(s803864F8, w); rainEffectSetup(q); WeatherP* b = (WeatherP*)procFindByScript(s80386540); b->x34 = 0x80; }
                 break;
             case 5:
-                { void* q = fn_80081050(s803864F8, w); fn_801461D8(q); WeatherP* b = (WeatherP*)fn_80083B84(s80386540); b->x34 = 0x40; }
+                { void* q = procCreate(s803864F8, w); rainEffectSetup(q); WeatherP* b = (WeatherP*)procFindByScript(s80386540); b->x34 = 0x40; }
                 break;
             case 6:
-                { void* q = fn_80081050(s803864F8, w); fn_801461D8(q); WeatherP* b = (WeatherP*)fn_80083B84(s80386540); b->x34 = 0xFF; }
+                { void* q = procCreate(s803864F8, w); rainEffectSetup(q); WeatherP* b = (WeatherP*)procFindByScript(s80386540); b->x34 = 0xFF; }
                 break;
             case 7:
             case 8:
             case 9:
             case 0x13:
             {
-                RainP* r = (RainP*)fn_80081050(s803864D8, w);
+                RainP* r = (RainP*)procCreate(s803864D8, w);
                 r->x30 = kind;
-                fn_8014531C(r);
+                particlePoolCreateForKind(r);
                 break;
             }
             case 0xB:
             {
-                WD* d = (WD*)fn_80081050(s803864B4, w);
+                WD* d = (WD*)procCreate(s803864B4, w);
                 d->x30 = 0;
-                fn_80144888(d);
+                sandStormLayersInit(d);
                 break;
             }
             }
         } else {
             switch (kind = (u8)kind) {
             case 4:
-                { void* q = fn_80081050(s803864F8, w); fn_801461D8(q); WeatherP* b = (WeatherP*)fn_80083B84(s80386540); b->x34 = 0x80; }
+                { void* q = procCreate(s803864F8, w); rainEffectSetup(q); WeatherP* b = (WeatherP*)procFindByScript(s80386540); b->x34 = 0x80; }
                 break;
             case 5:
-                { void* q = fn_80081050(s803864F8, w); fn_801461D8(q); WeatherP* b = (WeatherP*)fn_80083B84(s80386540); b->x34 = 0x40; }
+                { void* q = procCreate(s803864F8, w); rainEffectSetup(q); WeatherP* b = (WeatherP*)procFindByScript(s80386540); b->x34 = 0x40; }
                 break;
             case 6:
-                { void* q = fn_80081050(s803864F8, w); fn_801461D8(q); WeatherP* b = (WeatherP*)fn_80083B84(s80386540); b->x34 = 0xFF; }
+                { void* q = procCreate(s803864F8, w); rainEffectSetup(q); WeatherP* b = (WeatherP*)procFindByScript(s80386540); b->x34 = 0xFF; }
                 break;
             case 7:
             case 8:
             case 9:
             case 0x13:
             {
-                RainP* r = (RainP*)fn_80081050(s803864D8, w);
+                RainP* r = (RainP*)procCreate(s803864D8, w);
                 r->x30 = kind;
-                fn_8014531C(r);
+                particlePoolCreateForKind(r);
                 break;
             }
             case 0xB:
             {
-                WD* d = (WD*)fn_80081050(s803864B4, w);
+                WD* d = (WD*)procCreate(s803864B4, w);
                 d->x30 = 0;
-                fn_80144888(d);
+                sandStormLayersInit(d);
                 break;
             }
             case 0xC:
             case 0x14:
             {
-                WF* f = (WF*)fn_80081050(s8038651C, w);
-                u8* e = (u8*)fn_800E4060((char*)lbl_80369AF8 + 0x15, f);
+                WF* f = (WF*)procCreate(s8038651C, w);
+                u8* e = (u8*)effectNodeCreateByNameFlagged((char*)lbl_80369AF8 + 0x15, f);
                 f->x30 = e;
                 if (e) {
 #if TARGET_PC
@@ -236,9 +237,9 @@ void fn_80146BAC(WeatherP* w, int kind) {
             }
         }
         {
-            MapModel* mm = fn_8013B9A8();
+            MapModel* mm = sceneryRootGet();
             if (mm) {
-                int v = fn_8013B664(mm);
+                int v = sceneryLampsLitPercent(mm);
                 switch (w->x31) {
                 case 0x13:
                     w->x34 = v * 0xFF / 100;
@@ -264,29 +265,29 @@ struct DP2 { u8 pad0[0x34]; f32 a0; f32 a1; f32 b0; f32 b1; Vec cam; FE10_P32(vo
 #else
 struct DP2 { u8 pad0[0x34]; f32 a0; f32 a1; f32 b0; f32 b1; Vec cam; void* tex; };
 #endif
-extern u8* fn_8000F470(void);
-extern int fn_80068D74(void);
+extern u8* gCameraGetActive(void);
+extern int mapVisualizeIsUnheld(void);
 #if TARGET_PC
-extern FE10_PROTO void fn_80011B90(p32arg, Vec*, Vec*);
+extern FE10_PROTO void gCameraProjectPoint(p32arg, Vec*, Vec*);
 #else
-extern void fn_80011B90(int, Vec*, Vec*);
+extern void gCameraProjectPoint(int, Vec*, Vec*);
 #endif
-extern void fn_8007E154(void);
-extern void fn_8007E4E4(f32, f32, f32, f32);
+extern void gfxStateBegin(void);
+extern void transformSetTranslateScale(f32, f32, f32, f32);
 #if TARGET_PC
-extern FE10_PROTO void fn_8007E374(void*, p32arg, int);
+extern FE10_PROTO void gfxStateLoadSheetTexture(void*, p32arg, int);
 #else
-extern void fn_8007E374(void*, int, int);
+extern void gfxStateLoadSheetTexture(void*, int, int);
 #endif
-extern void fn_8007E164(void);
-extern void fn_800800D4(int);
+extern void gfxStateEnd(void);
+extern void gfxDrawBegin(int);
 #if TARGET_PC
-extern void fn_80080910(const void*, const void*);   /* host definition takes pointers (rJ fn_8007DEE4.cpp) */
+extern void drawStateCallbackSet(const void*, const void*);   /* host definition takes pointers (rJ fn_8007DEE4.cpp) */
 #else
-extern void fn_80080910(void*, void*);
+extern void drawStateCallbackSet(void*, void*);
 #endif
-extern void fn_80080308(void);
-extern void fn_801445E8(void*);
+extern void gfxDrawEnd(void);
+extern void sandStormLayersDraw(void*);
 #if TARGET_PC
 struct PNode { FE10_P32(PNode) n; FE10_P32(PNode) p; u8 x8[0x18]; };
 #else
@@ -302,10 +303,10 @@ struct RP2 { u8 pad0[0x30]; u8 x30, x31, x32, pad33; f32 x34; FE10_P32(void) x38
 #else
 struct RP2 { u8 pad0[0x30]; u8 x30, x31, x32, pad33; f32 x34; void* x38; PL* x3c; };
 #endif
-extern void fn_80145078(RP2*, WeatherP*);
-extern int fn_80144BAC(void*, Vec*, u8);
-extern void fn_80010788(int, int, void*, void*);
-extern void fn_80144CD0(void*);
+extern void particleSpawn(RP2*, WeatherP*);
+extern int particleStep(void*, Vec*, u8);
+extern void sceneCallbackRegister(int, int, void*, void*);
+extern void particlePoolDrawPoints(void*);
 #if TARGET_PC
 /* Host: fe10/gekko.h */
 static inline void OSInitFastCast(void) { fe10_fastcast_init(); }
@@ -331,11 +332,11 @@ static inline PNode* Next(PL* l, PNode* q) {
     if (q == 0) return l->d;
     return q->n;
 }
-void fn_80145704(RP2* r) {
+void particlePoolStep(RP2* r) {
     int i;
     int n = 1;
-    WeatherP* w = (WeatherP*)fn_80083B84(s80386540);
-    if (w->x30 && (w->x32 || fn_80068D74())) {
+    WeatherP* w = (WeatherP*)procFindByScript(s80386540);
+    if (w->x30 && (w->x32 || mapVisualizeIsUnheld())) {
         OSInitFastCast();
 #if TARGET_PC
         n = fe10_calm_tick();   /* 0: drawn where they are */
@@ -345,12 +346,12 @@ void fn_80145704(RP2* r) {
         for (i = 0; i < n; i++) {
             {
                 int j;
-                for (j = 0; j < w->x33; j++) fn_80145078(r, w);
+                for (j = 0; j < w->x33; j++) particleSpawn(r, w);
             }
             {
                 PNode* q = 0;
                 while ((q = Next(r->x3c, q)) != 0) {
-                    if (fn_80144BAC(q->x8, &w->dir, w->x34) == 0) {
+                    if (particleStep(q->x8, &w->dir, w->x34) == 0) {
                         PL* l = r->x3c;
                         if (q) {
                             if (q->n) q->n->p = q->p;
@@ -364,31 +365,31 @@ void fn_80145704(RP2* r) {
                 }
             }
         }
-        fn_80010788(3, 0x9B, (void*)fn_80144CD0, r);
+        sceneCallbackRegister(3, 0x9B, (void*)particlePoolDrawPoints, r);
     }
 }
-extern int fn_80011F38(void);
-extern int fn_80011E28(void);
-extern int fn_80011EB4(void);
-extern int fn_80011FC4(void);
-extern void fn_80019D9C(void*);
+extern int gMaterialTexCoordAlloc(void);
+extern int gMaterialTevStageAlloc(void);
+extern int gMaterialTexMapAlloc(void);
+extern int gMaterialTexMatrixAlloc(void);
+extern void gModelBoneMatrixBuild(void*);
 #if TARGET_PC
-extern FE10_PROTO void fn_8000FEA0(p32arg, void*);
+extern FE10_PROTO void gCameraLightProjectionMatrix(p32arg, void*);
 #else
-extern void fn_8000FEA0(int, void*);
+extern void gCameraLightProjectionMatrix(int, void*);
 #endif
 extern void fn_80312378(void*, void*, void*);
-extern void fn_800F8810(void*);
-extern void fn_80022254(void*, int);
+extern void minimapTexObjInit(void*);
+extern void gfxLoadTextureObjectCached(void*, int);
 extern void fn_80307F10(void*, int, int);
-extern void fn_80021F7C(int, int, int, int);
-extern void fn_80021CB4(int, int, int, int);
-extern void fn_80021E20(int, int, int, int, int);
-extern void fn_80021D18(int, int, int, int, int, int);
-extern void fn_80021E8C(int, int, int, int, int);
-extern void fn_80021D9C(int, int, int, int, int, int);
-extern void fn_80021808(int, int, int, int, int);
-void fn_80142C44(void) {
+extern void gfxSetTextureCoordGenCached(int, int, int, int);
+extern void gfxSetCombinerOrderCached(int, int, int, int);
+extern void gfxSetCombinerColorInputCached(int, int, int, int, int);
+extern void gfxSetCombinerColorOpCached(int, int, int, int, int, int);
+extern void gfxSetCombinerAlphaInputCached(int, int, int, int, int);
+extern void gfxSetCombinerAlphaOpCached(int, int, int, int, int, int);
+extern void gfxSetAlphaCompareCached(int, int, int, int, int);
+void mapSeeThroughMaterialSetup(void) {
     u8 tex[0x20];
     u8 view[0x30];
     u8 cam[0x30];
@@ -396,43 +397,43 @@ void fn_80142C44(void) {
     int a;
     int c;
     int d;
-    a = fn_80011F38();
-    b = fn_80011E28();
-    c = fn_80011EB4();
-    d = fn_80011FC4();
-    fn_80019D9C(cam);
-    fn_8000FEA0(0, view);
+    a = gMaterialTexCoordAlloc();
+    b = gMaterialTevStageAlloc();
+    c = gMaterialTexMapAlloc();
+    d = gMaterialTexMatrixAlloc();
+    gModelBoneMatrixBuild(cam);
+    gCameraLightProjectionMatrix(0, view);
     fn_80312378(view, cam, view);
-    fn_800F8810(tex);
-    fn_80022254(tex, c);
+    minimapTexObjInit(tex);
+    gfxLoadTextureObjectCached(tex, c);
     fn_80307F10(view, d, 0);
-    fn_80021F7C(a, 0, 0, d);
-    fn_80021CB4(b, a, c, 4);
-    fn_80021E20(b, 0xF, 0xF, 0xF, 0);
-    fn_80021D18(b, 0, 0, 0, 1, 0);
-    fn_80021E8C(b, 7, 6, 4, 0);
-    fn_80021D9C(b, 1, 0, 0, 1, 0);
-    fn_80021808(4, 0, 1, 0, 0);
+    gfxSetTextureCoordGenCached(a, 0, 0, d);
+    gfxSetCombinerOrderCached(b, a, c, 4);
+    gfxSetCombinerColorInputCached(b, 0xF, 0xF, 0xF, 0);
+    gfxSetCombinerColorOpCached(b, 0, 0, 0, 1, 0);
+    gfxSetCombinerAlphaInputCached(b, 7, 6, 4, 0);
+    gfxSetCombinerAlphaOpCached(b, 1, 0, 0, 1, 0);
+    gfxSetAlphaCompareCached(4, 0, 1, 0, 0);
 }
 struct GXC4 { u8 r, g, b, a; };
-extern void* fn_80007F10(void*);
+extern void* gActorOwnerClip(void*);
 extern void fn_80305A40(void*, void*, int, int, int, int, int, int);
 extern void fn_80305C94(void*, int, int, int, int, int, f32, f32, f32);
-extern int fn_80012170(void);
-extern int fn_800121C8(int);
+extern int gMaterialKonstRegisterAlloc(void);
+extern int gMaterialKonstColourSelect(int);
 extern void fn_80306EA0(int, GXC4);
-extern void fn_80021FF0(int, int);
+extern void gfxSetCombinerKColorSelCached(int, int);
 #if TARGET_PC
-extern FE10_PROTO void fn_80141334(p32arg);
+extern FE10_PROTO void mapWarpTextureSetup(p32arg);
 #else
-extern void fn_80141334(int);
+extern void mapWarpTextureSetup(int);
 #endif
-extern int fn_80011E80(void);
-void fn_80143180(void* arg) {
+extern int gMaterialTevStageLastTaken(void);
+void mapWaterReflectionStageSetup(void* arg) {
     u8 tex[0x20];
     u8 m0[0x30];
     u8 m1[0x30];
-    MapModel* mm = fn_8013B9A8();
+    MapModel* mm = sceneryRootGet();
     if (mm) {
         u8* o = (u8*)mm->x10;
 #if TARGET_PC
@@ -442,9 +443,9 @@ void fn_80143180(void* arg) {
 #endif
         if (o && ((u8*)mm)[0x57]) {
             int b, a, c, d, e, f;
-            fn_80007F10(arg);
-            fn_80019D9C(m0);
-            fn_8000FEA0(0, m1);
+            gActorOwnerClip(arg);
+            gModelBoneMatrixBuild(m0);
+            gCameraLightProjectionMatrix(0, m1);
             fn_80312378(m1, m0, m1);
 #if TARGET_PC
             fn_80305A40(tex, ((void*)fe10_p32(*(u32*)(o + 0x3C))), 0x130, 0x1C0, 4, 0, 0, 0);
@@ -452,12 +453,12 @@ void fn_80143180(void* arg) {
             fn_80305A40(tex, *(void**)(o + 0x3C), 0x130, 0x1C0, 4, 0, 0, 0);
 #endif
             fn_80305C94(tex, 1, 1, 0, 0, 0, 0.0f, 0.0f, 0.0f);
-            a = fn_80011F38();
-            b = fn_80011E28();
-            c = fn_80011EB4();
-            d = fn_80011FC4();
-            e = fn_80012170();
-            f = fn_800121C8(e);
+            a = gMaterialTexCoordAlloc();
+            b = gMaterialTevStageAlloc();
+            c = gMaterialTexMapAlloc();
+            d = gMaterialTexMatrixAlloc();
+            e = gMaterialKonstRegisterAlloc();
+            f = gMaterialKonstColourSelect(e);
             {
                 u8 v = ((u8*)mm)[0x57];
                 GXC4 col;
@@ -467,44 +468,44 @@ void fn_80143180(void* arg) {
                 col.a = v;
                 fn_80306EA0(e, col);
             }
-            fn_80021FF0(b, f);
+            gfxSetCombinerKColorSelCached(b, f);
             fn_80307F10(m1, d, 0);
-            fn_80021F7C(a, 0, 0, d);
-            fn_80022254(tex, c);
-            fn_80021CB4(b, a, c, 4);
-            fn_80021E20(b, 0, 8, 0xE, 0xF);
-            fn_80021D18(b, 0, 0, 0, 1, 0);
-            fn_80021E8C(b, 7, 7, 7, 0);
-            fn_80021D9C(b, 0, 0, 0, 1, 0);
-            if (((u8*)mm)[0x60] & 2) fn_80141334(b);
+            gfxSetTextureCoordGenCached(a, 0, 0, d);
+            gfxLoadTextureObjectCached(tex, c);
+            gfxSetCombinerOrderCached(b, a, c, 4);
+            gfxSetCombinerColorInputCached(b, 0, 8, 0xE, 0xF);
+            gfxSetCombinerColorOpCached(b, 0, 0, 0, 1, 0);
+            gfxSetCombinerAlphaInputCached(b, 7, 7, 7, 0);
+            gfxSetCombinerAlphaOpCached(b, 0, 0, 0, 1, 0);
+            if (((u8*)mm)[0x60] & 2) mapWarpTextureSetup(b);
         }
     }
 }
 
 extern Vec lbl_80369994;
 #if TARGET_PC
-extern FE10_PROTO void fn_800138B8(void*, void*, void*, p32arg, p32arg);
+extern FE10_PROTO void gMaterialTexEntriesEmit(void*, void*, void*, p32arg, p32arg);
 #else
-extern void fn_800138B8(void*, void*, void*, int, int);
+extern void gMaterialTexEntriesEmit(void*, void*, void*, int, int);
 #endif
 extern void fn_80313484(Vec*, Vec*, Vec*);
 extern f32 fn_80313508(Vec*);
 extern void fn_803134C4(Vec*, Vec*);
 #if TARGET_PC
-extern FE10_PROTO void fn_800125A8(void*, void*, void*, p32arg);
-extern FE10_PROTO void fn_80013CF0(void*, void*, p32arg);
+extern FE10_PROTO void gMaterialTevSetup(void*, void*, void*, p32arg);
+extern FE10_PROTO void drawTevInputsSetup(void*, void*, p32arg);
 #else
-extern void fn_800125A8(void*, void*, void*, int);
-extern void fn_80013CF0(void*, void*, int);
+extern void gMaterialTevSetup(void*, void*, void*, int);
+extern void drawTevInputsSetup(void*, void*, int);
 #endif
-extern void fn_800140A0(void*, void*);
-void fn_80143054(void* a, void* b, int c, int d) {
+extern void gMaterialCullModeSet(void*, void*);
+void mapWarpMaterialSetup(void* a, void* b, int c, int d) {
     u8 m[0x30];
-    void* e = fn_80007F10(a);
+    void* e = gActorOwnerClip(a);
     MapModel* mm;
-    fn_80019D9C(m);
-    fn_800138B8(a, e, b, c, d);
-    mm = fn_8013B9A8();
+    gModelBoneMatrixBuild(m);
+    gMaterialTexEntriesEmit(a, e, b, c, d);
+    mm = sceneryRootGet();
 #if TARGET_PC
     if (mm && ((void*)fe10_p32(*(uint32_t*)((u8*)mm + 0x14))))
 #else
@@ -512,19 +513,19 @@ void fn_80143054(void* a, void* b, int c, int d) {
 #endif
     {
         if (((u8*)mm)[0x60] & 1) {
-            fn_80141334(fn_80011E80());
+            mapWarpTextureSetup(gMaterialTevStageLastTaken());
         }
         {
-            u8* cam = fn_8000F470();
+            u8* cam = gCameraGetActive();
             Vec v = lbl_80369994;
             fn_80313484((Vec*)(cam + 0xE0), (Vec*)(cam + 0xD4), &v);
             if (fn_80313508(&v) > 0.0f) {
                 fn_803134C4(&v, &v);
                 if (v.y < 0.0f) v.y *= -1.0f;
             }
-            fn_800125A8(a, e, b, c);
-            fn_80013CF0(a, b, c);
-            fn_800140A0(a, b);
+            gMaterialTevSetup(a, e, b, c);
+            drawTevInputsSetup(a, b, c);
+            gMaterialCullModeSet(a, b);
         }
     }
 }
@@ -554,17 +555,17 @@ struct SnowP {
 };
 #endif
 extern u8 lbl_803EC898[];
-extern int fn_80007630(void*, const char*);
-extern u8* fn_800080B8(void*);
+extern int gActorFindBoneByName(void*, const char*);
+extern u8* gActorInheritedPoseMatrices(void*);
 extern char lbl_80369B08[];
 extern Vec lbl_80369AA4;
 extern Vec lbl_80369AB0;
 extern void fn_8031292C(void*, f32, f32, f32);
 extern void fn_80312DB4(void*, Vec*, Vec*);
-extern void* fn_800791B0(int);
-extern u32 fn_80089ED0(void);
-void fn_801461D8(void* s_) { SnowP* s = (SnowP*)s_;
-    WeatherP* w = (WeatherP*)fn_80083B84(s80386540);
+extern void* heapAllocMain(int);
+extern u32 randStir(void);
+void rainEffectSetup(void* s_) { SnowP* s = (SnowP*)s_;
+    WeatherP* w = (WeatherP*)procFindByScript(s80386540);
     u8 mtx[0x30];
     s->x30 = 1;
     s->x38 = -1;
@@ -597,9 +598,9 @@ void fn_801461D8(void* s_) { SnowP* s = (SnowP*)s_;
     {
         void* o = w->x7c;
         if (o) {
-            int k = fn_80007630(o, (char*)lbl_80369AF8 + 0x10);
+            int k = gActorFindBoneByName(o, (char*)lbl_80369AF8 + 0x10);
             if (k >= 0) {
-                u8* tbl = fn_800080B8(o);
+                u8* tbl = gActorInheritedPoseMatrices(o);
                 {
                     Vec a = lbl_80369AA4;
                     w->lo = a;
@@ -615,29 +616,29 @@ void fn_801461D8(void* s_) { SnowP* s = (SnowP*)s_;
             }
         }
     }
-    s->x3c = fn_8001D3B4(lbl_80369AF8);
-    s->x40 = fn_800791B0((s->x34 << 3) * 6);
+    s->x3c = sheetLoad(lbl_80369AF8);
+    s->x40 = heapAllocMain((s->x34 << 3) * 6);
     {
         u32 a, b;
         s16* q;
         int i;
-        s->x44 = (s16*)fn_800791B0(((s->x36 << 1)) * 6);
+        s->x44 = (s16*)heapAllocMain(((s->x36 << 1)) * 6);
         q = s->x44;
         a = (int)(256.0f * (w->hi.x - w->lo.x));
         b = (int)(256.0f * (w->hi.z - w->lo.z));
         for (i = 0; i < s->x36 * 2; i += 2) {
-            u32 r = fn_80089ED0();
+            u32 r = randStir();
             q[0] = q[3] = r % a;
-            r = fn_80089ED0();
+            r = randStir();
             q[2] = q[5] = r % b;
-            r = fn_80089ED0();
+            r = randStir();
             q[1] = r % 0x300;
             q[4] = q[1] + 0x100;
             q += 6;
         }
     }
     DCFlushRange(s->x44, s->x36 * 0xC);
-    s->x48 = (u8*)fn_800791B0(s->x32 * 8);
+    s->x48 = (u8*)heapAllocMain(s->x32 * 8);
     {
         int i;
         for (i = 0; i < s->x32; i++) {

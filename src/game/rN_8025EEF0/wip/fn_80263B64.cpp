@@ -1,4 +1,5 @@
-/* fn_80263B64: 7 words. Second loop: ofs should be r29 and e r26. */
+#include "game/names.h"
+/* glossaryNodesDestroy: 7 words. Second loop: ofs should be r29 and e r26. */
 /* Dictionary menu: release the portrait resources */
 #include "game/rN_8025EEF0/dict.h"
 #include "game/rN_8025EEF0/calls.h"
@@ -7,10 +8,10 @@
 
 extern "C" {
 
-void* fn_800D4228(const char* s);
-void fn_80039030(void);
+void* rectNodeFindByName(const char* s);
+void scriptDeleteNoticeFrame(void);
 
-void fn_80263B64(void) {
+void glossaryNodesDestroy(void) {
     char buf[0x40];
     Dict10* e;
     int ofs;
@@ -20,7 +21,7 @@ void fn_80263B64(void) {
     int ofs2;
 
     if (lbl_804CC004->m7C != 0) {
-        fn_80081A90(lbl_804CC004->m7C);
+        nodeDestroy(lbl_804CC004->m7C);
     }
     lbl_804CC004->m7C = 0;
     i = 0;
@@ -33,9 +34,9 @@ void fn_80263B64(void) {
 #endif
         if (s != 0) {
             fn_80290DDC(buf, lbl_80372C90 + 0x11C, s);
-            void* p = fn_800D4228(buf);
+            void* p = rectNodeFindByName(buf);
             if (p != 0) {
-                fn_80081A90(p);
+                nodeDestroy(p);
             }
         }
     }
@@ -44,7 +45,7 @@ void fn_80263B64(void) {
     for (; i2 < *lbl_804306E8.cnt3; ofs2 += 0x10, i2++) {
         e = (Dict10*)((u8*)lbl_804306E8.t3 + ofs2);
         if (*(int*)((u8*)lbl_804306E8.t3 + ofs2) != 0) {
-            if (*(u32*)(fn_8024BC94() + 0x18C0) & 0x80000000) {
+            if (*(u32*)(saveSystemBlockAddress() + 0x18C0) & 0x80000000) {
                 name = e->name;
                 if (fn_80291188(name, lbl_80372C90 + 0x1F7) == 0 || fn_80291188(name, lbl_80372C90 + 0x200) == 0) {
                     fn_80290DDC(buf, lbl_80372C90 + 0x20B, name);
@@ -58,22 +59,22 @@ void fn_80263B64(void) {
                 fn_80290DDC(buf, lbl_80372C90 + 0x11C, e->name);
 #endif
             }
-            void* p = fn_800D4228(buf);
+            void* p = rectNodeFindByName(buf);
             if (p != 0) {
-                fn_80081A90(p);
+                nodeDestroy(p);
             }
 #if TARGET_PC
             fn_80290DDC(buf, lbl_80372C90 + 0x11C, (const char*)(e->b));
 #else
             fn_80290DDC(buf, lbl_80372C90 + 0x11C, e->b);
 #endif
-            p = fn_800D4228(buf);
+            p = rectNodeFindByName(buf);
             if (p != 0) {
-                fn_80081A90(p);
+                nodeDestroy(p);
             }
         }
     }
-    fn_80039030();
+    scriptDeleteNoticeFrame();
 }
 
 }

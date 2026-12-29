@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Cloud shadow layer draw: two scrolling quads with vertex colours. */
 #include "game/rL_80133EB4/types.h"
 #if TARGET_PC
@@ -21,7 +22,7 @@ static inline void C4(volatile f32* f, u8* c) {
 /* host: the colour bytes go to the pipe's u8 lane (C4 casts the f32 pipe pointer) */
 #define C4(f, c) (fe10_wgpipe.u8 = (c)[0], fe10_wgpipe.u8 = (c)[1], fe10_wgpipe.u8 = (c)[2], fe10_wgpipe.u8 = (c)[3])
 #endif
-void fn_801445E8(u8* o) {
+void sandStormLayersDraw(u8* o) {
     f32 pos[12] = {0.0f, 0.0f, 800.0f, 608.0f, 0.0f, 800.0f, 0.0f, 448.0f, 800.0f, 608.0f, 448.0f, 800.0f};
     f32 uv[12];
     u8 col[16] = {0xFF, 0xFF, 0xFF, 0x20, 0xFF, 0xFF, 0xFF, 0x20, 0xFF, 0xFF, 0xFF, 0x40, 0xFF, 0xFF, 0xFF, 0x40};

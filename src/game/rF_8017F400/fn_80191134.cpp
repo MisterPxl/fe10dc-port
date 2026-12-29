@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rF_8017F400/types.h"
 
 #pragma auto_inline off
@@ -61,62 +62,62 @@ typedef struct CursorProc {
 } CursorProc;
 
 extern u8 lbl_803884A0[]; /* process class */
-extern void fn_8018ED90(Struct80191134* p);
-extern void fn_80081A90(void* proc);
-extern void fn_80006A2C(void* handle);
-extern void* fn_80081194(void* cls, void* parent);
-extern void* fn_80083B84(void* cls);
+extern void optionsApplyFromConfig(Struct80191134* p);
+extern void nodeDestroy(void* proc);
+extern void tplRelease(void* handle);
+extern void* spriteCreateActive(void* cls, void* parent);
+extern void* procFindByScript(void* cls);
 
-void fn_80191134(Struct80191134* p)
+void configMenuApplyAndClose(Struct80191134* p)
 {
     if (!p->closed) {
         if (p->obj != NULL) {
             p->obj->release(1);
         }
-        fn_8018ED90(p);
-        fn_80081A90(p->proc);
+        optionsApplyFromConfig(p);
+        nodeDestroy(p->proc);
         if (p->res != NULL) {
-            fn_80006A2C(&p->res);
+            tplRelease(&p->res);
         }
         p->closed = 1;
     }
 }
 
-void fn_801911B4(Struct80191134* p)
+void procConfigModeHideDraw(Struct80191134* p)
 {
     p->flags34 |= 1;
 }
 
-void fn_801911C4(Struct80191134* p)
+void procConfigModeShowDraw(Struct80191134* p)
 {
     p->flags34 &= ~1;
 }
 
-void fn_801911D4(void* parent)
+void procConfigModeSpawn(void* parent)
 {
-    CursorProc* c = (CursorProc*)fn_80081194(lbl_803884A0, parent);
+    CursorProc* c = (CursorProc*)spriteCreateActive(lbl_803884A0, parent);
     c->y = -1;
     c->x = -1;
 }
 
 static inline BOOL Cursor_Exists(void)
 {
-    return fn_80083B84(lbl_803884A0) != NULL;
+    return procFindByScript(lbl_803884A0) != NULL;
 }
 
-BOOL fn_8019120C(void)
+BOOL procConfigActiveCheck(void)
 {
     return Cursor_Exists();
 }
 
-BOOL fn_80191240(s16* x, s16* y, int* dir)
+BOOL procConfigCursorPairGet(s16* x, s16* y, int* dir)
 {
     *x = -1;
     *y = -1;
     if (!Cursor_Exists()) {
         return FALSE;
     }
-    CursorProc* c = (CursorProc*)fn_80083B84(lbl_803884A0);
+    CursorProc* c = (CursorProc*)procFindByScript(lbl_803884A0);
     *x = c->x;
     *y = c->y;
     *dir = c->dir;

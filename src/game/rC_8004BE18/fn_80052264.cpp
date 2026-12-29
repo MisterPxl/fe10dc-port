@@ -1,4 +1,5 @@
-/* fn_80052264 (round 16). */
+#include "game/names.h"
+/* cursorTargetsPickInput (round 16). */
 #include "game/rC_8004BE18/types.h"
 #pragma use_lmw_stmw on
 #if TARGET_PC
@@ -25,14 +26,14 @@ extern GCur lbl_803CAB38;
 extern MapG lbl_803EC898;
 extern u8 lbl_804CB728;
 extern char lbl_80361B38[];
-void* fn_800677E4(void);
-void fn_800312E8(void);
-void fn_80083DC4(void*, int);
+void* unitAtCursor(void);
+void noticePopupPopAll(void);
+void procScriptGotoState(void*, int);
 }
 /* Unit-command target cursor: track the cursor tile, confirm (0x400) or cancel (0x800). */
-extern "C" void fn_80052264(MenuProc* p) {
+extern "C" void cursorTargetsPickInput(MenuProc* p) {
     u32 t = lbl_804CB5B8->v48();
-    fn_800677E4();
+    unitAtCursor();
     int x = (int)lbl_803CAB38.x;
     int y = (int)lbl_803CAB38.y;
     int i = (s8)x + (s8)y * 0x40;
@@ -57,15 +58,15 @@ extern "C" void fn_80052264(MenuProc* p) {
             lbl_804CB728 = 0;
             lbl_803CA870.pos13.x = x;
             lbl_803CA870.pos13.y = y;
-            fn_80083DC4(p, 0x63);
-            fn_80253EE4(lbl_80361B38 + 0x15, 0.0f);
+            procScriptGotoState(p, 0x63);
+            soundSfxStart(lbl_80361B38 + 0x15, 0.0f);
         }
     } else if (t & 0x800) {
         lbl_804CB728 = 9;
-        fn_800453B4(&lbl_803CA870, 0);
-        fn_800312E8();
+        actionStateSet(&lbl_803CA870, 0);
+        noticePopupPopAll();
         *p->cursor = p->saved;
-        fn_80083DC4(p, 0x63);
-        fn_80253EE4(lbl_80361B38 + 0x25, 0.0f);
+        procScriptGotoState(p, 0x63);
+        soundSfxStart(lbl_80361B38 + 0x25, 0.0f);
     }
 }

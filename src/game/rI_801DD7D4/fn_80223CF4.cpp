@@ -1,19 +1,20 @@
-/* fn_80223CF4: draw of a scrolling multi-column list (std::list of entries, `cols` per row): eases the
+#include "game/names.h"
+/* eduSkillListDraw: draw of a scrolling multi-column list (std::list of entries, `cols` per row): eases the
    scroll offset to 0, advances the iterator to the first visible entry, draws every visible cell through
    v50/v54, updates the scroll bar child and then forwards the draw to every child widget
-   (std::for_each with a bound member function). Same body as fn_801E7E1C with the fields 4 bytes later.
+   (std::for_each with a bound member function). Same body as uiItemGridDraw with the fields 4 bytes later.
    `__ptmf_scall` is fn_8028C178 (helper name, not in symbols.txt). Round m15. */
 #include "game/rI_801DD7D4/types.h"
 #include "game/rI_801DD7D4/rlist.h"
 #pragma auto_inline off
 extern "C" {
-void fn_8007E154(void);
-void fn_8007E164(void);
-void fn_8007E720(f32);
-void fn_8007E74C(void*, void*);
-void fn_8007E7B4(void);
-u32* fn_801E2204(void*, s16*, s16*);
-void fn_801E2104(void* p, void* arg);
+void gfxStateBegin(void);
+void gfxStateEnd(void);
+void gfxDepthAdd(f32);
+void gfxSetStateCallback(void*, void*);
+void gfxClearStateCallback(void);
+u32* uiNodeMapPoint(void*, s16*, s16*);
+void uiWindowApplyScissor(void* p, void* arg);
 }
 typedef struct LN { struct LN* prev; struct LN* next; int val; } LN;
 typedef void (RObj::*MF)(void*);
@@ -47,7 +48,7 @@ static inline FnT forEach(LNode*& n, LNode* e, FnT f) {
     }
     return f;
 }
-extern "C" void fn_80223CF4(GL* o, void* c) {
+extern "C" void eduSkillListDraw(GL* o, void* c) {
     FnT ft;
     s16 cols;
     s16 rowH;
@@ -70,11 +71,11 @@ extern "C" void fn_80223CF4(GL* o, void* c) {
     o->v5C();
     o->v18(c);
     setR(o, 0, 0, o->ix1 - o->ix0, o->iy1 - o->iy0);
-    fn_801E2204(o, &o->r0, &o->r0);
-    fn_801E2204(o, &o->r2, &o->r2);
-    fn_8007E154();
-    fn_8007E74C(fn_801E2104, &o->r0);
-    fn_8007E164();
+    uiNodeMapPoint(o, &o->r0, &o->r0);
+    uiNodeMapPoint(o, &o->r2, &o->r2);
+    gfxStateBegin();
+    gfxSetStateCallback(uiWindowApplyScissor, &o->r0);
+    gfxStateEnd();
     cols = o->cols;
     rows = o->v4C();
     idx = o->top * o->cols;
@@ -108,12 +109,12 @@ extern "C" void fn_80223CF4(GL* o, void* c) {
         }
     }
 done:
-    fn_8007E154();
-    fn_8007E7B4();
-    fn_8007E164();
-    fn_8007E154();
-    fn_8007E720(-2.0f);
-    fn_8007E164();
+    gfxStateBegin();
+    gfxClearStateCallback();
+    gfxStateEnd();
+    gfxStateBegin();
+    gfxDepthAdd(-2.0f);
+    gfxStateEnd();
     setC(o->a4c, rowH * ((cols + o->count - 1) / cols), rows * rowH, rowH * o->top - t);
     {
         ft.f = lbl_8038FEA8;

@@ -1,12 +1,13 @@
+#include "game/names.h"
 #include "game/rF_8017F400/types.h"
 
-int fn_8017F400(void) { return 1; }
-int fn_8017F408(void) { return 0; }
-int fn_8017F410(void) { return 0; }
+int scrollbarThumbMiddleImage(void) { return 1; }
+int scrollbarThumbEndImage(void) { return 0; }
+int scrollbarVtableSlot10Zero(void) { return 0; }
 
 #if TARGET_PC
 /* C equivalents of the hand-written asm below (ctr loops over n/4 or n/8 words) */
-int fn_8017F418(u32* a, u32* b, u32 n)
+int wordsDiffer(u32* a, u32* b, u32 n)
 {
     for (n >>= 2; n != 0; n--) {
         if (*a++ != *b++) {
@@ -16,14 +17,14 @@ int fn_8017F418(u32* a, u32* b, u32 n)
     return 0;
 }
 
-void fn_8017F44C(u32* dst, u32 val, u32 n)
+void wordFill(u32* dst, u32 val, u32 n)
 {
     for (n >>= 2; n != 0; n--) {
         *dst++ = val;
     }
 }
 
-void fn_8017F464(u32* dst, u32 val, u32 n)
+void wordFill8(u32* dst, u32 val, u32 n)
 {
     for (n >>= 3; n != 0; n--) {
         *dst++ = val;
@@ -31,14 +32,14 @@ void fn_8017F464(u32* dst, u32 val, u32 n)
     }
 }
 
-void fn_8017F480(u32* dst, u32* src, u32 n)
+void copyWords(u32* dst, u32* src, u32 n)
 {
     for (n >>= 2; n != 0; n--) {
         *dst++ = *src++;
     }
 }
 
-void fn_8017F4A0(u32* dst, u32* src, u32 n)
+void copyDoubleWords(u32* dst, u32* src, u32 n)
 {
     for (n >>= 3; n != 0; n--) {
         *dst++ = *src++;
@@ -47,7 +48,7 @@ void fn_8017F4A0(u32* dst, u32* src, u32 n)
 }
 #else
 /* hand-written asm: word compare, returns 0 if equal */
-asm int fn_8017F418(register u32* a, register u32* b, register u32 n)
+asm int wordsDiffer(register u32* a, register u32* b, register u32 n)
 {
     nofralloc
     subi r3, r3, 0x4
@@ -68,7 +69,7 @@ diff:
 }
 
 /* hand-written asm: word fill */
-asm void fn_8017F44C(register u32* dst, register u32 val, register u32 n)
+asm void wordFill(register u32* dst, register u32 val, register u32 n)
 {
     nofralloc
     srwi r5, r5, 2
@@ -81,7 +82,7 @@ loop:
 }
 
 /* hand-written asm: word fill, 2x unrolled */
-asm void fn_8017F464(register u32* dst, register u32 val, register u32 n)
+asm void wordFill8(register u32* dst, register u32 val, register u32 n)
 {
     nofralloc
     srwi r5, r5, 3
@@ -95,7 +96,7 @@ loop:
 }
 
 /* hand-written asm: word copy */
-asm void fn_8017F480(register u32* dst, register u32* src, register u32 n)
+asm void copyWords(register u32* dst, register u32* src, register u32 n)
 {
     nofralloc
     subi r3, r3, 0x4
@@ -110,7 +111,7 @@ loop:
 }
 
 /* hand-written asm: word copy, 2x unrolled */
-asm void fn_8017F4A0(register u32* dst, register u32* src, register u32 n)
+asm void copyDoubleWords(register u32* dst, register u32* src, register u32 n)
 {
     nofralloc
     subi r3, r3, 0x4
@@ -129,7 +130,7 @@ loop:
 #endif
 
 /* LZ77 header: decompressed size */
-int fn_8017F658(u8* src)
+int lz77HeaderSize(u8* src)
 {
     int size;
     if (src[0] != 0x10) {

@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rB_8002E1C4/types.h"
 
 /* Map-range functors. A functor is a stack object {vtable, unit, arg};
@@ -69,34 +70,34 @@ struct MapState {
 extern "C" {
 extern u8 lbl_803E7320[];
 extern MapState lbl_803EC898;
-void fn_800CFB34(void* layer);
+void pairListInit(void* layer);
 #if TARGET_PC
-FE10_PROTO void fn_800CFC50(void* layer, s8 x, s8 y, u8 v, p32arg);
+FE10_PROTO void recordListAppendInit(void* layer, s8 x, s8 y, u8 v, p32arg);
 #else
-void fn_800CFC50(void* layer, s8 x, s8 y, u8 v, int mode);
+void recordListAppendInit(void* layer, s8 x, s8 y, u8 v, int mode);
 #endif
-void fn_800392FC(void* f, s8 x, s8 y);
-int fn_8012BCB0(MapUnit* u);
-int fn_80118098(MapState* m, s8 x, s8 y);
-void fn_801151BC(MapState* m, MapUnit* u);
+void neighbourUnitsOpenVisit(void* f, s8 x, s8 y);
+int unitInventoryIsEmpty(MapUnit* u);
+int mapCellTerrainId(MapState* m, s8 x, s8 y);
+void mapMoveCostGridBuildForUnit(MapState* m, MapUnit* u);
 extern u8 lbl_80379718[];
 
-void fn_800399B0(MapUnit* u, s8 n)
+void adjacentScanTradePartners(MapUnit* u, s8 n)
 {
     FObjB f;
     f.vt = lbl_80379718;
     f.u = u;
     f.x10 = n;
-    fn_800CFB34(lbl_803E7320);
-    fn_800392FC(&f, u->x, u->y);
+    pairListInit(lbl_803E7320);
+    neighbourUnitsOpenVisit(&f, u->x, u->y);
     if (u->x10c & 2) ((RangeFunctor*)&f)->visitUnit(u->xf8);
 }
 
-void fn_80039A34(RangeFunctor* self, MapUnit* t)
+void tradeTargetDispatch(RangeFunctor* self, MapUnit* t)
 {
     if (t->xf4 == self->u->xf4) {
-        if (fn_8012BCB0(self->u) == 0 || fn_8012BCB0(t) == 0)
-            fn_800CFC50(lbl_803E7320, t->x, t->y, t->xfc, 0);
+        if (unitInventoryIsEmpty(self->u) == 0 || unitInventoryIsEmpty(t) == 0)
+            recordListAppendInit(lbl_803E7320, t->x, t->y, t->xfc, 0);
     }
     if (t->x10c & 2) self->visitUnit(t->xf8);
 }

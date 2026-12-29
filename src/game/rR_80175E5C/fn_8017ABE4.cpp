@@ -1,3 +1,4 @@
+#include "game/names.h"
 /* Screen filter setup: allocates the filter object and its texture buffers per mode (names guessed). */
 typedef signed char s8;
 typedef unsigned char u8;
@@ -61,16 +62,16 @@ static C4 kTint = {0xFF, 0xC0, 0x6C, 0xFF};
 extern "C" {
 extern char lbl_804CA7C8[4];
 extern C4 lbl_804CE4E0;
-void* fn_80078CCC(int, const char*, int);
+void* heapAllocActive(int, const char*, int);
 int fn_8030585C(int, int, int, int, int);
-void fn_80079978(void*);
-u8* fn_80079940(int, int);
+void heapFreeAligned(void*);
+u8* heapAllocAligned(int, int);
 void DCInvalidateRange(void*, int);
 
 static inline void SetCol0(Filter* f, C4 c) { f->col = c; }
 static inline void SetCol(Filter* f, C4 c) { SetCol0(f, c); }
 static inline Filter* newFilter() {
-    Filter* f = (Filter*)fn_80078CCC(0x30, lbl_804CA7C8, 0);
+    Filter* f = (Filter*)heapAllocActive(0x30, lbl_804CA7C8, 0);
     if (f) {
         f->x2a = 1;
         f->mode = 0;
@@ -93,7 +94,7 @@ static inline Filter* newFilter() {
     return f;
 }
 
-void fn_8017ABE4(Panel* p, u32 mode) {
+void postEffectBuffersCreate(Panel* p, u32 mode) {
     int sz;
     p->f = newFilter();
     p->b40 = 0;
@@ -171,9 +172,9 @@ void fn_8017ABE4(Panel* p, u32 mode) {
     }
     p->f->mode = mode;
     Filter* f = p->f;
-    if (f->base) fn_80079978(f->base);
+    if (f->base) heapFreeAligned(f->base);
     if (sz > 0) {
-        f->base = fn_80079940(sz, 0x40);
+        f->base = heapAllocAligned(sz, 0x40);
         DCInvalidateRange(f->base, sz);
     }
 }

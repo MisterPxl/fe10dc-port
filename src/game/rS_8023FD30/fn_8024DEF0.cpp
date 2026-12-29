@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rS_8023FD30/sndmgr.h"
 /* Pause and unpause: sets a flag, starts a fader, then walks all four player pools.
    RawGuard reproduces the original scoped lock with an explicit on/off, because the guards'
@@ -15,7 +16,7 @@ struct RawGuard {
 };
 #define GUARD_ON(g, mm) (g).on(*(mm));
 #define GUARD_OFF(g) (g).off();
-void fn_8024DEF0(f32 t) {
+void soundFadeTablesBegin(f32 t) {
     RawGuard g;
     RawGuard g4;
     RawGuard g3;
@@ -115,7 +116,7 @@ void fn_8024DEF0(f32 t) {
     GUARD_OFF(g)
 }
 
-void fn_8024E3AC(f32 t) {
+void soundFadeTablesEnd(f32 t) {
     RawGuard g;
     RawGuard g4;
     RawGuard g3;
@@ -215,7 +216,7 @@ void fn_8024E3AC(f32 t) {
     GUARD_OFF(g)
 }
 
-void fn_8024E8D8(f32 t) {
+void soundFadeTablesBeginMode2(f32 t) {
     RawGuard g;
     RawGuard g4;
     RawGuard g3;
@@ -315,7 +316,7 @@ void fn_8024E8D8(f32 t) {
     GUARD_OFF(g)
 }
 
-void fn_8024ED94(f32 t) {
+void soundFadeTablesEndMode2(f32 t) {
     RawGuard g;
     RawGuard g4;
     RawGuard g3;

@@ -1,3 +1,4 @@
+#include "game/names.h"
 #include "game/rI_801DD7D4/types.h"
 #pragma auto_inline off
 extern "C" {
@@ -33,8 +34,8 @@ static inline void sClear(SL* t) {
         }
     }
 }
-void fn_80224AAC(SL* l, SL* x, SCmp c);
-void fn_802248B4(SL* l, SCmp c) {
+void rowListMergeByByte33(SL* l, SL* x, SCmp c);
+void listSortByByte33(SL* l, SCmp c) {
     switch (l->size) {
     case 0:
     case 1:
@@ -90,9 +91,9 @@ void fn_802248B4(SL* l, SCmp c) {
                 last->next = e;
             }
         }
-        fn_802248B4(l, c);
-        fn_802248B4(&t, c);
-        fn_80224AAC(l, &t, c);
+        listSortByByte33(l, c);
+        listSortByByte33(&t, c);
+        rowListMergeByByte33(l, &t, c);
         sClear(&t);
         break;
     }

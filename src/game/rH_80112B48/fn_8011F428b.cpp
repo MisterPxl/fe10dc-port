@@ -1,5 +1,6 @@
+#include "game/names.h"
 /* Can a unit be revived or counted dead, 8011F428. */
-/* NOT MATCHING, not compiled. fn_8011E414 (7 words: name and table walker swapped), fn_8011E864 (69 words: want v r31, t r30, u r29), fn_8011EB4C (about 60 words of colouring). */
+/* NOT MATCHING, not compiled. unitHandleZeroHp (7 words: name and table walker swapped), unitLeaveField (69 words: want v r31, t r30, u r29), unitFindDropTile (about 60 words of colouring). */
 /* Unit death and removal, level-based stats, class change, 8011E414..80120378. */
 #include "game/rH_80112B48/unit.h"
 #include "game/rH_80112B48/map.h"
@@ -36,38 +37,38 @@ extern void* lbl_804CA598;
 extern void* lbl_804CA5BC;
 extern void* lbl_804CA6F8;
 
-extern int fn_8011B77C(void*, void*);
-extern u8* fn_801116B8(Inv*);
-extern void fn_80126D9C(Unit*, int);
-extern void fn_80128E14(Unit*, int);
-extern void fn_801283F8(Unit*);
-extern void fn_800F7410(Unit*, int);
-extern s16 fn_801237EC(Unit*);
-extern u32 fn_80076D18(const char*);
+extern int skillTableHasName(void*, void*);
+extern u8* itemSlotAttrsPtr(Inv*);
+extern void unitSetHp(Unit*, int);
+extern void unitTransformUpdate(Unit*, int);
+extern void unitInitTransformGauge(Unit*);
+extern void unitModelStop(Unit*, int);
+extern s16 unitEffectiveMaxHp(Unit*);
+extern u32 stringHash(const char*);
 extern int fn_80291188(const char*, const char*);
-extern u8* fn_8006074C(FlagTable*);
-extern int fn_80060754(FlagTable*);
-extern void fn_8010E27C(u8*, Unit*);
-extern void fn_8010E054(void*, Unit*);
-extern void fn_8010E168(void*, Unit*);
-extern void fn_8012EEFC(Unit*);
-extern void* fn_801059B0(void);
-extern void fn_801053EC(void*, Inv*);
-extern void fn_80110D38(Inv*);
-extern void fn_8012A850(Unit*);
-extern void fn_80121E3C(Unit*);
-extern void fn_801221E8(Unit*, int);
-extern void fn_80126EB0(Unit*, int, int);
-extern void fn_8012AB70(Unit*);
-extern void fn_8012AA8C(Unit*);
-extern void fn_80114888(Map*, int);
-extern void fn_801151BC(Map*, Unit*);
-extern void fn_8011567C(Map*, void*);
-extern void fn_80115764(Map*, int, int, int);
-extern s16 fn_80115CD8(Map*, int, int);
-extern u8* fn_801181E8(Map*, int, int);
+extern u8* gameDataCurrentChapterRecord(FlagTable*);
+extern int gameDataHasConvoy(FlagTable*);
+extern void armyListRemove(u8*, Unit*);
+extern void armyListAddFront(void*, Unit*);
+extern void armyListAddBack(void*, Unit*);
+extern void unitClearAllSupports(Unit*);
+extern void* convoyListForCurrentArmy(void);
+extern void itemListStoreDiscardingCheapest(void*, Inv*);
+extern void itemSlotClear(Inv*);
+extern void unitCompactItems(Unit*);
+extern void unitIsDuplicateOfOther(Unit*);
+extern void unitRecordReset(Unit*, int);
+extern void unitSetTilePosition(Unit*, int, int);
+extern void unitRemoveTemporaryItems(Unit*);
+extern void unitClearDropMarks(Unit*);
+extern void mapPlaneSelect(Map*, int);
+extern void mapMoveCostGridBuildForUnit(Map*, Unit*);
+extern void mapMoveCostArmyFlagsSet(Map*, void*);
+extern void mapMoveRangeFloodFill(Map*, int, int, int);
+extern s16 mapTileMoveCostForUnit(Map*, int, int);
+extern u8* mapCellTerrainRecord(Map*, int, int);
 
-BOOL fn_8011E864(Unit* u);
+BOOL unitLeaveField(Unit* u);
 
 static inline BOOL IsRanged(int k) {
     switch (k) {
@@ -93,7 +94,7 @@ static inline BOOL TeamIs0(Unit* u) {
 }
 
 static inline int flagFind(FlagTable* t, const char* name) {
-    u32 h = fn_80076D18(name);
+    u32 h = stringHash(name);
     int i;
     for (i = 0; i < 0x80; i++) {
         if (h == t->hashes[i] && fn_80291188(t->names[i], name) == 0) {
@@ -125,7 +126,7 @@ static inline bool flagGet(FlagTable* t, const char* name) {
 
 static inline BOOL InvA(Inv* e) {
     BOOL t = 1;
-    if ((*(u32*)fn_801116B8(e) & 0x20000) == 0 && e->bit10 == 0) {
+    if ((*(u32*)itemSlotAttrsPtr(e) & 0x20000) == 0 && e->bit10 == 0) {
         t = 0;
     }
     return t;
@@ -133,7 +134,7 @@ static inline BOOL InvA(Inv* e) {
 
 static inline BOOL InvB(Inv* e) {
     BOOL t = 1;
-    if ((*(u32*)fn_801116B8(e) & 0x1000000) == 0 && e->bit4 == 0) {
+    if ((*(u32*)itemSlotAttrsPtr(e) & 0x1000000) == 0 && e->bit4 == 0) {
         t = 0;
     }
     return t;
@@ -144,15 +145,15 @@ const char* dumS() { return "PID_SOTHE"; }
 
 #pragma push
 #pragma use_lmw_stmw on
-BOOL fn_8011F428(Unit* u) {
-    u8* cfg = fn_8006074C(&lbl_803CAB38);
+BOOL unitCanJoinParty(Unit* u) {
+    u8* cfg = gameDataCurrentChapterRecord(&lbl_803CAB38);
     if (flagGet(&lbl_803CAB38, "gf_gameover")) {
         return 0;
     }
     if (IsRanged(u->b380)) {
         return 1;
     }
-    if (fn_8011B77C(u->skills, lbl_804CA598)) {
+    if (skillTableHasName(u->skills, lbl_804CA598)) {
         return 1;
     }
     return (((u8*)u->person)[0xe0] & (cfg[0x8e] & 0x1f)) != 0;

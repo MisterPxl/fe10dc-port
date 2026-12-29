@@ -1,6 +1,7 @@
+#include "game/names.h"
 #include "game/auto/m2c_prelude.h"
-M2C_UNK fn_8023E264();
+M2C_UNK fileListPurge();
 
-void fn_8023FC00(void) {
-    fn_8023E264(-1, 0x1000);
+void fileCachePurgeMem1(void) {
+    fileListPurge(-1, 0x1000);
 }
