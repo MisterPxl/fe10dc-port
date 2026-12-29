@@ -1377,15 +1377,19 @@ before every exchange, so **a handler is called several times per battle and mus
 idempotent**: derive its result from the numbers it is given and never accumulate.
 
 - The callback receives `{ attacker = side, defender = side }`. `attacker` is the striking side
-  of that call. A side is `{ unit, attack, defense, speed, hit, avoid, hit_rate, crit,
+  of that call. A side is `{ unit, weapon, attack, defense, speed, hit, avoid, hit_rate, crit,
   crit_avoid, crit_rate }`: `unit` is the unit number (as in `fe10.units`, absent when it
-  cannot be resolved) and the rest are signed 16-bit numbers. `speed` comes from its formula
+  cannot be resolved), `weapon` the `IID_*` of what it strikes with (that of the ballista for an
+  archer who shoots with one, who still holds a bow; absent for a side that cannot strike back)
+  and the rest are signed 16-bit numbers. `speed` comes from its formula
   only and is not independently confirmed. The number of strikes and the damage are not
   available (the damage is computed later, per exchange).
 - It may return `{ attacker = {...}, defender = {...} }` with whole-number replacements from
   -32768 to 32767 for any of the nine fields. The changes are applied only if the handler
   returns without error. A key that is not a field, or a value that is not such a number, is
   ignored, with one warning in the log per mod and name.
+- A campaign's weapon that [pierces or halves](../formats/campaign.md#effects) is applied after the handlers: they do
+  not see it and cannot undo it.
 - The game's roll reads `hit_rate` and `crit_rate` directly. Changing `hit`, `avoid`, `crit`
   or `crit_avoid` does **not** recompute the rates: set the rates to change the odds.
 - Handlers run in mod start order and registration order; each sees the changes of the

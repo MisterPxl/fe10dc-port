@@ -133,6 +133,9 @@ static inline L44* newU() {
 #define X4C ((LSH*)o->x4c)
 #define X54 ((L44*)o->x54)
 struct EC { u8 c; EC(u8 x=0) { c = x; } };
+#if TARGET_PC
+extern "C" int fe10_campaign_shop; /* fn_801EC2BC.cpp */
+#endif
 void fn_80206310(Sc* o) {
     /*P*/
     LS* n;
@@ -168,6 +171,9 @@ void fn_80206310(Sc* o) {
         s = (u8*)o->x4c; i = 0; while (1) { EC e; fn_80210B00(s + i * 0xc + 0x74, &e); if (++i == 3) break; }
     }
     X4C->a51 = 0;
+#if TARGET_PC
+    if (fe10_campaign_shop == 2) X4C->aac->a40 = 2; /* a secret shop opens on its only page (fn_801ECEC0) */
+#endif
     fn_801E5448(o, o->x4c);
     {
         L44* u = newU();

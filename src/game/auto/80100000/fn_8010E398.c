@@ -3,10 +3,16 @@
 s32 * fn_80060728();
 extern u8 lbl_803CAB38[0x988];
 
+#if TARGET_PC
+extern int fe10_everyone_hostile; /* fn_8010DB48.cpp */
+#endif
 s32 fn_8010E398(s8 *arg0, s8 *arg1) {
     u8 temp_r31;
     u8 temp_r30;
 
+#if TARGET_PC
+    if (fe10_everyone_hostile) return 1;
+#endif
     temp_r31 = M2C_FIELD(arg1, u8 *, 8);
     temp_r30 = M2C_FIELD(arg0, u8 *, 8);
     if (temp_r30 == temp_r31) {

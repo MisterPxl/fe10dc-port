@@ -31,7 +31,7 @@ static int run(const fs::path& campaign, const fs::path& disc, const fs::path& o
         if (!file.flush()) return fail("Cannot write " + name);
         std::printf("%9zu  %s\n", bytes.size(), name.c_str());
     }
-    for (auto& [item, base] : built.effects) std::printf("effect     %s like %s\n", item.c_str(), base.c_str());
+    for (auto& use : built.effects) std::printf("effect     %s like %s\n", use.item.c_str(), use.effect.c_str());
     std::puts("This folder holds data of your own disc. Do not share it.");
     return 0;
 }

@@ -68,5 +68,9 @@ bool add_buffer(const std::string& path, std::vector<uint8_t>&& bytes);
 // Removes a buffer: the file returns to its mod or disc data, and a file that only existed
 // as a buffer disappears. False when the path has no buffer.
 bool remove_buffer(const std::string& path);
+// Shows every file of the folder `from` under the same name in `to` as well, except those that `to` already has.
+// Nothing is copied. Buffers and mods of the moment count. Call it at load, before the game's threads read files.
+// Returns the number of files.
+int link_folder(const std::string& from, const std::string& to);
 
 } // namespace fe10::vfs

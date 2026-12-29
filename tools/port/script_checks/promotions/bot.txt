@@ -1,0 +1,176 @@
+# The flat map has a margin of 7 columns and 6 rows. Each unit takes its first item and presses 2: Use, if it can.
+wait 5830
+need 0 40 60000
+press 0x200 4 40
+press 0x200 4 40
+press 0x200 4 40
+wait 200
+rnglow 1
+log MARK able
+cursor 7 6
+wait 30
+press 0x100 4 60
+press 0x100 4 150
+pick Items
+wait 60
+press 0x100 4 60
+shot
+press 0x100 4 60
+press 0x100 4 60
+wait 900
+shot
+press 0x100 4 100
+press 0x100 4 100
+press 0x100 4 100
+press 0x200 4 60
+press 0x200 4 60
+press 0x200 4 60
+press 0x200 4 60
+press 0x200 4 60
+wait 60
+log MARK barred
+cursor 7 8
+wait 30
+press 0x100 4 60
+press 0x100 4 150
+pick Items
+wait 60
+press 0x100 4 60
+shot
+press 0x100 4 60
+press 0x100 4 60
+wait 900
+shot
+press 0x100 4 100
+press 0x100 4 100
+press 0x100 4 100
+press 0x200 4 60
+press 0x200 4 60
+press 0x200 4 60
+press 0x200 4 60
+press 0x200 4 60
+wait 60
+log MARK second
+cursor 7 10
+wait 30
+press 0x100 4 60
+press 0x100 4 150
+pick Items
+wait 60
+press 0x100 4 60
+shot
+press 0x100 4 60
+press 0x100 4 60
+wait 900
+shot
+press 0x100 4 100
+press 0x100 4 100
+press 0x100 4 100
+press 0x200 4 60
+press 0x200 4 60
+press 0x200 4 60
+press 0x200 4 60
+press 0x200 4 60
+wait 60
+log MARK green
+cursor 7 12
+wait 30
+press 0x100 4 60
+press 0x100 4 150
+pick Items
+wait 60
+press 0x100 4 60
+shot
+press 0x100 4 60
+press 0x100 4 60
+wait 900
+shot
+press 0x100 4 100
+press 0x100 4 100
+press 0x100 4 100
+press 0x200 4 60
+press 0x200 4 60
+press 0x200 4 60
+press 0x200 4 60
+press 0x200 4 60
+wait 60
+log MARK last
+cursor 7 14
+wait 30
+press 0x100 4 60
+press 0x100 4 150
+pick Items
+wait 60
+press 0x100 4 60
+shot
+press 0x100 4 60
+press 0x100 4 60
+wait 900
+shot
+press 0x100 4 100
+press 0x100 4 100
+press 0x100 4 100
+press 0x200 4 60
+press 0x200 4 60
+press 0x200 4 60
+press 0x200 4 60
+press 0x200 4 60
+wait 60
+log MARK top
+cursor 7 16
+wait 30
+press 0x100 4 60
+press 0x100 4 150
+pick Attack
+press 0x100 4 60
+press 0x100 4 60
+press 0x100 4 60
+wait 1500
+shot
+press 0x100 4 200
+press 0x100 4 200
+press 0x100 4 200
+press 0x100 4 200
+press 0x100 4 200
+press 0x100 4 200
+press 0x100 4 200
+press 0x100 4 200
+press 0x100 4 200
+press 0x100 4 200
+press 0x100 4 200
+press 0x100 4 200
+need 0 40 60000
+press 0x200 4 40
+press 0x200 4 40
+press 0x200 4 40
+wait 400
+shot
+# In the second chapter, the one of the highest level strikes again: with a new class, unless only items promote.
+log MARK fight
+cursor 7 16
+wait 30
+press 0x100 4 60
+press 0x100 4 120
+pick Attack
+press 0x100 4 60
+press 0x100 4 60
+press 0x100 4 60
+wait 60
+shot
+wait 60
+shot
+wait 60
+shot
+wait 60
+shot
+wait 60
+shot
+wait 60
+shot
+wait 60
+shot
+wait 60
+shot
+wait 900
+shot
+quit

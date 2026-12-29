@@ -1,0 +1,8 @@
+# The save that the route of Mara made before its second chapter.
+wait 2500
+need 0 40 6000
+press 0x200 4 40
+press 0x200 4 40
+wait 300
+shot
+quit

@@ -769,11 +769,45 @@ static int run() {
     CHECK(encode(q) == whole);
     arrive(false); // no turn before the first
     CHECK(encode(q) == whole);
+    arrive(true);
+    pick("Comes",q.flags[0]); // under a condition, which goes with the turn
+    CHECK(q.chapters[1].units[3].flag == q.flags[0] && tale.problem.empty() && tale.unplayable.empty());
+    arrive(false);
+    CHECK(encode(q) == whole);
+    hit("undo"); hit("undo"); hit("undo");
+    CHECK(encode(q) == whole);
+    hit("enemies' phase"); // that of turn 1
+    CHECK(q.chapters[1].units[3].turn == 1 && q.chapters[1].units[3].enemy_phase && tale.problem.empty());
+    hit("enemies' phase");
+    CHECK(encode(q) == whole);
+    hit("undo"); hit("undo");
     for (int i = 0; i < 4; ++i) hit("undo");
     CHECK(encode(q) == whole && !tale.dirty());
     square(q.chapters[1].units[1].position); // the free place may come later
     arrive(true);
     CHECK(q.chapters[1].units[1].turn == 2 && tale.problem.empty() && back());
+    { // two units on one tile, one after the other
+        auto foes = [&](size_t i) -> const Unit& { return q.chapters[1].units[i]; };
+        const Tile shared = foes(2).position, apart = foes(3).position;
+        auto drag = [&](Tile a, Tile b) { writer.move(writer.cell(a.x,a.y)); writer.hold(true); writer.move(writer.cell(b.x,b.y)); writer.hold(false); writer.frame(); };
+        drag(apart,shared); // both there from the start
+        CHECK(encode(q) == whole);
+        square(apart);
+        arrive(true);
+        drag(apart,shared);
+        CHECK(same(foes(3).position,shared) && tale.problem.empty() && Hands::sees("rename/"+foes(3).id));
+        pick("unit of the tile",foes(2).id);
+        CHECK(Hands::sees("rename/"+foes(2).id) && !Hands::sees("rename/"+foes(3).id));
+        square(foes(0).position); // the choice lasts
+        square(shared);
+        CHECK(Hands::sees("rename/"+foes(2).id));
+        pick("unit of the tile",foes(3).id);
+        drag(shared,apart); // the one that was chosen
+        CHECK(same(foes(3).position,apart) && same(foes(2).position,shared) && tale.problem.empty());
+        drag(apart,apart);
+        for (int i = 0; i < 3; ++i) hit("undo");
+        CHECK(back());
+    }
     square(q.chapters[1].units[0].position); // the unit of the defeat may not
     arrive(true);
     CHECK(encode(q) == whole);
@@ -800,6 +834,14 @@ static int run() {
     pick("Speaker","watch");
     pick("Gives","lamp");
     CHECK(places()[0].speaker == "watch" && places()[0].item == "lamp" && tale.problem.empty() && tale.unplayable.empty());
+    writer.click(ImVec2(Hands::spot("field/Gold given").high.x-8,writer.at("field/Gold given").y));
+    CHECK(places()[0].gold == 1 && tale.problem.empty());
+    hit("undo");
+    CHECK(places()[0].gold == 0 && places()[0].item == "lamp");
+    hit("destroyable");
+    CHECK(places()[0].destroyable && tale.problem.empty() && tale.unplayable.empty());
+    hit("destroyable");
+    CHECK(!places()[0].destroyable);
     square({1,0}); hit("tree/chapter/beacon/place/0"); // the outliner selects its tile
     hit("scene"); // the same panel for the selected tile
     hit("remove place");
@@ -809,7 +851,7 @@ static int run() {
     hit("map");
     hit("remove place");
     CHECK(encode(q) == whole);
-    for (int i = 0; i < 6; ++i) hit("undo");
+    for (int i = 0; i < 8; ++i) hit("undo");
     CHECK(encode(q) == whole && !tale.dirty());
     square({0,0}); hit("chest"); // no unit can go on it
     pick("Holds","lamp");
@@ -827,6 +869,23 @@ static int run() {
     CHECK(places().size() == 1 && places()[0].kind == "wall" && places()[0].hp == 20 && tale.problem.empty() && tale.unplayable.empty());
     hit("remove place");
     CHECK(encode(q) == whole);
+    square({0,0}); hit("tree");
+    CHECK(places().size() == 1 && places()[0].fells() && places()[0].hp == 20 && tale.problem.empty() && tale.unplayable.empty());
+    auto turned = places()[0];
+    if (turn_tree(q.chapters[1],turned)) hit("turn tree");
+    CHECK(same(places()[0].to,turned.to) && tale.problem.empty());
+    hit("remove place");
+    CHECK(encode(q) == whole);
+    rd::Catalog arsenal;
+    arsenal.gear = {{"IID_LONGARCH","Ballista","bow","E",5,0}};
+    saga.use(arsenal);
+    square({0,0}); hit("ballista"); hit("turn ballista");
+    CHECK(places().size() == 1 && places()[0].kind == "ballista" && places()[0].turn == 1 && rd::arch(q.items[size_t(find_id(q.items,places()[0].item))].base));
+    CHECK(tale.problem.empty() && tale.unplayable.empty());
+    hit("remove place");
+    while (encode(q) != whole && tale.can_undo()) hit("undo"); // the item came with it
+    CHECK(encode(q) == whole);
+    saga.use({});
     square({0,0}); hit("vendor");
     CHECK(places().size() == 1 && places()[0].kind == "vendor" && places()[0].stock.size() == 1 && tale.problem.empty() && tale.unplayable.empty());
     {
@@ -840,6 +899,13 @@ static int run() {
     }
     hit("remove place");
     CHECK(encode(q) == whole);
+    square({0,0}); hit("secret");
+    CHECK(places().size() == 1 && places()[0].kind == "secret" && places()[0].needs.empty() && tale.problem.empty() && tale.unplayable.empty());
+    pick("Only for who carries",q.items[0].id);
+    CHECK(places()[0].needs == q.items[0].id && tale.problem.empty() && tale.unplayable.empty());
+    pick("Only for who carries","");
+    hit("remove place");
+    CHECK(encode(q) == whole);
     while (tale.can_undo()) hit("undo");
     CHECK(encode(q) == whole && !tale.dirty());
     hit("add chapter"); // Nell cannot have died
@@ -851,6 +917,10 @@ static int run() {
     const string friendly = home().units[1].id;
     pick("Brings",friendly);
     CHECK(home().places.size() == 1 && home().places[0].unit == friendly && home().late(home().units[1]) && tale.problem.empty() && tale.unplayable.empty());
+    hit("later"); // or joins at the victory
+    CHECK(home().places[0].later && home().joins_later(home().units[1]) && tale.problem.empty() && tale.unplayable.empty());
+    hit("later");
+    CHECK(!home().places[0].later && !home().joins_later(home().units[1]) && tale.problem.empty());
     hit("tree/chapter/crossing/dialogue"); // what it says as it comes
     hit("add line"); hit("new moment");
     pick("moment","arrival");
@@ -866,6 +936,24 @@ static int run() {
     hit("flag/"+q.flags[0]);
     CHECK(q.chapters[0].sets.empty() && tale.problem.empty());
     CHECK(back());
+    hit("add way"); // the player decides, until something else does
+    CHECK(q.chapters[0].next.size() == 1 && q.chapters[0].next[0].to == q.chapters[1].id && !q.chapters[0].next[0].ask.empty() && q.chapters[0].next[0].yes == "Yes" && tale.problem.empty());
+    pick("Only if set",q.flags[0]);
+    CHECK(q.chapters[0].next[0].flag == q.flags[0] && tale.problem.empty());
+    hit("remove way");
+    CHECK(q.chapters[0].next.empty() && tale.problem.empty());
+    hit("undo"); hit("undo");
+    CHECK(back());
+    hit("add way");
+    pick("Goes to",""); // the ending
+    CHECK(q.chapters[0].next.size() == 1 && q.chapters[0].next[0].to.empty() && tale.problem.empty());
+    hit("undo"); hit("undo");
+    CHECK(back());
+    hit("depart"); hit("depart/"+q.army[0]); // still needed in the next chapter
+    CHECK(q.chapters[0].departs == std::vector<string>{q.army[0]} && tale.problem.find("left the army") != string::npos);
+    hit("undo");
+    CHECK(back());
+    hit("depart"); // closed again, for the clicks below
     pick("Item won",q.items[1].id);
     CHECK(q.chapters[0].prize == q.items[1].id && tale.problem.empty() && tale.limits.empty());
     pick("Item won","");
@@ -953,6 +1041,16 @@ static int run() {
         alone.characters.push_back(alone.characters.back());
         alone.characters.back().id = "turncoat";
         alone.chapters[0].units[2].character = "turncoat";
+        alone.characters.push_back(alone.characters.back());
+        alone.characters.back().id = "comrade";
+        { // another enemy, who can join in the same talk
+            auto& c = alone.chapters[0];
+            auto more = c.units[2];
+            more.id = more.character = "comrade";
+            more.position = {0,0};
+            while (occupant(c,more.position) >= 0) ++more.position.x;
+            c.units.push_back(std::move(more));
+        }
         CHECK(const_cast<Document&>(tale).replace(std::move(alone)).empty());
         const auto before = encode(q);
         hit("tree/chapter/crossing/dialogue");
@@ -962,6 +1060,12 @@ static int run() {
         const auto plain = encode(q);
         hit("joins");
         CHECK(said().moments[0].joins && q.army.back() == "turncoat" && tale.problem.empty() && tale.unplayable.empty());
+        hit("also/comrade");
+        CHECK(said().moments[0].also == std::vector<string>{"comrade"} && q.army.back() == "comrade" && tale.problem.empty() && tale.unplayable.empty());
+        hit("also/comrade");
+        CHECK(said().moments[0].also.empty() && q.army.back() == "turncoat" && tale.problem.empty());
+        hit("undo");
+        hit("undo");
         hit("undo");
         CHECK(encode(q) == plain);
         hit("flag/"+q.flags[0]);
@@ -1288,6 +1392,13 @@ static int run() {
     CHECK(q.classes[0].looks.empty() && !q.classes[0].own.ranks.count("lance") && tale.problem.empty());
     while (tale.dirty()) hit("undo");
     CHECK(back());
+    pick("Promotes to",q.classes[1].id); // Runner has a next class
+    CHECK(q.classes[0].promotes == q.classes[1].id && tale.problem.empty());
+    pick("Promotes to","");
+    CHECK(q.classes[0].promotes.empty() && encode(q) == whole);
+    while (tale.dirty()) hit("undo");
+    fill("GAINED ON PROMOTION TO IT/hp","5");
+    CHECK(q.classes[0].own.gains == (std::map<string,int>{{"hp",5}}) && tale.problem.empty() && back());
     hit("skill/SID_CRIT5/remove");
     CHECK(q.classes[0].own.skills == std::vector<string>{"SID_SHOVE"} && tale.problem.empty() && back());
     hit("tree/database/Items"); // the knife
@@ -1308,6 +1419,8 @@ static int run() {
     hit("settings");
     fill("field/Gold","1200");
     CHECK(q.gold == 1200 && tale.problem.empty());
+    hit("promotion");
+    CHECK(q.promotion_by_item && tale.problem.empty());
     while (tale.dirty()) hit("undo");
     CHECK(back());
     hit("tree/database/Items");
@@ -1321,9 +1434,33 @@ static int run() {
     CHECK(q.items[0].effective == std::vector<string>{"armor"} && tale.problem.empty());
     pick("Only for","");
     hit("effective/armor"); // as the copy again
-    CHECK(q.items[0].only.empty() && q.items[0].effective.empty() && encode(q) == whole);
+    hit("reaver");
+    CHECK(q.items[0].reaver && tale.problem.empty() && tale.limits.empty());
+    hit("magic");
+    CHECK(q.items[0].magic && tale.problem.empty() && tale.limits.empty());
+    pick("Beside the damage","backfires");
+    CHECK(q.items[0].effect == "backfires" && tale.problem.empty() && tale.limits.empty());
+    hit("magic");
+    pick("Beside the damage","pierces");
+    CHECK(q.items[0].effect == "pierces" && tale.problem.empty() && tale.limits.empty());
+    pick("Beside the damage","");
+    CHECK(q.items[0].effect.empty());
+    hit("reaver");
+    CHECK(q.items[0].only.empty() && q.items[0].effective.empty() && !q.items[0].reaver && !q.items[0].magic && encode(q) == whole);
     while (tale.dirty()) hit("undo");
     CHECK(back());
+    for (auto [base,effect] : {std::pair{"IID_SLEEP","enrages"},std::pair{"IID_RESCUE","warps"}}) { // two staves have a list of their own
+        auto& draft = const_cast<Document&>(tale); // the picker of the copied item has no staff in this catalog
+        draft.before_change();
+        draft.project.items[0].base = base;
+        turn();
+        pick("What it does",effect);
+        CHECK(q.items[0].effect == effect && tale.problem.empty() && tale.limits.empty());
+        pick("What it does","");
+        CHECK(q.items[0].effect.empty());
+        while (tale.dirty()) hit("undo");
+        CHECK(back());
+    }
 
     hit("tree/database/Terrain"); // the riverbank
     fill("BONUSES/avoid","20");
@@ -1546,6 +1683,10 @@ static int run() {
     CHECK(q.chapters[0].music.empty() && tale.problem.empty());
     hit("undo");
     CHECK(q.chapters[0].music == place+".wav");
+    hit("preparations");
+    CHECK(q.chapters[0].preparations && tale.problem.empty() && tale.unplayable.empty());
+    hit("undo");
+    CHECK(!q.chapters[0].preparations);
     fs::remove_all(gallery_home);
     std::puts("Campaign Studio editing, RD controls, save and close gestures passed.");
     return 0;

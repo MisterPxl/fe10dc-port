@@ -74,6 +74,7 @@ private:
     string brush, actor, side = "enemy";
     Prop piece{"house",{}}; // to place
     int held_prop = -1;
+    string foremost;               // the unit of the selected tile, where several arrive
     Tile selected{}, hover_tile{-1,-1}, stroke{-1,-1}, cursor{-1,-1}, grip{};
     int dragged = -1;
     ImVec2 pan{};
@@ -238,8 +239,11 @@ private:
     void event_properties();
     void walk_fields();
     void moment_fields(int index); // when the lines of a moment play
-    void flag_boxes(const char* title, std::vector<string>& sets);
+    void flag_boxes(const char* title, std::vector<string>& sets, const string& prefix = "flag");
+    void member_boxes(const char* title, const string& prefix, std::vector<string>& people); // of the army
+    void ways_on();
     void door_boxes(std::vector<Tile>& opens); // that a moment opens
+    void also_boxes(int moment);
     void database_list();
     void database_properties();
     void project_properties();

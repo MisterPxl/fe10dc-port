@@ -114,7 +114,8 @@ void Studio::point_at(ImVec2 origin, ImVec2 size, bool elsewhere) {
         standing.push_back({tile,across,unit,prop});
     };
     if (tool == Tool::Select || tool == Tool::Place)
-        for (int i = 0; i < int(c.units.size()); ++i) stands(c.units[i].position,{1,1},1.3f,.2f,i,-1);
+        for (int i = 0; i < int(c.units.size()); ++i)
+            if (occupant(c,c.units[i].position,foremost) == i) stands(c.units[i].position,{1,1},1.3f,.2f,i,-1);
     if (tool == Tool::Select || tool == Tool::Scenery)
         for (int i = 0; i < int(c.props.size()); ++i)
             if (const auto* kind = rd::scenery(c.props[i].model))
@@ -265,10 +266,10 @@ void Studio::point_at(ImVec2 origin, ImVec2 size, bool elsewhere) {
     }
     for (auto& place : c.places) {
         mark(place.position,blue,rgb(0x5aa9ff,60));
-        if (!place.closed() && occupant(c,place.position) < 0 && quad(place.position,at)) icon(place_icon(place.kind),(at[0]+at[3])*.5f,IM_COL32_WHITE);
+        if (!place.closed() && !place.shoots() && occupant(c,place.position) < 0 && quad(place.position,at)) icon(place_icon(place.kind),(at[0]+at[3])*.5f,IM_COL32_WHITE);
     }
-    if (const int unit = occupant(c,selected); unit >= 0 && c.units[unit].to) mark(*c.units[unit].to,mint,rgb(0x2f7d5b,90));
-    if (const int unit = occupant(c,selected); unit >= 0) // where the dialogue sends it
+    if (const int unit = occupant(c,selected,foremost); unit >= 0 && c.units[unit].to) mark(*c.units[unit].to,mint,rgb(0x2f7d5b,90));
+    if (const int unit = occupant(c,selected,foremost); unit >= 0) // where the dialogue sends it
         for (auto& e : c.events) for (auto& w : e.walks) if (w.unit == c.units[unit].id) mark(w.to,violet,rgb(0x7a5cc0,60));
     if (tool == Tool::Select) mark(selected,IM_COL32_WHITE,0,2);
     if (tool == Tool::Scenery) {

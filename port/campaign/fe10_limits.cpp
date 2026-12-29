@@ -1,5 +1,6 @@
 #include "campaign.hpp"
 
+#include <algorithm>
 #include <set>
 #include <utility>
 
@@ -9,14 +10,17 @@ namespace fe10::campaign {
 // for the evidence and limitations of each check.
 std::vector<std::string> fe10_limits(const Project& project) {
     std::vector<std::string> issues;
-    if (project.chapters.size() > 60)
+    if (project.format != 2 && project.chapters.size() > 60)
         issues.push_back("campaign.json#/chapters: exceeds 60 chapter history entries");
+    const auto numbers = shown_numbers(project); // a save keeps one entry for each chapter that was won
+    if (project.format == 2 && !numbers.empty() && size_t(*std::max_element(numbers.begin(), numbers.end())) > most_played)
+        issues.push_back("campaign.json#/chapters: exceeds " + std::to_string(most_played) + " chapters in one playthrough");
     if (project.format == 2) {
-        // Each chapter takes one of the disc's 54 chapter numbers before CFINAL. A new record is a copy
-        // of a disc record. Story flags share 128 positions with the game's own
+        // Each chapter takes one of the disc's 54 chapter numbers before CFINAL, then one of the 24 between
+        // CFINAL and the tutorials. A new record is a copy of a disc record. Story flags share 128 positions with the game's own
         // 27; with none left, no chapter can be won.
-        if (project.chapters.size() > 54)
-            issues.push_back("campaign.json#/chapters: exceeds 54 chapter slots");
+        if (project.chapters.size() > most_chapters)
+            issues.push_back("campaign.json#/chapters: exceeds " + std::to_string(most_chapters) + " chapter slots");
         if (project.flags.size() > 96)
             issues.push_back("campaign.json#/flags: exceeds 96 free flag positions");
         auto bases = [&](const auto& records, const std::string& table) {
@@ -48,6 +52,7 @@ std::vector<std::string> fe10_limits(const Project& project) {
                 };
                 most(own.stats, "stats/", 127);
                 most(own.caps, "caps/", 127);
+                most(own.gains, "gains/", 127);
                 most(own.growths, "growths/", 255);
                 most(own.weapon, "", 255);
                 if (own.level > 20) issues.push_back(path + "level: exceeds 20");

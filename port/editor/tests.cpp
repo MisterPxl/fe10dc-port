@@ -9,6 +9,7 @@
 #include "scenery.hpp"
 #include "gallery.hpp"
 
+#include <utility>
 #include <set>
 #include <tuple>
 #include <algorithm>
@@ -427,12 +428,31 @@ int check_terrain_bonuses() {
     p.classes[0].looks = {{"lance", "JID_LANCEKNIGHT"}};
     CHECK(rd::stage(p, 0, out, from, true).empty() && out.classes[0].looks == p.classes[0].looks);
     CHECK(rd::stage(p, 0, out, from, false).empty() && out.classes[0].looks.empty() && out.classes[0].own.ranks.empty());
+    { // a class brings the ones after it, and references follow its ID
+        auto q = p;
+        const auto first = q.classes[0].id;
+        for (const char* id : {"middle", "highest", "other"}) q.classes.push_back({{id, id}, 5, {}, "JID_BLADE"});
+        q.classes[0].promotes = "middle";
+        q.classes[size_t(find_id(q.classes, "middle"))].promotes = "highest";
+        q.promotion_by_item = true;
+        CHECK(rd::stage(q, 0, out, from, true).empty() && out.promotion_by_item && find_id(out.classes, "highest") >= 0 && find_id(out.classes, "other") < 0);
+        CHECK(rd::stage(q, 0, out, from, false).empty() && find_id(out.classes, "middle") < 0 && !fe10::campaign::own_promotions(out));
+        q.items[0].classes = {"other", "middle"};
+        CHECK(references(q, Table::Classes, "middle").size() == 2);
+        rename_refs(q, Table::Classes, "middle", "highest");
+        CHECK(q.classes[0].promotes == "highest" && q.items[0].classes == (std::vector<string>{"other", "highest"}));
+        CHECK(q.classes[size_t(find_id(q.classes, "middle"))].promotes == "highest");
+        rename_refs(q, Table::Classes, "other", "highest");
+        CHECK(q.items[0].classes == std::vector<string>{"highest"});
+        q.items[0].classes.clear(), q.classes[0].promotes.clear(); // the units here are the last of their lines, and stay so
+        CHECK(rd::stage(q, 0, out, from, true).empty() && fe10::campaign::own_promotions(out) && find_id(out.classes, first) >= 0);
+    }
     { // nothing that format 1 does not know stays in the scene, or the game refuses to show it
         auto q = p;
         q.items.push_back({{"axe", "Axe"}, 5, {}, "IID_IRONAXE"});
-        q.items[1].icon = "i.png", q.items[1].effective = {"armor"}, q.items[1].only = "foe";
+        q.items[1].icon = "i.png", q.items[1].effective = {"armor"}, q.items[1].reaver = q.items[1].magic = true, q.items[1].effect = "halves", q.items[1].only = "foe";
         auto who = q.characters[0];
-        who.id = "foe", who.portrait = "a.png", who.mouth = {"m.png", {1, 2}}, who.eyes = {"e.png", {3, 4}}, who.own.level = 3;
+        who.id = "foe", who.portrait = "a.png", who.model = "a.model", who.mouth = {"m.png", {1, 2}}, who.eyes = {"e.png", {3, 4}}, who.own.level = 3;
         q.characters.push_back(who);
         auto& c = q.chapters[0];
         auto foe = c.units[0];
@@ -444,8 +464,8 @@ int check_terrain_bonuses() {
         c.moments.push_back({"end", "death"}), c.moments.back().unit = "foe";
         c.events.push_back({"end", "foe", "No..."});
         CHECK(rd::stage(q, 0, out, from, false).empty() && out.characters.size() == 2 && validate(out, ".").empty());
-        CHECK(out.characters[1].mouth.picture.empty() && out.characters[1].eyes.picture.empty() && out.characters[1].hp == who.hp);
-        CHECK(rd::stage(q, 0, out, from, true).empty() && out.characters[1].mouth.picture == "m.png" && out.chapters[0].moments.size() == 1);
+        CHECK(out.characters[1].mouth.picture.empty() && out.characters[1].eyes.picture.empty() && out.characters[1].model.empty() && out.characters[1].hp == who.hp);
+        CHECK(rd::stage(q, 0, out, from, true).empty() && out.characters[1].mouth.picture == "m.png" && out.characters[1].model == "a.model" && out.chapters[0].moments.size() == 1);
     }
     CHECK(rd::stage(p, 0, out, from, true).empty() && out.terrain[0].own == p.terrain[0].own);
     CHECK(rd::stage(p, 0, out, from, false).empty() && out.terrain[0].own.empty() && out.terrain[2].own.empty());
@@ -628,6 +648,60 @@ static int check_army(const fs::path& copy) {
     CHECK(rd::stage(p, 0, shown, from).empty() && shown.chapters[0].props.back().model == rd::cracked.key);
     CHECK(rd::lay(shown, shown.chapters[0], plan = {}).empty() && plan.props.back().kind == &rd::cracked);
     CHECK(rd::lay(p, p.chapters[0], plan = {}).empty() && plan.props.back().kind == &rd::cracked && plan.terrain[1].rules() == rd::cracked.terrain);
+    { // A dead tree closes its tile too, and keeps the one it falls on free. The Scene shows it standing.
+        auto wood = p;
+        auto& c = wood.chapters[0];
+        Place tree{"tree", {1, 0}};
+        tree.hp = 20, tree.terrain = "path";
+        CHECK(turn_tree(c, tree));
+        c.places = {tree};
+        CHECK(validate(wood, copy).empty() && scene_problem(wood, 0).empty() && barred(c, {1, 0}) && falls_on(c, tree.to) && !fits(c, {"barrel", tree.to}));
+        CHECK(encode(wood).at("chapters/crossing.json").find("\"terrain\": \"path\"}") != string::npos);
+        CHECK(rd::stage(wood, 0, shown, from).empty() && shown.chapters[0].props.back().model == rd::snag.key);
+        CHECK(rd::lay(shown, shown.chapters[0], plan = {}).empty() && plan.props.back().kind == &rd::snag);
+        CHECK(rd::lay(wood, c, plan = {}).empty() && plan.props.back().kind == &rd::trunk && plan.props[plan.props.size()-2].kind == &rd::snag);
+        CHECK(same(plan.props.back().root(), plan.props[plan.props.size()-2].tile) && plan.terrain[1].rules() == rd::snag.terrain);
+        CHECK(!can_resize(c, 1, 1));
+        rename_refs(wood, Table::Terrain, "path", "ford");
+        CHECK(c.places[0].terrain == "ford");
+        wood.terrain.push_back({{"lake", "Lake"}});
+        wood.terrain.back().radiant = "deep";
+        c.places[0].terrain = "lake";
+        CHECK(rd::lay(wood, c, plan = {}).find("nobody can stand on it") != string::npos);
+    }
+    { // Units stand on a ballista. Its model is in the Scene.
+        auto range = p;
+        range.items.push_back({{"arbalest", "Arbalest"}, 5, {}, "IID_LONGARCH"});
+        auto& c = range.chapters[0];
+        c.places[0] = {"ballista", {1, 0}, {}, {}, "arbalest", 3};
+        CHECK(validate(range, copy).empty() && scene_problem(range, 0).empty() && needed(c, {1, 0}) && !barred(c, {1, 0}));
+        CHECK(encode(range).at("chapters/crossing.json").find("{\"kind\": \"ballista\", \"x\": 1, \"y\": 0, \"item\": \"arbalest\", \"turn\": 3}") != string::npos);
+        CHECK(rd::stage(range, 0, shown, from).empty() && shown.chapters[0].places.empty() && shown.chapters[0].props.back().model == rd::ballista.key);
+        CHECK(rd::lay(shown, shown.chapters[0], plan = {}).empty() && plan.props.back().kind == &rd::ballista);
+        CHECK(rd::lay(range, c, plan = {}).empty() && plan.props.back().kind == &rd::ballista && plan.props.back().turn == 3 && plan.terrain[1].rules() == rd::ballista_ground);
+        c.units[0].position = {1, 0};
+        CHECK(validate(range, copy).empty() && scene_problem(range, 0).empty());
+        CHECK(references(range, Table::Items, "arbalest").back().label.find("Ballista 1") != string::npos);
+        CHECK(rd::arch("IID_KILLERARCH") && !rd::arch("IID_ONAGER") && !rd::arch(""));
+    }
+    { // A house next to a visit that can be destroyed gets the ruin that it leaves, on its own tiles.
+        rd::Piece cottage;
+        cottage.key = "bmap0202/house_crm01", cottage.label = "Cottage", cottage.map = "bmap0202", cottage.model = "house_crm01";
+        cottage.width = 3, cottage.depth = 2, cottage.terrain = "\x96\xaf\x89\xc6";
+        rd::learn(std::vector<rd::Piece>{cottage});
+        auto town = p;
+        auto& c = town.chapters[0];
+        c.map.assign(4, std::vector<string>(8, c.map[0][0]));
+        c.heights.clear(), c.units.clear(), c.reach.reset();
+        c.props = {{cottage.key, {0, 0}}, {cottage.key, {4, 0}}};
+        c.places = {{"visit", {1, 2}, {}, "Go."}};
+        const auto ruins = [&] { return std::count_if(plan.props.begin(), plan.props.end(), [](auto& prop) { return prop.kind == &rd::ruin; }); };
+        CHECK(rd::lay(town, c, plan = {}).empty() && plan.props.size() == 2 && ruins() == 0);
+        c.places[0].destroyable = true;
+        CHECK(rd::lay(town, c, plan = {}).empty() && plan.props.size() == 3 && ruins() == 1 && plan.props[0].kind == &rd::ruin && same(plan.props[0].tile, plan.props[1].tile));
+        c.places[0].position = {1, 3}; // too far from both
+        CHECK(rd::lay(town, c, plan = {}).empty() && ruins() == 0);
+    }
     // The item of a victory and the character of a personal weapon follow their records, also to a chapter tried alone.
     p.chapters[0].places.clear();
     p.chapters[0].prize = "salve";
@@ -667,7 +741,9 @@ static int check_army(const fs::path& copy) {
     CHECK((p.chapters[0].places[0].stock == Names{"salve", "ointment"}) && validate(p, copy).empty());
     rename_refs(p, Table::Items, "ointment", "salve"); // which it sells already
     CHECK(p.chapters[0].places[0].stock == Names{"salve"} && validate(p, copy).empty());
-    CHECK(rd::shop_of("flame") == string("armory") && rd::shop_of("rod") == string("vendor") && !*rd::shop_of("blow"));
+    CHECK(rd::sells("armory", "flame") && rd::sells("vendor", "flame") && rd::sells("vendor", "rod") && !rd::sells("armory", "rod"));
+    CHECK(rd::sells("secret", "sword") && rd::sells("secret", "rod") && rd::sells("secret", "item") && !rd::sells("secret", "blow"));
+    CHECK(rd::sells("armory", "sword") && !rd::sells("vendor", "sword") && !rd::sells("armory", "blow") && !rd::sells("vendor", "blow"));
 
     // Moments: they live with their lines, take the units they need, and stay out of the Scene.
     p = doc.project;
@@ -689,6 +765,44 @@ static int check_army(const fs::path& copy) {
         CHECK(!set_moment(c, 0, "arrival", {4, 1}).empty() && c.moments[0].kind == "talk");
         c.units[2].turn = 2;
         CHECK(set_moment(c, 0, "arrival", {4, 1}).empty() && c.moments[0].unit == c.units[2].id && moment_name(c.moments[0]) == "Arrival" && validate(q, copy).empty());
+        c.units[2].turn = 1; // in the enemies' phase
+        CHECK(!validate(q, copy).empty());
+        c.units[2].enemy_phase = true;
+        CHECK(validate(q, copy).empty());
+        // Another one may come to the same tile at another time. The scene shows the first, a try has both.
+        auto second = c.units[2];
+        second.id = "second";
+        second.enemy_phase = false;
+        second.turn = 2;
+        c.units.insert(c.units.begin() + 2, second);
+        CHECK(validate(q, copy).empty() && occupant(c, second.position) == 3 && occupant(c, second.position, "second") == 2 && occupant(c, {4, 1}, "second") != 2);
+        CHECK(unit_label(q, c, c.units[2]) != unit_label(q, c, c.units[3]));
+        CHECK(rd::stage(q, 0, shown, from).empty() && shown.chapters[0].units.size() == 3 && from[2] == 3);
+        CHECK(rd::stage(q, 0, shown, from, true).empty() && shown.chapters[0].units.size() == 4);
+        { // under a condition. In a try the flags of the chapters before are known, those of this one are not
+            auto more = q;
+            auto& d = more.chapters[0];
+            auto& u = d.units[2];
+            const string flag = more.flags[0];
+            u.flag = flag;
+            CHECK(validate(more, copy).empty() && flag_used(more, flag) && arrival_name(u) == "Turn 2, if " + flag);
+            auto renamed = more;
+            rename_flag(renamed, flag, "alarm");
+            CHECK(renamed.chapters[0].units[2].flag == "alarm" && validate(renamed, copy).empty());
+            CHECK(rd::stage(more, 0, shown, from).empty() && !shown.chapters[0].units[2].sometimes());
+            CHECK(rd::stage(more, 0, shown, from, true).empty() && shown.chapters[0].units[2].flag == flag && shown.flags == Names{flag}); // never set: never there
+            CHECK(validate(shown, copy).empty());
+            u.unless = std::exchange(u.flag, {});
+            CHECK(rd::stage(more, 0, shown, from, true).empty() && !shown.chapters[0].units[2].sometimes());
+            d.moments[0].sets = {flag};
+            CHECK(rd::stage(more, 0, shown, from, true).empty() && shown.chapters[0].units[2].unless == flag && shown.flags == Names{flag});
+            u.players();
+            CHECK(!u.sometimes());
+        }
+        c.units[2].turn = 1;
+        c.units[2].enemy_phase = true;
+        CHECK(!validate(q, copy).empty());
+        c.units.erase(c.units.begin() + 2);
         CHECK(rd::stage(q, 0, shown, from, true).empty() && shown.chapters[0].moments.size() == 1);
     }
     { // the enemy joins after the talk: its character is in the army as long as that lasts
@@ -725,6 +839,30 @@ static int check_army(const fs::path& copy) {
             std::swap(d.events.back().flag, d.events.back().unless);
             CHECK(rd::stage(more, 0, from_unless, from, true).empty() && from_unless.chapters[0].events.back().unless == p.flags[0]);
             CHECK(shown.chapters[0].events.back().flag == p.flags[0] && shown.chapters[0].moments.back().sets == Names{p.flags[0]});
+        }
+        { // and one more with it, whose character is in the army as long as that lasts
+            auto more = q;
+            auto& d = more.chapters[0];
+            more.characters.push_back(more.characters.back());
+            more.characters.back().id = "comrade";
+            d.units.push_back(d.units[2]);
+            d.units.back().id = d.units.back().character = "comrade";
+            d.units.back().position = {0, 0};
+            while (occupant(d, d.units.back().position) != int(d.units.size()) - 1) ++d.units.back().position.x;
+            d.units.back().turn = 2;
+            auto tardy = more;
+            CHECK(!set_also(tardy, 0, 0, "comrade", true).empty()); // it could come after the talk
+            d.units.back().turn = 0;
+            const auto alone = encode(more);
+            CHECK(set_also(more, 0, 0, "comrade", true).empty() && d.recruits("comrade") && d.recruits(foe) && more.army.back() == "comrade" && validate(more, copy).empty());
+            CHECK(rd::stage(more, 0, shown, from, true).empty() && shown.chapters[0].recruits("comrade"));
+            auto turned = more;
+            CHECK(deploy_unit(turned, 0, int(d.units.size()) - 1, "player").empty() && turned.chapters[0].moments[0].also.empty() && validate(turned, copy).empty());
+            turned = more;
+            CHECK(deploy_unit(turned, 0, 2, "player").empty() && !turned.chapters[0].recruits("comrade") && !deployed(turned, "comrade", true) && validate(turned, copy).empty());
+            turned = more;
+            CHECK(set_joins(turned, 0, 0, false).empty() && turned.army == army && validate(turned, copy).empty());
+            CHECK(set_also(more, 0, 0, "comrade", false).empty() && encode(more) == alone);
         }
         auto silent = q;
         silent.chapters[0].events.pop_back();
@@ -850,6 +988,32 @@ static int check_army(const fs::path& copy) {
     CHECK(validate(p, copy).empty());
     std::swap(p.army[0], p.army[1]); // whatever the order of the army
     CHECK(blank_chapter(p).units[0].character == "nell");
+    { // Ways: they follow the names, and go with the chapter they lead to
+        auto q = p;
+        q.chapters[0].next = {{q.chapters[2].id, "beacon_warned", {}, {"beacon_warned"}, 0, 9, {}, 0, {"nell"}, {"ivo"}}};
+        CHECK(validate(q, copy).empty() && flag_used(q, "beacon_warned"));
+        CHECK((earlier(q, 2) == std::vector<size_t>{0, 1}) && earlier(q, 1) == std::vector<size_t>{0} && earlier(q, 0).empty());
+        CHECK(shown_numbers(q) == (std::vector<int>{1, 2, 3})); // the last one also follows the first
+        q.chapters[1].next = {{}}; // to the ending
+        CHECK(shown_numbers(q) == (std::vector<int>{1, 2, 2}));
+        CHECK(earlier(q, 2) == std::vector<size_t>{0});
+        q.chapters[1].next.clear();
+        rename_flag(q, "beacon_warned", "seen");
+        CHECK(q.chapters[0].next[0].flag == "seen" && q.chapters[0].next[0].flags[0] == "seen" && validate(q, copy).empty());
+        q.characters[size_t(find_id(q.characters, "ivo"))].id = "ivor";
+        rename_refs(q, Table::Characters, "ivo", "ivor");
+        CHECK(q.chapters[0].next[0].above == std::vector<string>{"ivor"} && validate(q, copy).empty());
+        auto gone = q;
+        gone.chapters[1].departs = {"ivor", "nell"};
+        rename_refs(gone, Table::Characters, "ivor", "ivo");
+        CHECK(gone.chapters[1].departs == (std::vector<string>{"ivo", "nell"}));
+        rename_refs(gone, Table::Characters, "ivo", "nell"); // a replacement that leaves too
+        CHECK(gone.chapters[1].departs == std::vector<string>{"nell"});
+        q.chapters[0].next[0].flag.clear(), q.chapters[0].next[0].flags.clear(), q.chapters[0].next[0].turns = 0, q.chapters[0].next[0].gained.clear(), q.chapters[0].next[0].above.clear();
+        CHECK(validate(q, copy).find("campaign.json#/chapters/1: no way leads to") == 0);
+        remove_chapter(q, 2);
+        CHECK(q.chapters.size() == 2 && q.chapters[0].next.empty() && validate(q, copy).empty());
+    }
     // A broken order stays editable, but is never written.
     doc.before_change();
     std::swap(doc.project.chapters[0], doc.project.chapters[1]);
@@ -968,6 +1132,7 @@ static int check_stage() {
     p = doc.project;
     auto& edward = p.characters.emplace_back(Character{{"edward", "Edward"}, "runner", 20, "PID_EDDIE"});
     CHECK(rd::weapon_kind("rod") == "staff" && rd::weapon_kind("item").empty());
+    CHECK(rd::in_triangle("axe") && rd::in_triangle("fire") && !rd::in_triangle("bow") && !rd::in_triangle("staff") && !rd::in_triangle(""));
     CHECK(weapon_for(p, catalog, edward).empty()); // the knife copies an Iron Sword, of rank D
     catalog.jobs[0].start = {{"sword", "D"}, {"staff", "E"}};
     CHECK(weapon_for(p, catalog, edward) == "knife");

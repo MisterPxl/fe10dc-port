@@ -57,6 +57,9 @@ void fn_80108E20(Hist* h, int mode);
 extern Game lbl_803CAB38;
 
 static inline void Reset(Hist* h) {
+#if TARGET_PC
+    h->lo = 0;
+#endif
     h->f0 = 0;
     h->f1 = h->f0;
     h->f2 = h->f1;
@@ -96,6 +99,18 @@ void fn_801089B4(Hist* h, UnitA* u, u8 v) {
     Reset(h);
     h->f3 = v;
 }
+#if TARGET_PC
+/* A campaign's staff that enrages (port/editor/campaign_host.cpp): the turns of the Shock status, with a mark in two bits that the
+   game never uses, but saves. No disc item has the effect IID_BERSERK_UFX; its code here only ended the other statuses. */
+void fe10_enrage(Hist* h, UnitA* u, u8 v) {
+    fn_801089B4(h, u, v);
+    if (!h->lock) h->lo = 1;
+}
+int fe10_enraged(void* p) {
+    Hist* h = (Hist*)p;
+    return h->f3 != 0 && h->lo == 1;
+}
+#endif
 void fn_80108A20(Hist* h, UnitA* u, u8 v) {
     if (h->lock) return;
     v = Adj(u, v);
@@ -229,7 +244,11 @@ int fn_8010931C(Hist* h) {
 }
 int fn_80109348(Hist* h) {
     if (h->f2) return 1;
+#if TARGET_PC
+    if (h->f3 && !fe10_enraged(h)) return 1;
+#else
     if (h->f3) return 1;
+#endif
     if (h->f0) return 1;
     return h->lock;
 }

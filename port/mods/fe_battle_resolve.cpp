@@ -103,4 +103,10 @@ const char* fe10_fe_bu_item2(const void* bu) {
     const uint8_t* p = battle_bu(bu);
     return p ? id_of(FE10_DATA_ITEM, u32at(p + 0x41C)) : nullptr;
 }
+
+const char* fe10_fe_bu_weapon(const void* bu) {
+    const uint8_t* p = battle_bu(bu);
+    if (!p || static_cast<int8_t>(p[0x47C]) <= 0 || p[0x47D]) return nullptr;
+    return id_of(FE10_DATA_ITEM, u32at(p + 0x3F4));
+}
 }

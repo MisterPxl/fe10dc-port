@@ -82,8 +82,8 @@ void icon(Icon kind, ImVec2 center, Color color, float size) {
     }
 }
 
-Icon place_icon(const string& kind) { return kind == "chest" ? Icon::Box : kind == "door" || kind == "wall" ? Icon::Door :
-                                                       kind == "armory" || kind == "vendor" ? Icon::Item : Icon::Bubble; }
+Icon place_icon(const string& kind) { return kind == "chest" ? Icon::Box : kind == "door" || kind == "wall" ? Icon::Door : kind == "tree" ? Icon::Terrain :
+                                                       kind == "armory" || kind == "vendor" || kind == "secret" || kind == "ballista" ? Icon::Item : Icon::Bubble; }
 
 Color side_color(const string& side) {
     if (side == "player") return blue;

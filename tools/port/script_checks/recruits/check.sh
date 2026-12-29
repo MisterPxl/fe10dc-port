@@ -35,7 +35,7 @@ check "turn 2: Wren comes without the visit, and Dana does not come again" "$(tu
   "C1 T2 dana 6,6; ivo 2,0 lamp; nell 3,0; pia 2,6; rory 2,2; wren 0,4"
 check "the visit to Wren was open in turn 1 and is over then" "$(visits wren) $(visits closed)" "1 0"
 check "chapter 1 is won" "$(said '(END C0101 .*)')" "END C0101 cleared=true turn=2"
-check "chapter 2: Olin joined at the end; Mara never did, and her place is free" "$(turns 'C2 T1' tail)" "C2 T1 nell 0,4; olin 4,4; pia 0,0; rory 2,4"
-check "nor did Tess, whose place is free at its turn" "$(turns 'C2 T2' tail)" "C2 T2 ivo 6,4 lamp; nell 0,4; olin 4,4; pia 0,0; rory 2,4"
-check "each says its lines once, after the visit or as it comes by itself; Olin, who only joins at the end, none" "$(said '(SAID .*)' | paste -sd, -)" \
+check "chapter 2: Olin and Abel joined at the end; Mara never did, and her place is free" "$(turns 'C2 T1' tail)" "C2 T1 abel 6,0; nell 0,4; olin 4,4; pia 0,0; rory 2,4"
+check "nor did Tess, whose place is free at its turn" "$(turns 'C2 T2' tail)" "C2 T2 abel 6,0; ivo 6,4 lamp; nell 0,4; olin 4,4; pia 0,0; rory 2,4"
+check "each says its lines once, after the visit or as it comes by itself; Olin and Abel, who only join at the end, none" "$(said '(SAID .*)' | paste -sd, -)" \
   "SAID T1 Take me,SAID T1 I am Ivo.,SAID T1 Take me,SAID T1 I am Dana.,SAID T2 I am Wren.,SAID T2 ?"

@@ -34,6 +34,33 @@ std::vector<uint32_t> table(const Image& image, const char* name, uint32_t size)
     return out;
 }
 
+// Rows for the chapters that the disc does not have, like that of the first one. The table moves to the end of the data.
+// They come before the row without a chapter, which serves every other one: the game takes the first that fits.
+void add_chapters(Image& image, const std::vector<uint32_t>& rows, const std::vector<Slot>& slots, size_t count) {
+    auto& data = image.data;
+    const auto label = std::find_if(image.labels.begin(), image.labels.end(), [](auto& l) { return l.name == "SND_MAP_BGM_DATA"; });
+    const std::set<uint32_t> fields(image.pointers.begin(), image.pointers.end());
+    const auto model = std::find_if(rows.begin(), rows.end(), [&](uint32_t at) { return be(data, at) && text(data, be(data, at)) == slots[0].script; });
+    if (model == rows.end()) return;
+    align(data);
+    label->offset = uint32_t(data.size());
+    word(data, uint32_t(rows.size() + count - campaign::disc_chapters));
+    std::vector<uint32_t> names; // of the new rows
+    const auto copy = [&](uint32_t from) {
+        const auto to = uint32_t(data.size());
+        for (uint32_t i = 0; i < chapter_size; i += 4) {
+            word(data, be(data, from + i));
+            if (fields.count(from + i)) image.pointers.push_back(to + i);
+        }
+        return to;
+    };
+    const auto rest = std::find_if(rows.begin(), rows.end(), [&](uint32_t at) { return !be(data, at); });
+    for (auto at = rows.begin(); at != rest; ++at) copy(*at);
+    for (size_t i = campaign::disc_chapters; i < count; ++i) names.push_back(copy(*model));
+    for (auto at = rest; at != rows.end(); ++at) copy(*at);
+    for (size_t i = 0; i < names.size(); ++i) set_be(data, names[i], uint32_t(push(data, slots[campaign::disc_chapters + i].script)));
+}
+
 bool read_table(const Disc& disc, Image& out) {
     Bytes file, raw;
     return disc(table_file, file) && lz10_read(file, raw) && out.read(raw);
@@ -130,8 +157,13 @@ string add_music(const Project& p, const std::vector<Slot>& slots, const Disc& d
     Image image;
     if (!read_table(disc, image)) return string("Cannot read ") + table_file + " of your disc.";
     auto& data = image.data;
-    const auto sounds = table(image, "SND_BGM_DATA", sound_size), chapters = table(image, "SND_MAP_BGM_DATA", chapter_size);
+    const auto sounds = table(image, "SND_BGM_DATA", sound_size);
+    auto chapters = table(image, "SND_MAP_BGM_DATA", chapter_size);
     if (sounds.empty() || chapters.empty()) return table_file + unknown;
+    if (std::any_of(p.chapters.begin() + std::ptrdiff_t(std::min(p.chapters.size(), campaign::disc_chapters)), p.chapters.end(), [](auto& c) { return !c.music.empty(); })) {
+        add_chapters(image, chapters, slots, p.chapters.size());
+        chapters = table(image, "SND_MAP_BGM_DATA", chapter_size);
+    }
     std::map<string, uint32_t> by_name; // of the table
     for (auto at : sounds) by_name.emplace(text(data, be(data, at)), at);
 

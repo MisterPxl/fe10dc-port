@@ -1,11 +1,13 @@
 """Writes a campaign of two chapters where units of other sides join the army in a talk.
-usage: make.py SAMPLE NEW_CAMPAIGN"""
+usage: make.py SAMPLE NEW_CAMPAIGN [both]
+With `both`: one chapter, where a talk brings several units."""
 import json
 import os
 import shutil
 import sys
 
 sample, out = sys.argv[1:3]
+both = sys.argv[3:] == ['both']
 shutil.copytree(sample, out)
 
 
@@ -34,7 +36,8 @@ def other(who, side, x, y, items, turn=None):
 
 
 def chapter(name, units, talks, victory, flags=(), more=()):
-    moments = [{'id': '%s_%s' % pair, 'on': 'talk', 'unit': pair[0], 'with': pair[1], 'joins': True} for pair in talks]
+    moments = [dict({'id': '%s_%s' % pair[:2], 'on': 'talk', 'unit': pair[0], 'with': pair[1], 'joins': True},
+                    **({'also': pair[2]} if pair[2:] else {})) for pair in talks]
     moments += more
     for m in moments:
         if m['id'] in flags:
@@ -51,17 +54,28 @@ def chapter(name, units, talks, victory, flags=(), more=()):
 
 ALL = ['swayed', 'greeted', 'missed']  # by a talk that recruits, by one that a recruit starts, by nobody
 army = ['nell', 'rory', 'pia', 'olin', 'ivo', 'dana', 'wren', 'mara', 'tess', 'greta']
+if both:
+    army = ['nell', 'rory', 'pia', 'olin', 'wade', 'yuri', 'quin', 'tess']
 people = army + ['vera']
 db = load('database.json')
 db['characters'] = [{'id': m, 'name': m.capitalize(), 'class': 'warden' if m == 'tess' else 'runner', 'hp': 1 if m == 'tess' else 18,
                      'base': 'PID_GOON' if m == 'tess' else 'PID_EDDIE', 'skills': []} for m in people]
 save('database.json', db)
 campaign = load('campaign.json')
-campaign.update(chapters=['first', 'second'], army=army, flags=ALL)
+campaign.update(chapters=['both'] if both else ['first', 'second'], army=army, flags=ALL)
 save('campaign.json', campaign)
 for name in os.listdir(os.path.join(out, 'chapters')):
     os.remove(os.path.join(out, 'chapters', name))
 
+if both:
+    # Olin defeats Tess. Nell wins over Wade, an ally, and Yuri, an enemy, with him; Tess is not there any more. That ends the talk of Rory.
+    # The one of Pia names Wade too, who is the player's by then.
+    chapter('both', [
+        member('nell', 'join', 0, 0), member('rory', 'join', 0, 2), member('pia', 'join', 0, 4), member('olin', 'join', 0, 6, ['knife']),
+        other('wade', 'ally', 3, 0, ['lamp']), other('yuri', 'enemy', 3, 2, ['knife']), other('quin', 'ally', 3, 4, []), other('tess', 'enemy', 3, 6, ['hatchet']),
+        other('vera', 'enemy', 9, 6, [])],
+        [('nell', 'wade', ['yuri', 'tess']), ('rory', 'yuri', ['wade']), ('pia', 'quin', ['wade'])], {'kind': 'rout'}, {'nell_wade': 'swayed'})
+    sys.exit()
 # Vera is an ally whom Ivo can talk to once he has joined.
 # Nell or Rory can win Ivo over, Pia Dana, an ally, and Wren, who arrives at turn 2. Olin defeats Tess before anybody talks to her, and nobody
 # talks to Mara.

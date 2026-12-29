@@ -20,7 +20,7 @@ and everything on Windows x64.
 `FE10_VFS_SELFTEST=1` makes `DVDInit` exercise the API against the loaded disc (buffer over a
 disc file, entry number kept, original data, removal, a new file found by the game's lookup
 in another letter case and by a relative path, removal and re-use of its entry, refusal of an
-empty path and of a directory) and print `fe10: VFS self-test passed` or one line per failed
+empty path and of a directory, a folder shown under a second name with `link_folder`) and print `fe10: VFS self-test passed` or one line per failed
 check. With a list instead of `1` (`FE10_VFS_SELFTEST=Sound/strm/x.brstm:zz/new.bin`), it
 also prints for each disc path its entry number, length, source (`buffer`, `mod` or `disc`)
 and host file, or `missing`. Use it to see which mod's file a path resolves to.

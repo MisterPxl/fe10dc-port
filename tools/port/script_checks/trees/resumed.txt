@@ -1,0 +1,44 @@
+# The battle save of turn 2. The western tree has 33 HP left of 100: one more attack takes it down only if they were kept.
+wait 2600
+need 0 40 6000
+press 0x200 4 40
+press 0x200 4 40
+press 0x200 4 40
+wait 100
+shot
+log MARK west
+cursor 16 8
+wait 30
+press 0x100 4 60
+press 0x100 4 150
+pick Break Terrain
+wait 60
+press 0x100 4 60
+press 0x100 4 60
+press 0x100 4 60
+wait 600
+shot
+wait 30
+log MARK south
+cursor 8 10
+wait 30
+press 0x100 4 60
+cursor 9 11
+wait 20
+press 0x100 4 300
+shot
+pick Wait
+wait 100
+log MARK north
+cursor 14 14
+wait 30
+press 0x100 4 60
+cursor 15 12
+wait 20
+press 0x100 4 300
+pick Wait
+wait 100
+shot
+wait 30
+log MARK end
+quit

@@ -7,7 +7,7 @@
 #include <utility>
 #include <vector>
 
-namespace fe10::editor::rd { struct ClassLook; }
+namespace fe10::editor::rd { struct ClassLook; struct Promotion; struct Weapon; struct ItemUse; struct OwnModel; struct Members; }
 namespace fe10::campaign::host {
 
 // Call before anything reads a setting. Checks the package, builds its files from the disc in `files`, then
@@ -19,13 +19,17 @@ const char* title(); // the campaign's name, UTF-8
 
 void mount(); // once the disc's file table is read, before scripts start
 void frame(); // game thread
-// Items that work like another one, from then on: new item ID, copied item ID.
-void share_effects(const std::vector<std::pair<std::string, std::string>>& effects);
+void share_effects(const std::vector<editor::rd::ItemUse>& effects); // items that work like another one, from then on
 const char* keep(const std::string& text); // a copy where the game can point to it, for good. Null without memory
 void serve_shops(); // adds the commands that open one from a script. campaign_shop.cpp
+void share_members(const std::vector<editor::rd::Members>& shops); // who may enter a shop. campaign_shop.cpp
 void share_looks(const std::vector<editor::rd::ClassLook>& looks);
+void share_promotion(const editor::rd::Promotion& promotion);
+void share_weapons(const std::vector<editor::rd::Weapon>& weapons); // what they do beside their numbers
 // Each character of a campaign, and the one of the disc that it copies.
 void share_people(const std::vector<std::pair<std::string, std::string>>& people);
+
+void share_models(const std::vector<editor::rd::OwnModel>& models); // battle models of their own
 
 // The profile of this exact version of a campaign: its saves never meet those of another one.
 std::filesystem::path profile(const std::filesystem::path& user, const std::string& id, const std::string& content);

@@ -7,15 +7,19 @@ set -e
 OUT=$(abspath "${1:?OUT_DIR}"); HERE=$CHECKS/shops
 [[ -e $OUT ]] && { echo "$OUT exists: choose a new folder"; exit 1; }
 TOOLS=$(dirname "$HOST"); EXE=; [[ -f $TOOLS/fe10_campaign_build.exe ]] && EXE=.exe
+[[ -x $TOOLS/fe10_campaign_pack$EXE ]] || TOOLS=$TOOLS/editor
 cd "$ROOT"
 mkdir -p "$OUT/user/nand"
 py "$HERE/make.py" "$ROOT/sdk/campaigns/river-post-2" "$OUT/source"
 "$TOOLS/fe10_campaign_pack$EXE" "$OUT/source" "$DISC" "$OUT/package" > "$OUT/pack.log"
 "$TOOLS/fe10_campaign_build$EXE" "$OUT/source" "$DISC" "$OUT/built" > "$OUT/build.log"
 py "$CHECKS/campaign/verify.py" "$OUT/source" "$DISC" "$OUT/built/files" || true
-profile=$OUT/user/campaigns/river-post/saves/$(sed -nE 's/^content (.{16}).*/\1/p' "$OUT/pack.log")-1
-printf '[mods]\nwatch = on\n' > "$OUT/user/settings.ini"
-mkdir -p "$profile/mods"; cp -R "$HERE/watch" "$profile/mods/"
+watched() {  # USER PACK_LOG: the mod that reports what each unit carries, in the profile of a campaign
+  local profile=$OUT/$1/campaigns/river-post/saves/$(sed -nE 's/^content (.{16}).*/\1/p' "$OUT/$2")-1
+  mkdir -p "$profile/mods"; cp -R "$HERE/watch" "$profile/mods/"
+  printf '[mods]\nwatch = on\n' > "$OUT/$1/settings.ini"
+}
+watched user pack.log
 play() {  # NAME INPUT PACKAGE USER
   env FE10_USER_DIR="$OUT/${4:-user}" FE10_NAND_DIR="$OUT/${4:-user}/nand" FE10_FAST=1 FE10_OFFSCREEN=1 FE10_SHOT_DIR="$OUT" \
     FE10_BOT="$HERE/$1.txt" FE10_AUTOPRESS="$2" FE10_QUIT_FRAME=40000 \
@@ -25,6 +29,7 @@ play() {  # NAME INPUT PACKAGE USER
 py "$HERE/make.py" "$ROOT/sdk/campaigns/river-post-2" "$OUT/card_source" card
 "$TOOLS/fe10_campaign_pack$EXE" "$OUT/card_source" "$DISC" "$OUT/card_package" > "$OUT/card_pack.log"
 mkdir -p "$OUT/card_user/nand"
+watched card_user card_pack.log
 play card "$NEWGAME" card_package card_user &
 play bot "$NEWGAME"
 wait
@@ -44,7 +49,7 @@ open(sys.argv[1], "w", encoding="utf-8").write(text.replace(sys.argv[2], sys.arg
   { "$TOOLS/fe10_campaign_pack$EXE" "$OUT/changed" "$DISC" "$OUT/none" 2>&1 || true; } | tr -d '\r' | sed -nE 's/.*cannot sell (.*)/\1/p'
 }
 echo "-- what the lists of the game would not show"
-check "a tome at a vendor is refused" "$(refused '"mend", "salve"' '"mend", "ember"')" "Ember. Only an armory can."
+check "a sword at a vendor is refused" "$(refused '"mend", "salve"' '"mend", "blade"')" "Blade. Only an armory can."
 check "a staff in an armory is refused" "$(refused '"blade", "hatchet", "ember"' '"blade", "mend"')" "Mend. Only a vendor can."
 echo "-- in the game"
 check "the army starts with its gold, and a sword takes its price" "$(gold bot one-buys)" "open, 1300 G,closed, 840 G"
@@ -54,6 +59,8 @@ check "the other one gets it" "$(bag bot full-buys)" "two 2 blade"
 check "a vendor sells items" "$(gold bot two-buys)" "open, 380 G,closed, 80 G"
 check "anybody in the army can get them" "$(bag bot two-buys)" "one 3 salve"
 check "a copy of the Silver Card halves the prices" "$(gold card one-buys)" "open, 1300 G,closed, 1070 G"
+check "a vendor sells tomes" "$(gold card two-buys)" "open, 1070 G,closed, 810 G"
+check "the tome is in the pack" "$(bag card two-buys)" "one 3 ember"
 echo "-- the battle save of turn 2, resumed"
 check "the shop is still open" "$(has resumed again)" 1
 check "the gold is what was left" "$(gold resumed again)" "open, 80 G,closed, 80 G"

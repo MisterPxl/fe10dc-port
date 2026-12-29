@@ -118,6 +118,10 @@ string flat(Image& out, const Image& disc, const Image& light, const Plan& plan,
         one[1] = uint8_t(x);
         one[2] = uint8_t(y);
         one[3] = uint8_t(256 - 64*prop.turn); // its degrees go down
+        if (prop.kind == &ballista) { // half a tile, in 64ths
+            one[4] = uint8_t(prop.turn == 1 ? 32 : prop.turn == 3 ? -32 : 0);
+            one[5] = uint8_t(prop.turn == 0 ? 32 : prop.turn == 2 ? -32 : 0);
+        }
         const auto kind = 1 + (std::find(kinds.begin(), kinds.end(), prop.kind) - kinds.begin());
         one[6] = uint8_t(kind >> 8);
         one[7] = uint8_t(kind);
@@ -125,7 +129,7 @@ string flat(Image& out, const Image& disc, const Image& light, const Plan& plan,
         one[9] = uint8_t(prop.tile.y);
         one[10] = uint8_t(prop.tile.x + prop.width() - 1);
         one[11] = uint8_t(prop.tile.y + prop.depth() - 1);
-        const float height = -plan.foot(prop)/10.f + (prop.deck() ? prop.kind->rise/100.f : 0.f);
+        const float height = -plan.foot(prop)/10.f + (prop.deck() ? prop.kind->rise/100.f : 0.f) - (prop.kind == &trunk ? trunk_sinks/100.f : 0.f);
         uint32_t bits;
         std::memcpy(&bits, &height, 4);
         set_be(one, 12, height ? bits : 0);
@@ -144,7 +148,7 @@ string flat(Image& out, const Image& disc, const Image& light, const Plan& plan,
     head[14] = uint8_t(plan.width/2);
     head[15] = uint8_t(plan.height/2);
     head[17] = uint8_t(std::min(plan.margin.x, plan.margin.y)); // units cannot enter this border
-    const bool doors = std::any_of(kinds.begin(), kinds.end(), opens);
+    const bool doors = std::any_of(kinds.begin(), kinds.end(), [](auto* k) { return opens(k) || k == &ruin; });
     set_be(head, 20, doors ? be(head, 20) | 0x10000000u : be(head, 20) & ~0x10000000u); // the roof layer
     shader[18] = 0; // no material override
 
@@ -165,18 +169,22 @@ string flat(Image& out, const Image& disc, const Image& light, const Plan& plan,
     const string margin = grounds[std::size(grounds) - 1].name;
     std::vector<string> grid(size_t(plan.width)*plan.height, margin);
     for (auto& paint : plan.terrain) grid[size_t(paint.tile.y)*plan.width + paint.tile.x] = paint.rules();
-    auto opened = grid; // with every door open and every cracked wall down
+    auto opened = grid; // with every door open and every cracked wall and dead tree down
     std::vector<bool> doorway(grid.size());
     for (auto& prop : plan.props) if (opens(prop.kind)) doorway[size_t(prop.tile.y)*plan.width + prop.tile.x] = true;
     for (auto& paint : plan.terrain)
         if (const size_t at = size_t(paint.tile.y)*plan.width + paint.tile.x; doorway[at]) opened[at] = paint.own.empty() ? paint.name : paint.own;
+    auto low = doorway; // no scenery stands here on the main layer
+    for (auto& prop : plan.props)
+        for (int y = 0; prop.kind == &ruin && y < prop.depth(); ++y)
+            for (int x = 0; x < prop.width(); ++x) low[size_t(prop.tile.y + y)*plan.width + prop.tile.x + x] = true;
     std::vector<int> tops(grid.size(), -1); // of the scenery, in raw units
     for (auto& prop : plan.props)
         for (int y = 0; *prop.terrain && !prop.deck() && y < prop.depth(); ++y)
             for (int x = 0; x < prop.width(); ++x)
                 tops[size_t(prop.tile.y + y)*plan.width + prop.tile.x + x] = 200*plan.foot(prop) + 20*prop.kind->top;
     // Units and cursor stand on the base layer, terrain comes from the main one, or from the roof one under a
-    // closed door. Tiles share equal panels.
+    // closed door or a house that has not fallen. Tiles share equal panels.
     struct Layer { const char *index, *panels; const std::vector<string>* names; };
     std::vector<Layer> layers{{"panelindex", "uniquepanel", &opened}, {"baseindex", "basepanel", nullptr}};
     if (doors) layers.push_back({"roofindex", "roofpanel", &grid});
@@ -188,7 +196,7 @@ string flat(Image& out, const Image& disc, const Image& light, const Plan& plan,
             for (int x = 0; x < plan.width; ++x) {
                 Bytes corner;
                 const size_t at = size_t(y)*plan.width + x;
-                const int top = !layer.names || (layer.names == &opened && doorway[at]) ? -1 : tops[at];
+                const int top = !layer.names || (layer.names == &opened && low[at]) ? -1 : tops[at];
                 for (auto [i, j] : {std::pair{0, 0}, {1, 0}, {0, 1}, {1, 1}}) // 2000 a tile, up is negative
                     half(corner, uint32_t(top < 0 ? -20*plan.stand_at(x, y, i, j) : -top));
                 const string& name = layer.names ? (*layer.names)[at] : margin;

@@ -63,26 +63,26 @@ function gba.effective(attack: number, carry: number, might: number): number
 end
 
 -- What the module needs of the weapon that a unit holds, nil without one.
-type Weapon = { weight: number, might: number, against: number, magic: boolean, bare: boolean }
+type Weapon = { weight: number, might: number, against: number, magic: boolean, bare: boolean, reaver: boolean }
 local weapons: { [string]: Weapon } = {}
+local function known(iid: string): Weapon?
+	if not weapons[iid] then
+		local record = data.find("item", iid)
+		local fields = record and data.get("item", record)
+		if not fields then return nil end
+		local kind = fields.type2_rt :: number
+		weapons[iid] = {
+			weight = fields.weight :: number, might = fields.might :: number, against = fields.effective_vs_rt :: number,
+			magic = kind >= 6 and kind <= 10 or kind >= 16 and kind <= 18,
+			bare = bit32.band(fields.flags_lo :: number, 0x4000) ~= 0, -- a ballista: no statistic in the attack
+			reaver = bit32.band(fields.flags_lo :: number, 0x400) ~= 0, -- the field "reaver" of an item
+		}
+	end
+	return weapons[iid]
+end
 local function held(unit: Unit): Weapon?
 	for _, item in unit.items do
-		if item.flags >= 0x80 then -- equipped
-			local weapon = weapons[item.iid]
-			if not weapon then
-				local record = data.find("item", item.iid)
-				local fields = record and data.get("item", record)
-				if not fields then return nil end
-				local kind = fields.type2_rt :: number
-				weapon = {
-					weight = fields.weight :: number, might = fields.might :: number, against = fields.effective_vs_rt :: number,
-					magic = kind >= 6 and kind <= 10 or kind >= 16 and kind <= 18,
-					bare = bit32.band(fields.flags_lo :: number, 0x4000) ~= 0, -- no statistic in the attack
-				}
-				weapons[item.iid] = weapon
-			end
-			return weapon
-		end
+		if item.flags >= 0x80 then return known(item.iid) end -- equipped
 	end
 	return nil
 end
@@ -106,11 +106,18 @@ function gba.apply(options: Options?)
 	local bosses, thieves = o.bosses or {}, o.thieves or {}
 	local power, promoted = o.power or {}, o.promoted or {}
 
-	-- Triangle: 1 damage and 15 hit. The game gives the side that has the advantage.
+	-- Triangle: 1 damage and 15 hit, twice as much when one of the two weapons turns it around. The game gives the
+	-- side that has the advantage, already turned.
+	local function turns(index: number?): boolean
+		local unit = index and units.get(index)
+		local weapon = unit and held(unit)
+		return weapon ~= nil and weapon.reaver
+	end
 	battle.on_triangle(function(e)
+		local times = if turns(e.attacker) ~= turns(e.defender) then 2 else 1
 		return {
-			attacker_damage = math.sign(e.attacker_damage), attacker_hit = 15 * math.sign(e.attacker_hit),
-			defender_damage = math.sign(e.defender_damage), defender_hit = 15 * math.sign(e.defender_hit),
+			attacker_damage = times * math.sign(e.attacker_damage), attacker_hit = 15 * times * math.sign(e.attacker_hit),
+			defender_damage = times * math.sign(e.defender_damage), defender_hit = 15 * times * math.sign(e.defender_hit),
 		}
 	end)
 
@@ -123,12 +130,13 @@ function gba.apply(options: Options?)
 
 	-- Speed: constitution carries the weapon, not strength. Hit: half of the luck. The game decides on a
 	-- second attack from this speed, 4 above the other's in both games. An effective weapon has twice its might.
+	-- A ballista has the strength of its archer.
 	battle.on_forecast(function(f)
 		local function side(s: ForecastSide, other: ForecastSide): (ForecastSideChange?)
 			local unit = s.unit and units.get(s.unit)
 			local now = s.unit and units.stats(s.unit)
 			if not unit or not now then return nil end
-			local weapon = held(unit)
+			local weapon = if s.weapon then known(s.weapon) else held(unit) -- whoever shoots with a ballista still holds a bow
 			local weight = if weapon then weapon.weight else 0
 			local change = gba.speed(now.spd, weight, now.con) - gba.speed(now.spd, weight, now.str)
 			local new: ForecastSideChange = { speed = s.speed + change, avoid = s.avoid + 2 * change, hit = s.hit - now.lck + now.lck // 2 }
@@ -136,6 +144,7 @@ function gba.apply(options: Options?)
 			if weapon and foe and bit32.band(weapon.against, kind(foe.jid)) ~= 0 then
 				new.attack = gba.effective(s.attack, if weapon.bare then 0 elseif weapon.magic then now.mag else now.str, weapon.might)
 			end
+			if weapon and weapon.bare then new.attack = (new.attack or s.attack) + now.str end
 			return new
 		end
 		local a, d = side(f.attacker, f.defender), side(f.defender, f.attacker)

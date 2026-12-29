@@ -14,13 +14,38 @@ constexpr int builder_version = 1;
 // it looks like, and the only weapon type it does with: a position in weapon_types, -1 for all the others.
 struct ClassLook { string job, base; int weapon = -1; };
 
+// What the host tells the game about promotion.
+struct Promotion {
+    bool lines = false;      // the project has its own line of classes: the tiers of the disc do not count
+    bool by_item = false;    // never by a level
+    std::vector<std::pair<string, std::vector<string>>> items; // the classes that an item promotes, when not all
+};
+
+// Someone with a battle model of its own, which files of the campaign hold in zu/FOLDER, and zu/FOLDER_sky for one that
+// flies. The motions stay those of the disc's folder zu/FROM.
+struct OwnModel { string person, folder, from; };
+
+// A weapon that does more than its record says: one of weapon_effects but `drains`, which the game knows, or magic.
+struct Weapon { string id, effect; bool magic = false; };
+
+// A new item, the disc's item that it copies, and the one whose effect it has: the copied one, but for a staff that enrages or warps.
+struct ItemUse { string item, base, effect; };
+
+// A shop for those who carry an item: the script of its chapter, its tile in the scene, and the item.
+struct Members { string script; int x, y; string item; };
+
 struct Built {
     Files files; // by disc path
-    // Items that need the effect of another one when used: new item ID, copied item ID. The game finds an
-    // effect by the name <IID>_UFX, which only the host can register.
-    std::vector<std::pair<string, string>> effects;
+    // Items that need the effect of another one when used. The game finds an effect by the name <IID>_UFX, which only the host
+    // can register.
+    std::vector<ItemUse> effects;
     std::vector<ClassLook> looks;
+    Promotion promotion;
+    std::vector<Weapon> weapons; // those that the host has to help
     std::vector<std::pair<string, string>> people; // new character ID, copied character ID
+    std::vector<OwnModel> models;
+    std::vector<Members> members;
+    std::vector<string> notes; // what this disc cannot show: not an error for a player, one for the author
 };
 
 // Returns an error for the designer, or nothing. `out` is unchanged on failure. `alone` is for a project of one
@@ -84,7 +109,8 @@ inline string pid(const string& id) { return "PID_" + id; }
 inline string jid(const string& id) { return "JID_" + id; }
 size_t weapon_type(const string& type); // position in weapon_types. records.cpp
 string weapon_kind(const string& word); // of weapon_types, for a Gear::type of the disc. Empty: no weapon
-const char* shop_of(const string& type); // the kind of place that can sell it, for a Gear::type. Empty: none has a list for it
+bool in_triangle(const string& kind); // of weapon_types: whether the weapon triangle counts it
+bool sells(const string& shop, const string& type); // whether this kind of place has a page for it, for a Gear::type. records.cpp
 inline string iid(const string& id) { return "IID_" + id; }
 inline string fid(const string& id) { return "FID_" + id; }
 inline string large_fid(const string& id) { return "FID_L_" + id; } // the game looks for "FID_L_"
@@ -103,7 +129,10 @@ inline std::vector<string> defeat_labels(const Chapter& c, size_t n) {
 constexpr size_t longest_id = 15; // the longest item name of the disc has 19 bytes
 
 constexpr int ending_slot = 55;      // CFINAL
-// The slots of the disc in play order; empty when the data has an unknown layout.
+// The number of a chapter of the project, from 0, in the game. After the slots of the disc come new ones, past CFINAL.
+constexpr int slot_number(size_t chapter) { return int(chapter) + (chapter < campaign::disc_chapters ? 1 : 2); }
+static_assert(slot_number(campaign::disc_chapters) == ending_slot + 1 && slot_number(campaign::most_chapters - 1) == 0x4f); // 0x50: the first tutorial
+// The slots of the disc in play order, then those that the builder can add; empty when the data has an unknown layout.
 std::vector<Slot> chapter_slots(const Image& data);
 
 } // namespace fe10::editor::rd

@@ -15,12 +15,84 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import brstm  # noqa: E402
 import dispos  # noqa: E402
 import fe10data  # noqa: E402
+import gmodel  # noqa: E402
+import gmodel_write  # noqa: E402
 import isbin  # noqa: E402
 import lz10  # noqa: E402
 import mess  # noqa: E402
 import pack  # noqa: E402
 import tpl  # noqa: E402
 from nwsnd import Rstm  # noqa: E402
+
+
+class GeometryTest(unittest.TestCase):
+    """A small .gs with a mesh of each kind: skinned with weights, on a palette, on one node."""
+
+    def geo(self):
+        V, rnd = gmodel_write.Vertex, random.Random(5)
+        g = gmodel_write.Geo()
+        layer = struct.pack(">HBBHBB5f", 1, 0, 0, 0, 1, 1, 0, 0, 1, 1, 0)
+        g.materials = [("cloth", struct.pack(">IHBB4B4B4B3I", 0, 0, 1, 0, *[204] * 3, 255, *[0] * 8, 0, 0, 0), [layer])]
+
+        def grid(bones, frac, clr=None):
+            pts = {(x, y): V((x / 2, y / 4, rnd.randrange(9) / 8), (0.0, 0.0, 1.0), ((x / 16, y / 16),), clr, bones(x, y))
+                   for x in range(9) for y in range(7)}
+            return [t for x in range(8) for y in range(6) for t in (
+                (pts[x, y], pts[x + 1, y], pts[x, y + 1]), (pts[x + 1, y], pts[x + 1, y + 1], pts[x, y + 1]))]
+        weights = [gmodel_write.quant_bones(b) for b in (((3, 1),), ((3, .5), (4, .5)), ((1, .2), (2, .3), (3, .4), (4, .05), (5, .05)))]
+        self.assertTrue(all(sum(w for _, w in b) == 256 and len(b) <= 4 for b in weights))
+        g.meshes = [gmodel_write.Mesh(0, 0x3801, 0, 7, 0x804600, grid(lambda x, y: weights[x % 3], 11)),
+                    gmodel_write.Mesh(0, 0x3802, 0, 0, 0x4601, grid(lambda x, y: y % 2 * 3, 10), (4, 5)),
+                    gmodel_write.Mesh(1, 0x5800, 0, 6, 0x5600, grid(lambda x, y: None, 10, (1, 2, 3, 4)))]
+        return g
+
+    def test_round_trip(self):
+        a = self.geo()
+        raw = a.to_bytes()
+        self.assertTrue(gmodel.GModel.check(raw))
+        b = gmodel_write.Geo.from_model(gmodel.GModel(raw))
+        a.bbox = b.bbox
+        for x, y in zip(a.meshes, b.meshes):
+            x.group = y.group
+        self.assertIsNone(gmodel_write.same(a, b))
+        self.assertEqual(b.to_bytes(), raw)
+
+    def test_keep(self):
+        """What did not change stays as in the file, and new vertices come after the old ones."""
+        raw = self.geo().to_bytes()
+        read = lambda: gmodel_write.Geo.from_model(gmodel.GModel(raw))  # noqa: E731
+        old, g = read(), read()
+        self.assertEqual(g.to_bytes(keep=True), raw)
+        for m in g.meshes[:2]:                                                  # move one vertex of each kind, drop a triangle
+            v = m.tris[5][0]
+            m.tris = [tuple(w._replace(pos=(9.5, 1.0, 0.5)) if w == v else w for w in t) for t in m.tris]
+        g.meshes[2].tris.pop()
+        new = g.to_bytes(keep=True)
+        again = gmodel_write.Geo.from_model(gmodel.GModel(new))
+        for x, y in zip(g.meshes, again.meshes):
+            y.group = x.group
+        again.bbox = g.bbox
+        self.assertIsNone(gmodel_write.same(g, again))
+        a, b = gmodel.GModel(raw), gmodel.GModel(new)
+        self.assertEqual(b.positions[:a.pos_count], a.positions)
+        self.assertEqual({k: b.envelope.vertices[k] for k in a.envelope.vertices}, a.envelope.vertices)
+        self.assertTrue(all(x["count_a"] > 1 for x in b.envelope.batches[len(a.envelope.batches):]))
+        self.assertEqual(len(old.meshes), 3)
+
+    def test_batches(self):
+        """What the skinning of the game relies on (fn_8001CD78)."""
+        g = self.geo()
+        v = g.meshes[0].tris[0][0]
+        many = [v._replace(pos=(i / 256, 0.0, 0.0)) for i in range(900)]     # more than one batch can take
+        g.meshes[0].tris += [tuple(many[i:i + 3]) for i in range(0, 900, 3)]
+        env, end = gmodel.GModel(g.to_bytes()).envelope, 0
+        for b in env.batches:
+            self.assertEqual((b["offset"] % 32, b["size"] % 32, (b["offset"] + b["skip"]) % 12), (0, 0, 0))
+            self.assertLessEqual(b["size"], 4096)
+            self.assertGreaterEqual(b["size"], b["skip"] + 12 * b["count_a"])
+            self.assertGreaterEqual(b["first_slot"] // 2, (end + 1) // 2)    # 32 bytes of the result are written at once
+            end = b["first_slot"] + b["count_a"]
+        self.assertGreaterEqual(env.unk0a, end)
 
 
 class Lz10Test(unittest.TestCase):

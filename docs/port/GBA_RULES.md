@@ -25,7 +25,9 @@ require("./gba").apply({ bosses = { PID_batta = true } }) -- PID_ and the ID of 
 | Hit | Weapon + 2 × skill + luck | Weapon + 2 × skill + **half of the luck** | `on_forecast` |
 | Avoid | 2 × attack speed + luck | The same, from the new speed | `on_forecast` |
 | Weapon triangle | 1 damage, 10 hit | 1 damage, **15 hit** | `on_triangle` |
+| Triangle turned around by one of the two weapons, [`reaver`](../formats/campaign.md#reaver) | The same numbers | **Twice**: 2 damage, 30 hit | `on_triangle` |
 | Effective weapon | 3 × (might + triangle) | **2 ×** (might + triangle) | `on_forecast` |
+| Attack with a [ballista](../formats/campaign.md#ballistae) | Its might | Its might + the **strength** of the archer | `on_forecast` |
 | Biorhythm, affinity of the chapter | Yes | None. Supports stay those of the game | `on_biorhythm`, `on_affinity` |
 | EXP | Its own formula | Fight, kill, boss, thief; 1 without damage | `on_exp` |
 | Level-up | One roll for each statistic | All rolled again, twice at most, when none rises. From the random stream of the campaign | `on_levelup_gain` |
@@ -70,6 +72,24 @@ The field [`looks`](../formats/campaign.md#database) gives a class the models of
 
 **Closed on 2026-12-25:** the last words of a boss, with the moment [`death`](../formats/campaign.md#moments), and the factor of effective weapons, two instead of three.
 
+**Closed on 2026-12-28:** weapons that turn the triangle around, with [`reaver`](../formats/campaign.md#reaver). The Japanese ROM changes the sign and doubles both numbers, and does nothing when both weapons do it (the code at 0x2a5d4 of the file).
+`tools/port/script_checks/triangle/check.sh NEW_FOLDER` plays the four pairs with the rules and without, from both sides.
+
+**Closed on 2026-12-28 too:** Nosferatu, Luna and Eclipse, with [`effect`](../formats/campaign.md#effects) of an item: `drains`, `pierces`, `halves`. In the Japanese ROM, byte 31 of an item is 2 for a weapon that drains and 3 for one that halves, and the bit 0x20000 of its abilities (bytes 8 to 11)
+ignores the defense. The code at 0x293f0 of the file sets the attack to half of the HP, rounded up and at least 1, and both critical rates to 0. One difference stays: a might of 0, that of Luna, counts as 1 here. `tools/port/script_checks/tomes/check.sh NEW_FOLDER` plays them with the rules and without.
+
+**Closed on 2026-12-29:** magic swords (Light Brand, Runesword) and the Devil Axe, with [`magic`](../formats/campaign.md#magic) and the effect `backfires` of an item. In the Japanese ROM, the code at 0x2939c of the file takes half of the strength from the attack of items 0x10, 0x11 and 0x99, at any distance, and sets the
+critical rate to 0; the bit 0x40 of byte 8 of an item makes the resistance count. Byte 31 is 4 for the Devil Axe: at 0x2989e, a strike that hits takes the HP of its user, 31 less the luck times in 100. `tools/port/script_checks/weapons/check.sh NEW_FOLDER` plays them with the rules and without.
+
+**Also closed on 2026-12-29:** the staves Berserk and Warp, with the effects [`enrages` and `warps`](../formats/campaign.md#effects). In the Japanese ROM, the code at 0x2cc96 of the file gives the status 4 to the target of item 0x52, beside 3 for Silence and 2 for Sleep, and the code at 0x188c0 makes half of the magic at least 5, the distance of Warp.
+`tools/port/script_checks/fury/check.sh NEW_FOLDER` plays them.
+
+**Also closed on 2026-12-29:** secret shops, with the kind [`secret`](../formats/campaign.md#shops) of a place and its field `needs`. In the Japanese ROM they are the kind 0x15 beside 0x13 (armory) and 0x14 (vendor), and the code at 0x78df0 of the file asks whether the visitor carries item 0x71, the Member Card.
+`tools/port/script_checks/secret/check.sh NEW_FOLDER` plays them.
+
+**Also closed on 2026-12-28:** ballistae, a kind of [place](../formats/campaign.md#ballistae). The three of the ROM have the ranges of the three of the disc. `tools/port/script_checks/ballistae/check.sh NEW_FOLDER` plays them with the rules and without: for that, a side of
+[`on_forecast`](SCRIPTING.md#fe10battle) now says what `weapon` it uses.
+
 **Also closed on 2026-12-23:** the costs and the look of a terrain. `costs` opens a closed preset, so a mountain looks like rock and no more like a marsh.
 The costs in the table are those of the Japanese ROM for the classes of the two chapters.
 
@@ -83,7 +103,7 @@ What stands between a rebuilt chapter and the original, to extend while the two 
 | Faces and map models | Those of the `base` character. Own faces are possible, with eyes and a mouth that move ([pictures](../formats/campaign.md#pictures)), own models are not | Later |
 | Arrow of the biorhythm | The unit window still shows it, without effect | A switch in the engine, if it disturbs |
 | Enemy choices | The enemy's search uses its own copy of the speed rule and does not see the hooks ([SCRIPTING.md](SCRIPTING.md#fe10battle)). Its priorities differ too | Compare the turns first |
-| Magic triangle, reaver weapons, rank S, bonus of the Swordmaster | Left as in Radiant Dawn | Later, when a chapter needs them |
+| Magic triangle, rank S, bonus of the Swordmaster | Left as in Radiant Dawn | Later, when a chapter needs them |
 | Status screen | Whether it shows the new speed and hit was not looked at | Look, then decide |
 | EXP below 1 | The sources disagree on the least EXP of a fight with damage; the module gives 0. It needs an enemy 29 levels lower | Reference copy |
 

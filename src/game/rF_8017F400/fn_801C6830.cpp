@@ -212,7 +212,12 @@ int NAME(void* p) { \
 }
 STAT3(fn_801C8FE8, fn_801088DC, 5)
 STAT3(fn_801C90E0, fn_80108948, 5)
+#if TARGET_PC
+extern void fe10_enrage(void*, void*, int); /* fn_8010889C.cpp */
+STAT3(fn_801C91D8, fe10_enrage, 5)
+#else
 STAT3(fn_801C91D8, fn_8010889C, 0)
+#endif
 void* fn_801C94B8(void* p) { return fn_80081194(lbl_8038AB70, p); }
 void* fn_801C9D00(void* p) { return fn_80081194(lbl_8038AB9C, p); }
 int fn_801C9D10(void* p) {

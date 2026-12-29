@@ -1,6 +1,7 @@
 #include "game/auto/m2c_prelude.h"
 #if TARGET_PC
 FE10_PROTO int fn_8010931C(void *);
+FE10_PROTO int fe10_enraged(void *); /* fn_8010889C.cpp */
 FE10_PROTO int fn_8010E314(unsigned int, unsigned int);
 #else
 s32 fn_8010931C();
@@ -18,6 +19,11 @@ s32 fn_80044FEC(s8 *arg0) {
     if (fn_8010931C(arg0 + 0x110) != 0) {
         return 1;
     }
+#if TARGET_PC
+    if (fe10_enraged(arg0 + 0x110)) { /* acts alone when the phase ends */
+        return 1;
+    }
+#endif
 #if TARGET_PC
     temp_r30 = M2C_FIELD(((s8 *)fe10_p32(M2C_FIELD(arg0, u32 *, 0xF4))), u8 *, 8);
 #else

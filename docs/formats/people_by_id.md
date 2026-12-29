@@ -19,6 +19,7 @@ No code asks for a class or a character by a constant number.
 | --- | --- | --- |
 | `fn_800A6F98` with `FE10BTex` | the colours of a fighter in a battle scene. They go by `AID_*`, then character, class and army. A copy of a soldier of Crimea wore the usual colours of the class (`knisL_b.tpl`), now those of Crimea (`knisL_c.tpl`) | **[V]** `script_checks/looks` |
 | `fn_800A75E8` with `FE10BAnimData` | the model of a fighter: by `AID_*`, character and class, character, class. Two characters have a line that their `AID_*` or class does not lead to. A copy of `PID_RUBALE` had the model `solSb`, now `solSr`. `PID_ASTARTE_AURA` is the other one **[C]** | **[V]** a fight before and after |
+| `fn_800A75E8` with `FE10BAnimData` | the battle model, by `AID_*`, character and class. A character of a campaign with a `model` gets its own (`fe10_unit_model`) | **[V]** `script_checks/models` |
 | the same two, and `fn_800F416C` | the look of a copied class in a battle and on the map (`fe10_unit_look`) | **[V]** `script_checks/looks` |
 
 The host puts the disc's record in place of the copy: `fe10_person_original` (`port/editor/campaign_host.cpp`). With the tables of the disc, 136 of the 461 characters have colours

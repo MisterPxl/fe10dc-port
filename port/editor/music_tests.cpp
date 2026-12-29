@@ -178,6 +178,22 @@ static int check_tables() {
     CHECK(add_music(p, {{"C0101", ""}, {"C0102", ""}, {"C0103", ""}}, disc, art, out).find("cannot be read") != string::npos);
     p.chapters[0].music = "a.wav", p.chapters[1].music = "b.wav";
     CHECK(add_music(p, {{"C0101", ""}, {"C0102", ""}, {"C0103", ""}}, disc, [&](const string&, Bytes& to) { to = one; return true; }, out).find("more music") != string::npos);
+    { // More chapters than the disc: rows of their own. The first of them has music, the second keeps the theme of the first chapter.
+        Project large;
+        large.chapters.resize(fe10::campaign::disc_chapters + 2);
+        large.chapters[fe10::campaign::disc_chapters].music = "BGM_PRO01";
+        std::vector<Slot> places(large.chapters.size(), {"C0101", ""});
+        places[fe10::campaign::disc_chapters].script = "C0556", places[fe10::campaign::disc_chapters + 1].script = "C0557";
+        out.clear();
+        Bytes raw;
+        Image grown;
+        CHECK(add_music(large, places, disc, art, out).empty() && lz10_read(out["Sound/sound_data_en.cms"], raw) && grown.read(raw));
+        const auto label = std::find_if(grown.labels.begin(), grown.labels.end(), [](auto& l) { return l.name == "SND_MAP_BGM_DATA"; });
+        CHECK(label != grown.labels.end());
+        auto cell = [&](size_t row, size_t field) { return at(grown.data, label->offset + 4 + row*0x34 + field); };
+        CHECK(cell(0, 0) == "C0101" && cell(2, 0) == "C0102" && cell(3, 0) == "C0556" && cell(4, 0) == "C0557");
+        CHECK(cell(3, 8) == "BGM_PRO01" && cell(4, 8) == "BGM_MAP00" && cell(0, 8) == "BGM_MAP00");
+    }
     p.chapters.resize(1);
     CHECK(add_music(p, {{"C0199", ""}}, disc, art, out).find("unknown layout") != string::npos);
     for (size_t n = 0; n < sounds.size(); n += 3) { // any answer, but no crash

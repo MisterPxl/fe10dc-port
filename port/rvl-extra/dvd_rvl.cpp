@@ -69,6 +69,7 @@ struct Entry {
     uint32_t discLength;  /* file: bytes of the disc file; 0 for a new file */
     uint32_t hostLength;  /* file: bytes of the mod file `host` */
     bool gone;         /* new file whose only data, a buffer, was removed: not found any more */
+    uint32_t link;     /* new file: the disc's entry whose data it shows (vfs::link_folder), or 0 */
     std::string name;
     std::string path;  /* host path relative to the files root */
     std::string host;  /* mod overlay: absolute host path replacing the disc file, or empty */
@@ -149,6 +150,7 @@ bool gInit;
 /* len bytes (inside the file) of an entry without in-memory data: mod file (`host`), else disc image or
    unpacked disc. The bytes read, or -1 when it cannot be opened or read */
 int64_t readFile(uint32_t ent, const std::string& host, void* dst, size_t len, uint32_t off) {
+    if (gFst[ent].link) ent = gFst[ent].link;
     if (host.empty() && fe10_disc_active()) return ent < gDiscCount ? fe10_disc_read(ent, dst, len, off) : -1;
     FILE* f = openUtf8Read(host.empty() ? gRoot + "/" + gFst[ent].path : host);
     if (!f) return -1;
@@ -312,7 +314,7 @@ bool resolve(const std::string& path, Source& out) {
     if (e < 0 || gFst[(uint32_t)e].dir) return false;
     const Entry& x = gFst[(uint32_t)e];
     out.fromMod = !x.host.empty();
-    out.host = x.host.empty() ? gRoot + "/" + x.path : x.host;
+    out.host = x.host.empty() ? gRoot + "/" + (x.link ? gFst[x.link] : x).path : x.host;
     std::lock_guard<std::mutex> g(gDvdMu);
     out.memory = x.mem;
     out.length = x.length;
@@ -347,6 +349,21 @@ bool remove_buffer(const std::string& path) {
     x.length = x.host.empty() ? x.discLength : x.hostLength;
     x.gone = (uint32_t)e >= gDiscCount && x.host.empty();
     return true;
+}
+int link_folder(const std::string& from, const std::string& to) {
+    const int32_t folder = lookupHost(from);
+    if (folder < 0 || !gFst[(uint32_t)folder].dir) return 0;
+    int count = 0;
+    for (uint32_t i = (uint32_t)folder + 1; i < gFst[(uint32_t)folder].next; i = gFst[i].dir ? gFst[i].next : i + 1) {
+        if (gFst[i].dir) continue;
+        const std::string path = to + gFst[i].path.substr(gFst[i].path.rfind('/'));
+        if (exists(path) || !setNewFile(path, &gFst[i].host, gFst[i].hostLength, gFst[i].mem)) continue;
+        Entry& x = gFst[(uint32_t)lookupHost(path)];
+        x.link = i;
+        x.length = gFst[i].length;
+        ++count;
+    }
+    return count;
 }
 }  // namespace fe10::vfs
 
@@ -390,6 +407,14 @@ void vfsSelfTest(const char* paths) {
     vfs::remove_buffer(fresh);
     uint32_t folder = 1;
     while (folder < gDiscCount && !gFst[folder].dir) ++folder;
+    for (uint32_t i = folder; i + 1 < gDiscCount; ++i) { /* a folder that starts with a file */
+        if (!gFst[i].dir || gFst[i].next == i + 1 || gFst[i + 1].dir || !gFst[i + 1].discLength) continue;
+        const std::string from = gFst[i + 1].path, to = "zz_vfs_selftest/linked" + from.substr(from.rfind('/'));
+        check(vfs::link_folder(gFst[i].path, "zz_vfs_selftest/linked") > 0, "link a folder");
+        std::vector<uint8_t> one, two;
+        check(vfs::read(from, one) && vfs::read(to, two) && one == two, "a linked file has the data of the other");
+        break;
+    }
     check(!vfs::add_buffer("", {1}), "empty path refused");
     if (folder < gDiscCount) check(!vfs::add_buffer(gFst[folder].path, {1}), "directory refused");
     fprintf(stderr, failed ? "fe10: VFS self-test: %d checks FAILED\n" : "fe10: VFS self-test passed\n", failed);

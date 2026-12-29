@@ -1,0 +1,43 @@
+# The save made in the preparations: they are open again, as they were left.
+wait 2600
+shot
+log MARK resumed
+press 0x100 4 200
+shot
+press 0x200 4 200
+press 0x10 4 300
+press 0x100 4 500
+press 0x100 4 300
+need 0 40 6000
+press 0x200 4 40
+press 0x200 4 40
+press 0x200 4 40
+wait 200
+shot
+# Restart, from the preparations.
+log MARK restarted
+restart 0 4000
+wait 900
+shot
+log MARK again
+press 0x10 4 300
+press 0x100 4 500
+press 0x100 4 300
+need 0 40 6000
+press 0x200 4 40
+press 0x200 4 40
+press 0x200 4 40
+wait 200
+cursor 7 10
+wait 30
+press 0x100 4 60
+cursor 8 6
+wait 20
+press 0x100 4 200
+pick Arrive
+wait 60
+press 0x8 4 60
+press 0x100 4 400
+press 0x100 4 400
+wait 300
+quit

@@ -1,6 +1,7 @@
 // PNG reader and the face made of a picture, on made-up data. No disc bytes.
 #include "formats.hpp"
 #include "portrait.hpp"
+#include "recipe.hpp"
 #include "texture.hpp"
 #include "world.hpp"
 
@@ -164,8 +165,99 @@ static bool refused(const Bytes& file) {
 }
 template <class T> static const uint8_t* at(const T& p, int x, int y) { return &p.rgba[(size_t(y)*size_t(p.width) + size_t(x))*4]; }
 
+// A battle model out of a recipe: made-up files of a disc, and changes to them.
+static int recipes() {
+    const auto number = [](Bytes& b, uint32_t v, int bytes) { while (bytes) b.push_back(uint8_t(v >> 8*--bytes)); };
+    const auto real = [&](Bytes& b, float f) { uint32_t v; std::memcpy(&v, &f, 4); number(b, v, 4); };
+    const auto text = [&](Bytes& b, const string& s) { number(b, uint32_t(s.size()), 1), b.insert(b.end(), s.begin(), s.end()); };
+    const auto crc = [](const Bytes& b) {
+        uint32_t c = ~0u;
+        for (uint8_t x : b) { c ^= x; for (int i = 0; i < 8; ++i) c = c & 1 ? 0xedb88320u ^ (c >> 1) : c >> 1; }
+        return ~c;
+    };
+    Bytes body;
+    for (int i = 0; i < 40; ++i) body.push_back(uint8_t(7*i));
+    const Pack pack{{"body.gs", body}, {"skeleton.g", {1, 2, 3}}};
+    // Two pictures of 8 x 8 in CMPR, with a smaller size: white, and black.
+    Bytes tpl;
+    for (uint32_t n : {0x0020af30u, 2u, 12u, 0x20u, 0u, 0x50u, 0u}) number(tpl, n, 4);
+    tpl.resize(0x20);
+    for (uint32_t data : {0x80u, 0xc0u}) {
+        const size_t at = tpl.size();
+        number(tpl, 8 << 16 | 8, 4), number(tpl, 14, 4), number(tpl, data, 4);
+        tpl.resize(at + 0x30);
+        tpl[at + 34] = 1;
+    }
+    for (uint32_t two : {0xffff0000u, 0u}) for (int i = 0; i < 8; ++i) number(tpl, two, 4), number(tpl, 0, 4);
+    std::map<string, Bytes> files{{"zu/hero/pack.cmp", lz10_write(pack_write(pack))}, {"zu/hero/hero.tpl", tpl}};
+    const Disc disc = [&](const string& path, Bytes& out) { return files.count(path) ? out = files[path], true : false; };
+    std::vector<Texture> before;
+    CHECK(textures_read(tpl, before) && before.size() == 2 && before[0].rgba[0] == 255 && before[1].rgba[0] == 0);
+
+    Bytes b{'F', 'E', '1', '0', 'M', 'D', 'L', '1', 2};
+    text(b, "zu/hero/pack.cmp"), number(b, uint32_t(body.size()), 4), number(b, crc(body), 4);
+    text(b, "zu/hero/hero.tpl"), number(b, uint32_t(tpl.size()), 4), number(b, crc(tpl), 4);
+    const size_t head = b.size();
+    number(b, 16, 4), number(b, 3, 4);
+    number(b, 0, 1), number(b, 0, 1), number(b, 4, 4), number(b, 10, 4);              // bytes 4 to 13
+    number(b, 1, 1), number(b, 2, 4), number(b, 0xabcd, 2);                           // two new ones
+    number(b, 2, 1), number(b, 0, 1), number(b, 0, 4), number(b, 4, 4), number(b, 0x01ff0000, 4); // 0 7 14 21 and so much
+    number(b, 2, 4), number(b, 3, 2);                                                 // the second picture as RGB565; three layers
+    number(b, 0, 1), number(b, 0, 1), number(b, 2, 4), number(b, 31, 2), number(b, 255, 1), number(b, 31, 2), number(b, 0, 1);
+    number(b, 1, 1), number(b, 0, 1), real(b, .5f), real(b, 0), real(b, 0), number(b, 2, 1); // upper half: white times .5
+    real(b, 0), number(b, 0, 3), real(b, 1), number(b, 0xff0000, 3);
+    number(b, 1, 1), number(b, 3, 1), number(b, 1, 4), number(b, 63, 2), number(b, 255, 1), number(b, 0x00ff00, 3); // green
+    number(b, 1, 1), number(b, 1, 1), number(b, 1, 4), number(b, 63, 2), number(b, 255, 1); // half as bright
+    for (int i = 0; i < 3; ++i) real(b, .5f);
+
+    Recipe recipe;
+    BattleModel model;
+    bool other = true;
+    CHECK(recipe_read(lz10_write(b), recipe) && recipe.folder() == "zu/hero" && recipe.sources.size() == 2);
+    CHECK(make_model(recipe, disc, model, other).empty() && !other);
+    Bytes raw;
+    Pack made;
+    CHECK(lz10_read(model.pack, raw) && pack_read(raw, made) && made.size() == 2 && made[1].data == pack[1].data);
+    CHECK((made[0].data == Bytes{28, 35, 42, 49, 56, 63, 70, 77, 84, 91, 0xab, 0xcd, 1, 6, 14, 21}));
+    std::vector<Texture> now;
+    CHECK(textures_read(model.pictures, now) && now.size() == 2);
+    const auto pixel = [&](int picture, int i) { auto* c = &now[size_t(picture)].rgba[size_t(i)*4]; return c[0] << 16 | c[1] << 8 | c[2]; };
+    CHECK(std::abs((pixel(0, 0) >> 16) - 128) < 8 && !(pixel(0, 0) & 0xffff) && pixel(0, 63) == 0xffffff);
+    CHECK(std::abs((pixel(1, 5) >> 8 & 255) - 128) < 4 && !(pixel(1, 5) & 0xff00ff));
+    std::vector<PackedTexture> packed;
+    CHECK(packed_read(model.pictures, packed) && packed[0].head[7] == 14 && packed[1].head[7] == 4);
+
+    RecipeParts parts; // what the packager compares
+    CHECK(recipe_parts(recipe, disc, parts) && parts.own == (Bytes{0xab, 0xcd}) && parts.drawn.empty() && parts.disc.size() == 3);
+    // Another disc: the reason says so. A missing file, and bytes that make no sense, are errors of another kind.
+    files["zu/hero/hero.tpl"].back() ^= 1;
+    CHECK(!make_model(recipe, disc, model, other).empty() && other);
+    files["zu/hero/hero.tpl"] = tpl;
+    files.erase("zu/hero/pack.cmp");
+    CHECK(make_model(recipe, disc, model, other) == "your disc has no zu/hero/pack.cmp" && !other);
+    files["zu/hero/pack.cmp"] = lz10_write(pack_write(pack));
+    for (size_t n = head; n < b.size(); ++n) {
+        Recipe cut;
+        CHECK(recipe_read(lz10_write(Bytes(b.begin(), b.begin() + long(n))), cut) && !make_model(cut, disc, model, other).empty() && !other);
+        CHECK(!recipe_parts(cut, disc, parts));
+    }
+    for (size_t n = 0; n < head; ++n) CHECK(!recipe_read(lz10_write(Bytes(b.begin(), b.begin() + long(n))), recipe) || n == head);
+    for (size_t n = head; n < b.size(); ++n) for (int bit : {0, 7}) { // any answer, no crash
+        auto broken = recipe;
+        broken.steps[n - head] ^= uint8_t(1 << bit);
+        make_model(broken, disc, model, other);
+        recipe_parts(broken, disc, parts);
+    }
+    for (const char* path : {"zu/hero/../x.tpl", "Mess/e_common.m", "/zu/hero/hero.tpl", "zu/hero.tpl", "zu/hero/a/b.tpl"}) {
+        Bytes bad{'F', 'E', '1', '0', 'M', 'D', 'L', '1', 2};
+        text(bad, "zu/hero/pack.cmp"), bad.resize(bad.size() + 8), text(bad, path), bad.resize(bad.size() + 8);
+        CHECK(!recipe_read(lz10_write(bad), recipe));
+    }
+    return 0;
+}
+
 int main() {
-    if (check_moving()) return 1;
+    if (check_moving() || recipes()) return 1;
     for (auto* text : {dynamic, fixed}) {
         const auto file = hex(text);
         CHECK(reads(file, wanted()));

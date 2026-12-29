@@ -926,6 +926,16 @@ static int run_army(const fs::path& sample, const fs::path& host, const fs::path
         CHECK(reload(white,0,-1,"army-snow.ppm") && snowy() > 25);
         CHECK(reload(p,0,-1,"army-again.ppm") && snowy() < 5);
     }
+    { // two units on one tile, one after the other: the scene has the first
+        auto stacked = *source;
+        auto late = stacked.chapters[0].units[2];
+        late.id = "late";
+        late.turn = 2;
+        stacked.chapters[0].units.push_back(late);
+        CHECK(reload(stacked,0,3,"army-stacked.ppm"));
+        stacked.chapters[0].units[3].position = {1,0};
+        CHECK(reload(stacked,0,-1,"army-apart.ppm") && reload(*source,0,-1,"army-again.ppm"));
+    }
     CHECK(!game.reload(*source,1)); // another chapter needs a new session
 
     game.edit(*source,1);

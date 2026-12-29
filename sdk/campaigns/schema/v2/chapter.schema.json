@@ -11,6 +11,24 @@
       "minimum": 2,
       "maximum": 99
     },
+    "phase": {
+      "description": "Arrives as the enemies' phase of its turn starts, which may be that of turn 1. Without it: the player's phase.",
+      "const": "enemy"
+    },
+    "comes_if": {
+      "description": "Comes at its turn only if this flag of the campaign is set as the turn starts.",
+      "$ref": "../common.schema.json#/definitions/id"
+    },
+    "comes_unless": {
+      "description": "Comes at its turn only if this flag of the campaign is not set as the turn starts.",
+      "$ref": "../common.schema.json#/definitions/id"
+    },
+    "phase_of_turn": {
+      "oneOf": [
+        {"not": {"required": ["phase"]}, "properties": {"turn": {"$ref": "#/definitions/arrival"}}},
+        {"required": ["phase", "turn"], "properties": {"turn": {"type": "integer", "minimum": 1, "maximum": 99}}}
+      ]
+    },
     "turns": {"type": "integer", "minimum": 1, "maximum": 98},
     "prize": {
       "description": "Item that this victory gives to the unit of the defeat.",
@@ -55,6 +73,75 @@
         "y": {"$ref": "../common.schema.json#/definitions/natural"}
       }
     },
+    "next": {
+      "description": "Optional. The ways on after the victory: the first whose conditions all hold is taken. When there is none, the next chapter of campaign.json.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "oneOf": [{"required": ["to"]}, {"required": ["end"]}],
+        "properties": {
+          "to": {"description": "A later chapter of campaign.json.", "$ref": "../common.schema.json#/definitions/id"},
+          "end": {"description": "In place of `to`: the campaign ends here.", "const": true},
+          "if": {"description": "A flag that must be set.", "$ref": "../common.schema.json#/definitions/id"},
+          "unless": {"description": "A flag that must not be set.", "$ref": "../common.schema.json#/definitions/id"},
+          "flags": {
+            "description": "Of these flags, no more than `most` are set.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["of", "most"],
+            "properties": {
+              "of": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "../common.schema.json#/definitions/id"}},
+              "most": {"type": "integer", "minimum": 0}
+            }
+          },
+          "turns": {"description": "The chapter was won in so many turns, or fewer.", "type": "integer", "minimum": 1},
+          "levels": {
+            "description": "The levels of these members of the army who are alive, added up, reach `least`.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["of", "least"],
+            "properties": {
+              "of": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "../common.schema.json#/definitions/id"}},
+              "least": {"type": "integer", "minimum": 1}
+            }
+          },
+          "gained": {
+            "description": "The members `of` have gained more levels since they joined than those `above`, together. A promotion counts 20.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["of", "above"],
+            "properties": {
+              "of": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "../common.schema.json#/definitions/id"}},
+              "above": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "../common.schema.json#/definitions/id"}}
+            }
+          },
+          "ask": {
+            "description": "The player decides. Asked last, when the other conditions hold.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["text"],
+            "properties": {
+              "text": {"type": "string", "minLength": 1},
+              "yes": {"description": "The answer that takes this way. Absent: Yes.", "type": "string", "minLength": 1},
+              "no": {"description": "The other answer. Absent: No.", "type": "string", "minLength": 1}
+            }
+          }
+        }
+      }
+    },
+    "depart": {
+      "description": "Optional. Members of the army who leave it for good after the victory, with the items they carry.",
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {"$ref": "../common.schema.json#/definitions/id"}
+    },
+    "preparations": {
+      "description": "Optional. The battle preparations open before the battle: the player chooses who takes the free places.",
+      "const": true
+    },
     "music": {
       "description": "Optional. Theme of the map: music of the player's disc, or a WAV file in art/ (PCM of 16 or 24 bits, mono or stereo, 8000 to 48000 Hz, up to 64 MiB). Absent: the theme of the disc's chapter at this place.",
       "anyOf": [
@@ -91,7 +178,7 @@
       }
     },
     "places": {
-      "description": "Optional. Tiles where a player unit can do something, once, except in a shop. visit: the unit on the tile reads the text, gets the item and brings the unit, a player unit that joins. chest: a unit next to it opens it with a key and gets the item. door: closes its tile until a unit next to it opens it with a key; turn counts quarter turns. wall: closes its tile until attacks take its HP. armory, vendor: the unit on the tile buys, in any turn; an armory sells weapons and tomes, a vendor staves and items.",
+      "description": "Optional. Tiles where a player unit can do something, once, except in a shop. visit: the unit on the tile reads the text, gets the item and brings the unit, a player unit that joins. chest: a unit next to it opens it with a key and gets the item. door: closes its tile until a unit next to it opens it with a key; turn counts quarter turns. wall: closes its tile until attacks take its HP. tree: the same, and it falls on the tile beside it, which gets another terrain. armory, vendor: the unit on the tile buys, in any turn; an armory sells weapons and tomes, a vendor staves, tomes and items.",
       "type": "array",
       "items": {
         "oneOf": [
@@ -106,7 +193,11 @@
               "speaker": {"$ref": "../common.schema.json#/definitions/id"},
               "text": {"$ref": "../common.schema.json#/definitions/text"},
               "item": {"$ref": "../common.schema.json#/definitions/id"},
-              "unit": {"$ref": "../common.schema.json#/definitions/id"}
+              "gold": {"type": "integer", "minimum": 1, "maximum": 9999999, "description": "Optional. For the army, with an item or without."},
+              "unit": {"$ref": "../common.schema.json#/definitions/id"},
+              "destroyable": {"const": true, "description": "Optional. A unit with the ai raid that gets there first ends the visit."},
+              "later": {"const": true, "description": "Optional, with unit. Without the visit, the unit joins at the victory."},
+              "set": {"$ref": "#/definitions/sets"}
             }
           },
           {
@@ -147,12 +238,47 @@
           {
             "type": "object",
             "additionalProperties": false,
-            "required": ["kind", "x", "y", "items"],
+            "required": ["kind", "x", "y", "hp", "to", "terrain"],
             "properties": {
-              "kind": {"enum": ["armory", "vendor"]},
+              "kind": {"const": "tree"},
               "x": {"$ref": "../common.schema.json#/definitions/natural"},
               "y": {"$ref": "../common.schema.json#/definitions/natural"},
-              "items": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "../common.schema.json#/definitions/id"}}
+              "hp": {"type": "integer", "minimum": 1, "maximum": 100},
+              "to": {
+                "description": "The tile beside the tree that it falls on.",
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["x", "y"],
+                "properties": {
+                  "x": {"$ref": "../common.schema.json#/definitions/natural"},
+                  "y": {"$ref": "../common.schema.json#/definitions/natural"}
+                }
+              },
+              "terrain": {"$ref": "../common.schema.json#/definitions/id", "description": "The terrain of that tile once the tree has fallen, such as a bridge over a river."}
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind", "x", "y", "item"],
+            "properties": {
+              "kind": {"const": "ballista"},
+              "x": {"$ref": "../common.schema.json#/definitions/natural"},
+              "y": {"$ref": "../common.schema.json#/definitions/natural"},
+              "item": {"$ref": "../common.schema.json#/definitions/id", "description": "What it shoots with, and how many times: an item that copies IID_LONGARCH, IID_IRONARCH or IID_KILLERARCH."},
+              "turn": {"type": "integer", "minimum": 0, "maximum": 3}
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind", "x", "y", "items"],
+            "properties": {
+              "kind": {"enum": ["armory", "vendor", "secret"], "description": "An armory sells weapons and tomes, a vendor staves, tomes and other items, a secret shop all of them together."},
+              "x": {"$ref": "../common.schema.json#/definitions/natural"},
+              "y": {"$ref": "../common.schema.json#/definitions/natural"},
+              "items": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "../common.schema.json#/definitions/id"}},
+              "needs": {"$ref": "../common.schema.json#/definitions/id", "description": "Only a unit that carries this item can enter."}
             }
           }
         ]
@@ -220,10 +346,15 @@
               "drop": {"$ref": "#/definitions/drop"},
               "ai": {
                 "description": "What the unit does in its turn. Without it: advance.",
-                "enum": ["advance", "near", "wait", "hold", "idle"]
+                "enum": ["advance", "near", "wait", "hold", "idle", "raid"]
               },
-              "turn": {"$ref": "#/definitions/arrival"}
-            }
+              "turn": {"type": "integer"},
+              "phase": {"$ref": "#/definitions/phase"},
+              "if": {"$ref": "#/definitions/comes_if"},
+              "unless": {"$ref": "#/definitions/comes_unless"}
+            },
+            "dependencies": {"if": ["turn"], "unless": ["turn"]},
+            "allOf": [{"$ref": "#/definitions/phase_of_turn"}]
           },
           {
             "type": "object",
@@ -248,8 +379,13 @@
                   "y": {"$ref": "../common.schema.json#/definitions/natural"}
                 }
               },
-              "turn": {"$ref": "#/definitions/arrival"}
-            }
+              "turn": {"type": "integer"},
+              "phase": {"$ref": "#/definitions/phase"},
+              "if": {"$ref": "#/definitions/comes_if"},
+              "unless": {"$ref": "#/definitions/comes_unless"}
+            },
+            "dependencies": {"if": ["turn"], "unless": ["turn"]},
+            "allOf": [{"$ref": "#/definitions/phase_of_turn"}]
           }
         ]
       }
@@ -496,8 +632,10 @@
               "opens": {"$ref": "#/definitions/opens"},
               "unit": {"description": "The player unit who may choose Talk, or one that joins in another talk of the chapter.", "$ref": "../common.schema.json#/definitions/id"},
               "with": {"description": "Another unit. If it is the player's too, either may start.", "$ref": "../common.schema.json#/definitions/id"},
-              "joins": {"const": true, "description": "Optional. The other unit, of another side, joins the army after the lines. Its character is in the army of the campaign."}
-            }
+              "joins": {"const": true, "description": "Optional. The other unit, of another side, joins the army after the lines. Its character is in the army of the campaign."},
+              "also": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "../common.schema.json#/definitions/id"}, "description": "Optional, with joins. More units of other sides, who join in the same talk if they still live."}
+            },
+            "dependencies": {"also": ["joins"]}
           },
           {
             "type": "object",

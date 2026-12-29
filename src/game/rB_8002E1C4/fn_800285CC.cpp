@@ -68,6 +68,8 @@ void fn_80025FD0(Roll* r);
 #define R(m) (lbl_803C8DA0.x20[lbl_803C8DA0.xa0] & (m))
 #if TARGET_PC
 int fe10_scripts_strike(void* battle, void* attacker, void* defender, int damage, int result); /* port/mods */
+/* A weapon of a campaign that may strike its user instead (port/editor/campaign_host.cpp): 1 when this strike does. */
+int (*fe10_weapon_strike)(void* a, void* d) = 0;
 #endif
 #define LOW(u, k) ((f32)(s8)(u)->x114 / (f32)fn_801237EC(u) <= k)
 void fn_800285CC(Battle* b, BU* a, BU* d, int f) {
@@ -145,6 +147,7 @@ void fn_800285CC(Battle* b, BU* a, BU* d, int f) {
     if (fd) fn_8002600C(b->log, 0x47, 0);
     if (fb) fn_8002600C(b->log, 0x49, 0);
 #if TARGET_PC
+    if (fe10_weapon_strike && fe10_weapon_strike(a, d)) fn_8002600C(b->log, 0x6d, 0); /* no damage; fn_80027AE0 gives it back */
     a->x45a = (s16)fe10_scripts_strike(b, a, d, a->x45a, a->x445); /* every strike, its skill logs written */
 #endif
     fn_80026288(b->log);

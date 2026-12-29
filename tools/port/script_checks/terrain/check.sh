@@ -8,6 +8,7 @@ set -e
 OUT=$(abspath "${1:?OUT_DIR}"); HERE=$CHECKS/terrain
 [[ -e $OUT ]] && { echo "$OUT exists: choose a new folder"; exit 1; }
 TOOLS=$(dirname "$HOST"); EXE=; [[ -f $TOOLS/fe10_campaign_pack.exe ]] && EXE=.exe
+[[ -x $TOOLS/fe10_campaign_pack$EXE ]] || TOOLS=$TOOLS/editor
 cd "$ROOT"
 play() {   # VARIANT
   local out=$OUT/$1

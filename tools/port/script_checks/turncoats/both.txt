@@ -1,0 +1,78 @@
+# The flat map has a margin of 7 columns and 6 rows. Olin defeats Tess, Nell wins Wade and Yuri over, Rory finds no talk left, both act at once,
+# and Pia wins Quin over with Wade, who has acted.
+wait 5830
+need 0 40 60000
+press 0x200 4 40
+press 0x200 4 40
+press 0x200 4 40
+wait 120
+log MARK olin
+cursor 7 12
+wait 30
+press 0x100 4 60
+cursor 9 12
+wait 20
+press 0x100 4 150
+pick Attack
+press 0x100 4 60
+press 0x100 4 60
+press 0x100 4 60
+wait 800
+log MARK nell
+cursor 7 6
+wait 30
+press 0x100 4 60
+cursor 9 6
+wait 20
+press 0x100 4 150
+pick Talk
+press 0x100 4 200
+shot
+press 0x100 4 200
+pick Wait
+wait 100
+shot
+log MARK rory
+cursor 7 8
+wait 30
+press 0x100 4 60
+cursor 9 8
+wait 20
+press 0x100 4 150
+pick Wait
+wait 100
+log MARK yuri
+cursor 10 8
+wait 30
+press 0x100 4 60
+cursor 12 8
+wait 20
+press 0x100 4 150
+pick Wait
+wait 100
+log MARK wade
+cursor 10 6
+wait 30
+press 0x100 4 60
+cursor 12 6
+wait 20
+press 0x100 4 150
+pick Wait
+wait 100
+log MARK pia
+cursor 7 10
+wait 30
+press 0x100 4 60
+cursor 9 10
+wait 20
+press 0x100 4 150
+pick Talk
+press 0x100 4 200
+shot
+press 0x100 4 200
+pick Wait
+wait 100
+shot
+phase 9 2200
+shot
+quit

@@ -62,7 +62,7 @@ string set_victory(Chapter& c, const string& kind, Tile tile) {
             return "Rout needs an enemy who is there from the start.";
     } else if (kind == "boss") {
         for (auto& u : c.units)
-            if (u.side == "enemy" && !c.recruits(u.id) && std::count_if(c.units.begin(), c.units.end(), [&](auto& o) { return o.character == u.character; }) == 1) {
+            if (u.side == "enemy" && !u.sometimes() && !c.recruits(u.id) && std::count_if(c.units.begin(), c.units.end(), [&](auto& o) { return o.character == u.character; }) == 1) {
                 next.boss = u.id;
                 break;
             }
@@ -113,7 +113,7 @@ string add_walk(Chapter& c, int line, Tile tile) {
     const auto* moment = at < 0 ? nullptr : &c.moments[size_t(at)];
     for (auto& u : c.units) {
         if (!singular(c, u) || std::any_of(event.walks.begin(), event.walks.end(), [&](auto& w) { return w.unit == u.id; })) continue;
-        const int first = c.bringer(u.id) >= 0 ? 2 : u.turn; // a visit can be made in turn 1
+        const int first = c.bringer(u.id) >= 0 ? 2 : u.seen(); // a visit can be made in turn 1
         if (c.late(u) && (event.trigger == "start" || (moment && moment->kind == "turn" && moment->turn < first))) continue; // not there yet
         if (moment && (moment->kind == "battle" || moment->kind == "death") && (u.id == moment->unit || u.id == moment->with)) continue;
         std::optional<Tile> to;
@@ -138,7 +138,9 @@ string unit_name(const Project& p, const Unit& u) {
 string unit_label(const Project& p, const Chapter& c, const Unit& u) {
     const auto name = unit_name(p, u);
     const auto others = std::count_if(c.units.begin(), c.units.end(), [&](auto& other) { return unit_name(p, other) == name; });
-    return others < 2 ? name : name + " (" + std::to_string(u.position.x) + ", " + std::to_string(u.position.y) + ")";
+    if (others < 2) return name;
+    const bool stacked = std::any_of(c.units.begin(), c.units.end(), [&](auto& other) { return &other != &u && same(other.position, u.position); });
+    return name + " (" + std::to_string(u.position.x) + ", " + std::to_string(u.position.y) + ")" + (stacked ? "  ·  " + arrival_name(u) : "");
 }
 
 string walk_text(const Project& p, const Chapter& c, const Dialogue& line) {
@@ -273,7 +275,7 @@ bool can_resize(const Chapter& c, int w, int h) {
     for (const auto& p : c.props)
         if (!fits(far_end(p))) return false;
     for (const auto& p : c.places)
-        if (!fits(p.position)) return false;
+        if (!fits(p.position) || (p.fells() && !fits(p.to))) return false;
     for (const auto& e : c.events)
         for (const auto& w : e.walks) if (!fits(w.to)) return false;
     for (const auto& m : c.moments)
@@ -328,6 +330,27 @@ int prop_at(const Chapter& c, Tile t) {
     return -1;
 }
 
+bool turn_tree(const Chapter& c, Place& tree) {
+    constexpr Tile sides[]{{1, 0}, {0, 1}, {-1, 0}, {0, -1}};
+    const auto [x, y] = tree.position;
+    int now = 3; // a new tree looks to the right first
+    for (int i = 0; i < 4; ++i) if (same(tree.to, {x + sides[i].x, y + sides[i].y})) now = i;
+    for (int i = now + 1; i < now + 4; ++i) {
+        const Tile to{x + sides[i%4].x, y + sides[i%4].y};
+        if (!inside(c, to) || place_at(c, to) >= 0 || falls_on(c, to) || prop_at(c, to) >= 0 || (c.reach && same(c.reach->target, to))) continue;
+        tree.to = to;
+        return true;
+    }
+    return false;
+}
+
+string crossing(const Project& p) {
+    for (auto wanted : {+[](const Terrain& t) { return t.fight == "bridge"; }, +[](const Terrain& t) { return t.radiant == "paved"; },
+                        +[](const Terrain& t) { return t.radiant.empty() || t.radiant == "plain"; }})
+        for (auto& t : p.terrain) if (wanted(t)) return t.id;
+    return p.terrain.front().id;
+}
+
 bool fits(const Chapter& c, const Prop& prop, int except) {
     const auto to = far_end(prop);
     if (!inside(c, prop.position) || !inside(c, to)) return false;
@@ -335,14 +358,24 @@ bool fits(const Chapter& c, const Prop& prop, int except) {
         for (int x = prop.position.x; x <= to.x; ++x) {
             const int other = prop_at(c, {x, y});
             if (other >= 0 && other != except) return false;
-            if (shut_at(c, {x, y}) || (closed(prop) && needed(c, {x, y}))) return false;
+            if (shut_at(c, {x, y}) || falls_on(c, {x, y}) || (closed(prop) && needed(c, {x, y}))) return false;
         }
     return true;
 }
 
+bool can_move(const Chapter& c, int index, Tile dest) {
+    if (index < 0 || size_t(index) >= c.units.size() || !inside(c, dest)) return false;
+    const auto& u = c.units[size_t(index)];
+    return !same(u.position, dest) && std::none_of(c.units.begin(), c.units.end(), [&](auto& other) { return same(other.position, dest) && other.arrival() == u.arrival(); });
+}
+
+string arrival_name(const Unit& u) {
+    return !u.turn ? "From the start" : "Turn " + std::to_string(u.turn) + (u.enemy_phase ? ", enemies' phase" : "") +
+           (u.flag.empty() ? "" : ", if " + u.flag) + (u.unless.empty() ? "" : ", unless " + u.unless);
+}
+
 bool move_unit(Chapter& c, int index, Tile dest) {
-    if (index < 0 || size_t(index) >= c.units.size() || !inside(c, dest) || occupant(c, dest) >= 0 || barred(c, dest))
-        return false;
+    if (!can_move(c, index, dest) || barred(c, dest)) return false;
     c.units[index].position = dest;
     return true;
 }
@@ -356,16 +389,31 @@ void rename_refs(Project& p, Table table, const string& from, const string& to) 
         else p.army.erase(std::remove(p.army.begin(), p.army.end(), from), p.army.end());
     }
     if (table == Table::Classes)
+    {
         for (auto& ch : p.characters) rename(ch.class_id);
+        for (auto& c : p.classes) {
+            rename(c.promotes);
+            if (c.promotes == c.id) c.promotes.clear(); // the replacement of a deleted class came before it
+        }
+        for (auto& i : p.items) {
+            if (std::find(i.classes.begin(), i.classes.end(), to) != i.classes.end())
+                i.classes.erase(std::remove(i.classes.begin(), i.classes.end(), from), i.classes.end());
+            else for (auto& c : i.classes) rename(c);
+        }
+    }
     if (table == Table::Characters)
         for (auto& i : p.items) rename(i.only);
     for (auto& c : p.chapters) {
         if (table == Table::Characters) {
             for (auto& u : c.units) rename(u.character);
+            for (auto& w : c.next) for (auto* list : {&w.levels, &w.gained, &w.above}) for (auto& who : *list) rename(who);
+            if (std::find(c.departs.begin(), c.departs.end(), to) == c.departs.end()) for (auto& who : c.departs) rename(who);
+            else c.departs.erase(std::remove(c.departs.begin(), c.departs.end(), from), c.departs.end());
             for (auto& e : c.events) rename(e.speaker);
             for (auto& p : c.places) rename(p.speaker);
         } else if (table == Table::Terrain) {
             for (auto& row : c.map) for (auto& t : row) rename(t);
+            for (auto& p : c.places) rename(p.terrain);
         } else if (table == Table::Items) {
             for (auto& u : c.units) {
                 for (auto& i : u.items) rename(i);
@@ -373,6 +421,7 @@ void rename_refs(Project& p, Table table, const string& from, const string& to) 
             }
             for (auto& p : c.places) {
                 rename(p.item);
+                rename(p.needs);
                 // A shop sells nothing twice.
                 if (std::find(p.stock.begin(), p.stock.end(), to) != p.stock.end())
                     p.stock.erase(std::remove(p.stock.begin(), p.stock.end(), from), p.stock.end());
@@ -391,10 +440,23 @@ bool deployed(const Project& p, const string& who, bool player) {
 }
 
 bool joined_before(const Project& p, int chapter, const string& who) {
-    for (int i = 0; i < chapter; ++i)
-        for (auto& u : p.chapters[size_t(i)].units)
-            if (u.character == who && (u.side == "player" || p.chapters[size_t(i)].recruits(u.id))) return true;
+    for (size_t i : campaign::earlier(p, size_t(chapter)))
+        for (auto& u : p.chapters[i].units)
+            if (u.character == who && (u.side == "player" || p.chapters[i].recruits(u.id))) return true;
     return false;
+}
+
+static void dismiss(Project& p, const string& who) {
+    auto drop = [&](std::vector<string>& people) { people.erase(std::remove(people.begin(), people.end(), who), people.end()); };
+    drop(p.army);
+    for (auto& c : p.chapters) drop(c.departs);
+}
+
+// Characters of the army who are only on other sides, and join in no talk any more, leave it.
+static void discharge(Project& p) {
+    for (auto& c : p.chapters)
+        for (auto& u : c.units)
+            if (u.side != "player" && !deployed(p, u.character, true) && p.army.size() > 1) dismiss(p, u.character);
 }
 
 string deploy_unit(Project& p, int chapter, int unit, const string& side, const string& deploy) {
@@ -415,11 +477,16 @@ string deploy_unit(Project& p, int chapter, int unit, const string& side, const 
             if (!enlisted(u.character)) p.army.push_back(u.character);
             return {};
         }
-        if (!deployed(p, u.character, true)) p.army.erase(std::remove(p.army.begin(), p.army.end(), u.character), p.army.end());
+        if (!deployed(p, u.character, true)) dismiss(p, u.character);
         return {};
     }
     u.deploy = deploy;
-    for (auto& m : c.moments) if (m.with == u.id) m.joins = false;
+    u.players();
+    for (auto& m : c.moments) { // a player unit joins in no talk
+        if (m.with == u.id) m.joins = false, m.also.clear();
+        m.also.erase(std::remove(m.also.begin(), m.also.end(), u.id), m.also.end());
+    }
+    discharge(p);
     u.ai.clear();
     u.to.reset();
     if (deploy == "free") {
@@ -441,25 +508,10 @@ string deploy_unit(Project& p, int chapter, int unit, const string& side, const 
     return {};
 }
 
-// Characters of the army who are only on other sides, and join in no talk any more, leave it.
-static void discharge(Project& p) {
-    for (auto& c : p.chapters)
-        for (auto& u : c.units)
-            if (u.side != "player" && !deployed(p, u.character, true) && p.army.size() > 1)
-                p.army.erase(std::remove(p.army.begin(), p.army.end(), u.character), p.army.end());
-}
-
-string set_joins(Project& p, int chapter, int moment, bool joins) {
+// Why this unit of another side cannot join in a talk, or nothing: then its character is in the army.
+static string enlist(Project& p, int chapter, const string& id) {
     auto& c = p.chapters[size_t(chapter)];
-    auto& m = c.moments[size_t(moment)];
-    m.joins = joins;
-    if (!joins) {
-        discharge(p);
-        for (auto& other : c.moments)
-            if (other.kind == "talk" && !c.recruits(m.with) && other.unit == m.with) return "This unit starts another talk, which needs it in the army.";
-        return {};
-    }
-    auto& u = c.units[size_t(find_id(c.units, m.with))];
+    auto& u = c.units[size_t(find_id(c.units, id))];
     if (u.id == c.boss) return "The victory needs this enemy defeated.";
     if (joined_before(p, chapter, u.character)) return "This character joined in an earlier chapter.";
     for (auto& e : c.events)
@@ -470,11 +522,46 @@ string set_joins(Project& p, int chapter, int moment, bool joins) {
     return {};
 }
 
+// After some units join in no talk any more.
+static string dismiss(Project& p, int chapter) {
+    auto& c = p.chapters[size_t(chapter)];
+    discharge(p);
+    for (auto& u : c.units)
+        if (u.side != "player" && !c.recruits(u.id) && std::any_of(c.moments.begin(), c.moments.end(), [&](auto& m) { return m.kind == "talk" && m.unit == u.id; })) return "This unit starts another talk, which needs it in the army.";
+    return {};
+}
+
+string set_joins(Project& p, int chapter, int moment, bool joins) {
+    auto& m = p.chapters[size_t(chapter)].moments[size_t(moment)];
+    m.joins = joins;
+    m.also.clear();
+    return joins ? enlist(p, chapter, m.with) : dismiss(p, chapter);
+}
+
+string set_also(Project& p, int chapter, int moment, const string& unit, bool joins) {
+    auto& c = p.chapters[size_t(chapter)];
+    auto& m = c.moments[size_t(moment)];
+    if (!joins) {
+        m.also.erase(std::remove(m.also.begin(), m.also.end(), unit), m.also.end());
+        return dismiss(p, chapter);
+    }
+    if (c.units[size_t(find_id(c.units, unit))].arrival() > c.units[size_t(find_id(c.units, m.with))].arrival()) return "This unit arrives later than the one of the talk.";
+    m.also.push_back(unit);
+    return enlist(p, chapter, unit);
+}
+
 void drop_silent_moments(Project& p, int chapter) {
     auto& c = p.chapters[size_t(chapter)];
     const auto before = c.moments.size();
     drop_silent_moments(c);
     if (c.moments.size() != before) discharge(p);
+}
+
+void remove_chapter(Project& p, int chapter) {
+    const string id = p.chapters[size_t(chapter)].id;
+    p.chapters.erase(p.chapters.begin() + chapter);
+    for (auto& c : p.chapters)
+        c.next.erase(std::remove_if(c.next.begin(), c.next.end(), [&](auto& w) { return w.to == id; }), c.next.end());
 }
 
 void rename_flag(Project& p, const string& from, const string& to) {
@@ -484,14 +571,24 @@ void rename_flag(Project& p, const string& from, const string& to) {
         for (auto& flag : c.sets) rename(flag);
         for (auto& m : c.moments) for (auto& flag : m.sets) rename(flag);
         for (auto& e : c.events) rename(e.flag), rename(e.unless);
+        for (auto& u : c.units) rename(u.flag), rename(u.unless);
+        for (auto& w : c.next) {
+            rename(w.flag), rename(w.unless);
+            for (auto& flag : w.flags) rename(flag);
+        }
+        for (auto& place : c.places) for (auto& flag : place.sets) rename(flag);
     }
 }
 
 bool flag_used(const Project& p, const string& flag) {
+    auto in = [&](const std::vector<string>& flags) { return std::find(flags.begin(), flags.end(), flag) != flags.end(); };
     for (auto& c : p.chapters) {
-        if (std::find(c.sets.begin(), c.sets.end(), flag) != c.sets.end()) return true;
+        if (in(c.sets)) return true;
         for (auto& e : c.events) if (e.flag == flag || e.unless == flag) return true;
-        for (auto& m : c.moments) if (std::find(m.sets.begin(), m.sets.end(), flag) != m.sets.end()) return true;
+        for (auto& u : c.units) if (u.flag == flag || u.unless == flag) return true;
+        for (auto& w : c.next) if (w.flag == flag || w.unless == flag || in(w.flags)) return true;
+        for (auto& place : c.places) if (in(place.sets)) return true;
+        for (auto& m : c.moments) if (in(m.sets)) return true;
     }
     return false;
 }
@@ -752,11 +849,11 @@ void duplicate(Project& p, Table table, int record) {
     }
 }
 
-int place_unit(Project& p, int index, const rd::Catalog& catalog, const string& record, Tile tile, const string& side) {
+int place_unit(Project& p, int index, const rd::Catalog& catalog, const string& record, Tile tile, const string& side, const string& picked) {
     if (index < 0 || size_t(index) >= p.chapters.size() || !inside(p.chapters[size_t(index)], tile)) return -1;
     if (record == free_place) {
         auto& c = p.chapters[size_t(index)];
-        int unit = occupant(c, tile);
+        int unit = occupant(c, tile, picked);
         if (p.format != 2 || (unit < 0 ? side : c.units[size_t(unit)].side) != "player") return -1;
         if (unit < 0) {
             unit = int(c.units.size());
@@ -772,7 +869,7 @@ int place_unit(Project& p, int index, const rd::Catalog& catalog, const string& 
     if (person < 0) return -1;
     std::vector<string> items;
     auto& c = p.chapters[size_t(index)];
-    int unit = occupant(c, tile);
+    int unit = occupant(c, tile, picked);
     const string to = unit < 0 ? side : c.units[size_t(unit)].side;
     const bool armed = p.format == 2 && to == "player" && joined_before(p, index, who); // the army's own items
     if (!armed)

@@ -116,16 +116,30 @@ public:
         return found;
     }
     // Moves the table to the end of the data and adds the records to it. The old bytes stay unused.
-    bool grow(const Table& t, const std::vector<Record>& added) {
+    // `instead` takes the place of records that are there, by ID.
+    bool grow(const Table& t, const std::vector<Record>& added, const std::map<string, Record>& instead = {}) {
         uint32_t begin = 0, end = 0;
-        if (!walk(t, begin, end)) return false;
+        const auto known = walk(t, begin, end);
+        if (!known) return false;
         align(image.data);
         const uint32_t count = be(image.data, begin) + uint32_t(added.size());
-        const uint32_t to = put(take(begin, end - begin));
-        std::vector<uint32_t> at;
-        for (auto& r : added) at.push_back(put(r));
-        for (size_t i = 0; i < added.size(); ++i)
-            for (auto& [field, s] : added[i].texts) write(at[i] + field, s);
+        std::vector<std::pair<uint32_t, const Record*>> made;
+        std::map<uint32_t, std::pair<uint32_t, const Record*>> gaps; // where the replaced ones start and end
+        for (auto& [id, r] : instead) {
+            const auto [at, size] = known->at(id);
+            gaps[at] = {at + size, &r};
+        }
+        uint32_t from = begin;
+        const auto to = uint32_t(image.data.size());
+        for (auto& [at, gap] : gaps) {
+            put(take(from, at - from));
+            made.push_back({put(*gap.second), gap.second});
+            from = gap.first;
+        }
+        put(take(from, end - from));
+        for (auto& r : added) made.push_back({put(r), &r});
+        for (auto& [at, r] : made)
+            for (auto& [field, s] : r->texts) write(at + field, s);
         set_be(image.data, to, count);
         for (auto& l : image.labels) if (l.offset == begin && l.name == t.label) l.offset = to;
         return true;
@@ -197,12 +211,18 @@ string weapon_kind(const string& word) {
     const auto at = std::find(std::begin(disc_types), std::end(disc_types), word) - std::begin(disc_types);
     return size_t(at) < std::size(weapon_types) ? weapon_types[at] : string{};
 }
-// The lists of the two shops of the game. What is in neither stays invisible there: claws and the like.
-const char* shop_of(const string& type) {
-    for (const char* sold : {"rod", "item", "card"}) if (type == sold) return "vendor";
-    for (const char* sold : {"sword", "lance", "axe", "bow", "ballista", "knife", "flame", "thunder", "wind", "light", "dark"})
-        if (type == sold) return "armory";
-    return "";
+bool in_triangle(const string& kind) { // 3SukumiData has no row for the others
+    for (const char* none : {"", "bow", "knife", "strike", "staff"}) if (kind == none) return false;
+    return true;
+}
+// The pages of the two shops of the game. What is on neither stays invisible there: claws and the like. The page of the
+// staves has the tomes too, while a campaign's vendor is open (campaign_shop.cpp).
+bool sells(const string& shop, const string& type) {
+    if (shop == "secret") return sells("armory", type) || sells("vendor", type); // all on the page of the bargains
+    for (const char* tome : {"flame", "thunder", "wind", "light", "dark"}) if (type == tome) return true;
+    if (shop == "vendor") return type == "rod" || type == "item" || type == "card";
+    for (const char* arm : {"sword", "lance", "axe", "bow", "ballista", "knife"}) if (type == arm) return true;
+    return false;
 }
 
 namespace {
@@ -427,6 +447,10 @@ std::vector<Slot> chapter_slots(const Image& image) {
     }
     if (slots.back().script != "CFINAL") return {};
     slots.pop_back();
+    for (size_t i = slots.size(); i < campaign::most_chapters; ++i) { // no part of the disc has these names
+        const string name = "05" + std::to_string(slot_number(i));
+        slots.push_back({"C" + name, "bmap" + name});
+    }
     return slots;
 }
 
@@ -473,7 +497,10 @@ std::map<string, int> icon_numbers(const Image& image) {
 string terrain_label(const Terrain& t) { return "MT_own_" + t.id; }
 
 string add_terrains(Image& image, const Project& p) {
-    if (std::all_of(p.terrain.begin(), p.terrain.end(), [](auto& t) { return !t.changed(); })) return {};
+    const bool shooting = std::any_of(p.chapters.begin(), p.chapters.end(), [](auto& c) {
+        return std::any_of(c.places.begin(), c.places.end(), [](auto& place) { return place.shoots(); });
+    });
+    if (!shooting && std::all_of(p.terrain.begin(), p.terrain.end(), [](auto& t) { return !t.changed(); })) return {};
     const char* damaged = "FE10Data.cms has an unknown terrain table.";
     Data data(image);
     const auto known = find_terrains(image, data);
@@ -498,6 +525,11 @@ string add_terrains(Image& image, const Project& p) {
             rules.bytes[terrain_flags] &= uint8_t(~1u); // or the game puts nobody there when a map starts (fn_8010B7F8)
         data.point(record + 8, data.put(rules));
         data.write(record + 4, terrain_label(t));
+    }
+    if (shooting) { // the ground of a ballista takes the rules of the plain: its archer stands on it
+        const auto from = known->find(grounds[0].name), to = known->find(ballista_ground);
+        if (from == known->end() || to == known->end()) return damaged;
+        data.point(terrain_record(image, to->second) + 8, be(image.data, terrain_record(image, from->second) + 8));
     }
     return {};
 }
@@ -605,6 +637,7 @@ string add_records(Image& image, const Project& p, const std::map<string, int>& 
         }
         return {};
     };
+    const bool lines = campaign::own_promotions(p);
     struct Role { string best; Bytes caps, bases; int con; size_t skills; }; // of a class of the project
     std::map<string, Role> roles;
 
@@ -647,9 +680,22 @@ string add_records(Image& image, const Project& p, const std::map<string, int>& 
             role.best = best;
         }
         if (auto why = teach(r, 0x31, job_skills, c.own, "Class " + c.id); !why.empty()) return why;
+        if (lines && !c.promotes.empty()) {
+            r.text(0x14, jid(c.promotes));
+            // The disc's heroes are only promoted by their story. A class that names its next one is not.
+            for (uint32_t i = r.bytes[0x31]; i-- > 0;) {
+                const uint32_t field = job_skills + 4*i;
+                auto kept = r.pointers.find(field);
+                if (kept == r.pointers.end() || data.target(kept->second) != "SID_EVENT_CC") continue;
+                r.drop(field);
+                --r.bytes[0x31];
+            }
+        } else if (lines) r.pointers.erase(0x14), set_be(r.bytes, 0x14, 0); // the last of its line
         const auto stats = r.bytes.begin() + int(r.bytes.size()) - 0x20; // caps, then bases
         for (size_t i = 0; i < grown_stats; ++i)
             if (auto cap = c.own.caps.find(stat_names[i]); cap != c.own.caps.end()) stats[int(i)] = uint8_t(cap->second);
+        for (size_t i = 0; i < grown_stats; ++i)
+            if (auto gain = c.own.gains.find(stat_names[i]); gain != c.own.gains.end()) stats[int(i) + 0x18] = uint8_t(gain->second); // after bases and growths
         role.caps.assign(stats, stats + 8);
         role.bases.assign(stats + 8, stats + 16);
         role.bases[5] = 0; // the game ignores the luck of a class
@@ -697,7 +743,7 @@ string add_records(Image& image, const Project& p, const std::map<string, int>& 
             r.bytes[item_icon] = 0;
             r.bytes[item_icon + 1] = uint8_t(own->second);
         }
-        if (!i.own.weapon.empty() || !i.own.rank.empty() || !i.only.empty() || !i.effective.empty()) {
+        if (!i.own.weapon.empty() || !i.own.rank.empty() || !i.only.empty() || !i.effective.empty() || i.reaver || i.magic || !i.effect.empty()) {
             const auto type = data.text(found->second.first + 0x0c);
             if (std::find(std::begin(disc_types), std::end(disc_types), type) == std::end(disc_types))
                 return "Item " + i.id + ": " + i.base + " is not a weapon.";
@@ -713,6 +759,33 @@ string add_records(Image& image, const Project& p, const std::map<string, int>& 
                     }
                 r.insert(0x38 + 4*r.bytes[0x35], string("eq") + owners.at(i.only));
                 ++r.bytes[0x35];
+            }
+            if (i.reaver) { // no item of the disc has this attribute, but the game's fights know it (fn_8002A8A4)
+                if (!in_triangle(weapon_kind(type))) return "Item " + i.id + ": " + i.base + " has no part in the weapon triangle, so nothing can be turned around.";
+                r.insert(0x38 + 4*r.bytes[0x35], "revatr");
+                ++r.bytes[0x35];
+            }
+            if (i.magic) { // the host does it
+                static const string plain[] = {"sword", "lance", "axe", "bow", "knife"};
+                if (std::find(std::begin(plain), std::end(plain), weapon_kind(type)) == std::end(plain))
+                    return "Item " + i.id + ": " + i.base + " cannot be magic. Only a sword, a lance, an axe, a bow or a knife can.";
+            }
+            if (!i.effect.empty()) {
+                if (for_staff(i.effect)) {
+                    const bool rage = i.effect == "enrages";
+                    if (i.base != (rage ? "IID_SLEEP" : "IID_RESCUE"))
+                        return "Item " + i.id + ": a staff that " + i.effect + " has to copy " + (rage ? "IID_SLEEP." : "IID_RESCUE.");
+                } else if (type == "rod") return "Item " + i.id + ": " + i.base + " is a staff, and a staff does not strike.";
+                for (uint32_t n = for_staff(i.effect) ? 0 : r.bytes[0x35]; n-- > 0;) { // that of the copied one
+                    auto kept = r.pointers.find(0x38 + 4*n);
+                    if (kept == r.pointers.end() || data.target(kept->second) != "resire") continue;
+                    r.drop(0x38 + 4*n);
+                    --r.bytes[0x35];
+                }
+                if (i.effect == "drains") { // the game's own Nosferatu; the host does the others
+                    r.insert(0x38 + 4*r.bytes[0x35], "resire");
+                    ++r.bytes[0x35];
+                }
             }
             if (!i.effective.empty()) {
                 const uint32_t list = 0x38 + 4*r.bytes[0x35];
@@ -733,11 +806,29 @@ string add_records(Image& image, const Project& p, const std::map<string, int>& 
                 const uint32_t at = things->find(sold.base)->second.first;
                 const string what = c.name + ": the " + place.kind + " at " + std::to_string(place.position.x) + ", " +
                                     std::to_string(place.position.y) + " cannot sell " + sold.name;
-                if (const string shop = shop_of(data.text(at + 0x0c)); shop != place.kind)
-                    return what + (shop.empty() ? ". No shop of the game can." : ". Only " + string(shop == "armory" ? "an armory" : "a vendor") + " can.");
+                if (const string type = data.text(at + 0x0c); !sells(place.kind, type))
+                    return what + (sells("armory", type) ? ". Only an armory can." : sells("vendor", type) ? ". Only a vendor can." : ". No shop of the game can.");
                 if (!sold.price.value_or(image.data[at + item_price] << 8 | image.data[at + item_price + 1])) return what + ": it has no price.";
             }
-    if (!data.grow(items, added)) return damaged;
+    std::map<string, Record> instead;
+    for (auto& c : p.chapters)
+        for (auto& place : c.places) {
+            if (!place.shoots()) continue;
+            const auto n = size_t(find_id(p.items, place.item));
+            const auto& item = p.items[n];
+            const string what = c.name + ": the ballista at " + std::to_string(place.position.x) + ", " + std::to_string(place.position.y);
+            if (!arch(item.base)) return what + " cannot shoot with " + item.name + ". Choose an item that copies IID_LONGARCH, IID_IRONARCH or IID_KILLERARCH.";
+            const auto other = std::find_if(p.items.begin(), p.items.end(), [&](auto& i) {
+                return i.base == item.base && i.id != item.id && std::any_of(p.chapters.begin(), p.chapters.end(), [&](auto& c) {
+                    return std::any_of(c.places.begin(), c.places.end(), [&](auto& p) { return p.shoots() && p.item == i.id; });
+                });
+            });
+            if (other != p.items.end()) return what + ": " + item.name + " and " + other->name + " copy the same " + item.base + ". A campaign can have one ballista of each.";
+            auto r = added[n];
+            r.text(0, item.base);
+            instead.insert_or_assign(item.base, std::move(r));
+        }
+    if (!data.grow(items, added, instead)) return damaged;
 
     added.clear();
     for (auto& c : p.characters) {
@@ -753,13 +844,19 @@ string add_records(Image& image, const Project& p, const std::map<string, int>& 
         bool models = false;
         for (int i = 1; i <= 4; ++i) models |= !data.text(at + tail + 4*i).empty();
         if (models) {
-            auto own = data.text(at + 0x14);
-            for (int step = 0; step < 4 && own != role.base; ++step) {
-                auto next = classes->find(own);
-                own = next == classes->end() ? "" : data.text(next->second.first + 0x14);
+            // Also as what a member of the army can become. A line can end where it began.
+            const bool rises = std::find(p.army.begin(), p.army.end(), c.id) != p.army.end();
+            const auto* now = &role;
+            for (size_t rank = 0; now && rank < p.classes.size(); ++rank) {
+                auto own = data.text(at + 0x14);
+                for (int step = 0; step < 4 && own != now->base; ++step) {
+                    auto next = classes->find(own);
+                    own = next == classes->end() ? "" : data.text(next->second.first + 0x14);
+                }
+                if (own != now->base)
+                    return "Character " + c.id + ": " + c.base + " has no battle model as " + now->base + (rank ? ", the copy of " + now->name + ", its class after a promotion." : ".");
+                now = rises && !now->promotes.empty() ? &p.classes[size_t(find_id(p.classes, now->promotes))] : nullptr;
             }
-            if (own != role.base)
-                return "Character " + c.id + ": " + c.base + " has no battle model as " + role.base + ".";
         }
 
         // Seize is for the unit the chapter names: the script gives the skill.
@@ -818,10 +915,23 @@ string add_records(Image& image, const Project& p, const std::map<string, int>& 
 
     // Every chapter is a copy of the first one, so all share its party and rules. Only its place,
     // its files and the goals on screen are its own.
-    const uint32_t table = image.find("ChapterData")->offset + 4;
+    uint32_t table = image.find("ChapterData")->offset + 4;
+    const uint32_t known = be(image.data, table - 4);
+    if (p.chapters.size() > campaign::disc_chapters) {
+        // At the end, without a gap in their numbers: the game asks for the one before the next chapter too.
+        std::vector<Record> more;
+        for (size_t i = campaign::disc_chapters; i < p.chapters.size(); ++i) {
+            auto& r = more.emplace_back(data.take(table + chapter_size, chapter_size));
+            r.bytes[0x84] = uint8_t(slot_number(i));
+            for (uint32_t f : {0, 4, 8, 12, 16}) r.pointers.erase(f);
+            r.texts = {{0, slots[i].script}, {4, "MCT" + slots[i].script.substr(1)}, {8, slots[i].map}, {12, slots[i].script}, {16, slots[i].script}};
+        }
+        if (!data.grow({"ChapterData", 0, [](const Bytes&, uint32_t) { return chapter_size; }}, more)) return damaged;
+        table = image.find("ChapterData")->offset + 4;
+    }
     const auto model = data.take(table + chapter_size, chapter_size);
     for (size_t i = 0; i < p.chapters.size(); ++i) {
-        const uint32_t at = table + uint32_t(i + 1)*chapter_size;
+        const uint32_t at = table + uint32_t(i < campaign::disc_chapters ? i + 1 : known + i - campaign::disc_chapters)*chapter_size;
         for (uint32_t f = 0x14; f < chapter_size; f += 4) {
             auto pointer = model.pointers.find(f);
             if (pointer != model.pointers.end()) data.point(at + f, pointer->second);
@@ -830,7 +940,8 @@ string add_records(Image& image, const Project& p, const std::map<string, int>& 
                 std::copy_n(model.bytes.begin() + f, 4, image.data.begin() + at + f);
             }
         }
-        image.data[at + 0x84] = uint8_t(i + 1);
+        image.data[at + 0x84] = uint8_t(slot_number(i));
+        image.data[at + 0x8c] = p.chapters[i].preparations; // 1: the usual ones. fn_800581F4 opens none for 0
         data.write(at + 16, slots[i].script);
         for (uint32_t difficulty = 0; difficulty < 3; ++difficulty) {
             const uint32_t goals = at + 0x24 + difficulty*0x20;

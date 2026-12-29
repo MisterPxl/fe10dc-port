@@ -1,0 +1,51 @@
+# The flat map has a margin of 7 columns and 6 rows. Each unit fights the foe on its right.
+wait 5830
+need 0 40 60000
+press 0x200 4 40
+press 0x200 4 40
+press 0x200 4 40
+wait 200
+cursor 7 6
+wait 30
+press 0x100 4 60
+press 0x100 4 150
+pick Attack
+press 0x100 4 60
+press 0x100 4 60
+shot
+press 0x100 4 60
+wait 900
+cursor 7 9
+wait 30
+press 0x100 4 60
+press 0x100 4 150
+pick Attack
+press 0x100 4 60
+press 0x100 4 60
+shot
+press 0x100 4 60
+wait 900
+cursor 12 6
+wait 30
+press 0x100 4 60
+press 0x100 4 150
+pick Attack
+press 0x100 4 60
+press 0x100 4 60
+shot
+press 0x100 4 60
+wait 900
+cursor 12 9
+wait 30
+press 0x100 4 60
+press 0x100 4 150
+pick Attack
+press 0x100 4 60
+press 0x100 4 60
+shot
+press 0x100 4 60
+wait 900
+# The foes attack in theirs.
+phase 9 2200
+wait 200
+quit

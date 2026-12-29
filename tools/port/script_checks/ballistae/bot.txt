@@ -1,0 +1,57 @@
+# The flat map has a margin of 7 columns and 6 rows.
+wait 5830
+need 0 40 60000
+press 0x200 4 40
+press 0x200 4 40
+press 0x200 4 40
+wait 200
+cursor 9 8
+wait 60
+shot
+# No archer: Items and Wait only.
+cursor 9 11
+wait 30
+press 0x100 4 60
+press 0x100 4 150
+shot
+press 0x200 4 60
+press 0x200 4 60
+press 0x200 4 60
+# The archer aims at both opponents in range, and shoots at the second.
+cursor 9 8
+wait 30
+press 0x100 4 60
+press 0x100 4 150
+pick Ballista
+wait 60
+shot
+press 0x100 4 60
+shot
+press 0x1 4 60
+shot
+press 0x100 4 60
+wait 900
+shot
+phase 1 4000
+nextturn
+wait 200
+cursor 9 8
+wait 30
+press 0x100 4 60
+press 0x100 4 150
+pick Ballista
+wait 60
+press 0x100 4 60
+press 0x100 4 60
+wait 900
+# Nothing is left to shoot.
+nextturn
+wait 200
+cursor 9 8
+wait 60
+shot
+press 0x100 4 60
+press 0x100 4 150
+shot
+wait 60
+quit

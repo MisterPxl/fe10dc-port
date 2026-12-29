@@ -45,7 +45,7 @@ const std::vector<Record> objectives = {{"reach","Reach a tile"},{"rout","Rout a
 const std::vector<Record> army_objectives = {{"arrive","Arrive on a tile"},{"seize","Seize a tile"},{"escape","Escape by a tile"},
                                               {"rout","Rout all enemies"},{"boss","Defeat a boss"},{"survive","Survive"}};
 const std::vector<Record> behaviours = {{"advance","Goes for the nearest"},{"near","Goes for those nearby"},{"wait","Waits for a target"},
-                                        {"hold","Never moves"},{"idle","Does nothing"},{"walk","Goes to a tile"}};
+                                        {"hold","Never moves"},{"idle","Does nothing"},{"walk","Goes to a tile"},{"raid","Destroys visits"}};
 const std::vector<Record> deployments = {{"join","Joins the army here"},{"forced","Must stand here"},{"free","Free place"}};
 
 bool enlisted(const Project& p, const string& who) { return std::find(p.army.begin(),p.army.end(),who) != p.army.end(); }
@@ -149,7 +149,7 @@ void Studio::inspector() {
 void Studio::map_properties() {
     auto& p = doc.project;
     auto& c = doc.current();
-    int index = occupant(c,selected);
+    int index = occupant(c,selected,foremost);
     if (tool == Tool::Goal) return chapter_properties();
     if (tool == Tool::Select && index >= 0) {
         unit_details(index);
@@ -324,6 +324,7 @@ bool Studio::deployment(int index, bool lead, bool locked) {
         if (combo("deployment",deploy,choices)) return change(u.side,u.character,deploy);
         wrap(deploy == "join" ? "Brings the items below into the army. Once per character." :
              deploy == "forced" ? "Keeps the items it has. The place is free if it died." :
+             doc.current().preparations && !doc.current().units[index].turn ? "The player chooses who stands here in the battle preparations. Until then it is the first living member who is not on the map." :
              "The first living member who is not on the map stands here. It may stay empty. Scene shows who it is if nobody died.",faint);
         if (deploy == "free") {
             arrival(doc.current().units[index],false);
@@ -363,6 +364,7 @@ void Studio::behaviour(Unit& unit) {
          now == "near" ? "Stays until an opponent is two turns away, then goes for it." :
          now == "wait" ? "Stays until it can reach an opponent in one turn, then attacks." :
          now == "walk" ? "Attacks who it can reach, or else walks to that tile and stays there. The picture and the map mark it." :
+         now == "raid" ? "Attacks who it can reach, or else goes to the nearest visit that can be destroyed. Without one it walks to the nearest opponent." :
          now == "hold" ? "Attacks from its tile only." : "Only strikes back.",faint);
 }
 
@@ -372,12 +374,38 @@ void Studio::arrival(Unit& unit, bool locked) {
     BeginDisabled(locked);
     number("Turn of arrival",turn,1,99);
     EndDisabled();
-    unit.turn = turn == 1 ? 0 : turn;
+    unit.turn = turn == 1 && !unit.enemy_phase ? 0 : turn;
+    if (unit.side != "player") {
+        bool foes = unit.enemy_phase;
+        BeginDisabled(locked);
+        const bool ticked = Checkbox("In the enemies' phase",&foes);
+        note("enemies' phase");
+        EndDisabled();
+        if (ticked) {
+            doc.before_change();
+            if (foes) unit.enemy_phase = true, unit.turn = turn;
+            else if (unit.enemy_phase = false; unit.turn == 1) unit.turn = 0; // the first turn is the start
+        }
+        if (!unit.turn) unit.flag.clear(), unit.unless.clear();
+        else if (!doc.project.flags.empty()) {
+            std::vector<Record> flags = {{"","Always"}};
+            for (auto& id : doc.project.flags) flags.push_back({id,"If "+id});
+            BeginDisabled(locked);
+            reference("Comes",unit.flag,flags);
+            flags.front().name = "Never";
+            reference("Stays away",unit.unless,flags);
+            EndDisabled();
+            if (unit.sometimes()) wrap("The flags count as this turn starts, and only then. A line can set one after the fall of a boss, for example.",faint);
+        }
+    }
     const bool visit = doc.current().bringer(unit.id) >= 0;
-    wrap(visit && !unit.turn ? "Comes with the visit that brings it, and never without. With a turn here, it comes then at the latest." :
+    wrap(visit && !unit.turn ? (doc.current().places[size_t(doc.current().bringer(unit.id))].later ? "Comes with the visit that brings it, or joins at the victory. With a turn here, it comes then at the latest." :
+         "Comes with the visit that brings it, and never without. With a turn here, it comes then at the latest.") :
          visit ? "Comes with the visit that brings it, or by itself as this turn starts. The visit is over then." :
          !unit.turn ? "On the map from the start." :
+         unit.enemy_phase ? "Comes after the player's phase of this turn, as that of the enemies starts. On the nearest free tile if someone stands here." :
          "Comes as this turn starts, and can act in it. On the nearest free tile if someone stands here.",faint);
+    if (unit.turn) wrap("Units that arrive at different times can share a tile: drag one onto the other.",faint);
     if (unit.turn && unit.deploy == "join") wrap("If the chapter is won before, it joins the army then.",faint);
 }
 
@@ -400,9 +428,28 @@ bool Studio::add_place() {
         place.kind = "wall";
         place.hp = 20;
     }
-    string fresh; // of the disc, for a shop when the project has nothing that it could sell
-    for (const bool arms : {true,false}) {
-        const string kind = arms ? "armory" : "vendor";
+    if (room && button("tree","Add a dead tree",Icon::Terrain,-1,Look::Normal,"Closes this tile until attacks take its HP. It falls on the next tile, over a river for example")) {
+        place.kind = "tree";
+        place.hp = 20;
+        place.terrain = crossing(doc.project);
+        if (!turn_tree(doc.current(),place)) {
+            fail("A dead tree needs a free tile beside it.");
+            return false;
+        }
+    }
+    string fresh; // of the disc, for a shop when the project has nothing that it could sell, or a ballista
+    if (c.radiant && c.radiant->map == rd::flat_scene && prop_at(c,selected) < 0) {
+        const auto& items = doc.project.items;
+        const auto shoots = std::find_if(items.begin(),items.end(),[](auto& i) { return rd::arch(i.base); });
+        if ((shoots != items.end() || catalog.item(rd::arches[0].item)) &&
+            button("ballista","Add a ballista",Icon::Item,-1,Look::Normal,"An archer on this tile can shoot far with it, on any side")) {
+            place.kind = "ballista";
+            if (shoots == items.end()) fresh = rd::arches[0].item;
+            else place.item = shoots->id;
+        }
+    }
+    for (const string kind : {"armory","vendor","secret"}) {
+        const bool arms = kind == "armory", secret = kind == "secret";
         string first;
         for (auto& item : doc.project.items) {
             const auto* copied = catalog.item(item.base);
@@ -410,15 +457,19 @@ bool Studio::add_place() {
         }
         const char* usual = arms ? "IID_IRONSWORD" : "IID_HERB";
         if (first.empty() && !catalog.item(usual)) continue;
-        if (!button(kind.c_str(),arms ? "Add an armory" : "Add a vendor",Icon::Item,-1,Look::Normal,
-                    arms ? "A player unit on this tile can choose Visit to buy weapons" : "A player unit on this tile can choose Visit to buy staves and items")) continue;
+        if (!button(kind.c_str(),arms ? "Add an armory" : secret ? "Add a secret shop" : "Add a vendor",Icon::Item,-1,Look::Normal,
+                    secret ? "A shop that sells weapons and other things together, and can ask for an item that its visitor carries" : arms ? "A player unit on this tile can choose Visit to buy weapons" : "A player unit on this tile can choose Visit to buy staves, tomes and items")) continue;
         place.kind = kind;
         if (first.empty()) fresh = usual;
         else place.stock = {first};
     }
     if (place.kind.empty()) return false;
     auto next = doc.project;
-    if (!fresh.empty()) place.stock = {adopt_item(next,catalog,fresh)};
+    if (!fresh.empty()) {
+        const auto id = adopt_item(next,catalog,fresh);
+        if (place.shoots()) place.item = id;
+        else place.stock = {id};
+    }
     next.chapters[doc.chapter].places.push_back(std::move(place));
     commit(std::move(next));
     return true;
@@ -429,7 +480,18 @@ bool Studio::place_properties(int index) {
     auto& places = doc.current().places;
     auto& place = places[index];
     if (!category(kind_name(place))) return false;
-    if (place.turns()) {
+    if (place.fells()) {
+        if (auto turned = place; turn_tree(doc.current(),turned) && button("turn tree","Turn",Icon::Redo,-1)) {
+            doc.before_change();
+            place.to = turned.to;
+        }
+        const auto [dx,dy] = std::pair{place.to.x-place.position.x,place.to.y-place.position.y};
+        wrap(string("Falls ")+(dx > 0 ? "to the right" : dx < 0 ? "to the left" : dy < 0 ? "up" : "down")+", on "+coord(place.to));
+        number("HP",place.hp,1,campaign::strongest_wall);
+        reference("Leaves",place.terrain,records(p.terrain));
+        wrap("Nobody on foot passes until player units next to it, or in range, have attacked it down. It then lies on the next tile, which gets the terrain chosen here: "
+             "a way over a river, for example.",faint);
+    } else if (place.turns()) {
         if (button("turn door","Turn",Icon::Redo,-1)) {
             doc.before_change();
             place.turn = (place.turn+1)%4;
@@ -453,25 +515,60 @@ bool Studio::place_properties(int index) {
         reference("Holds",place.item,records(p.items));
         wrap("A player unit next to it can open it, once: with a key (an item that copies the disc's Chest Key), or without one if "
              "its character copies Sothe or Heather, or has the skill Opens locks. A full pack asks what to drop.",faint);
+    } else if (place.shoots()) {
+        if (button("turn ballista","Turn",Icon::Redo,-1)) {
+            doc.before_change();
+            place.turn = (place.turn+1)%4;
+        }
+        std::vector<Record> weapons;
+        for (auto& i : p.items) if (i.id == place.item || rd::arch(i.base)) weapons.push_back({i.id,i.name});
+        reference("Shoots with",place.item,weapons);
+        wrap("An Archer, a Sniper or a Marksman on this tile has Ballista in its menu while an opponent is in range. Enemies and allies of these classes walk to it. "
+             "The item says how strong it is and how often it shoots: one that copies the disc's Ballista, Iron Ballista or Killer Ballista, and a campaign can have one of each.",faint);
     } else if (place.shop()) {
         if (stock(place)) return true;
+        reference("Only for who carries",place.needs,with("Everybody",records(p.items)));
+        if (!place.needs.empty()) wrap("Whoever does not carry it has no Visit in the menu, and nothing on the map tells of the shop.",faint);
         wrap("A player unit that ends its move here can choose Visit, in any turn. The whole army can receive what it buys. "
              "The gold at the start is in Campaign settings, the prices in the database, under Items.",faint);
     } else {
         edit("Text",place.text,90);
         reference("Speaker",place.speaker,with("No name",records(p.characters)));
         reference("Gives",place.item,with("Nothing",records(p.items)));
+        number("Gold given",place.gold,0,campaign::most_gold);
         auto& c = doc.current();
         std::vector<Record> recruits;
         for (auto& u : c.units)
             if (u.deploy == "join" && u.id != c.lose_if_lost && (u.id == place.unit || (c.bringer(u.id) < 0 && (u.turn || !c.reach || c.reach->unit != u.id))))
                 recruits.push_back({u.id,unit_label(p,c,u)});
         reference("Brings",place.unit,with("Nobody",recruits));
+        const bool sure = std::any_of(c.units.begin(),c.units.end(),[&](auto& u) { return !place.unit.empty() && u.id == place.unit && u.turn; });
+        bool falls = place.destroyable;
+        BeginDisabled(sure && !falls);
+        const bool toggled = Checkbox("Can be destroyed",&falls);
+        note("destroyable");
+        EndDisabled();
+        if (toggled) {
+            doc.before_change();
+            place.destroyable = falls;
+        }
+        flag_boxes("Flags set by the visit",place.sets);
+        if (falls) wrap("Units of the other sides that destroy visits come for it. The visit is lost then. Beside it, the scenery Cottage, brown roof 1 or 2, or Timber barn, falls down.",faint);
+        if (!place.unit.empty() && !sure) {
+            bool later = place.later;
+            const bool changed = Checkbox("Joins at the victory otherwise",&later);
+            note("later");
+            if (changed) {
+                doc.before_change();
+                place.later = later;
+            }
+            wrap(later ? "Without the visit, this unit joins the army once the chapter is won." : "Without the visit, this unit never joins.",faint);
+        }
         if (!place.unit.empty()) wrap("This unit joins with the visit. It is not on the map before, and appears where it is placed.",faint);
         wrap("A player unit that ends its move here can choose Visit, once in the chapter. A full pack asks what to drop.",faint);
     }
-    if (button("remove place",place.kind == "chest" ? "Remove the chest" : place.kind == "door" ? "Remove the door" : place.kind == "wall" ? "Remove the wall" :
-               place.shop() ? "Remove the shop" : "Remove the visit",Icon::Bin,-1,Look::Delete)) {
+    if (button("remove place",place.kind == "chest" ? "Remove the chest" : place.kind == "door" ? "Remove the door" : place.kind == "wall" ? "Remove the wall" : place.fells() ? "Remove the tree" :
+               place.shoots() ? "Remove the ballista" : place.shop() ? "Remove the shop" : "Remove the visit",Icon::Bin,-1,Look::Delete)) {
         doc.before_change();
         for (auto& m : doc.current().moments)
             m.opens.erase(std::remove_if(m.opens.begin(),m.opens.end(),[&](Tile t) { return same(t,place.position); }),m.opens.end());
@@ -482,7 +579,7 @@ bool Studio::place_properties(int index) {
 
 bool Studio::suits(const Item& item, const string& shop) const {
     const auto* copied = catalog.item(item.base);
-    return !copied || rd::shop_of(copied->type) == shop;
+    return !copied || rd::sells(shop,copied->type);
 }
 
 void Studio::item_list(const char* name, const char* hint, const string& shop, const std::vector<string>& there, string& own, string& added) {
@@ -504,7 +601,7 @@ void Studio::item_list(const char* name, const char* hint, const string& shop, c
         }
         for (auto& g : catalog.gear) {
             if (!matches(item_search,g.name+" "+g.type+" "+g.id)) continue;
-            if (!shop.empty() && (shop != rd::shop_of(g.type) || !g.price)) continue;
+            if (!shop.empty() && (!rd::sells(shop,g.type) || !g.price)) continue;
             PushID(g.id.c_str());
             if (Selectable((g.name+"   "+g.type+(g.type == "item" ? "" : " "+g.rank)+(shop.empty() ? "" : "   "+to_string(g.price*g.uses)+" G")).c_str())) added = g.id;
             note(string(name)+"/"+g.id);
@@ -532,7 +629,7 @@ bool Studio::stock(Place& place) {
         EndDisabled();
         note("sold/"+item.id+"/remove");
         PopID();
-        if (!suits(item,place.kind)) wrap(place.kind == "armory" ? "An armory sells only weapons and tomes." : "A vendor sells only staves and items.",gold);
+        if (!suits(item,place.kind)) wrap(place.kind == "secret" ? "No shop of the game can sell it." : place.kind == "armory" ? "An armory sells only weapons and tomes." : "A vendor sells only staves, tomes and items.",gold);
         else if (!price) wrap("It has no price. Give it one in the database, under Items.",gold);
         if (remove) {
             doc.before_change();
@@ -568,7 +665,7 @@ void Studio::unit_details(int index) {
     if (nobody) free_card();
     else card(who,u.side,p);
     if (page == Page::Scene && preview.state == Preview::Live && index < 32 && preview.frame.units[index].x < 0 && !nobody && preview.behind.empty())
-        wrap("The game cannot put this unit on this tile.",gold);
+        wrap(occupant(c,u.position) == index ? "The game cannot put this unit on this tile." : "Not in the scene, which has everybody at once: another unit comes to this tile first.",gold);
     const bool lead = c.names(u.id);
     const bool locked = lead || last_enemy(c,index);
     const char* reason = lead ? "Change the goal and defeat condition first." : "Rout needs at least one enemy.";
@@ -577,6 +674,16 @@ void Studio::unit_details(int index) {
         prop("Tile");
         label(GetCursorScreenPos()+ImVec2(2,GetStyle().FramePadding.y),coord(u.position),text);
         Dummy({1,GetFrameHeight()});
+        std::vector<Record> here;
+        for (auto& other : c.units) if (same(other.position,u.position)) here.push_back({other.id,unit_name(p,other)+"  ·  "+arrival_name(other)});
+        if (here.size() > 1) {
+            prop("Units on this tile");
+            auto shown = u.id;
+            if (combo("unit of the tile",shown,here)) {
+                foremost = shown;
+                return;
+            }
+        }
         if (army) {
             if (deployment(index,lead,locked)) return;
         } else {
@@ -748,7 +855,7 @@ void Studio::chapter_properties() {
             players.push_back({unit.id,unit_label(p,c,unit)});
             if (!c.late(unit)) present.push_back(players.back());
         }
-        if (unit.side == "enemy" && !c.recruits(unit.id)) foes.push_back({unit.id,unit_label(p,c,unit)});
+        if (unit.side == "enemy" && !unit.sometimes() && !c.recruits(unit.id)) foes.push_back({unit.id,unit_label(p,c,unit)});
         if (unit.side != "enemy" && unit.side != "player" && singular(c,unit)) friends.push_back({unit.id,unit_label(p,c,unit)});
     }
     section("Objective");
@@ -811,7 +918,20 @@ void Studio::chapter_properties() {
         wrap(c.limit ? "Lost as turn "+to_string(c.limit+1)+" starts." : "0: no limit.",faint);
     }
     if (doc.army()) wrap("The unit of a goal or a defeat must be alive in every version of the story. Whoever could have died before is refused.",faint);
-    if (doc.army()) music_field(c);
+    if (doc.army()) {
+        rule();
+        section("Before the battle");
+        bool prepared = c.preparations;
+        const bool ticked = Checkbox("Battle preparations",&prepared);
+        note("preparations");
+        if (ticked) {
+            doc.before_change();
+            c.preparations = prepared;
+        }
+        wrap(prepared ? "The player chooses who takes the free places, moves them there, trades items and can save. The opening scene comes before, the lines of the start after." :
+                        "Without them, the free places go to the first members of the army.",faint);
+        music_field(c);
+    }
     rule();
     section("Scene of Radiant Dawn");
     const bool flat = c.radiant && c.radiant->map == rd::flat_scene;
@@ -862,6 +982,7 @@ void Studio::chapter_properties() {
     EndDisabled();
     if (!allowed) wrap("Keep units and the flag on the map. The chapter must fit in 2 MiB.",gold);
     else wrap("Grow with "+name_of(p.terrain,brush)+". Shrinking crops the right and bottom edges.",faint);
+    ways_on();
     rule();
     section("Chapter order");
     reorder(doc,p.chapters,doc.chapter);
@@ -872,8 +993,8 @@ void Studio::chapter_properties() {
         next.name += " (copy)";
         next.id = unique_id(p.chapters,"chapter");
         for (auto& u : next.units) // format 2: who joins in this chapter is in the army by the next one
-            if (u.deploy == "join" || next.recruits(u.id)) u.side = "player", u.deploy = "forced", u.items.clear(), u.ai.clear(), u.to.reset();
-        for (auto& m : next.moments) m.joins = false;
+            if (u.deploy == "join" || next.recruits(u.id)) u.side = "player", u.deploy = "forced", u.items.clear(), u.ai.clear(), u.to.reset(), u.players();
+        for (auto& m : next.moments) m.joins = false, m.also.clear();
         for (auto& place : next.places) place.unit.clear(); // nobody joins twice
         doc.before_change();
         p.chapters.insert(p.chapters.begin()+at,std::move(next));
@@ -884,7 +1005,7 @@ void Studio::chapter_properties() {
     BeginDisabled(p.chapters.size()==1);
     if (button("delete","",Icon::Bin,32,Look::Delete,"Remove chapter",32)) {
         doc.before_change();
-        p.chapters.erase(p.chapters.begin()+doc.chapter);
+        remove_chapter(p,doc.chapter);
         select_chapter(std::min(doc.chapter,int(p.chapters.size())-1));
     }
     EndDisabled();
@@ -1018,15 +1139,16 @@ bool Studio::line_text(Dialogue& event) {
     return false;
 }
 
-void Studio::flag_boxes(const char* title, std::vector<string>& sets) {
+void Studio::flag_boxes(const char* title, std::vector<string>& sets, const string& prefix) {
     if (doc.project.flags.empty()) return;
     caption(title);
+    PushID(title);
     for (auto& id : doc.project.flags) {
         const auto at = std::find(sets.begin(),sets.end(),id);
         bool set = at != sets.end();
         PushID(id.c_str());
         const bool ticked = Checkbox("##set",&set);
-        note("flag/"+id);
+        note(prefix+"/"+id);
         if (ticked) {
             const auto position = at-sets.begin();
             doc.before_change();
@@ -1037,6 +1159,102 @@ void Studio::flag_boxes(const char* title, std::vector<string>& sets) {
         SetCursorPosY(GetCursorPosY()+5);
         caption(id,text);
         PopID();
+    }
+    PopID();
+}
+
+void Studio::member_boxes(const char* title, const string& prefix, std::vector<string>& people) {
+    caption(title);
+    PushID(title);
+    for (auto& id : doc.project.army) {
+        const auto at = std::find(people.begin(),people.end(),id);
+        bool in = at != people.end();
+        const bool ticked = Checkbox((name_of(doc.project.characters,id)+"##"+id).c_str(),&in);
+        note(prefix+"/"+id);
+        if (!ticked) continue;
+        const auto position = at-people.begin();
+        doc.before_change();
+        if (in) people.push_back(id);
+        else people.erase(people.begin()+position);
+    }
+    PopID();
+}
+
+// Where the campaign goes after this chapter. Without a way, or when none can be taken, to the next chapter of the list.
+void Studio::ways_on() {
+    auto& p = doc.project;
+    auto& c = doc.current();
+    std::vector<Record> later;
+    for (size_t i = size_t(doc.chapter)+1; i < p.chapters.size(); ++i) later.push_back({p.chapters[i].id,p.chapters[i].name});
+    if (!doc.army() || later.empty()) return;
+    std::vector<Record> flags;
+    for (auto& id : p.flags) flags.push_back({id,id});
+    rule();
+    section("What comes next");
+    wrap(c.next.empty() ? "The next chapter of the list: "+later.front().name+"." :
+         c.goes_on() ? "The first way that can be taken. If there is none: "+later.front().name+"." : "The first way that can be taken.",faint);
+    int gone = -1, up = -1;
+    for (size_t i = 0; i < c.next.size(); ++i) {
+        auto& way = c.next[i];
+        PushID(int(i));
+        caption("Way "+to_string(i+1),text,bold);
+        reference("Goes to",way.to,with("The ending",later));
+        if (!flags.empty()) {
+            reference("Only if set",way.flag,with("Always",flags));
+            reference("Not if set",way.unless,with("No matter",flags));
+        }
+        edit("Question to the player",way.ask);
+        if (way.ask.empty()) way.yes.clear(), way.no.clear();
+        else {
+            if (way.yes.empty() && way.no.empty()) way.yes = "Yes", way.no = "No";
+            edit("Answer that goes there",way.yes);
+            edit("Other answer",way.no);
+        }
+        if (TreeNode("More conditions")) {
+            const auto prefix = "way"+to_string(i);
+            number("Won in so many turns at most (0: no matter)",way.turns,0);
+            flag_boxes("Flags counted",way.flags,prefix+"/flags");
+            if (way.flags.empty()) way.most = 0;
+            else number("So many of them set at most",way.most,0,int(way.flags.size())-1);
+            member_boxes("Levels added up",prefix+"/levels",way.levels);
+            if (way.levels.empty()) way.least = 0;
+            else {
+                way.least = std::max(1,way.least);
+                number("At least",way.least,1);
+            }
+            member_boxes("Gained more levels since they joined",prefix+"/gained",way.gained);
+            member_boxes("than these",prefix+"/above",way.above);
+            TreePop();
+        }
+        note("way"+to_string(i)+"/more");
+        BeginDisabled(i == 0);
+        if (button("way up","",Icon::Up,32,Look::Normal,"Try this way earlier",32)) up = int(i);
+        EndDisabled(); SameLine();
+        if (button("remove way","",Icon::Bin,32,Look::Delete,"Remove this way",32)) gone = int(i);
+        PopID();
+    }
+    if (up > 0) {
+        doc.before_change();
+        std::swap(c.next[size_t(up)],c.next[size_t(up)-1]);
+    }
+    if (gone >= 0) {
+        doc.before_change();
+        c.next.erase(c.next.begin()+gone);
+    }
+    if (button("add way","Add a way",Icon::Plus,-1)) { // the player decides, until something else does
+        doc.before_change();
+        campaign::Way way;
+        way.to = later[later.size() > 1].id;
+        way.ask = "Go to "+later[later.size() > 1].name+"?";
+        way.yes = "Yes", way.no = "No";
+        c.next.push_back(std::move(way));
+    }
+    const bool leaving = TreeNode("Who leaves the army");
+    note("depart");
+    if (leaving) {
+        wrap("For good, after the victory, with the items they carry. No later chapter can use them.",faint);
+        member_boxes("Leave after this chapter","depart",c.departs);
+        TreePop();
     }
 }
 
@@ -1056,6 +1274,30 @@ void Studio::door_boxes(std::vector<Tile>& opens) {
         doc.before_change();
         if (open) opens.push_back(place.position);
         else opens.erase(opens.begin()+position);
+    }
+}
+
+// Who else joins in a talk: any unit of another side with a character of its own.
+void Studio::also_boxes(int index) {
+    auto& c = doc.current();
+    auto& m = c.moments[size_t(index)];
+    bool first = true;
+    for (auto& u : c.units) {
+        if (u.side == "player" || u.id == m.with || !singular(c,u)) continue;
+        if (first) caption("Join with it");
+        first = false;
+        bool with = m.recruits(u.id);
+        PushID(u.id.c_str());
+        const bool ticked = Checkbox(unit_name(doc.project,u).c_str(),&with);
+        PopID();
+        note("also/"+u.id);
+        if (!ticked) continue;
+        auto next = doc.project;
+        if (auto why = set_also(next,doc.chapter,index,u.id,with); !why.empty()) return fail(why);
+        doc.before_change();
+        const auto id = u.id; // of a unit that the change below may touch
+        set_also(doc.project,doc.chapter,index,id,with);
+        return;
     }
 }
 
@@ -1089,7 +1331,7 @@ void Studio::moment_fields(int index) {
     std::vector<Record> players, foes, others, all;
     for (auto& u : c.units) {
         if (!singular(c,u)) continue;
-        if (u.side == "player" || (m.kind == "talk" && c.recruits(u.id) && u.id != m.with)) players.push_back({u.id,unit_label(doc.project,c,u)});
+        if (u.side == "player" || (m.kind == "talk" && c.recruits(u.id) && !m.recruits(u.id))) players.push_back({u.id,unit_label(doc.project,c,u)});
         if (u.side == "enemy") foes.push_back({u.id,unit_label(doc.project,c,u)});
         all.push_back({u.id,unit_label(doc.project,c,u)});
         if (u.id != m.unit) others.push_back({u.id,unit_label(doc.project,c,u)});
@@ -1115,6 +1357,7 @@ void Studio::moment_fields(int index) {
                 doc.before_change();
                 set_joins(doc.project,doc.chapter,index,joins);
             }
+            if (m.joins) also_boxes(index);
         }
         wrap(m.joins ? "Once. The unit chooses Talk next to the other, who then fights for the player and keeps its items. Nobody has to: without the talk it never joins, and its place in later chapters is free." :
              "Once. The unit chooses Talk next to the other. Between two player units, either may start.",faint);
@@ -1627,6 +1870,10 @@ void Studio::project_properties() {
     if (doc.army()) {
         auto& p = doc.project;
         number("Gold",p.gold,0,campaign::most_gold);
+        bool by_item = p.promotion_by_item;
+        const bool changed = Checkbox("Promotion only by an item",&by_item);
+        note("promotion");
+        if (changed) doc.before_change(), p.promotion_by_item = by_item;
         wrap("What the army has at the start of the first chapter. It spends it in an armory or a vendor on a map.",faint);
         rule();
         section("Army");
@@ -1705,7 +1952,8 @@ void Studio::rename() {
         rename_flag(next,next.flags[flag_row],draft);
     }
     if (id_kind == Id::Unit) {
-        auto& id = c.units[occupant(c,selected)].id;
+        auto& id = c.units[occupant(c,selected,foremost)].id;
+        foremost = draft;
         if (c.lose_if_lost == id) c.lose_if_lost = draft;
         if (c.reach && c.reach->unit == id) c.reach->unit = draft;
         if (c.boss == id) c.boss = draft;
@@ -1713,6 +1961,7 @@ void Studio::rename() {
         for (auto& m : c.moments) {
             if (m.unit == id) m.unit = draft;
             if (m.with == id) m.with = draft;
+            std::replace(m.also.begin(),m.also.end(),string(id),draft);
         }
         for (auto& e : c.events) for (auto& w : e.walks) if (w.unit == id) w.unit = draft;
         for (auto& place : c.places) if (place.unit == id) place.unit = draft;

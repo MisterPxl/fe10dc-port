@@ -39,6 +39,7 @@
      sethp U HP             set unit U's current hp (test setups)
      setexp U EXP           set unit U's exp (test setups: level-ups)
      poke U OFF VAL         set byte OFF of unit U's record (test setups, e.g. stats at +0x119)
+     peek U OFF LEN         print LEN bytes of unit U's record
      pokemap OFF VAL        set byte OFF of the map object (lbl_804CB860; rendering tests, e.g. 0x57 = strength of
                             the reflection in water). Dolphin: writep 804CB860 OFF HEX
      toward X Y [SKIP]      with a unit selected: cursor onto the reachable free tile closest to X,Y
@@ -1239,6 +1240,11 @@ void step() {
         next();
     } else if (c.op == "poke") {   /* poke U OFF VAL: one byte of the unit record */
         if (uint8_t* u = unitPtr((int)c.a)) if (c.b >= 0 && c.b < 0x3F0) u[c.b] = (uint8_t)c.c;
+        next();
+    } else if (c.op == "peek") {   /* peek U OFF LEN: bytes of the unit record */
+        fprintf(stderr, "fe10-bot: peek %d %#lx:", (int)c.a, (long)c.b);
+        if (uint8_t* u = unitPtr((int)c.a)) for (long i = c.b; i >= 0 && i < c.b + c.c && i < 0x3F0; i++) fprintf(stderr, " %02x", u[i]);
+        fprintf(stderr, " (frame %d)\n", gFrame);
         next();
     } else if (c.op == "setexp") {   /* setexp U EXP: exp byte +0xFF (level +0xFE) */
         if (uint8_t* u = unitPtr((int)c.a)) u[0xFF] = (uint8_t)c.b;

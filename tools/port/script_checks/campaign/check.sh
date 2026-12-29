@@ -2,7 +2,7 @@
 # Is a format 2 campaign playable from its first chapter to its end? Packages one, unzips the package, builds
 # the files of the game from it and reads them again with the Python readers, then plays it with fe10_host --campaign.
 # usage: tools/port/script_checks/campaign/check.sh OUT_DIR [all]
-#   all     also runs through a campaign with all 54 chapter slots (wide.py): two minutes more
+#   all     also runs through a campaign with 78 chapters (wide.py), of which it plays 50: two minutes more
 #   first   New Game, The River Post: Arrive in chapter 1, the save after it, Seize in chapter 2, ending
 #   second  that save: the army, the items and the story flag are back
 #   lamp    that save: a new item is used
@@ -13,6 +13,7 @@ OUT=$(abspath "${1:?OUT_DIR}"); HERE=$CHECKS/campaign; STORY=${STORY:-$ROOT/sdk/
 [[ -e $OUT ]] && { echo "$OUT exists: choose a new folder"; exit 1; }
 mkdir -p "$OUT"
 TOOLS=$(dirname "$HOST"); EXE=; [[ -f $TOOLS/fe10_campaign_build.exe ]] && EXE=.exe
+[[ -f $TOOLS/fe10_campaign_pack$EXE ]] || TOOLS=$TOOLS/editor
 build() {  # CAMPAIGN OUT: the package, and the files the game makes from it, for verify.py. Only the ZIP goes on
   mkdir -p "$2"
   "$TOOLS/fe10_campaign_pack$EXE" "$1" "$DISC" "$2/package.zip" > "$2/pack.log"
@@ -25,7 +26,7 @@ mkdir -p "$OUT/wide"
 py "$HERE/wide.py" "$STORY" "$OUT/wide/source" "$OUT/wide/bot.txt"
 build "$OUT/wide/source" "$OUT/wide"
 wide=$(py "$HERE/verify.py" "$OUT/wide/source" "$DISC" "$OUT/wide/built/files") || true
-grep FAIL <<< "$wide" || echo "PASS 54 chapters: $(grep -c PASS <<< "$wide") comparisons"
+grep FAIL <<< "$wide" || echo "PASS 78 chapters: $(grep -c PASS <<< "$wide") comparisons"
 # The normal profile: the campaign may read its settings and write nothing there, except in campaigns/ and cache/.
 USERDIR=$OUT/user; mkdir -p "$USERDIR/nand/title" "$USERDIR/mods"
 printf '[mods]\nwatch = on\n' > "$USERDIR/settings.ini"; echo "a normal save" > "$USERDIR/nand/title/FE10_US.dat"
@@ -70,5 +71,5 @@ check "saves of another version are refused" "$code $([[ $(sums) == "$kept" ]] &
 check "the normal profile is untouched" "$(normal)" "$before"
 [[ ${2:-} == all ]] || exit 0
 play wide "$OUT/wide" FE10_BOT="$OUT/wide/bot.txt" FE10_AUTOPRESS="$NEWGAME" FE10_QUIT_FRAME=200000
-check "54 chapters in one session" "$(said wide 'END C0' | tr '|' '\n' | grep -c 'cleared=true')" 54
+check "50 chapters in one session, 20 of the first and the last 30" "$(said wide 'END C0' | tr '|' '\n' | grep -c 'cleared=true')" 50
 check "then the ending" "$(said wide '(START|END)' | tr '|' '\n' | tail -2 | tr '\n' '|')" "START 55 CFINAL|END CFINAL *"

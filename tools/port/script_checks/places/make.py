@@ -25,6 +25,9 @@ LANES = [
     ('full', ['hatchet'] * 7, {'speaker': 'elder', 'text': 'You carry a lot already.', 'item': 'salve'}),
     ('later', [], {'text': 'A note is nailed to the door. It says that the family left for the hills before the '
                            'river rose, and that nobody should wait for them.'}),
+    ('rich', [], {'text': 'Our savings. Take them.', 'gold': 2000}),
+    ('both', [], {'text': 'And mine.', 'item': 'salve', 'gold': 45000}),
+    ('buyer', [], {'kind': 'vendor', 'items': ['salve']}),  # the game says how much gold there is
 ]
 army = [lane[0] for lane in LANES]
 db = load('database.json')
@@ -37,7 +40,7 @@ units, places, rows = [], [], []
 for i, (who, items, visit) in enumerate(LANES):
     rows += [['bank'] * 8, ['lake'] * 8]
     units.append({'id': who, 'character': who, 'side': 'player', 'deploy': 'join', 'x': 0, 'y': 2*i, 'items': items})
-    places.append(dict(visit, kind='visit', x=2, y=2*i))
+    places.append(dict({'kind': 'visit'}, x=2, y=2*i, **visit))
 rows.append(['bank'] * 8)
 units.append({'id': 'foe', 'character': 'foe', 'side': 'enemy', 'x': 7, 'y': 2*len(LANES), 'items': ['hatchet'], 'ai': 'idle'})
 save('database.json', db)

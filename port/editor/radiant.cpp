@@ -1,6 +1,7 @@
 #include "radiant.hpp"
 #include "document.hpp"
 
+#include <utility>
 #include <algorithm>
 #include <set>
 #include <string_view>
@@ -97,6 +98,17 @@ static bool shut(const Terrain& t, const Ground& preset) {
     });
 }
 
+static const Ground* preset_of(const Terrain& t) {
+    const auto found = std::find_if(std::begin(grounds), std::end(grounds), [&](auto& e) { return (t.radiant.empty() ? "plain" : t.radiant) == e.key; });
+    return found == std::end(grounds) ? nullptr : found;
+}
+
+const char* rules_of(const Project& p, const string& terrain) {
+    const auto kind = size_t(find_id(p.terrain, terrain));
+    const char* own = own_terrain(p, kind);
+    return own ? own : preset_of(p.terrain[kind])->name;
+}
+
 string lay(const Project& p, const Chapter& c, Plan& out, bool standing) {
     if (!c.radiant || (c.radiant->map != disc_scene && c.radiant->map != flat_scene))
         return "Choose the bmap0101 scene or a flat map in Chapter settings.";
@@ -129,9 +141,8 @@ string lay(const Project& p, const Chapter& c, Plan& out, bool standing) {
             if (kind < 0) return "Choose a terrain for every tile.";
             const auto& t = p.terrain[kind];
             if (t.radiant.empty() && !out.flat) continue; // keep the scene's own
-            auto preset = std::find_if(std::begin(grounds), std::end(grounds),
-                                       [&](auto& e) { return (t.radiant.empty() ? "plain" : t.radiant) == e.key; });
-            if (preset == std::end(grounds)) return "Choose an RD preset for " + t.name + " in Terrain.";
+            const auto* preset = preset_of(t);
+            if (!preset) return "Choose an RD preset for " + t.name + " in Terrain.";
             if (standing && shut(t, *preset) && needed(c, {int(x), int(y)}))
                 return "Move the unit, goal or visit at " + std::to_string(x) + ", " + std::to_string(y) +
                        ": nobody can stand on " + t.name + ".";
@@ -159,18 +170,34 @@ string lay(const Project& p, const Chapter& c, Plan& out, bool standing) {
                     return string(kind->label) + spot + " stands on a unit, the goal, a visit or a shop.";
                 out.terrain[size_t(y)*columns + x].above = put.terrain;
             }
+        // On the tile of a visit that can be destroyed, or next to it: where BuildDestruction looks for a house.
+        const auto over = [&](Tile t) { return t.x >= prop.position.x && t.y >= prop.position.y && t.x < prop.position.x + put.width() && t.y < prop.position.y + put.depth(); };
+        if (can_fall(*kind) && std::any_of(c.places.begin(), c.places.end(), [&](auto& p) {
+                const auto [x, y] = p.position;
+                return p.destroyable && (over({x, y}) || over({x - 1, y}) || over({x + 1, y}) || over({x, y - 1}) || over({x, y + 1}));
+            })) out.props.push_back({&ruin, put.tile, put.turn});
         out.props.push_back(put);
     }
     for (auto& place : c.places) {
-        if (!place.closed()) continue;
+        if (!place.closed() && !place.shoots()) continue;
         const auto& kind = piece(place);
         const auto [x, y] = place.position;
         const string spot = "The " + place.kind + " at " + std::to_string(x) + ", " + std::to_string(y);
         if (!out.flat) return spot + " needs a map of our own. Choose a flat map in Chapter settings.";
-        if (needed(c, place.position)) return spot + " stands on a unit or the goal.";
+        if (place.closed() && needed(c, place.position)) return spot + " stands on a unit or the goal.";
         if (!taken.insert({x, y}).second) return spot + " stands on another piece of scenery.";
-        out.terrain[size_t(y)*c.map.front().size() + size_t(x)].above = kind.terrain;
+        out.terrain[size_t(y)*c.map.front().size() + size_t(x)].above = place.shoots() ? ballista_ground : kind.terrain;
         out.props.push_back({&kind, absolute(place.position), place.turn});
+        if (!place.fells()) continue;
+        const auto [w, z] = place.to;
+        const string land = std::to_string(w) + ", " + std::to_string(z);
+        if (!taken.insert({w, z}).second) return spot + " falls on a piece of scenery at " + land + ".";
+        const int left = find_id(p.terrain, place.terrain);
+        if (left < 0 || !preset_of(p.terrain[size_t(left)])) return spot + " needs a terrain for the tile it falls on.";
+        if (shut(p.terrain[size_t(left)], *preset_of(p.terrain[size_t(left)])))
+            return spot + " leaves " + p.terrain[size_t(left)].name + " at " + land + ": nobody can stand on it.";
+        // Its foot is on its own tile.
+        out.props.push_back({&trunk, absolute({std::min(x, w), std::min(y, z)}), w > x ? 0 : z < y ? 1 : w < x ? 2 : 3});
     }
     return {};
 }
@@ -192,6 +219,7 @@ string stage(const Project& p, int index, Project& out, std::vector<int>& from, 
     map.name = "Scene";
     map.events.clear();
     map.sets.clear();
+    map.next.clear();
     if (!play) map.prize.clear();
     map.units.clear();
     map.lose_if_lost.clear();
@@ -207,15 +235,20 @@ string stage(const Project& p, int index, Project& out, std::vector<int>& from, 
     if (!play) { // the scene is a format 1 project, without costs and places: check the tiles here
         Plan tiles;
         if (auto why = lay(p, c, tiles); !why.empty()) return why;
-        for (auto& place : map.places) if (place.closed())
+        for (auto& place : map.places) if (place.closed() || place.shoots())
             map.props.push_back({piece(place).key, place.position, place.turn});
         map.places.clear();
     }
     std::vector<const Unit*> army; // in the order they joined
-    for (int i = 0; i < index; ++i) {
+    const auto earlier = campaign::earlier(p, size_t(index));
+    for (size_t i : earlier) {
         const auto first = army.size();
-        for (auto& u : p.chapters[size_t(i)].units) if (u.deploy == "join" || p.chapters[size_t(i)].recruits(u.id)) army.push_back(&u);
+        auto joined = [&](const string& who) { return std::any_of(army.begin(), army.end(), [&](auto* u) { return u->character == who; }); };
+        for (auto& u : p.chapters[i].units) // two ways may bring the same person
+            if ((u.deploy == "join" || p.chapters[i].recruits(u.id)) && !joined(u.character)) army.push_back(&u);
         std::stable_sort(army.begin() + std::ptrdiff_t(first), army.end(), [](auto* a, auto* b) { return a->turn < b->turn; });
+        const auto& gone = p.chapters[i].departs;
+        army.erase(std::remove_if(army.begin(), army.end(), [&](auto* u) { return std::find(gone.begin(), gone.end(), u->character) != gone.end(); }), army.end());
     }
     auto stands = [&](const string& who) {
         auto here = [&](auto& u) { return u.side == "player" && u.character == who; };
@@ -239,7 +272,7 @@ string stage(const Project& p, int index, Project& out, std::vector<int>& from, 
         }
         if (find_id(out.classes, role.id) < 0) {
             out.classes.push_back(role);
-            if (!play) out.classes.back().own = {}, out.classes.back().looks.clear();
+            if (!play) out.classes.back().own = {}, out.classes.back().looks.clear(), out.classes.back().promotes.clear();
         }
         return {};
     };
@@ -257,6 +290,7 @@ string stage(const Project& p, int index, Project& out, std::vector<int>& from, 
         return {};
     };
     for (size_t i = 0; i < c.units.size(); ++i) {
+        if (!play && occupant(c, c.units[i].position) != int(i)) continue; // the scene has everybody at once: the first of a tile
         auto u = c.units[i];
         if (u.deploy == "forced" || u.deploy == "free") {
             auto member = std::find_if(army.begin(), army.end(), [&](auto* m) {
@@ -269,7 +303,7 @@ string stage(const Project& p, int index, Project& out, std::vector<int>& from, 
             if (u.character.empty()) continue; // nobody is left for this place
         }
         u.deploy = play && u.side == "player" ? "join" : "";
-        if (!play) u.ai.clear(), u.to.reset(), u.drop.clear(), u.turn = 0; // nobody acts in the scene, and everybody is there
+        if (!play) u.ai.clear(), u.to.reset(), u.drop.clear(), u.players(), u.turn = 0; // nobody acts in the scene, and everybody is there
         if (auto why = cast(u.character, u.id); !why.empty()) return why;
         for (auto& id : u.items) if (auto why = equip(id); !why.empty()) return why;
         if (map.lose_if_lost.empty() && u.side == "player") map.lose_if_lost = u.id;
@@ -279,6 +313,25 @@ string stage(const Project& p, int index, Project& out, std::vector<int>& from, 
     }
     if (map.lose_if_lost.empty()) return "Place a player unit that joins or must stand here.";
     if (play) {
+        // The classes that a unit can be promoted to, and those of the items that promote.
+        auto bring = [&](const string& id) -> string {
+            const int role = find_id(p.classes, id);
+            if (role < 0 || find_id(out.classes, id) >= 0) return {};
+            if (p.classes[size_t(role)].base.empty()) return p.classes[size_t(role)].name + needs;
+            out.classes.push_back(p.classes[size_t(role)]);
+            return {};
+        };
+        for (auto& i : out.items) for (auto& id : i.classes) if (auto why = bring(id); !why.empty()) return why;
+        for (size_t i = 0; i < out.classes.size(); ++i) {
+            if (auto why = bring(string(out.classes[i].promotes)); !why.empty()) return why;
+            if (i + 1 < out.classes.size() || !campaign::own_promotions(p) || campaign::own_promotions(out)) continue;
+            // Every class here is the last of its line. One that is not says so to the builder.
+            for (auto& c : p.classes) if (!c.promotes.empty()) {
+                if (auto why = bring(c.id); !why.empty()) return why;
+                break;
+            }
+        }
+        out.promotion_by_item = p.promotion_by_item;
         out.id = p.id;
         out.name = p.name;
         out.revision = p.revision;
@@ -288,18 +341,19 @@ string stage(const Project& p, int index, Project& out, std::vector<int>& from, 
         map.name = c.name;
         map.lose_if_lost = c.lose_if_lost;
         enum Known { Unset, Set, Asked };
+        // Of the chapters before it is known what they set. What this one sets is only known while it is played.
+        auto before = [&](const string& flag) {
+            auto sets = [&](auto& from) { return std::find(from.sets.begin(), from.sets.end(), flag) != from.sets.end(); };
+            if (!flag.empty() && (std::any_of(map.moments.begin(), map.moments.end(), sets) || std::any_of(map.places.begin(), map.places.end(), sets))) {
+                if (std::find(out.flags.begin(), out.flags.end(), flag) == out.flags.end()) out.flags.push_back(flag);
+                return Asked;
+            }
+            return !flag.empty() && std::any_of(earlier.begin(), earlier.end(), [&](size_t i) {
+                auto& c = p.chapters[i];
+                return sets(c) || std::any_of(c.moments.begin(), c.moments.end(), sets) || std::any_of(c.places.begin(), c.places.end(), sets);
+            }) ? Set : Unset;
+        };
         for (auto e : c.events) {
-            // Of the chapters before it is known what they set. What this one sets is only known while it is played.
-            auto before = [&](const string& flag) {
-                auto sets = [&](auto& from) { return std::find(from.sets.begin(), from.sets.end(), flag) != from.sets.end(); };
-                if (!flag.empty() && std::any_of(map.moments.begin(), map.moments.end(), sets)) {
-                    if (std::find(out.flags.begin(), out.flags.end(), flag) == out.flags.end()) out.flags.push_back(flag);
-                    return Asked;
-                }
-                return !flag.empty() && std::any_of(p.chapters.begin(), p.chapters.begin() + index, [&](auto& c) {
-                    return sets(c) || std::any_of(c.moments.begin(), c.moments.end(), sets);
-                }) ? Set : Unset;
-            };
             if (const auto shown = before(e.flag); shown == Unset && !e.flag.empty()) continue;
             else if (shown != Asked) e.flag.clear();
             if (const auto hidden = before(e.unless); hidden == Set) continue;
@@ -312,20 +366,31 @@ string stage(const Project& p, int index, Project& out, std::vector<int>& from, 
                 if (auto why = cast(e.speaker, "A line of the dialogue"); !why.empty()) return why;
             map.events.push_back(std::move(e));
         }
-        // One whose lines all wait for a flag has nothing to say.
-        map.moments.erase(std::remove_if(map.moments.begin(), map.moments.end(), [&](auto& m) {
-            return std::none_of(map.events.begin(), map.events.end(), [&](auto& e) { return e.trigger == m.id; });
-        }), map.moments.end());
+        for (auto& u : map.units) { // one that cannot come any more waits for a flag that nothing sets
+            if (before(u.flag) == Set) u.flag.clear();
+            if (before(u.unless) == Unset) u.unless.clear();
+            else if (before(u.unless) == Set) u.flag = std::exchange(u.unless, {});
+            if (!u.flag.empty() && std::find(out.flags.begin(), out.flags.end(), u.flag) == out.flags.end()) out.flags.push_back(u.flag);
+        }
         for (auto& m : map.moments) // the others matter to other chapters only
             m.sets.erase(std::remove_if(m.sets.begin(), m.sets.end(), [&](auto& flag) {
                 return std::find(out.flags.begin(), out.flags.end(), flag) == out.flags.end();
             }), m.sets.end());
+        for (auto& place : map.places)
+            place.sets.erase(std::remove_if(place.sets.begin(), place.sets.end(), [&](auto& flag) {
+                return std::find(out.flags.begin(), out.flags.end(), flag) == out.flags.end();
+            }), place.sets.end());
+        // One whose lines all wait for a flag has nothing to say.
+        map.moments.erase(std::remove_if(map.moments.begin(), map.moments.end(), [&](auto& m) {
+            return std::none_of(map.events.begin(), map.events.end(), [&](auto& e) { return e.trigger == m.id; });
+        }), map.moments.end());
         for (auto& u : map.units) if (map.recruits(u.id)) out.army.push_back(u.character);
         for (auto& place : map.places) {
             if (!place.speaker.empty())
                 if (auto why = cast(place.speaker, "A visit"); !why.empty()) return why;
             if (auto why = equip(place.item); !why.empty()) return why;
             for (auto& id : place.stock) if (auto why = equip(id); !why.empty()) return why;
+            if (auto why = equip(place.needs); !why.empty()) return why;
         }
         if (auto why = equip(map.prize); !why.empty()) return why;
         return {};

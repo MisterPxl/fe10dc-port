@@ -18,7 +18,7 @@ void Studio::map_keys() {
     cursor.y = std::clamp(cursor.y+dy,0,int(c.map.size())-1);
     if (!use) return;
     if (tool == Tool::Select && occupant(c,from) >= 0 && occupant(c,cursor) < 0) {
-        carry_unit(occupant(c,from),cursor);
+        carry_unit(occupant(c,from,foremost),cursor);
     } else {
         edit_tile(c,cursor,true);
         dragged = held_prop = -1;
@@ -140,7 +140,7 @@ void Studio::overlay(ImVec2 top, ImVec2 area) {
 
 void Studio::edit_tile(const Chapter& c, Tile tile, bool down) {
     auto& edit = doc.current();
-    int unit = occupant(c,tile);
+    int unit = occupant(c,tile,foremost);
     selected = tile;
     if (tool == Tool::Paint || tool == Tool::Height) {
         // Fill the gaps between input samples at high pointer speeds.
@@ -213,7 +213,7 @@ void Studio::take(const Chapter& c, Tile tile) {
 void Studio::release(const Chapter& c) {
     if (!inside(c,hover_tile)) stroke = {-1,-1};
     if (!IsMouseReleased(ImGuiMouseButton_Left)) return;
-    if (dragged >= 0 && inside(c,hover_tile) && occupant(c,hover_tile) < 0) carry_unit(dragged,hover_tile);
+    if (dragged >= 0 && inside(c,hover_tile) && can_move(c,dragged,hover_tile)) carry_unit(dragged,hover_tile);
     if (held_prop >= 0 && held_prop < int(c.props.size()) && inside(c,hover_tile)) {
         auto moved = c.props[held_prop];
         moved.position = {hover_tile.x-grip.x,hover_tile.y-grip.y};
@@ -232,7 +232,10 @@ void Studio::release(const Chapter& c) {
 // Nothing is recorded for a tile that takes no unit.
 void Studio::carry_unit(int index, Tile to) {
     Proposal next{doc.project,to};
-    if (move_unit(next.project.chapters[doc.chapter],index,to)) proposed = std::move(next);
+    if (move_unit(next.project.chapters[doc.chapter],index,to)) {
+        foremost = doc.current().units[size_t(index)].id;
+        proposed = std::move(next);
+    }
     else tell("A unit cannot stand on this tile");
 }
 
@@ -327,7 +330,7 @@ bool Studio::canvas(float height) {
     d->PushClipRect(top,top+area,true);
     note("cells",origin,origin+size);
     if (inside(c,hover_tile)) {
-        const int i = occupant(c,hover_tile);
+        const int i = occupant(c,hover_tile,foremost);
         pointed = (i >= 0 ? unit_name(doc.project,c.units[size_t(i)]) : name_of(doc.project.terrain,c.map[size_t(hover_tile.y)][size_t(hover_tile.x)]))+
                   "   ·   Tile "+coord(hover_tile);
     }
@@ -392,12 +395,12 @@ bool Studio::canvas(float height) {
         flag(center(tile)+(occupied ? ImVec2(.28f,-.21f)*cell : ImVec2{}),cell*(occupied ? .38f : .63f));
         corners(point(tile),cell,gold);
     }
-    if (const int unit = occupant(c,selected); unit >= 0 && c.units[unit].to) {
+    if (const int unit = occupant(c,selected,foremost); unit >= 0 && c.units[unit].to) {
         const auto from = point(*c.units[unit].to);
         d->AddRectFilled(from,from+ImVec2(cell,cell),rgb(0x2f7d5b,90));
         corners(from,cell,mint);
     }
-    if (const int unit = occupant(c,selected); unit >= 0)
+    if (const int unit = occupant(c,selected,foremost); unit >= 0)
         for (auto& e : c.events) for (auto& w : e.walks) if (w.unit == c.units[unit].id) corners(point(w.to),cell,violet);
     for (auto& place : c.places) {
         const auto from = point(place.position);
@@ -406,18 +409,25 @@ bool Studio::canvas(float height) {
         const bool occupied = occupant(c,place.position) >= 0;
         if (cell >= 14) icon(place_icon(place.kind),center(place.position)+(occupied ? ImVec2(.28f,-.21f)*cell : ImVec2{}),IM_COL32_WHITE,
                              std::min(26.f,cell*(occupied ? .35f : .5f)));
+        if (place.fells()) {
+            d->AddLine(center(place.position),center(place.to),blue,std::max(1.5f,cell*.08f));
+            corners(point(place.to),cell,blue);
+        }
     }
     for (size_t i=0; i<c.units.size(); ++i) {
         const auto& u = c.units[i];
         auto at = center(u.position);
         if (at.x+cell < top.x || at.y+cell < top.y || at.x-cell > top.x+area.x || at.y-cell > top.y+area.y)
             continue;
+        if (occupant(c,u.position,foremost) != int(i)) continue; // one of several on its tile
+        const auto here = std::count_if(c.units.begin(),c.units.end(),[&](auto& other) { return same(other.position,u.position); });
         marker(at-ImVec2(0,cell*.06f),cell*.48f,u.side,u.character.empty());
         if (cell >= 62) {
             auto name = unit_name(doc.project,u);
             auto length = small->CalcTextSizeA(small->FontSize,cell-6,0,name.c_str()).x;
             label(at+ImVec2(-length/2,cell*.22f),name,text,small,(length+cell)/2-2);
         }
+        if (here > 1 && cell >= 26) label(at+ImVec2(cell*.5f-20,-cell*.5f+2),"x"+to_string(here),gold,small);
     }
     if (tool == Tool::Select) corners(point(selected),cell,IM_COL32_WHITE);
     if (inside(c,hover_tile)) {
@@ -426,19 +436,21 @@ bool Studio::canvas(float height) {
         d->AddRectFilled(p,p+ImVec2(cell,cell),rgb(0xffffff,35));
         d->AddRect(p,p+ImVec2(cell,cell),IM_COL32_WHITE,1,0,1.8f);
         if (!carried.empty()) marker(center(hover_tile),cell*.48f,i < 0 ? side : c.units[i].side,true);
-        else if (i < 0 && (tool == Tool::Place || dragged >= 0))
+        else if (dragged >= 0 ? can_move(c,dragged,hover_tile) : i < 0 && tool == Tool::Place)
             marker(center(hover_tile),cell*.48f,dragged < 0 ? side : c.units[dragged].side,true);
         if (cursor.x < 0 && IsItemHovered(ImGuiHoveredFlags_DelayNormal) && !active) {
             string hint = name_of(doc.project.terrain,c.map[hover_tile.y][hover_tile.x]);
-            if (i >= 0) {
-                hint += "\n"+unit_name(doc.project,c.units[i])+"  ·  "+c.units[i].side;
-                if (c.bringer(c.units[i].id) >= 0) hint += "  ·  comes with a visit";
-                if (c.recruits(c.units[i].id)) hint += "  ·  joins in a talk";
-                if (c.units[i].turn) hint += "  ·  turn "+std::to_string(c.units[i].turn);
+            for (auto& u : c.units) {
+                if (!same(u.position,hover_tile)) continue;
+                hint += "\n"+unit_name(doc.project,u)+"  ·  "+u.side;
+                if (c.bringer(u.id) >= 0) hint += "  ·  comes with a visit";
+                if (c.recruits(u.id)) hint += "  ·  joins in a talk";
+                if (u.turn) hint += "  ·  "+arrival_name(u);
             }
             if (const int place = place_at(c,hover_tile); place >= 0) {
                 const auto& gift = c.places[place].item;
                 hint += string("\n")+kind_name(c.places[place])+(gift.empty() ? "" : "  ·  "+name_of(doc.project.items,gift));
+                if (c.places[place].gold) hint += "  ·  "+to_string(c.places[place].gold)+" gold";
                 for (auto& sold : c.places[place].stock) hint += (&sold == &c.places[place].stock.front() ? "  ·  " : ", ")+name_of(doc.project.items,sold);
             }
             SetTooltip("%s",hint.c_str());

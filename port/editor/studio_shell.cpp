@@ -357,10 +357,10 @@ void Studio::outliner() {
             kind[0] = char(std::toupper((unsigned char)kind[0]));
             if (c.bringer(u.id) >= 0) kind += ", by a visit";
             if (c.recruits(u.id)) kind += ", joins";
-            if (u.turn) kind += ", turn "+to_string(u.turn);
+            if (u.turn) kind += ", "+arrival_name(u);
             if (line_of(key+"/unit/"+u.id,1,Icon::User,side_color(u.side),name,kind,
-                        here && on_map && tool == Tool::Select && same(selected,u.position)).clicked) {
-                chapter = i; tile = u.position; with = Tool::Select;
+                        here && on_map && tool == Tool::Select && same(selected,u.position) && c.units[size_t(occupant(c,selected,foremost))].id == u.id).clicked) {
+                chapter = i; tile = u.position; with = Tool::Select; foremost = u.id;
             }
         }
         for (size_t k = 0; k < c.places.size(); ++k)
@@ -534,7 +534,7 @@ void Studio::draw() {
         const auto [unit,tile] = *dropped;
         dropped.reset();
         auto next = doc.project;
-        const int placed = place_unit(next,doc.chapter,catalog,unit,tile,side);
+        const int placed = place_unit(next,doc.chapter,catalog,unit,tile,side,foremost);
         if (placed < 0) tell("Cannot place this unit here");
         else if (commit(std::move(next))) {
             const auto& put = doc.current().units[size_t(placed)];

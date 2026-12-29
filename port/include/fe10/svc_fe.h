@@ -331,6 +331,8 @@ const char* fe10_fe_battle_skill(int code);
 const void* fe10_fe_battle_other(const void* battle, const void* bu);
 /* The item ID of a Battle BU's second item slot (+0x41C, the staff fn_8006C794 reads), or NULL. */
 const char* fe10_fe_bu_item2(const void* bu);
+/* The item ID of what a Battle BU strikes with (fn_80030CBC: a ballista, not the bow of its archer), or NULL. */
+const char* fe10_fe_bu_weapon(const void* bu);
 /* ---- lot E1: fe10.events skip, trigger parameters, chapter transitions (docs/port/SERVICES.md) ---- */
 /* 1 when a script mod may not skip the event: its kind is not skippable (fe_events_logic.hpp) or
    its code, local calls included, pushes a "gf_" flag name; also 1 for an unreadable header. */

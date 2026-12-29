@@ -264,10 +264,17 @@ int fn_801ECE40(void* o, IEnt* e) {
     return 9;
 }
 
+#if TARGET_PC   /* 1 while a vendor of a campaign is open, which sells tomes too, 2 for a secret shop, which sells everything (port/editor/campaign_shop.cpp) */
+int fe10_campaign_shop = 0;
+#endif
 int fn_801ECEC0(void* o, IEnt* e) {
     if (e->x26 != 0xff) {
         return 2;
     }
+#if TARGET_PC   /* on the page of the staves: the screen has no other for them */
+    if (fe10_campaign_shop == 2) return 2; /* on the page of the bargains, together */
+    if (fe10_campaign_shop && entType(e) >= 6 && entType(e) <= 10) return 0;
+#endif
     switch (entType(e)) {
     case 0xb:
         return 0;

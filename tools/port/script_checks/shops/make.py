@@ -23,7 +23,7 @@ def save(name, value):
 # (character, items, kind, what it sells) for each lane: the unit starts at 0, the shop is at 2.
 LANES = [
     ('one', ['hatchet'], 'armory', ['blade', 'hatchet', 'ember']),
-    ('two', ['hatchet'], 'vendor', ['mend', 'salve']),
+    ('two', ['hatchet'], 'vendor', ['mend', 'salve', 'ember']),
     ('full', ['hatchet'] * 7, 'armory', ['blade']),
 ]
 army = [lane[0] for lane in LANES]
