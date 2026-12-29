@@ -104,6 +104,12 @@ struct Terrain : Record {
 };
 
 struct Tile { int x, y; };
+// How many of some flags are set: `most` of them and no more, or `least` of them and no fewer. Without flags, no condition.
+struct Tally {
+    std::vector<std::string> of{};
+    int most = -1, least = 0; // one of the two: most from 0 on, or least from 1 on
+    bool operator==(const Tally& other) const { return of == other.of && most == other.most && least == other.least; }
+};
 struct Unit {
     std::string id, character, side;
     Tile position;
@@ -115,15 +121,17 @@ struct Unit {
     std::optional<Tile> to{}; // Format 2: where the ai "walk" goes, and nobody else
     std::string drop{}; // Format 2, the other sides: the one of its items that it leaves to whoever defeats it
     bool enemy_phase = false; // Format 2, the other sides: arrives as the enemies' phase of its turn starts, after the player's
-    std::string flag{}, unless{}; // Format 2, the other sides, with a turn: comes only if this flag is set then, or not set
+    std::string flag{}, unless{}; // Format 2, with a turn, the other sides and who joins: comes only if this flag is set then, or not set
+    Tally counted{};              // and if so many of these are
 
-    bool sometimes() const { return !flag.empty() || !unless.empty(); } // whether it comes is only known in the game
+    bool same_condition(const Unit& other) const { return flag == other.flag && unless == other.unless && counted == other.counted; }
+    bool sometimes() const { return !flag.empty() || !unless.empty() || !counted.of.empty(); } // whether it comes is only known in the game
     int arrival() const { return 2*turn + enemy_phase; } // in order. Units of one tile have one each
     int seen() const { return turn + enemy_phase; } // the first turn of the player with this unit
     void players() { // of the player now, who has no such arrival
         if (enemy_phase && turn == 1) turn = 0;
         enemy_phase = false;
-        flag.clear(), unless.clear();
+        flag.clear(), unless.clear(), counted = {};
     }
 };
 struct Reach {
@@ -205,7 +213,7 @@ struct Place {
     bool destroyable = false;        // a visit that a unit with the ai raid ends
     bool later = false;              // of a visit: its unit joins at the victory when it has not come
     int gold = 0;                    // of a visit: for the army
-    std::vector<std::string> sets{}; // of a visit: flags of the campaign
+    std::vector<std::string> sets{}; // of a visit, or a door that a unit opens: flags of the campaign
     Tile to{};                       // of a tree: the tile beside it, which it falls on
     std::string terrain{};           // of a tree: what that tile is from then on
     std::string needs{};              // of a shop: the item that a visitor has to carry, or empty

@@ -30,18 +30,18 @@ constexpr Side sides[]{{"player", "_mikata", 0, 1}, {"enemy", "_teki", 1, 14}, {
 // In the enemies' phase of a turn: enemies_turn more. Under a condition: `condition` more for the first one of the chapter,
 // twice that for the second.
 constexpr int enemies_turn = 100, condition = 1000;
-// The conditions of a chapter: a flag that is set, and one that is not. Either may be empty.
-std::vector<std::pair<string, string>> conditions(const Chapter& c) {
-    std::vector<std::pair<string, string>> out;
+// The conditions of a chapter, each by the first unit that has it.
+std::vector<const Unit*> conditions(const Chapter& c) {
+    std::vector<const Unit*> out;
     for (auto& u : c.units)
-        if (u.sometimes() && std::find(out.begin(), out.end(), std::pair(u.flag, u.unless)) == out.end()) out.emplace_back(u.flag, u.unless);
+        if (u.sometimes() && std::none_of(out.begin(), out.end(), [&](auto* o) { return o->same_condition(u); })) out.push_back(&u);
     return out;
 }
 int coming(const Chapter& c, const Unit& u) {
     const int visit = c.bringer(u.id);
     if (visit >= 0) return -1 - visit;
     const auto all = conditions(c);
-    const auto own = std::find(all.begin(), all.end(), std::pair(u.flag, u.unless)); // the end without one
+    const auto own = std::find_if(all.begin(), all.end(), [&](auto* o) { return o->same_condition(u); }); // the end without one
     return u.turn + (u.enemy_phase ? enemies_turn : 0) + (u.sometimes() ? condition*int(own - all.begin() + 1) : 0);
 }
 std::set<int> arrivals_of(const Chapter& c, const Side& s) {
@@ -735,6 +735,26 @@ Bytes chapter_script(const Project& p, const Chapter& c, const Slot& slot, const
             s.here(open);
         }
     };
+    auto count = [&](const std::vector<string>& flags) {
+        for (size_t i = 0; i < flags.size(); ++i) {
+            s.value("get", flag_name(flags[i]));
+            if (i) s.op(0x22); // add
+        }
+    };
+    // The skips of what waits for the condition of a unit.
+    auto unless_met = [&](const Unit& u) {
+        std::vector<size_t> skips;
+        if (!u.flag.empty()) s.value("get", flag_name(u.flag)), skips.push_back(s.skip_if_false());
+        if (!u.unless.empty()) s.value("get", flag_name(u.unless)), skips.push_back(s.skip_if_true());
+        if (!u.counted.of.empty()) { // fewer than `least` are no more than one less
+            const bool most = u.counted.most >= 0;
+            count(u.counted.of);
+            s.arg(most ? u.counted.most : u.counted.least - 1);
+            s.op(0x32); // no more than that
+            skips.push_back(most ? s.skip_if_false() : s.skip_if_true());
+        }
+        return skips;
+    };
     auto greet = [&](const string& id) { for (auto& m : c.moments) if (m.kind == "arrival" && m.unit == id) said(m); };
     // Whoever a visit brings, in the visit or at its turn.
     auto brought = [&](size_t place) {
@@ -820,14 +840,10 @@ Bytes chapter_script(const Project& p, const Chapter& c, const Slot& slot, const
         for (size_t i = 0; i < sometimes.size(); ++i) {
             const int when = turn + condition*int(i + 1);
             if (std::none_of(c.units.begin(), c.units.end(), [&](auto& u) { return coming(c, u) == when; })) continue;
-            const auto& [flag, unless] = sometimes[i];
-            size_t skip = 0, hide = 0;
-            if (!flag.empty()) s.value("get", flag_name(flag)), skip = s.skip_if_false();
-            if (!unless.empty()) s.value("get", flag_name(unless)), hide = s.skip_if_true();
+            const auto skips = unless_met(*sometimes[i]);
             for (auto& side : sides) if (arrivals_of(c, side).count(when)) s.call("DisposRank", group_name(slot, side, when));
             for (auto& u : c.units) if (coming(c, u) == when) greet(u.id);
-            if (!unless.empty()) s.here(hide);
-            if (!flag.empty()) s.here(skip);
+            for (auto skip : skips) s.here(skip);
         }
         const bool foes = turn > enemies_turn;
         const auto number = uint16_t(foes ? turn - enemies_turn : turn);
@@ -1011,7 +1027,11 @@ Bytes chapter_script(const Project& p, const Chapter& c, const Slot& slot, const
         // came only change tile, and nobody comes back to life.
         std::set<int> joins;
         for (auto& u : c.units) if (c.joins_later(u)) joins.insert(coming(c, u));
-        for (int turn : joins) s.call("InstantDisposRank", group_name(slot, sides[0], turn));
+        for (int turn : joins) {
+            const auto skips = turn > condition ? unless_met(*conditions(c)[size_t(turn/condition) - 1]) : std::vector<size_t>{};
+            s.call("InstantDisposRank", group_name(slot, sides[0], turn));
+            for (auto skip : skips) s.here(skip);
+        }
         s.call("AllUnitEscape");
         s.call("UnitResetStatusWholeForce", 5);
         s.call("MapFree");
@@ -1024,10 +1044,7 @@ Bytes chapter_script(const Project& p, const Chapter& c, const Slot& slot, const
             if (!fork.way->flag.empty()) s.value("get", flag_name(fork.way->flag)), skips.push_back(s.skip_if_false());
             if (!fork.way->unless.empty()) s.value("get", flag_name(fork.way->unless)), skips.push_back(s.skip_if_true());
             if (!fork.way->flags.empty()) {
-                for (size_t i = 0; i < fork.way->flags.size(); ++i) {
-                    s.value("get", flag_name(fork.way->flags[i]));
-                    if (i) s.op(0x22); // add
-                }
+                count(fork.way->flags);
                 s.arg(fork.way->most);
                 s.op(0x32); // no more than that
                 skips.push_back(s.skip_if_false());

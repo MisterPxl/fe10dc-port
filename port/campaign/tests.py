@@ -657,9 +657,16 @@ class Format2Tests(Project):
             case("#/units/3: missing field turn", **flags)
         case("#/units/3/unless: the same flag as if: this unit would never come", turn=2, **yes, **no)
         case("#/units/3/if", turn=2, **{"if": "nobody"})
+        two = ["alarm", manifest["flags"][0]]
+        for count, problem in (({"of": two, "most": 0}, None), ({"of": two, "most": 1}, None), ({"of": two, "least": 1}, None), ({"of": two, "least": 2}, None),
+                               ({"of": two, "most": 2}, "flags/most: expected less than the number of flags"), ({"of": two, "least": 3}, "flags/least: expected no more than the number of flags"),
+                               ({"of": two, "least": 0}, "flags/least"), ({"of": two, "least": 1, "most": 1}, "unknown field least"), ({"of": two}, "missing field least"),
+                               ({"of": [], "least": 1}, "flags/of: expected at least one flag"), ({"of": ["alarm"] * 2, "most": 1}, "duplicate flag"), ({"of": ["rain"], "most": 0}, "unknown flag rain")):
+            case(problem, turn=2, flags=count)
+        case("#/units/3: missing field turn", flags={"of": two, "most": 1})
         case("#/victory/unit: patrol comes under a condition, and nobody could win without it", turn=2, **yes, fields={"victory": {"kind": "boss", "unit": "patrol"}})
         self.write(MAP, dict(original, units=[dict(original["units"][0], turn=2, **yes)] + original["units"][1:]))
-        self.check("#/units/0: unknown field if", target=True)
+        self.check("#/victory/unit: nell may never have joined", target=True)
         walk = lambda on: [{"on": on, "walk": [{"unit": "patrol", "x": 0, "y": 1}]}]
         case("patrol comes under a condition: nobody knows whether it is there", walk("dusk"), [{"id": "dusk", "on": "turn", "turn": 9}], turn=2, **yes)
         case(None, walk("met"), [{"id": "met", "on": "arrival", "unit": "patrol"}], turn=2, **yes)
@@ -763,7 +770,7 @@ class Format2Tests(Project):
                 ([chest, visit], None), ([dict(chest, text="Open.")], "unknown field text"), ([dict(visit, kind="chest", item="lamp")], "unknown field text"),
                 ([{"kind": "chest", "x": 0, "y": 0}], "missing field item"),
                 ([dict(chest, x=original["units"][2]["x"], y=original["units"][2]["y"])], "#/places/0: a unit stands on the tile of the chest"),
-                ([door, visit], None), ([dict(door, turn=3)], None), ([dict(door, turn=4)], "#/places/0/turn: expected an integer in 0..3"),
+                ([door, visit], None), ([dict(door, set=["beacon_warned"])], None), ([dict(door, set=["beacon_warned"], sealed=True)], "#/places/0/set: no unit opens this door"), ([dict(door, turn=3)], None), ([dict(door, turn=4)], "#/places/0/turn: expected an integer in 0..3"),
                 ([dict(door, item="lamp")], "unknown field item"), ([dict(chest, turn=1)], "unknown field turn"),
                 ([dict(door, x=original["units"][2]["x"], y=original["units"][2]["y"])], "#/places/0: a unit stands on the tile of the door"),
                 ([wall, visit], None), ([dict(wall, turn=2, hp=100)], None), ([dict(wall, hp=0)], "#/places/0/hp"), ([dict(wall, hp=101)], "#/places/0/hp: expected an integer in 1..100"),
@@ -1396,7 +1403,7 @@ class Format2Tests(Project):
             self.write(MAP, dict(told, events=[{"on": "start", "walk": walk}]))
             self.assertEqual(match(self.root, folder / "v2", MAP), fine)
         for more, fine in (({"turn": 2}, True), ({"turn": 1}, False), ({"turn": 1, "phase": "enemy"}, True), ({"phase": "enemy"}, False),
-                           ({"turn": 2, "if": "dusk", "unless": "dawn"}, True), ({"if": "dusk"}, False), ({"unless": "dusk"}, False), ({"turn": 2, "if": 1}, False),
+                           ({"turn": 2, "if": "dusk", "unless": "dawn"}, True), ({"if": "dusk"}, False), ({"unless": "dusk"}, False), ({"turn": 2, "flags": {"of": ["dusk"], "most": 0}}, True), ({"turn": 2, "flags": {"of": ["dusk"], "least": 1}}, True), ({"turn": 2, "flags": {"of": ["dusk"]}}, False), ({"flags": {"of": ["dusk"], "most": 0}}, False), ({"turn": 2, "if": 1}, False),
                            ({"turn": 2, "phase": "player"}, False), ({"turn": 100, "phase": "enemy"}, False)):
             self.write(MAP, dict(told, units=told["units"][:2] + [dict(told["units"][2], **more)]))
             self.assertEqual(match(self.root, folder / "v2", MAP), fine, more)

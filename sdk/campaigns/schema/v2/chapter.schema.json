@@ -23,6 +23,18 @@
       "description": "Comes at its turn only if this flag of the campaign is not set as the turn starts.",
       "$ref": "../common.schema.json#/definitions/id"
     },
+    "comes_flags": {
+      "description": "Comes at its turn only if no more than `most` of these flags of the campaign are set as the turn starts, or no fewer than `least`.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["of"],
+      "oneOf": [{"required": ["most"]}, {"required": ["least"]}],
+      "properties": {
+        "of": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "../common.schema.json#/definitions/id"}},
+        "most": {"type": "integer", "minimum": 0},
+        "least": {"type": "integer", "minimum": 1}
+      }
+    },
     "phase_of_turn": {
       "oneOf": [
         {"not": {"required": ["phase"]}, "properties": {"turn": {"$ref": "#/definitions/arrival"}}},
@@ -220,7 +232,8 @@
               "x": {"$ref": "../common.schema.json#/definitions/natural"},
               "y": {"$ref": "../common.schema.json#/definitions/natural"},
               "turn": {"type": "integer", "minimum": 0, "maximum": 3},
-              "sealed": {"const": true, "description": "Optional. No unit opens it, only the opens of a moment."}
+              "sealed": {"const": true, "description": "Optional. No unit opens it, only the opens of a moment."},
+              "set": {"$ref": "#/definitions/sets"}
             }
           },
           {
@@ -302,8 +315,12 @@
               "y": {"$ref": "../common.schema.json#/definitions/natural"},
               "items": {"type": "array", "items": {"$ref": "../common.schema.json#/definitions/id"}},
               "deploy": {"const": "join"},
-              "turn": {"$ref": "#/definitions/arrival"}
-            }
+              "turn": {"$ref": "#/definitions/arrival"},
+              "if": {"$ref": "#/definitions/comes_if"},
+              "unless": {"$ref": "#/definitions/comes_unless"},
+              "flags": {"$ref": "#/definitions/comes_flags"}
+            },
+            "dependencies": {"if": ["turn"], "unless": ["turn"], "flags": ["turn"]}
           },
           {
             "type": "object",
@@ -351,9 +368,10 @@
               "turn": {"type": "integer"},
               "phase": {"$ref": "#/definitions/phase"},
               "if": {"$ref": "#/definitions/comes_if"},
-              "unless": {"$ref": "#/definitions/comes_unless"}
+              "unless": {"$ref": "#/definitions/comes_unless"},
+              "flags": {"$ref": "#/definitions/comes_flags"}
             },
-            "dependencies": {"if": ["turn"], "unless": ["turn"]},
+            "dependencies": {"if": ["turn"], "unless": ["turn"], "flags": ["turn"]},
             "allOf": [{"$ref": "#/definitions/phase_of_turn"}]
           },
           {
@@ -382,9 +400,10 @@
               "turn": {"type": "integer"},
               "phase": {"$ref": "#/definitions/phase"},
               "if": {"$ref": "#/definitions/comes_if"},
-              "unless": {"$ref": "#/definitions/comes_unless"}
+              "unless": {"$ref": "#/definitions/comes_unless"},
+              "flags": {"$ref": "#/definitions/comes_flags"}
             },
-            "dependencies": {"if": ["turn"], "unless": ["turn"]},
+            "dependencies": {"if": ["turn"], "unless": ["turn"], "flags": ["turn"]},
             "allOf": [{"$ref": "#/definitions/phase_of_turn"}]
           }
         ]

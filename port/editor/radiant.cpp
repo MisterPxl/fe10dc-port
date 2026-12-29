@@ -371,6 +371,24 @@ string stage(const Project& p, int index, Project& out, std::vector<int>& from, 
             if (before(u.unless) == Unset) u.unless.clear();
             else if (before(u.unless) == Set) u.flag = std::exchange(u.unless, {});
             if (!u.flag.empty() && std::find(out.flags.begin(), out.flags.end(), u.flag) == out.flags.end()) out.flags.push_back(u.flag);
+            if (auto& tally = u.counted; !tally.of.empty()) {
+                int set = 0;
+                std::vector<string> open;
+                for (auto& flag : tally.of)
+                    if (const auto known = before(flag); known == Set) ++set;
+                    else if (known == Asked) open.push_back(flag);
+                const bool most = tally.most >= 0;
+                const int left = (most ? tally.most : tally.least) - set; // so many of the open ones may be set, or have to be
+                if (most ? left >= int(open.size()) : left <= 0) tally = {}; // in any case
+                else if (most ? left < 0 : left > int(open.size())) { // in no case: it waits for a flag that nothing sets
+                    tally = {};
+                    u.flag = "never_set";
+                    if (std::find(out.flags.begin(), out.flags.end(), u.flag) == out.flags.end()) out.flags.push_back(u.flag);
+                } else {
+                    tally.of = std::move(open);
+                    (most ? tally.most : tally.least) = left;
+                }
+            }
         }
         for (auto& m : map.moments) // the others matter to other chapters only
             m.sets.erase(std::remove_if(m.sets.begin(), m.sets.end(), [&](auto& flag) {

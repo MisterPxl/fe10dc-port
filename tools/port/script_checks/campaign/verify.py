@@ -656,8 +656,9 @@ for n, (cid, ch) in enumerate(zip(slots, chapters)):
             return 'SEQ_0313_ATK100_EXCEPTFOR_SIGRUN&TANIS', acts[ai][1]
         return ('SEQ_ALLUNITATTACK100_SHOOT100' if shooters and acts[ai][0] == 'SEQ_ALLUNITATTACK100' else acts[ai][0]), acts[ai][1]
     # Under a condition a group of its own, by the order of the conditions in the chapter.
-    under = lambda u: (u.get('if'), u.get('unless'))
-    conditions = [c for c in dict.fromkeys(under(u) for u in ch['units']) if c != (None, None)]
+    tally = lambda u: tuple((k, tuple(v) if k == 'of' else v) for k, v in sorted(u.get('flags', {}).items()))
+    under = lambda u: (u.get('if'), u.get('unless'), tally(u))
+    conditions = [c for c in dict.fromkeys(under(u) for u in ch['units']) if c != (None, None, ())]
     late = lambda u: '_c%d' % (conditions.index(under(u)) + 1) if under(u) in conditions else ''
     when = lambda u: '_%s%d' % ('e' if 'phase' in u else 't', u['turn']) + late(u)  # in the enemies' phase, or the player's
     for rank in 'nh':
@@ -721,23 +722,32 @@ for n, (cid, ch) in enumerate(zip(slots, chapters)):
     moments = ch.get('moments', [])
     check(cid + ': arrivals', got == want and code.count('event[turn ') == len(want) + ('turns' in win) + ('turns' in loss) +
           sum(m['on'] == 'turn' for m in moments))
+    def asks(u, text):
+        """Past the group: without the flag, or with it, or with too many or too few of those that count."""
+        group = '_%s%s"' % ({'player': 'mikata', 'enemy': 'teki', 'ally': 'midori', 'other': 'ki'}[u['side']], when(u))
+        single, want = [(f, 1 - i) for i, f in enumerate(under(u)[:2]) if f], dict(tally(u))
+        lines = [l for l in text.split(group)[0].split('\n') if 'if (' in l and 'get("C_' in l][-(len(single) + bool(want)):]
+        counted = lines.pop() if want else ''
+        number, least = re.search(r'<= (\w+)', counted), 'least' in want
+        return [(f, len(n)) for n, f in re.findall(r'(!*)get\("C_(\w+)"\)', '\n'.join(lines))] == single and (not want or (
+            tuple(re.findall(r'get\("C_(\w+)"\)', counted)) == want['of'] and int(number[1], 0) == (want['least'] - 1 if least else want['most']) and ('if (!(' in counted) != least))
     for u in ch['units']:
         if under(u) in conditions:
             body = code.split('event[turn %d, %d, %d]' % (u['turn'], u['turn'], int('phase' in u)), 1)[1].split('\n}', 1)[0]
-            ahead = body.split('_%s%s"' % ({'enemy': 'teki', 'ally': 'midori', 'other': 'ki'}[u['side']], when(u)))[0]
-            asked = re.findall(r'(!*)get\("C_(\w+)"\)', ahead)[-sum(f is not None for f in under(u)):]
-            check('%s: %s comes under its condition' % (cid, u['id']),  # past the group: without the flag, or with it
-                  [(f, len(n)) for n, f in asked] == [(f, 1 - i) for i, f in enumerate(under(u)) if f])
+            check('%s: %s comes under its condition' % (cid, u['id']), asks(u, body))
     # Such a turn asks first whether the visit was made, and ends it.
     for who, i in brought.items():
         if 'turn' in unit[who]:
             body = code.split('event[turn %d, %d, 0]' % (unit[who]['turn'], unit[who]['turn']), 1)[1].split('\n}', 1)[0]
             check('%s: %s comes once' % (cid, who), 0 <= body.find('get("place_%d")' % i) < body.find('set("place_%d")' % i) < body.find('_mikata_v%d"' % i))
     # A group with somebody who joins later also comes at the end of the chapter, before everybody leaves the map.
-    joins = ['InstantDisposRank("%s_mikata_t%d")' % (place, t) for t in sorted({u['turn'] for u in ch['units'] if 'turn' in u and u.get('deploy') == 'join' and u['id'] not in brought})]
+    joins = ['InstantDisposRank("%s_mikata%s")' % (place, w) for _, _, w in sorted({(under(u) in conditions and conditions.index(under(u)) + 1, u['turn'], when(u)) for u in ch['units'] if 'turn' in u and u.get('deploy') == 'join' and u['id'] not in brought})]
     joins = ['InstantDisposRank("%s_mikata_v%d")' % (place, i) for i in sorted((i for who, i in brought.items() if 'turn' in unit[who] or 'later' in ch['places'][i]), reverse=True)] + joins
     won = code.split('event[flag_set "gf_complete"]' if 'event[flag_set "gf_complete"]' in code else '"gf_complete"]', 1)[1].split('\n}', 1)[0]
     check(cid + ': who joins at the end', [l.strip().rstrip(';') for l in won.split('AllUnitEscape')[0].split('\n') if 'Dispos' in l] == joins)
+    for u in ch['units']:
+        if joins and u['side'] == 'player' and under(u) in conditions:
+            check('%s: %s joins at the end under its condition' % (cid, u['id']), asks(u, won))
     lines = texts(data(built, 'Mess/e_%s.m' % cid.lower()))
     said = {'MS_WAY_%d%s' % (i, k): w['ask'].get(v, v.capitalize()) for i, w in enumerate(ch.get('next', [])) if 'ask' in w
             for k, v in (('', 'text'), ('_YES', 'yes'), ('_NO', 'no'))}
