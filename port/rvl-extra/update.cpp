@@ -6,7 +6,8 @@
  *
  *   install   the entries of new/ take the place of those in the game folder, which go to old/
  *             (AppImage: one file; Mac: the .app; Windows: what lies next to fe10_host.exe). A
- *             running program can be renamed on all three systems. Never touched: "Radiant
+ *             running program can be renamed on all three systems, and one that can be started
+ *             lies in the game folder all the time (swapEntry). Never touched: "Radiant
  *             Dawn Data" and anything the package does not hold. Then the game restarts.
  *   confirm   the new version ran kConfirmFrames game frames: old/ is deleted.
  *   roll back the new version was started once and neither got that far nor was closed by the
@@ -39,6 +40,7 @@
 #include <filesystem>
 #include <fstream>
 #include <map>
+#include <memory>
 #include <mutex>
 #include <string>
 #include <thread>
@@ -46,6 +48,7 @@
 
 #if defined(__APPLE__)
 #include <mach-o/dyld.h>
+#include <stdio.h>   /* renamex_np */
 #elif defined(_WIN32)
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
@@ -164,22 +167,100 @@ std::atomic<bool> gPending{false};   /* this is the first start of a new version
 
 /* ---- swapping ---- */
 
-/* a virus scanner may hold a fresh file for a moment (Windows) */
-bool moveEntry(const fs::path& from, const fs::path& to, std::string& err) {
-    std::error_code ec;
-#ifdef _WIN32
-    for (int k = 0; k < 40; k++) {
-        fs::rename(from, to, ec);
-        if (!ec) return true;
-        Sleep(100);
-    }
-#else
-    fs::rename(from, to, ec);
-    if (!ec) return true;
-#endif
-    err = from.filename().string() + ": " + ec.message();
+/* The program must never be missing from the game folder: with it gone nobody can start the game any
+   more, and nothing puts the old files back. So one entry changes place in a single step where the
+   system has one (Linux: a rename over the old AppImage, Mac: RENAME_SWAP), and on Windows, where a
+   running program cannot be replaced, only once both files are ours (Grip). */
+constexpr int kTries = 40;   /* x 100 ms: a virus scanner may hold a fresh file for a moment (Windows) */
+
+bool failed(const fs::path& what, const std::error_code& ec, std::string& err) {
+    err = what.filename().string() + ": " + ec.message();
     fprintf(stderr, "fe10-update: cannot move %s\n", err.c_str());
     return false;
+}
+#ifdef _WIN32
+/* An entry opened for renaming. While it is open nobody else can open the file in a way that keeps
+   it from being renamed (that needs a share mode without DELETE, which our open handle refuses). So
+   once the old and the new file are held, the two renames cannot be held up. This is true for files;
+   a folder can still be held through a file in it. */
+class Grip {
+    HANDLE h = INVALID_HANDLE_VALUE;
+public:
+    Grip() = default;
+    Grip(const Grip&) = delete;
+    Grip& operator=(const Grip&) = delete;
+    ~Grip() { if (h != INVALID_HANDLE_VALUE) CloseHandle(h); }
+    bool open(const fs::path& p, int tries, std::error_code& ec) {
+        for (int k = 0;; k++) {
+            h = CreateFileW(p.c_str(), DELETE | SYNCHRONIZE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
+                            OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+            if (h != INVALID_HANDLE_VALUE) return true;
+            ec.assign((int)GetLastError(), std::system_category());
+            if (k + 1 >= tries) return false;
+            Sleep(100);
+        }
+    }
+    bool move(const fs::path& to, int tries, std::error_code& ec) {   /* never replaces */
+        const std::wstring n = fs::path(to).make_preferred().wstring();
+        std::vector<uint64_t> b((sizeof(FILE_RENAME_INFO) + n.size() * sizeof(wchar_t)) / 8 + 2);
+        auto* i = reinterpret_cast<FILE_RENAME_INFO*>(b.data());
+        i->FileNameLength = (DWORD)(n.size() * sizeof(wchar_t));
+        memcpy(i->FileName, n.data(), i->FileNameLength);
+        for (int k = 0;; k++) {
+            if (SetFileInformationByHandle(h, FileRenameInfo, i, (DWORD)(b.size() * 8))) return true;
+            ec.assign((int)GetLastError(), std::system_category());
+            if (k + 1 >= tries) return false;
+            Sleep(100);
+        }
+    }
+};
+/* the last way to get a file back to its place */
+bool copyBack(const fs::path& from, const fs::path& to) {
+    std::error_code ec;
+    if (!fs::is_regular_file(from, ec) || !fs::copy_file(from, to, ec) || ec) return false;
+    fprintf(stderr, "fe10-update: %s copied back\n", to.filename().string().c_str());
+    return true;
+}
+#endif
+/* `from` takes the place of `at`, which goes to `away` (nothing lies there). false: `at` is as it was */
+bool swapEntry(const fs::path& from, const fs::path& at, const fs::path& away, int tries, std::string& err) {
+    std::error_code ec, e2;
+    const bool had = fs::exists(fs::symlink_status(at, ec));
+#ifdef _WIN32
+    Grip a, b;
+    if (!b.open(from, tries, ec)) return failed(from, ec, err);
+    if (had && !a.open(at, tries, ec)) return failed(at, ec, err);
+    if (had && !a.move(away, tries, ec)) return failed(at, ec, err);
+    if (b.move(at, tries, ec)) return true;
+    if (had && !a.move(at, kTries, e2)) copyBack(away, at);
+    return failed(from, ec, err);
+#else
+    (void)tries;
+    if (had && !fs::is_directory(fs::symlink_status(at, ec))) {
+        /* a second name (or a copy) for the old file, then the new one takes its name in one step */
+        fs::create_hard_link(at, away, ec);
+        if (ec) fs::copy_file(at, away, ec);
+        if (!ec) fs::rename(from, at, ec);
+        if (!ec) return true;
+        fs::remove(away, e2);
+        return failed(from, ec, err);
+    }
+#ifdef __APPLE__
+    if (had && renamex_np(from.c_str(), at.c_str(), RENAME_SWAP) == 0) {
+        fs::rename(from, away, ec);   /* the old one, which lies at `from` now */
+        if (!ec) return true;
+        renamex_np(from.c_str(), at.c_str(), RENAME_SWAP);
+        return failed(at, ec, err);
+    }
+#endif
+    /* a file system without the swap, or nothing to replace */
+    if (had) fs::rename(at, away, ec);
+    if (had && ec) return failed(at, ec, err);
+    fs::rename(from, at, ec);
+    if (!ec) return true;
+    if (had) fs::rename(away, at, e2);
+    return failed(from, ec, err);
+#endif
 }
 /* the program last: until then the old one is there and can put everything back */
 std::vector<std::string> entries(const fs::path& d) {
@@ -193,31 +274,23 @@ std::vector<std::string> entries(const fs::path& d) {
     return v;
 }
 /* old/ back into the game folder (what is there now goes to new/) */
-bool putBack() {
+bool putBack(int tries = kTries) {
     std::error_code ec;
     std::string err;
     const fs::path w = workDir();
     fs::create_directories(w / "new", ec);
     bool ok = true;
     for (const std::string& n : entries(w / "old")) {
-        const bool had = fs::exists(fs::symlink_status(app().dir / n, ec));
-        if (had) {
-            fs::remove_all(w / "new" / n, ec);
-            if (!moveEntry(app().dir / n, w / "new" / n, err)) {
-                ok = false;
-                continue;
-            }
-        }
-        if (!moveEntry(w / "old" / n, app().dir / n, err)) {
-            ok = false;
-            if (had) moveEntry(w / "new" / n, app().dir / n, err);   /* never without the program itself */
-        }
+        fs::remove_all(w / "new" / n, ec);
+        if (!swapEntry(w / "old" / n, app().dir / n, w / "new" / n, tries, err)) ok = false;
     }
     return ok;
 }
-/* a file of the installed version is still in old/ (held for too long): the state file stays, the next
-   start puts it back, and nothing here deletes the folder */
+/* a file of the installed version is still in old/ (held for too long): the state file stays and
+   nothing here deletes the folder. The running old version tries again (retryPutBack), and so does
+   the next start */
 std::atomic<bool> gKept{false};
+bool gRetry;   /* game thread: gKept, and this is the old version */
 bool swapIn(std::string& err) {
     std::error_code ec;
     const fs::path w = workDir();
@@ -232,13 +305,20 @@ bool swapIn(std::string& err) {
         err = "old files are in the way";
         return false;
     }
-    for (const std::string& n : names) {
-        const bool had = fs::exists(fs::symlink_status(app().dir / n, ec));
-        if ((had && !moveEntry(app().dir / n, w / "old" / n, err)) || !moveEntry(w / "new" / n, app().dir / n, err)) {
-            gKept = !putBack();
+#ifdef _WIN32
+    /* everything in hand before the first one moves; held until all is done or back */
+    const auto held = std::make_unique<Grip[]>(names.size() * 2);
+    for (size_t i = 0; i < names.size(); i++) {
+        const fs::path from = w / "new" / names[i], at = app().dir / names[i];
+        if (!held[i * 2].open(from, kTries, ec)) return failed(from, ec, err);
+        if (fs::exists(fs::symlink_status(at, ec)) && !held[i * 2 + 1].open(at, kTries, ec)) return failed(at, ec, err);
+    }
+#endif
+    for (const std::string& n : names)
+        if (!swapEntry(w / "new" / n, app().dir / n, w / "old" / n, kTries, err)) {
+            gKept = gRetry = !putBack();
             return false;
         }
-    }
     return true;
 }
 
@@ -406,7 +486,20 @@ void swapAndRestart() {
     std::lock_guard<std::mutex> g(gLock);
     gStatus.phase = Failed;
     gStatus.error = "The game could not replace its files (" + err + "). " +
-                    (gKept ? "Close the game and start it again: it then puts its old files back." : "Your version stays as it is.");
+                    (gKept ? "Another program still holds some of the old ones. The game keeps trying to put them back, "
+                             "also at its next start."
+                           : "Your version stays as it is.");
+}
+/* the old version is running and some of its files are still in old/ */
+void retryPutBack() {
+    if (!gRetry || !putBack(1)) return;
+    gKept = gRetry = false;
+    clearState();
+    std::error_code ec;
+    fs::remove_all(workDir(), ec);
+    fprintf(stderr, "fe10-update: the old files are back\n");
+    std::lock_guard<std::mutex> g(gLock);
+    if (gStatus.phase == Failed) gStatus.error = "The game could not replace its files. Your version stays as it is.";
 }
 
 void openPage() {
@@ -574,7 +667,7 @@ void fe10_update_boot(void) {
     }
     /* broken off while the files were swapped, or another version was put here by hand */
     if (me == s["from"] && !putBack()) {
-        gKept = true;   /* tried again at the next start */
+        gKept = gRetry = true;
         return;
     }
     clearState();
@@ -582,6 +675,7 @@ void fe10_update_boot(void) {
 }
 
 void fe10_update_clean_exit(void) {
+    retryPutBack();
     if (!gPending) return;
     State s = readState();
     s["starts"] = "0";
@@ -590,6 +684,7 @@ void fe10_update_clean_exit(void) {
 
 void fe10_update_frame(void) {
     const int frame = ++gFrame;
+    if (gRetry && frame % 120 == 0) retryPutBack();
     static bool sTidy;
     if (!sTidy && frame >= kConfirmFrames) {
         sTidy = true;

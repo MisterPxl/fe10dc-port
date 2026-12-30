@@ -27,6 +27,15 @@ default). The requests go to GitHub (`api.github.com`, `github.com`) and carry t
    the program last. "Radiant Dawn Data" and files the package does not hold stay as they are;
    saves and the Mac's settings lie elsewhere anyway. Then the game restarts, at once when the
    player waited on the page, else with "Restart Now".
+   A program that can be started lies in the folder all the time (`swapEntry`): on Linux the new
+   AppImage is renamed over the old one, which has a second name in `old/` before; on the Mac the two
+   bundles change place in one step (`RENAME_SWAP`). Windows cannot replace a running program, so
+   both files of every pair are opened for renaming first (`Grip`). If one of them is held by another
+   program for 4 seconds, nothing is touched and the page says so. Once they are open, no other
+   program can keep them from being renamed, and the two renames follow each other directly; only a
+   power cut in between could still leave the folder without the program. A folder
+   (`modbuilder`) can still be held through a file in it. If it cannot be put back at once, the
+   running game tries again every 2 seconds, when it is closed and at its next start.
    The restart is an `execv`, which resets signal handlers: SIGUSR2 (the timer thread's preemption) is
    ignored across it, or a late one ends the new program before its `main` (savetransfer.cpp `restart`). An AppImage
    starts the new file, not its own mounted program.

@@ -106,6 +106,27 @@ def stop_all():
             kill(p)
 
 
+MOVE_TRIES = 40           # a folder another program holds for a moment: up to ~4 s, then the error as before
+MOVE_WAIT = 0.1
+
+
+def move(a, b):
+    """os.replace a -> b while the build is not cancelled. Windows refuses to rename a folder while another
+    program has one of its files open (a virus scanner reading the thousands of new files, a search indexer):
+    PermissionError, tried again for a few seconds. LOCK is let go between the tries, so Skip stays at once."""
+    for k in range(MOVE_TRIES):
+        with LOCK:
+            if STOP:
+                raise Stopped
+            try:
+                os.replace(a, b)
+                return
+            except PermissionError:
+                if k == MOVE_TRIES - 1:
+                    raise
+        time.sleep(MOVE_WAIT)
+
+
 def run(argv):
     """a builder script: its PROGRESS lines go to the app, the rest to stderr (the app's log)"""
     with LOCK:
@@ -303,9 +324,19 @@ def build_step(s, a, work):
                 if STOP:
                     raise Stopped
                 shutil.rmtree(old, ignore_errors=True)
-                if os.path.lexists(final):
-                    os.replace(final, old) if not os.path.islink(final) else os.unlink(final)
-                os.replace(out, final)
+                if os.path.islink(final):
+                    os.unlink(final)
+            if os.path.lexists(final):
+                move(final, old)
+            try:
+                move(out, final)
+            except (Stopped, OSError):
+                if os.path.isdir(old) and not os.path.lexists(final):   # the mod that was there stays
+                    try:
+                        os.replace(old, final)
+                    except OSError:
+                        pass
+                raise
             shutil.rmtree(old, ignore_errors=True)
         say('OK %s' % s)
         with LOCK:

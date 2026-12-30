@@ -238,6 +238,19 @@ def remove(p):
         os.unlink(p)
 
 
+def move(a, b):
+    """os.replace; Windows refuses to rename a folder while another program (a virus scanner reading the
+    just unpacked files) has one of its files open: PermissionError, tried again for a few seconds"""
+    for k in range(40):
+        try:
+            os.replace(a, b)
+            return
+        except PermissionError:
+            if k == 39:
+                raise
+            time.sleep(0.1)
+
+
 def unpack_windows(pack, work, new):
     tmp = os.path.join(work, 'unpack')
     with zipfile.ZipFile(pack) as z:
@@ -253,7 +266,7 @@ def unpack_windows(pack, work, new):
     os.makedirs(new)
     for n in os.listdir(root):
         if n != DATA:
-            os.replace(os.path.join(root, n), os.path.join(new, n))
+            move(os.path.join(root, n), os.path.join(new, n))
     remove(tmp)
     return os.path.join(new, 'fe10_host.exe')
 
