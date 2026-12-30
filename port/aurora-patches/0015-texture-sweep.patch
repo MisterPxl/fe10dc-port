@@ -1,0 +1,17 @@
+diff --git a/lib/gx/texture.cpp b/lib/gx/texture.cpp
+--- a/lib/gx/texture.cpp
++++ b/lib/gx/texture.cpp
+@@ -741,7 +741,12 @@
+   s_stats.publishBytes = streamingStats.publishBytes;
+   ++s_frameCount;
+   apply_pending_invalidations();
+-  sweep_object_caches();
++  // A game that builds its texture objects anew for every draw leaves ten thousands of entries behind until they are
++  // idle for ObjectCacheIdleFrames; walking all of them every frame costs milliseconds.
++  constexpr uint64_t SweepInterval = 32;
++  if (s_frameCount % SweepInterval == 0) {
++    sweep_object_caches();
++  }
+   s_copyCache.end_frame();
+   s_contentCache.end_frame();
+   update_cache_stats();

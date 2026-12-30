@@ -174,7 +174,10 @@ units play the retargeted attack/dodge/damage motions and hold their weapons.
 * Endgame save (private/saves/nassaro, slot 4, boot presses of ne2.scn): all units of the
   endgame map draw as battle models. With ~25 battle models Aurora's per-frame buffers ran out
   (abort in push_indices / storage pushes): `port/aurora-patches/0002-larger-vertex-index-buffers.patch`
-  (vertex 16 MiB, index 8 MiB, storage 32 MiB). The shared deps/aurora is untouched; this
+  (vertex 32 MiB, index 16 MiB, storage 128 MiB since 2026-12-30, before 16/8/32; the Path of
+  Radiance port needed 72 MiB of storage in one chapter). When one still runs full,
+  `0014-frame-buffers-full.patch` leaves the draw out and logs "Frame buffers full" instead of
+  aborting. The shared deps/aurora is untouched; this
   worktree builds against its own copy (build/aurora-src, FE10_AURORA_DIR). Port-plan needs the
   patch applied before merging this branch.
 * Laguz: human forms are ordinary folders (tibarn, kainegis, nike, ...). Transforming (Shift)
