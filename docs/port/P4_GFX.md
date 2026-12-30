@@ -40,7 +40,9 @@ Run: `build/port-gfx/fe10_host orig/RFEE01/files`. Environment:
   counts the Aurora libraries' definitions. Forwards: 99 -> 232.
 * **ABI shims**: `GXTexObj` / `GXTlutObj` are 0x20 / 0xC bytes on the Wii (inside Wii-layout
   game objects) but 0x40 / 0x28 in Aurora: the Wii object holds a handle {magic, index,
-  owner} into a host table (copy-on-write when a copied object is re-initialised).
+  key} into a host table with one entry per content (the arguments of the inits), so equal
+  objects share an entry and the table does not grow while the game plays. `FE10_TRACE_MEM=60`
+  prints its size every 60 seconds.
   `GXSetArray(attr, data, stride)` -> Aurora's 5-argument form (big-endian, size estimated
   at 64 KiB for now). Aurora has no `GXGetTlutObj*`: kept in the table.
 * **Write-gather pipe**: game code writes vertices to `*(volatile T*)0xCC008000` (69 files; on the host all
@@ -203,12 +205,11 @@ then button 2 = confirm on the sideways remote). Bug classes found and fixed:
   text/prim colours).
 * **GX texture objects re-initialised in place** get a generation word (rA gfxLoadTextureObjectCached skips
   loads of unchanged objects; the text drawer reuses one object for every glyph sheet).
-* **Copies of GX texture objects keep their state** (gx_aurora.cpp `texSnap`): the game copies
+* **Copies of GX texture objects keep their state** (gx_aurora.cpp `KeyTab`): the game copies
   a GXTexObj into a draw node and re-initialises its own object right away (rI windowBarGradientDraw,
-  the map talk window: 9 parts from one stack object). Each re-init keeps the previous state
-  for a few frames under its old generation word, and a copy with an older generation resolves
-  to that snapshot. Before, every part showed the last texture (repeated bracket caps, no
-  pattern).
+  the map talk window: 9 parts from one stack object). A re-init gives the object another entry
+  and leaves the copy its own. Before, every part showed the last texture (repeated bracket caps,
+  no pattern).
 * **`GXInitTexObjWrapMode` needs its wrapper too** (2026-12-25): without `fe10_GXInitTexObjWrapMode` the generated alias went straight to Aurora, which wrote into
   the handle that stands in the Wii object. Its only caller draws the routes of the world map (rF worldMapCurvesDraw): the arrow heads showed, the lines did not, on the
   maps of the disc as well. Not compared with Dolphin.
