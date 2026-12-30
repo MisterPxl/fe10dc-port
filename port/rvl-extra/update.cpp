@@ -100,7 +100,11 @@ App findApp() {
     std::error_code ec;
     if (!n || n >= 4096) return a;
     fs::path exe(w);
-    if (exe.filename() == kProgram && fs::is_directory(exe.parent_path() / "modbuilder", ec)) a.dir = exe.parent_path();
+    /* a swap that was killed can leave modbuilder in old/ only: still our package, or nothing would
+       ever put it back (fe10_update_boot) */
+    const fs::path d = exe.parent_path();
+    if (exe.filename() == kProgram && (fs::is_directory(d / "modbuilder", ec) || fs::is_directory(d / kWork / "old" / "modbuilder", ec)))
+        a.dir = d;
 #else
     /* the variables may come from another AppImage that started this program */
     const char *ai = getenv("APPIMAGE"), *mnt = getenv("APPDIR");
@@ -273,6 +277,24 @@ std::vector<std::string> entries(const fs::path& d) {
     });
     return v;
 }
+#ifdef _WIN32
+/* the same file in both versions (most DLLs). Such a file is not swapped on Windows: between its two
+   renames it is missing, and a game killed right then does not start without a DLL any more */
+bool sameFile(const fs::path& a, const fs::path& b) {
+    std::error_code ec;
+    if (!fs::is_regular_file(fs::symlink_status(a, ec)) || !fs::is_regular_file(fs::symlink_status(b, ec))) return false;
+    const auto na = fs::file_size(a, ec);
+    if (ec || na != fs::file_size(b, ec) || ec) return false;
+    std::ifstream f(a, std::ios::binary), g(b, std::ios::binary);
+    std::vector<char> x(1 << 16), y(1 << 16);
+    for (auto left = na; left > 0;) {
+        const auto n = (std::streamsize)std::min<uintmax_t>(left, x.size());
+        if (!f.read(x.data(), n) || !g.read(y.data(), n) || memcmp(x.data(), y.data(), (size_t)n) != 0) return false;
+        left -= (uintmax_t)n;
+    }
+    return true;
+}
+#endif
 /* old/ back into the game folder (what is there now goes to new/) */
 bool putBack(int tries = kTries) {
     std::error_code ec;
@@ -294,7 +316,10 @@ bool gRetry;   /* game thread: gKept, and this is the old version */
 bool swapIn(std::string& err) {
     std::error_code ec;
     const fs::path w = workDir();
-    const std::vector<std::string> names = entries(w / "new");
+    std::vector<std::string> names = entries(w / "new");
+#ifdef _WIN32
+    std::erase_if(names, [&](const std::string& n) { return n != kProgram && sameFile(w / "new" / n, app().dir / n); });
+#endif
     if (names.empty()) {
         err = "the new files are gone";
         return false;
@@ -693,7 +718,12 @@ void fe10_update_frame(void) {
             fprintf(stderr, "fe10-update: version %s started properly\n", fe10_version());
         }
         /* the old version, or what a broken-off download left */
-        if (!app().dir.empty() && !gBusy && !gKept)
+        bool only = false;   /* the one copy of modbuilder lies in old/ (findApp): not ours to delete */
+#ifdef _WIN32
+        std::error_code e;
+        only = !app().dir.empty() && !fs::is_directory(app().dir / "modbuilder", e);
+#endif
+        if (!app().dir.empty() && !gBusy && !gKept && !only)
             std::thread([d = workDir()] {
                 std::error_code ec;
                 if (fs::is_directory(d, ec) && !gBusy) fs::remove_all(d, ec);

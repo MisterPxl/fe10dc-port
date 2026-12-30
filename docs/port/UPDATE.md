@@ -33,9 +33,11 @@ default). The requests go to GitHub (`api.github.com`, `github.com`) and carry t
    both files of every pair are opened for renaming first (`Grip`). If one of them is held by another
    program for 4 seconds, nothing is touched and the page says so. Once they are open, no other
    program can keep them from being renamed, and the two renames follow each other directly; only a
-   power cut in between could still leave the folder without the program. A folder
+   power cut or a killed game in between could still leave the folder without the program or a DLL.
+   Files that are the same in both versions (most DLLs) are therefore not swapped at all. A folder
    (`modbuilder`) can still be held through a file in it. If it cannot be put back at once, the
    running game tries again every 2 seconds, when it is closed and at its next start.
+   A game killed while `modbuilder` was away finds it in `old/` at its next start and puts it back.
    The restart is an `execv`, which resets signal handlers: SIGUSR2 (the timer thread's preemption) is
    ignored across it, or a late one ends the new program before its `main` (savetransfer.cpp `restart`). An AppImage
    starts the new file, not its own mounted program.
