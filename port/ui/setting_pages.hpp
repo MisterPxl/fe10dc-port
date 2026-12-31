@@ -164,7 +164,7 @@ inline const std::vector<Page> pages = {
                  {"7", "7"}, {"8", "8"}, {"9", "9"}, {"10", "10"}, {"0", "Unlimited"}}, 2}),
         {"rewind.rng", "Random rolls after rewind", "Choose Keep to repeat the same rolls for the same actions.",
          {{"new", "Reroll"}, {"same", "Keep"}}, 1},
-        {"rewind.gameover", "Rewind on Game Over", "Rewind one step when a lord falls if you have uses left.",
+        {"rewind.gameover", "Rewind on Game Over", "Choose a moment to go back to when a lord falls, if you have uses left.",
          {{"on", "On"}, {"off", "Off"}}},
     }},
     {"Textures", {

@@ -136,7 +136,7 @@ Open the mod menu with **F1**, by holding **Select+Start** (Xbox View+Menu, Play
 Create/Options), or from **Mod Settings** in the map menu.
 
 - **Checkpoints**: save at any moment of your turn and load it again later, even after closing the game; export and import as files
-- **Rewind** a turn or a single action, with a choice whether the RNG rerolls
+- **Rewind** a turn or a single action while the map shows the moment you pick, with a choice whether the RNG rerolls
 - **Restart** the chapter from the map menu: from its start, the base or the preparations
 - **Speed:** turbo, a separate speed for the enemy phase, faster battle animations, instant text
 - **Mouse control** on the map and in menus, **keyboard controls** with your own keys

@@ -1472,6 +1472,109 @@ GPopupResult fe10_gamemenu_popup(const GPopup& p) {
     return res;
 }
 
+GPopupResult fe10_gamemenu_timeline(const GTimeline& t) {
+    GPopupResult res;
+    if (!popupArt() || t.rows.empty()) return res;
+    ImGuiIO& io = ImGui::GetIO();
+    const PicBox pb = picBox();
+    const float u = pb.u, fade = std::min(1.f, (t.anim + 1) / 8.f);
+    const ImU32 kWhite = IM_COL32(255, 255, 255, 255), kGrey = IM_COL32(176, 172, 186, 255), kGold = IM_COL32(246, 226, 160, 255),
+                kWarn = IM_COL32(255, 196, 110, 255), kDim = IM_COL32(206, 202, 214, 255), kGlow = IM_COL32(150, 205, 255, 255);
+    ImDrawList* dl = ImGui::GetForegroundDrawList();
+    /* time stands still: a cold tint over the map, darker at the edges */
+    const float X0 = pb.ox, Y0 = pb.oy, X1 = pb.ox + pb.w, Y1 = pb.oy + pb.h;
+    const bool now = t.sel == (int)t.rows.size() - 1;
+    const int k = (int)((now ? 24 : 58) * fade);
+    dl->AddRectFilled(ImVec2(X0, Y0), ImVec2(X1, Y1), IM_COL32(58, 44, 150, k));
+    const ImU32 edge = IM_COL32(16, 8, 56, (int)((now ? 90 : 170) * fade)), none = IM_COL32(16, 8, 56, 0);
+    const float ev = 70 * u, eh = 90 * u;
+    dl->AddRectFilledMultiColor(ImVec2(X0, Y0), ImVec2(X1, Y0 + ev), edge, edge, none, none);
+    dl->AddRectFilledMultiColor(ImVec2(X0, Y1 - ev), ImVec2(X1, Y1), none, none, edge, edge);
+    dl->AddRectFilledMultiColor(ImVec2(X1 - eh, Y0), ImVec2(X1, Y1), none, edge, edge, none);
+
+    /* lines: a heading per turn, then its moments */
+    struct Line { int row, turn; };
+    std::vector<Line> lines;
+    int selLine = 0;
+    for (int i = 0; i < (int)t.rows.size(); i++) {
+        if (!i || t.rows[i].turn != t.rows[i - 1].turn) lines.push_back({-1, t.rows[i].turn});
+        if (i == t.sel) selLine = (int)lines.size();
+        lines.push_back({i, t.rows[i].turn});
+    }
+    const float sc = u, noteSc = u * 0.88f, titleSc = u * 1.25f;
+    const float rowH = gFont.lineH * sc + 6 * u, noteH = gFont.lineH * noteSc + 2 * u;
+    const float wU = std::min(290.f, pb.w / u * 0.46f);
+    const float x0 = X0 + 12 * u - (1.f - fade) * 30 * u, x1 = x0 + wU * u;
+    const float headH = 22 * u + gFont.lineH * titleSc + 29 * u;
+    const float footH = noteH + 34 * u;
+    const float maxH = pb.h - 64 * u;
+    const int vis = std::max(3, std::min((int)lines.size(), (int)((maxH - headH - footH) / rowH)));
+    const float hPx = headH + vis * rowH + footH, y0 = Y0 + 16 * u, y1 = y0 + hPx;
+    frame(dl, x0, y0, x1, y1, u);
+    text(dl, x0 + 26 * u, y0 + 20 * u, titleSc, "Rewind", kGold);
+    /* uses: a crystal for each, spent ones hollow */
+    const float cy = y0 + 20 * u + gFont.lineH * titleSc + 9 * u;
+    if (t.limit > 0 && t.limit <= 10) {
+        for (int i = 0; i < t.limit; i++) {
+            const float cx = x0 + (33 + i * 14) * u, r = 5 * u;
+            const ImVec2 q[4] = {{cx, cy - r * 1.3f}, {cx + r * 0.8f, cy}, {cx, cy + r * 1.3f}, {cx - r * 0.8f, cy}};
+            if (i < t.left) {
+                dl->AddQuadFilled(q[0], q[1], q[2], q[3], kGlow);
+                dl->AddTriangleFilled(q[0], ImVec2(cx, cy), q[3], IM_COL32(235, 248, 255, 255));
+            }
+            dl->AddQuad(q[0], q[1], q[2], q[3], i < t.left ? IM_COL32(235, 248, 255, 255) : IM_COL32(150, 146, 170, 200), std::max(1.f, u * 0.9f));
+        }
+    } else {
+        text(dl, x0 + 27 * u, cy - gFont.lineH * noteSc * 0.5f, noteSc, t.limit ? toGame(std::to_string(std::max(0, t.left)) + " uses left") : toGame("Unlimited uses"), kDim);
+    }
+    const float top = y0 + headH - 6 * u;
+    dl->AddLine(ImVec2(x0 + 22 * u, top - 4 * u), ImVec2(x1 - 22 * u, top - 4 * u), IM_COL32(200, 190, 170, 90), std::max(1.f, u * 0.8f));
+    const int first = std::clamp(selLine - vis / 2, 0, std::max(0, (int)lines.size() - vis));
+    const float dotX = x0 + 32 * u, labelX = x0 + 46 * u, right = x1 - 20 * u;
+    const ImVec2 mp = io.MousePos;
+    for (int j = 0; j < vis; j++) {
+        const Line& l = lines[(size_t)(first + j)];
+        const float ly = top + j * rowH, mid = ly + rowH * 0.5f, ty = ly + (rowH - gFont.lineH * sc) * 0.5f;
+        if (l.row < 0) {
+            const std::string h = toGame("Turn " + std::to_string(l.turn));
+            text(dl, x0 + 26 * u, ly + (rowH - gFont.lineH * noteSc) * 0.5f, noteSc, h, kGold);
+            const float lx = x0 + 34 * u + textW(h, noteSc);
+            dl->AddLine(ImVec2(lx, mid), ImVec2(right, mid), IM_COL32(246, 226, 160, 70), std::max(1.f, u * 0.8f));
+            continue;
+        }
+        const bool on = l.row == t.sel, last = l.row == (int)t.rows.size() - 1;
+        if (io.MouseClicked[0] && mp.x >= x0 && mp.x <= x1 && mp.y >= ly && mp.y < ly + rowH) res.clicked = l.row;
+        if (on) bar(dl, x0 + 20 * u, ly, x1 - 12 * u, ly + rowH, IM_COL32(170, 190, 255, 100));
+        /* the thread of time: the part after the selected moment is what gets undone */
+        const ImU32 thread = l.row < t.sel ? IM_COL32(150, 205, 255, 150) : IM_COL32(150, 146, 170, 90);
+        if (j > 0 && lines[(size_t)(first + j - 1)].row >= 0) dl->AddLine(ImVec2(dotX, ly - rowH * 0.5f + 4 * u), ImVec2(dotX, mid - 4 * u), thread, std::max(1.f, 1.2f * u));
+        if (on) dl->AddCircleFilled(ImVec2(dotX, mid), (4.6f + 0.7f * std::sin(t.anim * 0.12f)) * u, kGlow);
+        else if (l.row < t.sel) dl->AddCircleFilled(ImVec2(dotX, mid), 2.8f * u, IM_COL32(150, 205, 255, 190));
+        else dl->AddCircle(ImVec2(dotX, mid), 2.8f * u, IM_COL32(176, 172, 186, 200), 0, std::max(1.f, u));
+        /* long names: smaller before they are cut */
+        const std::string label = toGame(t.rows[(size_t)l.row].label);
+        const float tw = textW(label, sc), ls = tw > right - labelX ? sc * std::max(0.75f, (right - labelX) / tw * 0.99f) : sc;
+        text(dl, labelX, ty + gFont.lineH * (sc - ls) * 0.5f, ls, ellipsize(label, ls, right - labelX), on ? kWhite : last ? kGold : l.row > t.sel ? kGrey : kDim);
+    }
+    const float ax = (x0 + x1) * 0.5f;
+    if (first > 0) dl->AddTriangleFilled(ImVec2(ax, top - 9 * u), ImVec2(ax - 6 * u, top - 3 * u), ImVec2(ax + 6 * u, top - 3 * u), kGold);
+    const float ny = top + vis * rowH + 8 * u;
+    if (first + vis < (int)lines.size()) dl->AddTriangleFilled(ImVec2(ax, ny - 1 * u), ImVec2(ax - 6 * u, ny - 7 * u), ImVec2(ax + 6 * u, ny - 7 * u), kGold);
+    dl->AddLine(ImVec2(x0 + 22 * u, ny), ImVec2(x1 - 22 * u, ny), IM_COL32(200, 190, 170, 90), std::max(1.f, u * 0.8f));
+    text(dl, x0 + 26 * u, ny + 4 * u, noteSc, ellipsize(toGame(t.note), noteSc, right - x0 - 26 * u), t.warn ? kWarn : kDim);
+    std::vector<Hint> hs;
+    for (auto& h : t.hints) hs.push_back({std::clamp(h.glyph, 0, 3), toGame(h.text)});
+    /* the game's own help line stands there: cover it */
+    const float by0 = Y1 - 46 * u, by1 = Y1 - 8 * u;
+    const ImU32 band = IM_COL32(14, 10, 34, (int)(250 * fade)), clear = IM_COL32(14, 10, 34, 0);
+    dl->AddRectFilled(ImVec2(X0 + pb.w * 0.12f, by0), ImVec2(X1 - pb.w * 0.12f, by1), band);
+    dl->AddRectFilledMultiColor(ImVec2(X0, by0), ImVec2(X0 + pb.w * 0.12f, by1), clear, band, band, clear);
+    dl->AddRectFilledMultiColor(ImVec2(X1 - pb.w * 0.12f, by0), ImVec2(X1, by1), band, clear, clear, band);
+    drawHints(dl, hs, (X0 + X1) * 0.5f, (by0 + by1) * 0.5f - 9 * u, 18 * u, u * 0.9f, 14 * u, pb.w - 40 * u);
+    if (io.MouseWheel != 0.f) res.wheel = io.MouseWheel > 0 ? -1 : 1;
+    return res;
+}
+
 void fe10_gamemenu_message(const std::string& text_, int frames, bool warn) {
     if (!popupArt()) return;
     PicBox pb = picBox();

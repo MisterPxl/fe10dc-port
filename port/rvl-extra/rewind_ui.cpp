@@ -1,8 +1,9 @@
-/* Rewind overlay and mod menu section (docs/port/REWIND.md). The rewind button (input action
-   "rewind", default R / LB) or the mod menu opens a small window over the map: left/up picks an
-   older point, right/down a newer one, Confirm rewinds there, Cancel or the rewind button closes
-   it. While it is open (and until every button is released after it) the game gets no input
-   from the port. */
+/* Rewind window and mod menu section (docs/port/REWIND.md). The rewind button (input action
+   "rewind", default R / LB), the map menu or the mod menu opens it: a list of moments stands beside
+   the map, and the map itself shows the selected one. Up/down pick a moment, left/right a turn,
+   Confirm rewinds there, Cancel or the rewind button brings the present back. While it is open (and
+   until every button is released after it) the game gets no input from the port. After a caught Game
+   Over it opens by itself; its last entry takes the Game Over. */
 #include "fe10/rewind.h"
 #include "fe10/restart.h"
 #include "fe10/checkpoints.h"
@@ -34,104 +35,133 @@ std::atomic<bool> gReq{false};
 int gReqWait;            /* frames a request may wait for the free cursor (map menu entry) */
 std::atomic<bool> gOpen{false};
 std::atomic<bool> gSwallow{false};
-int gSel;                /* 0 = the newest step (list: newest at the top), 1 = the one before ... */
+int gSel;                /* selected point (rewind.h: 0 = oldest, the last one = the present) */
+int gShowWait;           /* frames until the map follows the selection (held direction) */
+int gSettle;             /* frames a press waited for the cursor to come to rest */
 int gAnim;               /* frames since the window opened */
 uint32_t gPrev;
 std::string gToast;
-int gToastFrames;
+int gToastFrames, gToastAge;
+bool gDrawn;             /* the window can be seen (not in a run without a picture) */
 bool gToastWarn;
 int gRepeatAct = -1, gRepeatFrames;
 
 void toast(const char* s, bool warn = false) {
     gToast = s;
     gToastFrames = 210;
+    gToastAge = 0;
     gToastWarn = warn;
     fprintf(stderr, "fe10-rewind: %s\n", s);
 }
-void notifyFromCore(const char* s, int warn) { gToast = s, gToastFrames = 240, gToastWarn = warn != 0; }
+void notifyFromCore(const char* s, int warn) { gToast = s, gToastFrames = 240, gToastAge = 0, gToastWarn = warn != 0; }
 int left() {
     int lim = fe10_rewind_limit();
     return lim ? lim - fe10_rewind_uses() : 1 << 30;
 }
-void open() {
-    if (!fe10_rewind_enabled()) {
-        toast("Rewind is off (mod menu > Rewind and Checkpoints)", true);
-        return;
-    }
-    if (!fe10_rewind_ready()) {
-        toast("Rewind works only in the player phase with no unit selected", true);
-        return;
-    }
-    if (fe10_rewind_count() < 2) {
-        toast("Nothing to rewind in this chapter yet", true);
-        return;
-    }
-    gSel = 0;
+void select(int p, bool atOnce) {
+    p = std::clamp(p, 0, fe10_rewind_points() - 1);
+    if (p == gSel) return;
+    gSel = p;
+    gShowWait = atOnce ? 0 : 6;
+    fe10_menu_sound("SFX_SYS_CURSOR_WINDOW_MOVE1");
+}
+int openWindow() {
+    if (!fe10_rewind_view_begin()) return 0;
     gAnim = 0;
     gRepeatAct = -1;
+    gShowWait = 0;
+    gToastFrames = 0;
+    gSel = fe10_rewind_points() - 2;   /* the newest step is undone: confirming at once is a plain undo */
     gOpen = true;
     fe10_menu_sound("SFX_SYS_WINDOW_OPEN1");
-    fprintf(stderr, "fe10-rewind: overlay open (%d snapshots)\n", fe10_rewind_count());
-    gPrev = fe10_input_actions();   /* the button that opened it is not a press inside */
+    fprintf(stderr, "fe10-rewind: window open (%d points%s)\n", fe10_rewind_points(), fe10_rewind_view_gameover() ? ", Game Over" : "");
+    gPrev = ~0u;   /* what is held now is not a press inside */
+    return 1;
+}
+void open() {
+    if (!fe10_rewind_enabled()) toast("Rewind is off (mod menu > Rewind and Checkpoints)", true);
+    else if (!fe10_rewind_ready()) toast("Rewind works only in the player phase with no unit selected", true);
+    else if (fe10_rewind_count() < 2) toast("Nothing to rewind in this chapter yet", true);
+    else if (!openWindow()) toast("Rewind failed", true);
 }
 void close() {
+    if (fe10_rewind_viewing()) fe10_rewind_view_cancel();
     gOpen = false;
     gSwallow = true;
 }
 bool edge(uint32_t now, int a) { return (now & (1u << a)) && !(gPrev & (1u << a)); }
-int steps() { return std::max(0, fe10_rewind_count() - 1); }
-/* snapshot to go back to for list entry k (0 = undo the newest step) */
-int target(int k) { return fe10_rewind_count() - 2 - k; }
+
+void confirm() {
+    const int last = fe10_rewind_points() - 1;
+    if (gSel == last) {
+        if (fe10_rewind_view_gameover()) {
+            fe10_menu_sound("SFX_SYS_SELECT1");
+            fe10_rewind_accept_gameover();
+        } else {
+            fe10_menu_sound("SFX_SYS_CANCEL1");
+        }
+        close();
+        return;
+    }
+    if (left() <= 0) {
+        fe10_menu_sound("SFX_SYS_MISS1");
+        return;
+    }
+    fe10_rewind_view(gSel);
+    if (fe10_rewind_view_commit()) {
+        fe10_menu_sound("SFX_SYS_SELECT1");
+        const int lim = fe10_rewind_limit(), n = left();
+        char b[64];
+        if (lim) {
+            snprintf(b, sizeof b, n == 1 ? "Rewound: %d use left" : "Rewound: %d uses left", n);
+            toast(b, n == 0);
+            gToastFrames = 120;
+        }
+    } else {
+        toast("Rewind failed", true);
+    }
+    close();
+}
+void cancel() {
+    fe10_menu_sound("SFX_SYS_CANCEL1");
+    /* a Game Over is only taken by choosing it */
+    if (fe10_rewind_view_gameover()) gSel = fe10_rewind_points() - 1, gShowWait = 0;
+    else close();
+}
+/* a caught Game Over: 1 = the player chooses in the window */
+int askGameOver() {
+    static const bool forced = getenv("FE10_REWIND_ASK") != nullptr;   /* tests without a window */
+    if (gOpen) return 1;
+    if (!forced && !gDrawn) return 0;
+    return openWindow();
+}
 
 void draw() {
     if (!gOpen) {
         if (gToastFrames > 0) {
-            fe10_gamemenu_message(gToast, 210 - gToastFrames, gToastWarn);
+            fe10_gamemenu_message(gToast, gToastAge++, gToastWarn);
             gToastFrames--;
         }
         return;
     }
-    int n = steps();
-    GPopup p;
-    p.title = "Rewind";
-    p.anim = gAnim;
-    p.rows = 7;
-    p.width = 300;
-    for (int k = 0; k < n; k++) {
-        int snap = fe10_rewind_count() - 1 - k;
-        char tag[16];
-        snprintf(tag, sizeof tag, "Turn %d", fe10_rewind_turn(snap));
-        p.items.push_back({fe10_rewind_what(snap), tag, false});
-    }
-    p.sel = gSel;
-    int undo = gSel + 1;
-    char b[160];
-    int lim = fe10_rewind_limit();
-    if (lim) snprintf(b, sizeof b, "Undoes %d %s  -  %d of %d uses left", undo, undo == 1 ? "step" : "steps", std::max(0, left()), lim);
-    else snprintf(b, sizeof b, "Undoes %d %s  -  unlimited uses", undo, undo == 1 ? "step" : "steps");
-    p.notes.push_back(b);
-    if (left() <= 0) p.notes.push_back("No rewinds left in this chapter"), p.warnNote = 1;
-    else p.notes.push_back(std::string("Back to: ") + fe10_rewind_label(target(gSel)));
-    p.hints = {{0, "Select"}, {2, "Back"}, {3, "Rewind"}};
-    GPopupResult r = fe10_gamemenu_popup(p);
-    if (r.wheel) {
-        int ns = std::clamp(gSel + r.wheel, 0, n - 1);
-        if (ns != gSel) gSel = ns, fe10_menu_sound("SFX_SYS_CURSOR_WINDOW_MOVE1");
-    }
-    if (r.clicked >= 0 && r.clicked < n) {
-        if (r.clicked == gSel) {   /* a second click on the selected step rewinds */
-            if (left() <= 0) fe10_menu_sound("SFX_SYS_MISS1");
-            else {
-                if (!fe10_rewind_restore(target(gSel))) toast("Rewind failed", true);
-                else fe10_menu_sound("SFX_SYS_SELECT1");
-                close();
-            }
-        } else {
-            gSel = r.clicked;
-            fe10_menu_sound("SFX_SYS_CURSOR_WINDOW_MOVE1");
-        }
-    }
-    if (gToastFrames > 0) gToastFrames--;
+    const int n = fe10_rewind_points();
+    const bool over = fe10_rewind_view_gameover() != 0;
+    GTimeline t;
+    t.anim = gAnim;
+    t.sel = gSel;
+    t.limit = fe10_rewind_limit();
+    t.left = left();
+    for (int p = 0; p < n; p++) t.rows.push_back({fe10_rewind_point_step(p), fe10_rewind_point_turn(p)});
+    const int undo = n - 1 - gSel;
+    if (undo == 0) t.note = over ? "Take the Game Over" : "The present";
+    else if (t.left <= 0) t.note = "No rewinds left in this chapter", t.warn = true;
+    else t.note = undo == 1 ? "Back to before this action" : "Undoes " + std::to_string(undo) + " steps";
+    t.hints = {{0, "Moment"}, {1, "Turn"}, {2, over ? "Give Up" : "Back"}, {3, undo ? "Rewind" : over ? "Game Over" : "Close"}};
+    if (over && !undo) t.hints.erase(t.hints.begin() + 2);
+    GPopupResult r = fe10_gamemenu_timeline(t);
+    if (r.wheel) select(gSel + r.wheel, true);
+    if (r.clicked == gSel) confirm();   /* a second click on the selected moment */
+    else if (r.clicked >= 0) select(r.clicked, true);
 }
 
 
@@ -266,7 +296,8 @@ int fe10_rewind_overlay_open(void) { return gOpen || gSwallow || fe10_restart_ov
 
 void fe10_rewind_ui_frame(int drawUi) {
     static bool sInit;
-    if (!sInit) sInit = true, fe10_rewind_set_notify(notifyFromCore);
+    if (!sInit) sInit = true, fe10_rewind_set_notify(notifyFromCore), fe10_rewind_set_ask(askGameOver);
+    if (drawUi) gDrawn = true;
     fe10_rewind_frame();
     fe10_checkpoint_frame();
     fe10_restart_ui_frame(drawUi);
@@ -279,50 +310,53 @@ void fe10_rewind_ui_frame(int drawUi) {
         fe10_mods_menu_toggle();
     }
     if (gReq.exchange(false)) {
-        if (gOpen) close();
+        if (gOpen) cancel();
         else if (!fe10_mods_menu_open() && !fe10_restart_overlay_open() && !fe10_checkpoint_overlay_open()) {
             if (gReqWait > 0 && !fe10_rewind_ready()) gReq = true;   /* wait for the free cursor */
-            else open();
+            else if (fe10_rewind_enabled() && fe10_map_free_cursor() && !fe10_rewind_ready() && gSettle++ < 60) gReq = true;   /* pressed right after an action */
+            else gSettle = 0, open();
         }
     }
     if (gReqWait > 0) gReqWait--;
     if (gOpen) {
-        int n = steps();
-        if (!fe10_rewind_ready() || n < 1) {
+        if (!fe10_rewind_viewing()) {   /* the map is gone, or a script took it */
             close();
         } else {
             int dir = 0;   /* with auto-repeat for held directions */
+            bool pressed = false;
             {
                 static const int kDirs[4] = {FE10_ACT_UP, FE10_ACT_DOWN, FE10_ACT_LEFT, FE10_ACT_RIGHT};
                 int held = -1;
                 for (int a : kDirs)
                     if (now & (1u << a)) held = a;
                 for (int a : kDirs)
-                    if (edge(now, a)) held = a, gRepeatAct = a, gRepeatFrames = 0, dir = a + 1;
+                    if (edge(now, a)) held = a, gRepeatAct = a, gRepeatFrames = 0, dir = a + 1, pressed = true;
                 if (!dir && held >= 0 && held == gRepeatAct) {
                     gRepeatFrames++;
                     if (gRepeatFrames >= 20 && (gRepeatFrames - 20) % 5 == 0) dir = held + 1;
                 }
                 if (held < 0) gRepeatAct = -1;
             }
-            int old = gSel;
-            /* up/left: toward older steps (further down the list is older: the list is newest first) */
-            if (dir == FE10_ACT_DOWN + 1 || dir == FE10_ACT_RIGHT + 1) gSel = std::min(gSel + 1, n - 1);
-            if (dir == FE10_ACT_UP + 1 || dir == FE10_ACT_LEFT + 1) gSel = std::max(gSel - 1, 0);
-            if (gSel != old) fe10_menu_sound("SFX_SYS_CURSOR_WINDOW_MOVE1");
-            if (edge(now, FE10_ACT_CANCEL)) {
-                fe10_menu_sound("SFX_SYS_CANCEL1");
-                close();
-            } else if (edge(now, FE10_ACT_CONFIRM)) {
-                if (left() <= 0) {
-                    toast("No rewinds left in this chapter", true);
-                    fe10_menu_sound("SFX_SYS_MISS1");
+            /* up = older, down = newer; left/right: the start of a turn */
+            if (dir == FE10_ACT_UP + 1) select(gSel - 1, pressed);
+            if (dir == FE10_ACT_DOWN + 1) select(gSel + 1, pressed);
+            if (dir == FE10_ACT_LEFT + 1 || dir == FE10_ACT_RIGHT + 1) {
+                const bool older = dir == FE10_ACT_LEFT + 1;
+                const int end = fe10_rewind_points() - 1;
+                int p = gSel;
+                if (older) {
+                    if (p > 0) p--;
+                    while (p > 0 && fe10_rewind_point_turn(p - 1) == fe10_rewind_point_turn(p)) p--;
                 } else {
-                    if (!fe10_rewind_restore(target(gSel))) toast("Rewind failed", true);
-                    else fe10_menu_sound("SFX_SYS_SELECT1");
-                    close();
+                    while (p < end && fe10_rewind_point_turn(p) == fe10_rewind_point_turn(gSel)) p++;
                 }
+                select(p, pressed);
             }
+            if (edge(now, FE10_ACT_CANCEL)) cancel();
+            else if (edge(now, FE10_ACT_CONFIRM)) confirm();
+            /* while a direction is held the map waits for the list to come to rest */
+            if (gOpen && gShowWait > 0) gShowWait--;
+            if (gOpen && gShowWait == 0) fe10_rewind_view(gSel);
         }
         gAnim++;
     }
@@ -359,7 +393,7 @@ void fe10_rewind_menu(void) {
             ImGui::SetTooltip("The random number generator rewinds too: the same action gives the same result.");
         bool go = fe10_setting_bool("rewind.gameover", 1) != 0;
         if (ImGui::Checkbox("Rewind on Game Over", &go)) fe10_setting_set("rewind.gameover", go ? "on" : "off"), changed = true;
-        if (ImGui::IsItemHovered()) ImGui::SetTooltip("When a lord falls and rewinds are left, go back one step instead of Game Over.");
+        if (ImGui::IsItemHovered()) ImGui::SetTooltip("When a lord falls and rewinds are left, choose a moment to go back to instead of Game Over.");
         int n = fe10_rewind_count();
         if (lim) ImGui::TextDisabled("This chapter: %d of %d used, %d steps saved", fe10_rewind_uses(), lim, n > 0 ? n - 1 : 0);
         else ImGui::TextDisabled("This chapter: %d used, %d steps saved", fe10_rewind_uses(), n > 0 ? n - 1 : 0);
@@ -388,7 +422,7 @@ void fe10_rows_rewind(GRows& r) {
         n.slider = true;
         r.push_back(n);
         r.push_back(grow_toggle("Rewind on Game Over", "rewind.gameover",
-                                "When a lord falls and rewinds are left, go back one step instead of Game Over.", 1));
+                                "When a lord falls and rewinds are left, choose a moment to go back to instead of Game Over.", 1));
         GRow g = grow_choice("Random numbers", "rewind.rng", {"new", "same"}, {"Reroll", "Keep"},
                              fe10_checkpoints_enabled()
                                  ? "After a rewind or a loaded checkpoint. Reroll: repeating an attack can turn out differently. "
@@ -401,7 +435,7 @@ void fe10_rows_rewind(GRows& r) {
             fe10_mods_menu_toggle();
             gReq = true;
             gReqWait = 120;
-        }, "Closes this menu and opens the rewind window (map, player phase). Button: LB / key R."));
+        }, "Closes this menu and opens the rewind window (map, player phase): the map shows every moment you select. Button: LB / key R."));
         char b[128];
         if (lim) snprintf(b, sizeof b, "This chapter: %d of %d used, %d steps saved.", fe10_rewind_uses(), lim, c);
         else snprintf(b, sizeof b, "This chapter: %d used, %d steps saved.", fe10_rewind_uses(), c);

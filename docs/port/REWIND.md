@@ -14,14 +14,19 @@ later Fire Emblem games. Code: `port/rvl-extra/rewind.cpp` (snapshots, restore, 
     page "Controls" (`settings.ini [input] key.rewind / pad.rewind`);
   - or the map menu entry **Rewind** (between Battle Save and End). The entry is greyed when there
     is nothing to rewind or no use is left, and hidden while rewind is off.
-- Both open a small window: up/left = earlier point, down/right = later point, Confirm = rewind
-  there, Cancel (or the rewind button) = back to the game. The game gets no input while it is
-  open and until every button is released afterwards.
-- One rewind costs one use, however far back it goes. Points: start of every player phase and
-  after every action (move + wait, attack, item, trade, ...). A rewind can cross phase changes:
-  going back from turn 2 to "turn 1, after action 1" undoes the rest of turn 1 and the enemy
-  phase. The last action of a phase ends the phase at once, so it has no point of its own:
-  "turn 2 start" -> one step back undoes it together with the enemy phase.
+- Both open the rewind window: a list of moments, grouped by turn, beside the map, and **the map itself shows the
+  selected moment**, with the cursor on the unit that acted next. An entry has the name of the action it undoes; the
+  last one, "Now", is the present.
+  - up/down = older/newer moment, left/right = turn; mouse: click selects, second click rewinds, wheel scrolls;
+  - Confirm = rewind there, Cancel (or the rewind button) = the present comes back and nothing is spent.
+  The window opens on the newest action, so the button and Confirm are a plain undo. The game gets no input while
+  it is open and until every button is released afterwards.
+- One rewind costs one use, however far back it goes. The uses stand above the list as crystals. Points: start of every
+  player phase and after every action (move + wait, attack, item, trade, ...). A rewind can cross phase changes. The
+  last action of a phase ends the phase at once; it has an entry of its own all the same, which goes back to before it
+  and undoes the enemy phase with it. The enemy phase has no points inside.
+- **Game Over:** when a lord falls and uses are left, the window opens by itself. Its last entry, "Game Over", takes the
+  defeat; Cancel only selects that entry.
 
 `settings.ini`:
 
@@ -73,9 +78,9 @@ x, y, 0x200, 0x410)`). Without it a door opened and rewound stayed open with its
 (`scriptAllPop`, `scriptUnitsPop`) minus its flag trim: remove all unit map
 objects (`unitsStopModelsAllArmies`), read the stream (`gameSnapshotRead`), apply the options
 (`optionsApplyAll`), rebuild the map layers (`mapUnitsAndFogRefresh`: unit grid, ranges, danger-zone marks),
-create and place the unit map objects (`unitsStartModelsActiveArmies`, `unitsRefreshMapPositionsActiveArmies`), put the cursor and camera
-back on the tile they were on (`mapCursorSetTilePos` takes the tile, it adds 0.5 itself) and
-`cameraSnapFocusAndEye`. The save header in memory (`lbl_80429400`, save-slot metadata) is kept as it was.
+create and place the unit map objects (`unitsStartModelsActiveArmies`, `unitsRefreshMapPositionsActiveArmies`) and put the cursor
+on its tile (`mapCursorSetTilePos` takes the tile, it adds 0.5 itself). The camera record is kept over the read: the stream
+(FGPT) has the zoom of that moment. The save header in memory (`lbl_80429400`, save-slot metadata) is kept as it was.
 `E_BMapPlph` stays at its free cursor and simply continues with the older state.
 
 **Named flags.** The stream holds only the value bits of GameData's named-flag set (`+0x144`:
@@ -190,13 +195,13 @@ loaded the demo state into the chapter. Now no snapshot is taken and no rewind i
   "X defeated Y" (a target lost HP / died), "X healed Y", "X traded with Y", "X used an item",
   "X picked up an item", "X moved", "X waited"; a new turn is "Turn ended, enemy phase". Names
   are the game's own (person +4 MPID -> `messageTextResolve`). `fe10_rewind_what(i)`.
-- **Window.** `fe10_gamemenu_popup` (gamemenu.cpp) draws a small list in the mod menu's style
+- **Window** (replaced in round 6). `fe10_gamemenu_popup` (gamemenu.cpp) draws a small list in the mod menu's style
   (window frame, font, highlight bar, gauntlet, button glyphs; 300 game pixels wide instead of 520):
   newest step on top with its turn on the right, "Undoes N steps - U of 3 uses left" and "Back
   to: ..." below. Up/Down (or left/right) select with auto-repeat, Confirm rewinds, Cancel closes;
   mouse: click selects, second click rewinds, wheel scrolls. Messages ("Rewind is off", "Game
   Over averted") use `fe10_gamemenu_message`.
-- **Game Over.** `rD gameEndFlagsDispatch` (the map script's flag check, run after actions and phases)
+- **Game Over** (since round 6 the player chooses the moment). `rD gameEndFlagsDispatch` (the map script's flag check, run after actions and phases)
   asks `fe10_rewind_gameover()` when `gf_gameover` is set. With rewind on, `rewind.gameover = on`
   (default, mod menu "Rewind on Game Over"), a snapshot and a use left, it clears the flag and
   returns; the game goes on (rest of the phase) and at the next free cursor in the player phase the
@@ -239,3 +244,32 @@ Tests (`FE10_SND_OUT=null FE10_TRACE_MUSIC=1`, prints pool A + channel faders on
   battle theme stopped, map theme BGM_MAP04 untouched, channel 6 at 1.0.
 * Bot command `bgm LABEL` (test shortcut, plays LABEL into slot 0) shows the keeper putting the
   chapter theme back on the next frame.
+
+## Round 6 (2026-12-31): audit, and a window that shows the moments on the map
+
+Audit of the restore: every restored state was written to a stream again and compared with the one it came from. Of about
+10,200 bytes none or up to two differ (bytes 4349 and 4350, not looked into). A restore takes 0.5 to 1 ms, which is why
+the map can follow the selection.
+
+Found and fixed:
+
+- **The last action of a turn was hidden.** The step was called "Turn ended, enemy phase", but going back also undid the
+  action that ended the turn. `watchLastAction` names it the moment the unit has acted.
+- **The button did nothing right after an action.** The state has to rest for 8 frames; a press before that gave "Rewind
+  works only in the player phase with no unit selected". It now waits up to 60 frames.
+- **The list ran against the buttons.** Up went to a newer step, left as well. Oldest first now, up = older.
+- **Game Over chose for the player**, always the newest step. Now the player picks, or takes the Game Over.
+- The restore also put the camera zoom of that moment back (read in `mapViewSettingsLoad`, not reproduced in a run).
+- Names: Sacrifice is healing (upstream d0eae3fa), "recruited" and "changed equipment" are new.
+
+How the window works (`fe10_rewind_view_*`, rewind.h): opening it takes a snapshot of the present (`gPresent`). Selecting an
+entry is a restore without its lasting parts: random numbers, mod streams, music and the use counter stay. Confirm adds
+those; Cancel restores `gPresent`. No steps are taken meanwhile, and `fe10.units` refuses writes. Without a picture
+(offscreen runs) a caught Game Over goes back to the newest step at once, as before; `FE10_REWIND_ASK=1` opens the window.
+
+Check: `tools/port/script_checks/rewind_view/check.sh OUT_DIR SAVE_DIR` (13 lines, 20 seconds; the save comes from
+`rewind_save.sh`). Also run: `b2` and `f` (mods and rewind), all PASS. A dump of the whole state before opening the window
+and after Cancel differs only in pointers, the AI target of three enemies (+0x3AC) and the cursor tile stored by the last save
+(GameData +0x9A). On the maps of the
+`doors` and `chests` checks: an opened door and chest are closed in the view, open again after Cancel, closed after
+Confirm (pictures). Rev 0, macOS, first maps only. Not tried: fog of war, a controller, the mouse, Windows.

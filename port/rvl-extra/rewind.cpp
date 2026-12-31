@@ -14,8 +14,11 @@
    unit map objects (unitsStopModelsAllArmies), read the stream, apply the options record, rebuild the map
    layers (mapUnitsAndFogRefresh: unit grid, move/attack areas, danger zone marks), create the unit map
    objects again (unitsStartModelsActiveArmies) and place them (unitsRefreshMapPositionsActiveArmies). The player phase process keeps
-   waiting on its free cursor (E_BMapPlph label 1) and simply continues with the older state;
-   the cursor and camera stay where they are.
+   waiting on its free cursor (E_BMapPlph label 1) and simply continues with the older state.
+
+   View: while the rewind window is open the map itself shows the selected moment. That is the same
+   restore without its lasting parts (random numbers, mod state, music, the use); the present is
+   kept in gPresent and put back when the window is left without a choice.
 
    When: only while E_BMapPlph waits on its free cursor (cur = script + 0x2C), the phase is the
    player's, no move range, command menu, map menu, battle or conversation is up. A new snapshot
@@ -32,6 +35,7 @@
 #include "fe10/mods.h"
 #include "fe10/replacefile.h"
 
+#include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -92,6 +96,9 @@ void* gameDataSettingsPtr(void* gameData);   /* options record */
 void optionsApplyAll(void* options); /* apply the options */
 void mapCursorSetTilePos(void* gameData, float x, float y);   /* cursor + camera onto a tile */
 void cameraSnapFocusAndEye(void);          /* camera follows */
+void* cameraGetActive(void);               /* map camera: +0x04..+0x6C position, zoom tier, limits, offsets */
+int gameEndFlagsDispatch(void);            /* ends the map when gf_gameover / gf_complete is set */
+int scriptSet(const char* name);           /* script command set("NAME") */
 /* map scenery (rK script commands, docs/port/REWIND.md "Scenery") */
 int scriptInstantDoorOpen(int x, int y);   /* InstantDoorOpen */
 int scriptInstantDoorClose(int x, int y);   /* InstantDoorClose */
@@ -109,6 +116,8 @@ namespace {
 void (*gNotify)(const char*, int warn);   /* rewind_ui.cpp: shows a message window */
 bool gGameOver;     /* a Game Over was caught: rewind to the newest snapshot at the next free cursor */
 int gGameOverWait;   /* frames on the free cursor since then */
+bool gAccepted;      /* the player takes the Game Over: do not catch it again */
+int (*gAsk)(void);   /* rewind_ui.cpp: opens the window for a caught Game Over; 0 = nobody can answer */
 void notify(const char* t, int warn = 0) {
     fprintf(stderr, "fe10-rewind: %s\n", t);
     if (gNotify) gNotify(t, warn);
@@ -164,6 +173,7 @@ struct Snap {
     int turn;
     int action;   /* 0 = start of the player phase, else the n-th action of that phase */
     std::string what;    /* "Edward attacked Bandit": the step that led to this state */
+    int actor = -1;      /* unit slot that did it, -1 = none */
     std::string label;   /* "Turn 2 · Edward attacked Bandit" */
     std::vector<UInfo> units;
     std::vector<uint64_t> objs;   /* captureObjects(), for the step's name */
@@ -181,6 +191,15 @@ bool gResumed;           /* mapMainResumeFromSuspend resumed a suspend for the m
 bool gRestored;          /* the newest snapshot was just restored: adopt the signature the
                             rebuilt state has (runtime-only unit fields may differ) */
 std::string gEmpty;
+/* the last action of a phase: the phase ends at once, so no snapshot follows it. Its name is taken the
+   moment the unit has acted (watchLastAction) and goes to the next step */
+std::string gLast;
+int gLastActor = -1;
+/* the rewind window is open (fe10_rewind_view_*) */
+bool gViewing, gViewOver;   /* gViewOver: opened by a caught Game Over */
+Snap gPresent;
+int gShown;                 /* point the map shows now */
+float gHomeX, gHomeY;       /* cursor tile before */
 void mapStart(bool resume);
 int restoreTo(int i, bool force);
 
@@ -516,7 +535,16 @@ std::string objectAction(const std::vector<uint64_t>& before, const std::vector<
             }
     return "";
 }
-std::string describe(const std::vector<UInfo>& pv, const std::vector<UInfo>& nv, const std::vector<uint64_t>& po, const std::vector<uint64_t>& no) {
+/* the same things in another order: a weapon was equipped */
+bool onlyReordered(const UInfo& a, const UInfo& b) {
+    std::vector<std::pair<uint32_t, uint64_t>> x, y;
+    for (int k = 0; k < 7; k++) x.push_back({a.item[k], 0}), y.push_back({b.item[k], 0});
+    std::sort(x.begin(), x.end());
+    std::sort(y.begin(), y.end());
+    return x == y;
+}
+std::string describe(const std::vector<UInfo>& pv, const std::vector<UInfo>& nv, const std::vector<uint64_t>& po, const std::vector<uint64_t>& no,
+                     int* actorOut = nullptr) {
     int actor = -1;
     auto live = [&](int i) { return pv[i].person && nv[i].person; };
     for (int i = 0; i < 0xFE && actor < 0; i++)
@@ -527,6 +555,7 @@ std::string describe(const std::vector<UInfo>& pv, const std::vector<UInfo>& nv,
         if (live(i) && (pv[i].x != nv[i].x || pv[i].y != nv[i].y)) actor = i;
     for (int i = 0; i < 0xFE && actor < 0; i++)
         if (live(i) && itemsDiffer(pv[i], nv[i])) actor = i;
+    if (actorOut) *actorOut = actor;
     if (actor < 0) return "Something changed";
     std::string who = unitName(nv[actor]);
     const UInfo &p = pv[actor], &n = nv[actor];
@@ -547,11 +576,14 @@ std::string describe(const std::vector<UInfo>& pv, const std::vector<UInfo>& nv,
         return who + " attacked";
     }
     if (std::string o = objectAction(po, no); !o.empty()) return who + o;
+    for (int i = 0; i < 0xFE; i++)
+        if (i != actor && live(i) && pv[i].side > 0 && nv[i].side == 0) return who + " recruited " + unitName(nv[i]);
+    if (healed >= 0 && (itemsChanged || n.hp < p.hp)) return who + " healed " + unitName(nv[healed]);   /* Sacrifice costs own hp */
     if (n.hp < p.hp) return who + " attacked";   /* the target dodged and hit back */
-    if (healed >= 0 && itemsChanged) return who + " healed " + unitName(nv[healed]);
     if (tradeWith >= 0 && itemsChanged) return who + " traded with " + unitName(nv[tradeWith]);
     if (itemsChanged) {
         if (n.hp > p.hp) return who + " used an item";
+        if (!n.acted && !expChanged && onlyReordered(p, n)) return who + " changed equipment";
         if (itemCount(n) > itemCount(p)) return who + " picked up an item";
         return who + (expChanged ? " attacked" : " used an item");
     }
@@ -598,8 +630,7 @@ void noteAction() {
 
 const char kResumed[] = "Battle resumed";   /* first step of a map entered in the middle of a turn, last action not known */
 
-void takeSnapshot(uint64_t sig, uint64_t core) {
-    Snap s;
+bool captureSnap(Snap& s, uint64_t sig, uint64_t core) {
     s.data.assign(kStreamSize, 0xFF);
     static uint8_t hdr[kHeaderSize];
     memcpy(hdr, lbl_80429400, kHeaderSize);   /* the writer stamps header fields; keep them */
@@ -612,7 +643,7 @@ void takeSnapshot(uint64_t sig, uint64_t core) {
     size_t used = (size_t)(w.cur - w.base);
     if (used == 0 || used > kStreamSize) {
         fprintf(stderr, "fe10-rewind: snapshot failed (%zu bytes)\n", used);
-        return;
+        return false;
     }
     s.data.resize(used + 0x40);
     memcpy(s.rng, lbl_804CB5D0, sizeof s.rng);
@@ -626,6 +657,11 @@ void takeSnapshot(uint64_t sig, uint64_t core) {
     captureMusic(s);
     s.extra.resize((size_t)gExtraCount);
     for (int k = 0; k < gExtraCount; k++) gExtra[k].save(putExtra, &s.extra[k]);
+    return true;
+}
+void takeSnapshot(uint64_t sig, uint64_t core) {
+    Snap s;
+    if (!captureSnap(s, sig, core)) return;
     if (!gRing.empty() && gRing.back().core == core && gRing.back().turn == s.turn) {
         /* same step, only flag bits moved on: keep the label, take the newer state */
         Snap& top = gRing.back();
@@ -647,8 +683,9 @@ void takeSnapshot(uint64_t sig, uint64_t core) {
         s.action = 1;
         s.what = gAct.empty() ? kResumed : gAct;
     } else if (gRing.empty()) s.what = s.turn <= 1 ? "Chapter start" : "Start of the turn";
-    else if (gRing.back().turn != s.turn) s.what = "Turn ended, enemy phase";
-    else s.what = describe(gRing.back().units, s.units, gRing.back().objs, s.objs);
+    else if (gRing.back().turn != s.turn) s.what = gLast.empty() ? "Turn ended" : gLast, s.actor = gLastActor;
+    else s.what = describe(gRing.back().units, s.units, gRing.back().objs, s.objs, &s.actor);
+    gLast.clear(), gLastActor = -1;
     char b[160];
     snprintf(b, sizeof b, "Turn %d · %s", s.turn, s.what.c_str());
     s.label = b;
@@ -671,7 +708,24 @@ void takeSnapshot(uint64_t sig, uint64_t core) {
     }
     if (trace)
         fprintf(stderr, "fe10-rewind: snapshot %zu \"%s\" %zu bytes rng %04x %04x %04x\n", gRing.size() - 1,
-                gRing.back().label.c_str(), used, lbl_804CB5D0[0], lbl_804CB5D0[1], lbl_804CB5D0[2]);
+                gRing.back().label.c_str(), gRing.back().data.size() - 0x40, lbl_804CB5D0[0], lbl_804CB5D0[1], lbl_804CB5D0[2]);
+}
+/* own phase, a unit has just acted: name it now, the phase may end with it */
+void watchLastAction() {
+    if (gRing.empty() || lbl_803CAB38[0x11] != 0 || gRing.back().turn != turnNow() || !lbl_804CB810 || lbl_804CB618) return;
+    const std::vector<UInfo>& was = gRing.back().units;
+    int slot = -1;
+    for (int i = 0; i < 0xFE; i++) {
+        const uint8_t* u = lbl_804CB810 + (size_t)i * 0x3F0;
+        if (!*(const uint32_t*)(u + 0xEC) || !(u[0x10C] & 1) || was[i].acted || was[i].side != 0) continue;
+        if (slot >= 0) return;   /* more than one: the turn was ended by hand */
+        slot = i;
+    }
+    if (slot < 0 || (slot == gLastActor && !gLast.empty())) return;
+    std::vector<UInfo> now;
+    captureUnits(now);
+    gLast = describe(was, now, gRing.back().objs, captureObjects(), &gLastActor);
+    gLastActor = slot;
 }
 } // namespace
 
@@ -692,6 +746,9 @@ void fe10_rewind_map_start(int resume) {
 namespace {
 void mapStart(bool resume) {
     gRing.clear();
+    gLast.clear(), gLastActor = -1;
+    gViewing = false;
+    gAccepted = false;
     gGameOver = false;   /* a caught Game Over belongs to the map before (a save or checkpoint was loaded) */
     gStable = 0;
     gRestored = false;
@@ -717,6 +774,7 @@ void fe10_rewind_frame(void) {
     bool map = procFind(kBMapMain) != nullptr;
     if (!map) {
         if (gMap) gRing.clear();
+        gViewing = false;
         if (gGameOver) fprintf(stderr, "fe10-rewind: the map ended before the rewind of a Game Over\n");
         gGameOver = false;
         gMap = false;
@@ -729,6 +787,12 @@ void fe10_rewind_frame(void) {
     }
     gMap = true;
     gReady = freeCursor();
+    if (gViewing) {   /* the map shows another moment: nothing here is a step */
+        gStable = 0;
+        if (!gReady) fe10_rewind_view_cancel();   /* something else took the map (a script) */
+        return;
+    }
+    if (!gReady && fe10_rewind_enabled()) watchLastAction();
     if (gGameOver) {   /* the lord fell: wait until the free cursor is back, then go to the newest step */
         if (gReady) gGameOverWait++;
         if (!gReady || gRing.empty()) {
@@ -742,6 +806,7 @@ void fe10_rewind_frame(void) {
             return;
         }
         if (++gStable < kStableFrames) return;
+        if (gAsk && gAsk()) return;   /* the player chooses */
         gGameOver = false;
         std::string label = gRing.back().label;
         if (restoreTo((int)gRing.size() - 1, true)) {
@@ -796,7 +861,7 @@ void fe10_last_action_set(const char* what) {
     gActTurn = turnNow();
     gAct = what;
 }
-int fe10_map_free_cursor(void) { return gMap && gReady && !gGameOver; }
+int fe10_map_free_cursor(void) { return gMap && gReady && !gGameOver && !gViewing; }
 int fe10_rewind_ready(void) { return gReady && gStable >= kStableFrames && !gRestored && !gRing.empty() && gRing.back().sig == gLastSig; }
 int fe10_rewind_count(void) { return (int)gRing.size(); }
 const char* fe10_rewind_what(int i) { return i >= 0 && i < (int)gRing.size() ? gRing[i].what.c_str() : gEmpty.c_str(); }
@@ -812,19 +877,18 @@ int fe10_rewind_uses(void) {
 int fe10_rewind_restore(int i) { return restoreTo(i, false); }
 }  // extern "C"
 namespace {
-/* force: Game Over recovery, the target may be the newest snapshot and the current state need not
-   match it (the lord died after it) */
-int restoreTo(int i, bool force) {
-    if (i < 0 || (!force && i + 1 >= (int)gRing.size()) || i >= (int)gRing.size()) return 0;
-    if (!force && !fe10_rewind_ready()) return 0;
-    int limit = fe10_rewind_limit();
-    if (limit && fe10_rewind_uses() >= limit) return 0;
-    Snap& s = gRing[i];
-    float cx, cy;
-    memcpy(&cx, lbl_803CAB38 + 0x934, 4);
-    memcpy(&cy, lbl_803CAB38 + 0x938, 4);
+/* put the units, the map and the game data of S on the running map; cursor and camera go to the tile (cx, cy).
+   The random numbers, the mods' state and the music are the caller's (a view leaves them alone) */
+void checkApplied(const Snap& s, double ms);
+void applySnap(Snap& s, float cx, float cy, bool snapCamera) {
+    const auto t0 = std::chrono::steady_clock::now();
     static uint8_t hdr[kHeaderSize];
-    memcpy(hdr, lbl_80429400, kHeaderSize);   /* save-slot metadata stays as it is now */
+    memcpy(hdr, lbl_80429400, kHeaderSize);   /* save-slot metadata and the options stay as they are now */
+    uint8_t* cam = (uint8_t*)cameraGetActive();
+    uint8_t camera[0x68];   /* the stream also has the zoom of that moment: the player's present one stays */
+    if (cam) memcpy(camera, cam + 4, sizeof camera);
+    uint16_t rng[3];
+    memcpy(rng, lbl_804CB5D0, sizeof rng);
     /* No gameDataFlagArraysClear here (the tutorial demo's restore trims the named flags its demo map
        added): on the running chapter that would drop every flag name the chapter script
        registered, and events conditioned on one (Talk: Laura -> Aran in 1-3, villages) stop
@@ -838,39 +902,84 @@ int restoreTo(int i, bool force) {
     r.vtbl = lbl_80380940;
     memcpy(lbl_803CAB38 + kFlagNames, s.flagNames, kFlagNamesSize);
     memcpy(lbl_80429400, hdr, kHeaderSize);
+    if (cam) memcpy(cam + 4, camera, sizeof camera);
     syncScenery(scenery);
     optionsApplyAll(gameDataSettingsPtr(lbl_803CAB38));
     mapUnitsAndFogRefresh(lbl_803EC898);
     unitsStartModelsActiveArmies();
     unitsRefreshMapPositionsActiveArmies();
+    for (int k = 0; k < 6; k++) *kSortState[k] = s.sort[k];
+    memcpy(lbl_804CB5D0, rng, sizeof rng);
+    mapCursorSetTilePos(lbl_803CAB38, floorf(cx), floorf(cy));   /* takes the tile, adds 0.5 itself */
+    if (snapCamera) cameraSnapFocusAndEye();
+    if (getenv("FE10_TRACE_REWIND")) checkApplied(s, std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count());
+}
+/* FE10_TRACE_REWIND: written again, the state has to give the bytes it came from (but for the cursor,
+   the camera and the time stamps) */
+void checkApplied(const Snap& s, double ms) {
+    Snap now;
+    if (!captureSnap(now, 0, 0)) return;
+    size_t n = 0;
+    std::string at;
+    for (size_t k = 0; k < std::min(now.data.size(), s.data.size()); k++)
+        if (now.data[k] != s.data[k] && ++n <= 12) at += " " + std::to_string(k);
+    fprintf(stderr, "fe10-rewind: applied \"%s\" in %.1f ms, %zu of %zu bytes differ:%s\n", s.label.c_str(), ms, n, s.data.size(), at.c_str());
+}
+void cursorTile(float& x, float& y) {
+    memcpy(&x, lbl_803CAB38 + 0x934, 4);
+    memcpy(&y, lbl_803CAB38 + 0x938, 4);
+}
+/* the state on the map was replaced: the next look at the free cursor adopts it */
+void settleAgain() {
+    gLastSig = 0;
+    gStable = 0;
+    gRestored = true;
+    gLast.clear(), gLastActor = -1;
+}
+int usesLeft() {
+    int limit = fe10_rewind_limit();
+    return limit ? std::max(0, limit - fe10_rewind_uses()) : 1 << 30;
+}
+/* the map shows snapshot i already: make it the present */
+void commitTo(int i) {
+    Snap& s = gRing[i];
     if (fe10_rewind_same_rng()) memcpy(lbl_804CB5D0, s.rng, sizeof s.rng);
     for (int k = 0; k < gExtraCount && k < (int)s.extra.size(); k++) gExtra[k].restore(s.extra[k].data(), s.extra[k].size());
-    for (int k = 0; k < 6; k++) *kSortState[k] = s.sort[k];
-    mapCursorSetTilePos(lbl_803CAB38, floorf(cx), floorf(cy));   /* takes the tile, adds 0.5 itself */
-    cameraSnapFocusAndEye();
     restoreMusic(s);
     fprintf(stderr, "fe10-rewind: back to \"%s\" (%d of %d), rng %s\n", s.label.c_str(), i, (int)gRing.size() - 1,
             fe10_rewind_same_rng() ? "as then" : "new");
     gRing.resize((size_t)i + 1);
-    gLastSig = 0;
-    gStable = 0;
-    gRestored = true;
+    settleAgain();
     fe10_last_action_set(!s.action ? "start" : s.what == kResumed ? "" : s.what.c_str());
-    {
-        std::lock_guard lk{gUsesMu};
-        loadUses();
-        gUses[chapterKey()]++;
-        saveUses();
-    }
+    std::lock_guard lk{gUsesMu};
+    loadUses();
+    gUses[chapterKey()]++;
+    saveUses();
+}
+/* force: Game Over recovery, the target may be the newest snapshot and the current state need not
+   match it (the lord died after it) */
+int restoreTo(int i, bool force) {
+    if (i < 0 || (!force && i + 1 >= (int)gRing.size()) || i >= (int)gRing.size()) return 0;
+    if (gViewing || (!force && !fe10_rewind_ready()) || usesLeft() <= 0) return 0;
+    float cx, cy;
+    cursorTile(cx, cy);
+    applySnap(gRing[i], cx, cy, true);
+    commitTo(i);
     return 1;
+}
+/* the step from point p to the next one: the name and the slot of its unit */
+const std::string& stepAfter(int p, int& actor) {
+    static const std::string kEnd = "Turn ended", kLost = "The last action";
+    if (p + 1 < (int)gRing.size()) return actor = gRing[p + 1].actor, gRing[p + 1].what;
+    actor = gLastActor;
+    if (!gLast.empty()) return gLast;
+    return gViewOver && gPresent.turn == gRing[p].turn ? kLost : kEnd;
 }
 }  // namespace
 extern "C" {
 int fe10_rewind_gameover(void) {
     if (!fe10_rewind_enabled() || !fe10_setting_bool("rewind.gameover", 1)) return 0;
-    if (gRing.empty() || !gMap) return 0;
-    int limit = fe10_rewind_limit();
-    if (limit && fe10_rewind_uses() >= limit) return 0;
+    if (gAccepted || gRing.empty() || !gMap || usesLeft() <= 0) return 0;
     if (!gGameOver) {
         gGameOver = true;
         gGameOverWait = 0;
@@ -879,6 +988,80 @@ int fe10_rewind_gameover(void) {
     return 1;
 }
 int fe10_rewind_pending(void) { return gGameOver; }
+
+/* ---- the window's points: every snapshot, then the present (rewind.h) ---- */
+int fe10_rewind_viewing(void) { return gViewing; }
+int fe10_rewind_view_begin(void) {
+    if (gViewing || !gReady || gRing.empty()) return 0;
+    if (!gGameOver && (!fe10_rewind_ready() || gRing.size() < 2)) return 0;
+    gPresent = Snap{};
+    if (!captureSnap(gPresent, 0, 0)) return 0;
+    gPresent.turn = turnNow();
+    cursorTile(gHomeX, gHomeY);
+    gViewOver = gGameOver;
+    gViewing = true;
+    gShown = fe10_rewind_points() - 1;
+    return 1;
+}
+/* without a Game Over the newest snapshot is the present */
+int fe10_rewind_points(void) { return (int)gRing.size() + (gViewing && gViewOver ? 1 : 0); }
+int fe10_rewind_view_gameover(void) { return gViewing && gViewOver; }
+const char* fe10_rewind_point_step(int p) {
+    if (p < 0 || p >= fe10_rewind_points()) return gEmpty.c_str();
+    if (p == fe10_rewind_points() - 1) return gViewing && gViewOver ? "Game Over" : "Now";
+    int actor;
+    return stepAfter(p, actor).c_str();
+}
+int fe10_rewind_point_turn(int p) {
+    if (gViewing && gViewOver && p == (int)gRing.size()) return gPresent.turn;
+    return fe10_rewind_turn(p);
+}
+void fe10_rewind_view(int p) {
+    if (!gViewing || p == gShown || p < 0 || p >= fe10_rewind_points()) return;
+    const bool present = p == fe10_rewind_points() - 1;
+    Snap& s = present ? gPresent : gRing[p];
+    float x = gHomeX, y = gHomeY;
+    int actor = -1;
+    if (!present) stepAfter(p, actor);
+    if (actor >= 0 && actor < (int)s.units.size() && s.units[actor].person && s.units[actor].x >= 0 && s.units[actor].y >= 0)
+        x = s.units[actor].x, y = s.units[actor].y;   /* who acts next stands under the cursor */
+    applySnap(s, x, y, false);
+    gShown = p;
+}
+/* leave the window: the present is back */
+void fe10_rewind_view_cancel(void) {
+    if (!gViewing) return;
+    const std::string act = gAct;
+    const std::string last = gLast;
+    const int lastActor = gLastActor;
+    const bool moved = gShown != fe10_rewind_points() - 1;
+    if (moved) applySnap(gPresent, gHomeX, gHomeY, false);
+    gViewing = false;
+    if (!moved) return;
+    settleAgain();
+    gRestored = !gViewOver;   /* after a Game Over the newest snapshot is not what the map shows */
+    gLast = last, gLastActor = lastActor;
+    fe10_last_action_set(act.c_str());
+}
+/* the shown point becomes the present: 1 = rewound (one use), 0 = refused, still open */
+int fe10_rewind_view_commit(void) {
+    if (!gViewing || gShown >= (int)gRing.size() || (!gViewOver && gShown == (int)gRing.size() - 1) || usesLeft() <= 0) return 0;
+    gViewing = false;
+    gGameOver = false;
+    commitTo(gShown);
+    return 1;
+}
+/* the Game Over the window was opened for happens after all */
+void fe10_rewind_accept_gameover(void) {
+    if (!gViewing || !gViewOver) return;
+    fe10_rewind_view_cancel();
+    gGameOver = false;
+    gAccepted = true;
+    fprintf(stderr, "fe10-rewind: the Game Over is accepted\n");
+    scriptSet("gf_gameover");
+    gameEndFlagsDispatch();
+}
+void fe10_rewind_set_ask(int (*fn)(void)) { gAsk = fn; }
 int fe10_rewind_holds_cursor(void) { return gGameOver && gGameOverWait < 600; }   /* the limit: never lock the player out */
 void fe10_rewind_trace_call(int flagSet, int idx) {   /* FE10_TRACE_REWIND: is the Game Over check reached? */
     static const bool tr = getenv("FE10_TRACE_REWIND") != nullptr;

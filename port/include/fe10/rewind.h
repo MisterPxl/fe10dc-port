@@ -37,6 +37,22 @@ int fe10_rewind_uses(void);             /* rewinds used in this chapter */
 int fe10_rewind_restore(int i);         /* go back to snapshot i (drops the newer ones, counts one
                                            use); 0 = refused */
 
+/* ---- the rewind window: the map shows the chosen moment (game thread) ----
+   Points: 0 = oldest snapshot ... the last one = the present ("Now"; after a caught Game Over the
+   defeat, and the newest snapshot stands before it). */
+int fe10_rewind_view_begin(void);       /* 1 = open; until it is left no steps are taken */
+int fe10_rewind_viewing(void);
+int fe10_rewind_view_gameover(void);    /* 1: opened for a caught Game Over */
+int fe10_rewind_points(void);
+const char* fe10_rewind_point_step(int p);   /* what was done from there: "Edward attacked Bandit"; last: "Now" */
+int fe10_rewind_point_turn(int p);
+void fe10_rewind_view(int p);           /* show point p on the map, the cursor on the unit that acts next */
+int fe10_rewind_view_commit(void);      /* the shown point becomes the present, one use; 0 = refused */
+void fe10_rewind_view_cancel(void);     /* back to the present, costs nothing */
+void fe10_rewind_accept_gameover(void); /* leave the window, the Game Over happens */
+void fe10_rewind_set_ask(int (*fn)(void));   /* opens the window for a caught Game Over; without one, or
+                                                when it returns 0, the newest snapshot comes back at once */
+
 /* ---- overlay (rewind_ui.cpp) ---- */
 void fe10_rewind_request(void);         /* any thread: the rewind button / menu entry */
 int fe10_rewind_overlay_open(void);     /* any thread: the game gets no port input while 1 */

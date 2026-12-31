@@ -2,6 +2,7 @@
 #include "fe_common.hpp"
 #include "fe_units_logic.hpp"
 #include "fe10/names.h"
+#include "fe10/rewind.h"
 
 
 // Game code and data used by the 1.4 functions (lot B1, docs/port/SCRIPTING.md "fe10.units").
@@ -210,6 +211,7 @@ const uint8_t* proc_find(uint32_t script) {
 bool still = false; // see set_still_map
 bool free_cursor() {
     if (still) return true;
+    if (fe10_rewind_viewing()) return false; // the map shows another moment (rewind window)
     if (lbl_803CAB38[0x11] != 0) return false;
     const uint8_t* p = proc_find(0x8037DB60); // E_BMapPlph
     if (!p || u32at(p + 4) - u32at(p) != 0x2C) return false;

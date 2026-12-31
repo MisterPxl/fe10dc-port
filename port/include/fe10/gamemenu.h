@@ -89,6 +89,19 @@ struct GPopupResult {
     int wheel = 0;      /* -1 / +1: mouse wheel over the window */
 };
 GPopupResult fe10_gamemenu_popup(const GPopup& p);
+
+/* the rewind window (rewind_ui.cpp): a list of moments beside the map, which stays in sight */
+struct GTimeline {
+    struct Row { std::string label; int turn; };
+    std::vector<Row> rows;                /* oldest first; the last one is the present */
+    int sel = 0;
+    int left = -1, limit = 0;             /* uses; limit 0 = unlimited */
+    std::string note;                     /* line below the list */
+    bool warn = false;                    /* the note in the warning colour */
+    std::vector<GPopup::Hint> hints;
+    int anim = 0;
+};
+GPopupResult fe10_gamemenu_timeline(const GTimeline& t);
 void fe10_gamemenu_picture_changed(const std::string& key);   /* load it again */
 /* RGBA to a PNG of at most w x h, every pixel the mean of those it covers (any thread) */
 std::vector<uint8_t> fe10_small_png(const uint8_t* rgba, unsigned sw, unsigned sh, unsigned w, unsigned h);
