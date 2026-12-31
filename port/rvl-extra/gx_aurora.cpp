@@ -1716,6 +1716,18 @@ extern "C" void fe10_prim_snap(float* q) {
     snapAxis(q + 1, hy * p[3] * m[5], hy * (p[3] * m[7] + p[4] - 1.f) + vp[1] * sy);
 }
 
+/* The dark line that the game draws around the characters (rR textureRectBlurDraw) marks where two readings of the
+   picture's alpha, half a console pixel apart, differ, so it grew wide and jagged with the resolution. The factors make the
+   distance half a pixel of the real frame buffer: the line is about one pixel wide at every resolution. */
+extern "C" void fe10_outline_step(float* sx, float* sy) {
+    *sx = *sy = 1.f;
+    const AuroraWindowSize ws = aurora_get_window_size();
+    const auto fb = aurora::vi::configured_fb_size();
+    if (!fb.x || !fb.y || !ws.fb_width || !ws.fb_height) return;
+    *sx = std::min(1.f, (float)fb.x / ws.fb_width);
+    *sy = std::min(1.f, (float)fb.y / ws.fb_height);
+}
+
 /* Depth under the sun, for its lens flare (rG lensFlareDraw, the only GXPeekZ of the game). The value comes from a capture
    of an earlier frame. Where the GPU cannot read depth back (4x MSAA), only the sun's position decides, as if nothing
    stood in front of it. */

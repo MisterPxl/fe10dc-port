@@ -428,6 +428,14 @@ Next stop: the demonstration's battle preview (frame ~31000, after "In this case
 one enemy") crashes in rE battleSeqEventInit: BtlProc and Handle (fn_800ECCCC.c) are host-layout
 views of Wii-layout objects (`HandleActor(h)` reads a 64-bit pointer from a 32-bit slot).
 
+## Outline of the characters (2026-12-31)
+
+The game draws a dark line around the characters, on the map and in battle: `textureRectBlurDraw` copies the picture's
+alpha and darkens the places where two readings of it, half a console pixel apart, differ. At a higher resolution that
+line became several pixels wide, with visible steps. `fe10_outline_step` (`gx_aurora.cpp`) makes the distance half a
+pixel of the real frame buffer, so the line is about one pixel wide at every resolution; at 1x nothing changes. There is
+no setting for it. Seen on macOS at 1920x1100, on the map and in a fight; not compared with Dolphin.
+
 ## Dark lines across portraits (2026-12-12)
 
 A portrait (`Face/*.cms` image 0) has transparent holes where the eyes and the mouth go; `faceEyeDraw` and

@@ -53,6 +53,9 @@ void gfxSetCombinerAlphaOpCached(int, int, int, int, int, int);
 void fn_80307F10(void*, int, int);
 void gfxSetTextureCoordGenCached(int, int, int, int);
 void gfxSetAlphaCompareCached(int, int, int, int, int);
+#if TARGET_PC
+void fe10_outline_step(f32* sx, f32* sy);   /* port/rvl-extra/gx_aurora.cpp */
+#endif
 
 static inline void Pos(f32 x, f32 y, f32 z) {
     FIFOF = x;
@@ -121,14 +124,26 @@ f32 z, int x, int y, int w, int h, int tw, int e, void* tex
     f32 m1[3][4];
     f32 m2[3][4];
     screenRectDrawCornerAlpha(x, y, w, h, e);
+#if TARGET_PC   /* the dark line around the characters: one pixel of the real picture wide */
+    f32 stepX = 1.0f, stepY = 1.0f;
+    fe10_outline_step(&stepX, &stepY);
+#endif
     fn_80305A40(t, tex, w, h, 0x11, 0, 0, 0);
     fn_80305C94(t, 1, 1, 0.0f, 0.0f, 0.0f, 0, 0, 0);
     gfxLoadTextureObjectCached(t, 0);
     gfxLoadTextureObjectCached(t, 1);
     fn_80312318(m1);
+#if TARGET_PC
+    m1[0][3] = 0.5f * tw * stepX / w;
+#else
     m1[0][3] = 0.5f * tw / w;
+#endif
     fn_80312318(m2);
+#if TARGET_PC
+    m2[1][3] = 0.5f * tw * stepY / h;
+#else
     m2[1][3] = 0.5f * tw / h;
+#endif
     gfxSetTextureGeneratorCountCached(2);
     gfxSetCombinerStageCountCached(2);
     gfxSetNumChansCached(1);
