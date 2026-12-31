@@ -250,6 +250,12 @@ const GXTexObj* texc(const void* w) {
     if (const TexSnap* snap = texSnap(w)) return &snap->obj;
     const WiiHandle* h = (const WiiHandle*)w;
     if (h->magic == kTexMagic && h->index < gTex.size()) return &gTex[h->index];
+    /* The game asks for the format of an empty object: gfxStateLoadTexture(0, 0x13) clears the one in
+       the draw node (text, the font binds its own texture) and renderSetupTexturing still reads it. The
+       Wii reads zeros. No entry for it: the nodes move, so there would be a new one at every draw. */
+    static const uint32_t zeros[8] = {};
+    static const GXTexObj empty = {};
+    if (memcmp(w, zeros, sizeof zeros) == 0) return &empty;
     return tex(w);
 }
 const TlutRec* tlutc(const void* w) {
