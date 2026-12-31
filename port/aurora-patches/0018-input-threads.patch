@@ -1,0 +1,115 @@
+diff --git a/lib/window.cpp b/lib/window.cpp
+--- a/lib/window.cpp
++++ b/lib/window.cpp
+@@ -197,6 +197,7 @@
+ }
+ 
+ void process_event(SDL_Event& event) {
++  std::lock_guard inputLock{input::detail::g_stateMutex};
+   const bool primaryWindow = targets_primary_window(&event);
+   const bool routed = primaryWindow && input::sdl::is_routed_event(event);
+   if (primaryWindow && !routed) {
+@@ -349,8 +350,11 @@
+       break;
+     }
+   }
+-  input::reconcile();
+-  input::sdl::update_cursor();
++  {
++    std::lock_guard inputLock{input::detail::g_stateMutex};
++    input::reconcile();
++    input::sdl::update_cursor();
++  }
+   g_events.push_back(AuroraEvent{
+       .type = AURORA_NONE,
+   });
+diff --git a/lib/dolphin/pad/pad.cpp b/lib/dolphin/pad/pad.cpp
+--- a/lib/dolphin/pad/pad.cpp
++++ b/lib/dolphin/pad/pad.cpp
+@@ -1,4 +1,5 @@
+ #include "../../input/port.hpp"
++#include "../../input/router.hpp"
+ #include <aurora/pad.hpp>
+ #include "../../gamepad.hpp"
+ #include "../../device.hpp"
+@@ -168,6 +169,7 @@
+   if (!g_initialized) {
+     Log.fatal("PADRead called before PADInit()!");
+   }
++  std::lock_guard inputLock{aurora::input::detail::g_stateMutex};
+ 
+   // Pick up capture changes made since the last event.
+   aurora::input::reconcile();
+@@ -228,6 +230,7 @@
+ }
+ 
+ void PADControlMotor(const u32 chan, const u32 cmd) {
++  std::lock_guard inputLock{aurora::input::detail::g_stateMutex};
+   const auto controller = aurora::gamepad::get_controller_for_player(chan);
+   if (controller != nullptr) {
+     EnsureMappingLoaded(controller);
+diff --git a/lib/revolution/kpad.cpp b/lib/revolution/kpad.cpp
+--- a/lib/revolution/kpad.cpp
++++ b/lib/revolution/kpad.cpp
+@@ -1,5 +1,6 @@
+ #include <revolution/kpad.h>
+ #include "wpad/internal.hpp"
++#include "../input/router.hpp"
+ 
+ #include <algorithm>
+ #include <array>
+@@ -283,6 +284,7 @@
+ }
+ 
+ s32 KPADRead(s32 chan, KPADStatus* samples, s32 count) {
++  std::lock_guard inputLock{aurora::input::detail::g_stateMutex};
+   if (!initialized || !valid(chan) || !samples || count <= 0) {
+     return 0;
+   }
+diff --git a/lib/revolution/wpad/wpad.cpp b/lib/revolution/wpad/wpad.cpp
+--- a/lib/revolution/wpad/wpad.cpp
++++ b/lib/revolution/wpad/wpad.cpp
+@@ -1,6 +1,7 @@
+ #include "internal.hpp"
+ 
+ #include "../../input/port.hpp"
++#include "../../input/router.hpp"
+ 
+ #include <dolphin/pad.h>
+ 
+@@ -258,6 +259,7 @@
+ void aurora_wpad_update() { aurora::wpad::detail::update_at(timestamp()); }
+ 
+ void aurora::wpad::detail::update_at(uint64_t timestampNs) {
++  std::lock_guard inputLock{aurora::input::detail::g_stateMutex};
+   if (!initialized || updating) {
+     return;
+   }
+@@ -421,6 +423,7 @@
+ }
+ 
+ s32 WPADProbe(s32 chan, u32* type) {
++  std::lock_guard inputLock{aurora::input::detail::g_stateMutex};
+   const auto status = result(chan);
+   if (type) {
+     *type = WPAD_DEV_NOT_FOUND;
+diff --git a/lib/input/router.hpp b/lib/input/router.hpp
+--- a/lib/input/router.hpp
++++ b/lib/input/router.hpp
+@@ -4,10 +4,16 @@
+ 
+ #include <aurora/input.hpp>
+ 
++#include <mutex>
++
+ union SDL_Event;
+ 
+ namespace aurora::input::detail {
+ 
++// The window's thread feeds the input state while the game reads its pads on a thread of its own. Held for one event,
++// one sampling or one read, never while waiting.
++inline std::recursive_mutex g_stateMutex;
++
+ // `initial` is the controller's state when it connected, so held sticks resample.
+ InputSource add_gamepad(SDL_JoystickID joystick, std::string_view name, const SourceState& initial);
+ void remove_gamepad(SDL_JoystickID joystick);
