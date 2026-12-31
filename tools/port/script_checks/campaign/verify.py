@@ -758,6 +758,7 @@ for n, (cid, ch) in enumerate(zip(slots, chapters)):
             for k, v in (('', 'text'), ('_YES', 'yes'), ('_NO', 'no'))}
     asked = {k: ' '.join(re.sub(rb'\x02w\d', b'', lines.pop(k).split(b'|')[-1].replace(b'\x11', b' ').replace(b'\x10', b' ')).decode().split()) for k in list(lines) if k.startswith('MS_WAY_')}
     check(cid + ': the questions of the ways', {k: ' '.join(v.split()) for k, v in said.items()} == {k: v.translate({0x2019: "'", 0x2018: "'"}) for k, v in asked.items()})
+    arena_lines = [lines.pop(k) for k in list(lines) if k.startswith('MS_ARENA_')]
     shown = ' '.join(' '.join(v.replace(b'\x11', b' ').split(b'|\x02sd')[-1].decode().split())
                      for k, v in sorted(lines.items(), key=lambda i: (len(i[0]), i[0])) if k != 'MS_END' and not v.startswith((b'\x05', TEXT_ONLY)) and GMAP not in v)
     plain = str.maketrans({'\u2019': "'", '\u2018': "'", '\u201c': '"', '\u201d': '"'})
@@ -772,13 +773,13 @@ for n, (cid, ch) in enumerate(zip(slots, chapters)):
         if 'sealed' in v:
             good = good and code.count('regist("%s")' % flag) == 1 and 'event[location %d, %d, 11' % (v['x'] + ox, v['y'] + oy) not in code
             continue
-        mine = [b.split('\n}', 1)[0] for b in found if b.startswith('%d, %d, %d, "%s"]' % (v['x'] + ox, v['y'] + oy, {'visit': 9, 'armory': 9, 'vendor': 9, 'secret': 9, 'door': 11, 'chest': 12, 'wall': 58, 'tree': 58}[v['kind']], flag))]
+        mine = [b.split('\n}', 1)[0] for b in found if b.startswith('%d, %d, %d, "%s"]' % (v['x'] + ox, v['y'] + oy, {'visit': 9, 'armory': 9, 'vendor': 9, 'secret': 9, 'arena': 9, 'door': 11, 'chest': 12, 'wall': 58, 'tree': 58}[v['kind']], flag))]
         good = good and len(mine) == 1 and code.count('regist("%s")' % flag) == 1 and ('set("%s")' % flag in mine[0]) == ('items' not in v) and \
             [l.split('"')[1] for l in mine[0].split('\n') if 'MindGetItem(' in l] == (['IID_' + v['item']] if 'item' in v else []) and \
             [int(n, 0) for n in re.findall(r'MindGetMoney\((\w+)\)', mine[0])] == ([v['gold']] if 'gold' in v else []) and \
             re.findall(r'set\("C_(\w+)"\)', mine[0]) == v.get('set', []) + [f for m in moments if m['on'] == 'arrival' and m['unit'] == v.get('unit', '') for f in m.get('set', [])] and \
             [l.split('"')[1] for l in mine[0].split('\n') if 'DisposRank(' in l] == (['%s_mikata_v%d' % (place, i)] if 'unit' in v else []) and \
-            re.findall(r'CampaignShopOpen\((\d), "([^"]*)"\)', mine[0]) == ([(str(['armory', 'vendor', 'secret'].index(v['kind'])), ' '.join('IID_' + n for n in v['items']))] if 'items' in v else []) and \
+            re.findall(r'CampaignShopOpen\((\d), "([^"]*)"\)', mine[0]) == ([(str(['armory', 'vendor', 'secret'].index(v['kind'])), ' '.join('IID_' + n for n in v['items']))] if 'items' in v and v['kind'] != 'arena' else []) and \
             ('TBoxOpen(' in mine[0]) == (v['kind'] == 'chest') and ('DoorOpen(' in mine[0]) == (v['kind'] in ROOFS) and \
             [(int(x, 0), int(y, 0), t) for x, y, t in re.findall(r'SetTerrData\((\w+), (\w+), "([^"]*)"\)', mine[0])] == ([(v['to']['x'] + ox, v['to']['y'] + oy, terrain_name[v['terrain']] or '平地')] if v['kind'] == 'tree' else []) and \
             [(int(x, 0), int(y, 0)) for x, y in re.findall(r'BuildInstShow\((\w+), (\w+)\)', mine[0])] == ([(v['to']['x'] + ox, v['to']['y'] + oy)] if v['kind'] == 'tree' else [])
@@ -805,6 +806,9 @@ for n, (cid, ch) in enumerate(zip(slots, chapters)):
     check(cid + ': item won', re.findall(r'UnitGetItemShowing\(UnitGetByPID\("(\w+)"\), "(\w+)"\)', code) == ([(leader, 'IID_' + win['item'])] if 'item' in win else []))
     wanted = ' '.join((by_id['characters'][e['speaker']]['name'] + ': ' if 'speaker' in e else '') + e['text']
                       for e in [e for e, behind, _ in in_scenes(ch.get('events', [])) if 'side' not in e and not behind] + [v for v in places if v['kind'] == 'visit'])
+    fights = [v for v in places if v['kind'] == 'arena']
+    check(cid + ': arenas', all(code.count('%s(' % n) == len(fights) for n in ('CampaignArenaEnter', 'CampaignArenaPay', 'CampaignArenaFight', 'CampaignArenaPrize')) and
+          len(arena_lines) == 9 * bool(fights))
     check(cid + ': dialogue', shown == ' '.join(wanted.translate(plain).split()) and
           all('TalkEvent("%s")' % k in code for k in lines if k != 'MS_END'))
     # Portraits and moments: one event for each moment, and under each trigger its lines in order, whoever says them.

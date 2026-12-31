@@ -481,6 +481,15 @@ bool Studio::add_place() {
         if (first.empty()) fresh = usual;
         else place.stock = {first};
     }
+    const auto& cast = doc.project.characters;
+    const auto stranger = std::find_if(cast.begin(),cast.end(),[&](auto& who) { return !campaign::has(doc.project.army,who.id); });
+    const auto lent = std::find_if(doc.project.items.begin(),doc.project.items.end(),[&](auto& i) { return suits(i,"arena"); });
+    if (doc.army() && stranger != cast.end() && lent != doc.project.items.end() &&
+        button("arena","Add an arena",Icon::Item,-1,Look::Normal,"A player unit on this tile can choose Visit to bet gold on a fight")) {
+        place.kind = "arena";
+        place.stock = {lent->id};
+        place.opponents = {stranger->id};
+    }
     if (place.kind.empty()) return false;
     auto next = doc.project;
     if (!fresh.empty()) {
@@ -545,6 +554,34 @@ bool Studio::place_properties(int index) {
         reference("Shoots with",place.item,weapons);
         wrap("An Archer, a Sniper or a Marksman on this tile has Ballista in its menu while an opponent is in range. Enemies and allies of these classes walk to it. "
              "The item says how strong it is and how often it shoots: one that copies the disc's Ballista, Iron Ballista or Killer Ballista, and a campaign can have one of each.",faint);
+    } else if (place.arena()) {
+        if (stock(place)) return true;
+        caption("Opponents");
+        for (int i = 0; i < int(place.opponents.size()); ++i) {
+            PushID(i);
+            label(GetCursorScreenPos()+ImVec2(2,8),name_of(p.characters,place.opponents[size_t(i)]),text,nullptr,space()-44);
+            SetCursorPosX(GetCursorPosX()+space()-32);
+            const bool last = place.opponents.size() == 1;
+            BeginDisabled(last);
+            const bool remove = button("remove","",Icon::Cross,32,Look::Flat,last ? "An arena has at least one opponent" : "Leave it out",32);
+            EndDisabled();
+            note("met/"+place.opponents[size_t(i)]+"/remove");
+            PopID();
+            if (!remove) continue;
+            doc.before_change();
+            place.opponents.erase(place.opponents.begin()+i);
+            break;
+        }
+        std::vector<Record> others;
+        for (auto& who : p.characters)
+            if (!campaign::has(p.army,who.id) && !campaign::has(place.opponents,who.id)) others.push_back({who.id,who.name});
+        string added;
+        if (!others.empty() && combo("add opponent",added,others)) {
+            doc.before_change();
+            place.opponents.push_back(added);
+        }
+        wrap("A player unit that ends its move here can choose Visit, in any turn, and bet gold on a fight with one of them. Both use a weapon of the arena. "
+             "The game makes the opponent about as strong as the visitor. Whoever loses is dead.",faint);
     } else if (place.shop()) {
         if (stock(place)) return true;
         reference("Only for who carries",place.needs,with("Everybody",records(p.items)));
@@ -634,23 +671,23 @@ void Studio::item_list(const char* name, const char* hint, const string& shop, c
 
 bool Studio::stock(Place& place) {
     auto& p = doc.project;
-    caption("Sells");
+    caption(place.arena() ? "Lends" : "Sells");
     for (int i = 0; i < int(place.stock.size()); ++i) {
         PushID(i);
         const auto& item = p.items[size_t(find_id(p.items,place.stock[size_t(i)]))];
         const auto* copied = catalog.item(item.base);
         const auto top = GetCursorScreenPos();
         const auto price = item.price ? *item.price : copied ? price_of(copied->price,item.uses) : -1;
-        label(top+ImVec2(2,8),item.name+(price < 0 ? string{} : "   "+to_string(price)+" G"),suits(item,place.kind) && price ? text : gold,nullptr,space()-44);
+        label(top+ImVec2(2,8),item.name+(price < 0 || place.arena() ? string{} : "   "+to_string(price)+" G"),suits(item,place.kind) && (price || place.arena()) ? text : gold,nullptr,space()-44);
         SetCursorPosX(GetCursorPosX()+space()-32);
         const bool last = place.stock.size() == 1;
         BeginDisabled(last);
-        const bool remove = button("remove","",Icon::Cross,32,Look::Flat,last ? "A shop sells at least one item" : "Stop selling it",32);
+        const bool remove = button("remove","",Icon::Cross,32,Look::Flat,place.arena() ? last ? "An arena lends at least one weapon" : "Stop lending it" : last ? "A shop sells at least one item" : "Stop selling it",32);
         EndDisabled();
         note("sold/"+item.id+"/remove");
         PopID();
-        if (!suits(item,place.kind)) wrap(place.kind == "secret" ? "No shop of the game can sell it." : place.kind == "armory" ? "An armory sells only weapons and tomes." : "A vendor sells only staves, tomes and items.",gold);
-        else if (!price) wrap("It has no price. Give it one in the database, under Items.",gold);
+        if (!suits(item,place.kind)) wrap(place.arena() ? "It is no weapon." : place.kind == "secret" ? "No shop of the game can sell it." : place.kind == "armory" ? "An armory sells only weapons and tomes." : "A vendor sells only staves, tomes and items.",gold);
+        else if (!price && !place.arena()) wrap("It has no price. Give it one in the database, under Items.",gold);
         if (remove) {
             doc.before_change();
             place.stock.erase(place.stock.begin()+i);
@@ -658,7 +695,7 @@ bool Studio::stock(Place& place) {
         }
     }
     string own, added;
-    item_list("sell","Sell another item",place.kind,place.stock,own,added);
+    item_list("sell",place.arena() ? "Lend another weapon" : "Sell another item",place.kind,place.stock,own,added);
     if (own.empty() && added.empty()) return false;
     auto next = p;
     auto& shop = next.chapters[size_t(doc.chapter)].places[size_t(&place-doc.current().places.data())];

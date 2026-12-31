@@ -49,7 +49,7 @@ inline bool falls_on(const Chapter& c, Tile t) {
 // What a shop asks for an item. More uses than the game can have do not overflow it.
 inline int price_of(int each, int uses) { return int(std::min<int64_t>(int64_t(each)*uses, INT32_MAX)); }
 inline const char* kind_name(const Place& p) { return p.kind == "chest" ? "Chest" : p.kind == "door" ? "Door" : p.kind == "wall" ? "Cracked wall" : p.fells() ? "Dead tree" : p.kind == "ballista" ? "Ballista" :
-                                                          p.kind == "armory" ? "Armory" : p.kind == "vendor" ? "Vendor" : p.kind == "secret" ? "Secret shop" : "Visit"; }
+                                                          p.kind == "armory" ? "Armory" : p.kind == "vendor" ? "Vendor" : p.kind == "secret" ? "Secret shop" : p.arena() ? "Arena" : "Visit"; }
 // Whether somebody must be able to stand here: a unit, the goal, a visit or a shop.
 inline bool needed(const Chapter& c, Tile t) {
     return occupant(c, t) >= 0 || (c.reach && same(c.reach->target, t)) || (place_at(c, t) >= 0 && !shut_at(c, t));

@@ -197,7 +197,7 @@
       }
     },
     "places": {
-      "description": "Optional. Tiles where a player unit can do something, once, except in a shop. visit: the unit on the tile reads the text, gets the item and brings the unit, a player unit that joins. chest: a unit next to it opens it with a key and gets the item. door: closes its tile until a unit next to it opens it with a key; turn counts quarter turns. wall: closes its tile until attacks take its HP. tree: the same, and it falls on the tile beside it, which gets another terrain. armory, vendor: the unit on the tile buys, in any turn; an armory sells weapons and tomes, a vendor staves, tomes and items.",
+      "description": "Optional. Tiles where a player unit can do something, once, except in a shop. visit: the unit on the tile reads the text, gets the item and brings the unit, a player unit that joins. chest: a unit next to it opens it with a key and gets the item. door: closes its tile until a unit next to it opens it with a key; turn counts quarter turns. wall: closes its tile until attacks take its HP. tree: the same, and it falls on the tile beside it, which gets another terrain. armory, vendor: the unit on the tile buys, in any turn; an armory sells weapons and tomes, a vendor staves, tomes and items. arena: the unit on the tile bets gold and fights an opponent, in any turn.",
       "type": "array",
       "items": {
         "oneOf": [
@@ -299,6 +299,18 @@
               "y": {"$ref": "../common.schema.json#/definitions/natural"},
               "items": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "../common.schema.json#/definitions/id"}},
               "needs": {"$ref": "../common.schema.json#/definitions/id", "description": "Only a unit that carries this item can enter."}
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind", "x", "y", "items", "opponents"],
+            "properties": {
+              "kind": {"const": "arena"},
+              "x": {"$ref": "../common.schema.json#/definitions/natural"},
+              "y": {"$ref": "../common.schema.json#/definitions/natural"},
+              "items": {"description": "The weapons it lends to both sides, one for each type.", "type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "../common.schema.json#/definitions/id"}},
+              "opponents": {"description": "Characters outside the army. One is chosen for each visit.", "type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "../common.schema.json#/definitions/id"}}
             }
           }
         ]

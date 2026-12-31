@@ -803,7 +803,23 @@ string add_records(Image& image, const Project& p, const std::map<string, int>& 
     }
     for (auto& c : p.chapters)
         for (auto& place : c.places)
-            for (auto& id : place.stock) {
+            if (place.arena()) { // each opponent needs a weapon that its class knows
+                const string what = c.name + ": the arena at " + std::to_string(place.position.x) + ", " + std::to_string(place.position.y);
+                string types; // that it lends, by the place of their rank
+                for (auto& id : place.stock) {
+                    const auto& lent = *by_id(p.items, id);
+                    const string type = data.text(things->find(lent.base)->second.first + 0x0c);
+                    const auto i = weapon_type(weapon_kind(type));
+                    if (i >= std::size(weapon_types) || type == "rod") return what + " cannot lend " + lent.name + ": it is no weapon.";
+                    types += char(i);
+                }
+                for (auto& id : place.opponents) {
+                    const auto& who = *by_id(p.characters, id);
+                    const auto& best = roles.at(who.class_id).best;
+                    if (std::none_of(types.begin(), types.end(), [&](char i) { return size_t(i) < best.size() && best[size_t(i)] != '-'; }))
+                        return what + " lends no weapon that " + who.name + " can use.";
+                }
+            } else for (auto& id : place.stock) {
                 const auto& sold = *by_id(p.items, id);
                 const uint32_t at = things->find(sold.base)->second.first;
                 const string what = c.name + ": the " + place.kind + " at " + std::to_string(place.position.x) + ", " +

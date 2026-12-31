@@ -170,6 +170,7 @@ const uint8_t* follow(const void* at) { return static_cast<const uint8_t*>(fe10_
 
 // As in the ROM of The Blazing Blade: whoever stands on the tile has to carry the item. Nothing tells the others that there is a shop.
 int may_visit(void* visitor) {
+    if (const int fights = arena_takes(visitor); fights >= 0) return fights;
     const auto* unit = static_cast<const uint8_t*>(visitor);
     const auto* chapter = static_cast<const char*>(fe10_p32(fe10_ld32(gameDataCurrentChapterRecord(lbl_803CAB38))));
     for (const auto& shop : members) {
@@ -183,29 +184,37 @@ int may_visit(void* visitor) {
     return 1;
 }
 
-struct Command { const char* name; uint8_t arguments; int (*run)(const int*); };
-constexpr Command commands[]{{"CampaignShopLoad", 0, load}, {"CampaignShopReady", 0, ready},
+const Command shop_commands[]{{"CampaignShopLoad", 0, load}, {"CampaignShopReady", 0, ready},
                              {"CampaignShopOpen", 2, open}, {"CampaignShopClose", 0, close},
                              {"CampaignLevels", 4, levels}};
 
+const std::vector<Command>& commands() {
+    static const std::vector<Command> all = [] {
+        std::vector<Command> list(std::begin(shop_commands), std::end(shop_commands));
+        list.insert(list.end(), arena_commands().begin(), arena_commands().end());
+        return list;
+    }();
+    return all;
+}
+
 int run(unsigned word, const int* args) {
     const unsigned i = word - first_word;
-    return i < std::size(commands) ? commands[i].run(args) : 0;
+    return i < commands().size() ? commands()[i].run(args) : 0;
 }
 } // namespace
 
 void share_members(const std::vector<editor::rd::Members>& shops) {
     members = shops;
-    fe10_may_visit = shops.empty() ? nullptr : may_visit;
+    fe10_may_visit = may_visit;
 }
 
 // The game makes its table of commands as it starts. Chapters come long after.
 void serve_shops() {
-    if (!lbl_804CB6B0 || residentSymbolFind(commands[0].name)) return;
+    if (!lbl_804CB6B0 || residentSymbolFind(commands()[0].name)) return;
     fe10_campaign_command = run;
-    for (unsigned i = 0; i < std::size(commands); ++i) {
+    for (unsigned i = 0; i < commands().size(); ++i) {
         if (lbl_804CB6AE < lbl_804CB6AC &&
-            scriptRegisterCommand(keep(commands[i].name), reinterpret_cast<void*>(fe10_win + first_word + i), commands[i].arguments)) continue;
+            scriptRegisterCommand(keep(commands()[i].name), reinterpret_cast<void*>(fe10_win + first_word + i), commands()[i].arguments)) continue;
         std::fprintf(stderr, "fe10: campaign: the game has no room for the commands of a campaign\n");
         std::exit(3);
     }

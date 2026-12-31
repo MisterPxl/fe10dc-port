@@ -89,6 +89,8 @@ int main() {
                                     {"armory", {1, 2}, {}, {}, {}, 0, 0, {}, {"hatchet", "lamp"}}, {"secret", {2, 2}, {}, {}, {}, 0, 0, {}, {"lamp"}}};
         calm.chapters[0].places.back().needs = "hatchet";
         calm.chapters[0].places[0].gold = 2000;
+        calm.chapters[0].places.push_back({"arena", {3, 2}, {}, {}, {}, 0, 0, {}, {"hatchet"}});
+        calm.chapters[0].places.back().opponents = {"watch"};
         calm.gold = 1200;
         calm.items[0].price = calm.items[0].uses*10;
         CHECK(calm.chapters[0].bringer("guide") == 5 && calm.chapters[0].bringer("courier") < 0 && calm.chapters[0].bringer("") < 0);
@@ -125,6 +127,7 @@ int main() {
         CHECK(text.at("chapters/crossing.json").find("{\"kind\": \"door\", \"x\": 0, \"y\": 1, \"turn\": 1}") != std::string::npos);
         CHECK(text.at("chapters/crossing.json").find("{\"kind\": \"wall\", \"x\": 4, \"y\": 0, \"hp\": 20, \"turn\": 1}") != std::string::npos);
         CHECK(text.at("chapters/crossing.json").find("{\"kind\": \"armory\", \"x\": 1, \"y\": 2, \"items\": [\"hatchet\", \"lamp\"]}") != std::string::npos);
+        CHECK(text.at("chapters/crossing.json").find("{\"kind\": \"arena\", \"x\": 3, \"y\": 2, \"items\": [\"hatchet\"], \"opponents\": [\"watch\"]}") != std::string::npos);
         CHECK(text.at("campaign.json").find("\"gold\": 1200") != std::string::npos);
         CHECK(text.at("database.json").find("\"price\": " + std::to_string(*calm.items[0].price)) != std::string::npos);
         CHECK(text.at("chapters/crossing.json").find("\"item\": \"lamp\"},\n  \"defeat\"") != std::string::npos);

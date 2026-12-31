@@ -1,0 +1,50 @@
+# The flat map has a margin of 7 columns and 6 rows. One who falls, then one without enough gold.
+wait 5830
+need 0 40 60000
+press 0x200 4 40
+press 0x200 4 40
+press 0x200 4 40
+wait 200
+log MARK novice
+cursor 7 9
+wait 30
+press 0x100 4 60
+cursor 9 9
+wait 20
+press 0x100 4 150
+pick Visit
+wait 200
+press 0x100 4 90
+press 0x100 4 90
+wait 60
+shot
+press 0x100 4 200
+wait 700
+press 0x100 4 200
+wait 700
+shot
+press 0x100 4 300
+press 0x100 4 300
+wait 200
+shot
+log MARK bowman
+cursor 7 12
+wait 30
+press 0x100 4 60
+cursor 9 12
+wait 20
+press 0x100 4 150
+pick Visit
+wait 200
+press 0x100 4 90
+press 0x100 4 90
+wait 60
+shot
+press 0x100 4 200
+shot
+press 0x100 4 200
+wait 200
+shot
+press 0x100 4 200
+wait 200
+quit

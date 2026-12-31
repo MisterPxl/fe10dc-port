@@ -470,6 +470,7 @@ void mount() {
     share_people(session->built.people);
     share_models(session->built.models);
     share_members(session->built.members);
+    share_arenas(session->built.arenas);
     for (auto& note : session->built.notes) std::fprintf(stderr, "fe10: campaign: %s\n", note.c_str());
     std::fprintf(stderr, "fe10: campaign: %zu built files and %zu overlays mounted\n", built,
                  session->package.project.overlays.size());

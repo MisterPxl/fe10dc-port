@@ -600,7 +600,7 @@ Fe10Result units_remove(int n) {
 } // namespace
 
 // The map editor's edit mode holds the game in an event: no turn, menu or battle that the free
-// cursor rule protects. It lifts the rule around its own calls, and nobody else does.
+// cursor rule protects. It lifts the rule around its own calls, and so do the arenas of a campaign, in the event of a visit.
 void set_still_map(bool on) { still = on; }
 
 Fe10UnitsService gUnits = {FE10_SERVICE_HEADER(Fe10UnitsService, 1, 5), units_count, units_fields,

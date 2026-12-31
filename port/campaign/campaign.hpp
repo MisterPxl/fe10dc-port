@@ -202,7 +202,7 @@ struct Moment {
 };
 // Format 2: a tile where a player unit can do something of its own. Once in the chapter, except in a shop.
 struct Place {
-    std::string kind; // visit, armory, vendor, secret, chest, door, wall, tree or ballista
+    std::string kind; // visit, armory, vendor, secret, arena, chest, door, wall, tree or ballista
     Tile position;
     std::string speaker{}; // a character, or empty: the text shows no name
     std::string text{};    // of a visit only
@@ -210,7 +210,7 @@ struct Place {
     int turn = 0;          // quarter turns of a door, a wall or a ballista
     int hp = 0;            // of a wall or a tree: attacks take them, and it falls at 0
     std::string unit{};    // of a visit: this player unit joins with it. With a turn of its own it comes then at the latest
-    std::vector<std::string> stock{}; // of a shop: the items it sells
+    std::vector<std::string> stock{}; // of a shop: the items it sells. Of an arena: the weapons it lends
     bool sealed = false;             // a door that no unit opens, only a moment
     bool destroyable = false;        // a visit that a unit with the ai raid ends
     bool later = false;              // of a visit: its unit joins at the victory when it has not come
@@ -219,6 +219,8 @@ struct Place {
     Tile to{};                       // of a tree: the tile beside it, which it falls on
     std::string terrain{};           // of a tree: what that tile is from then on
     std::string needs{};              // of a shop: the item that a visitor has to carry, or empty
+    std::vector<std::string> opponents{}; // of an arena: characters
+    bool arena() const { return kind == "arena"; }
     bool shop() const { return kind == "armory" || kind == "vendor" || kind == "secret"; } // secret: sells everything together
     bool closed() const { return kind == "chest" || turns() || fells(); } // keeps units out: they use it from the next tile
     bool turns() const { return kind == "door" || kind == "wall"; }
@@ -294,6 +296,7 @@ struct Chapter : Record {
     }
     bool names(const std::string& unit) const { return keeps(unit) || unit == boss || (reach && reach->unit == unit); }
 };
+inline bool has(const std::vector<std::string>& ids, const std::string& id) { return std::find(ids.begin(), ids.end(), id) != ids.end(); }
 inline bool own_music(const std::string& music) { return music.size() > 4 && music.compare(music.size() - 4, 4, ".wav") == 0; }
 inline bool own_map(const std::string& picture) { return !picture.empty() && picture != disc_map; }
 inline bool own_background(const std::string& picture) { return picture != dark && (picture.size() > 5 || (!picture.empty() && picture.rfind("s/", 0) != 0)); }

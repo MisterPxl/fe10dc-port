@@ -600,10 +600,10 @@ Each was seen in the running game (2026-12-22, the enemies' phase and the condit
 
 ### Places
 
-`places` (optional) lists tiles where a player unit can do something of its own, once in the chapter except in a shop. With the `kind` `visit`, a unit that ends its move
+`places` (optional) lists tiles where a player unit can do something of its own, once in the chapter except in a shop or an arena. With the `kind` `visit`, a unit that ends its move
 there has **Visit** in its menu, reads the text and gets the item, or gold for the army. With `chest`, a unit next to the tile has **Chest** in its menu and gets the item.
 With `door`, the tile is closed until a unit next to it chooses **Door**. With `wall`, it is closed until attacks have taken its HP.
-With `armory`, `vendor` or `secret`, a unit that ends its move there can [buy](#shops).
+With `armory`, `vendor` or `secret`, a unit that ends its move there can [buy](#shops). With `arena`, it can bet gold on a [fight](#arenas).
 
 ```json
 "places": [{"kind": "visit", "x": 2, "y": 0, "speaker": "watch", "text": "Take this, and hurry.", "item": "lamp"},
@@ -712,6 +712,27 @@ A dead tree, which falls over a river:
 - The game asks who gets what is bought and lists the whole army on the map, not only the visitor. Somebody with a full pack is grey. Nothing can be sold.
 - The gold is that of the army. It is kept from chapter to chapter, and in a Battle Save.
 - As for a visit, a unit may start on one, somebody on foot must be able to stand there, and nothing marks the tile in the game.
+
+<a id="arenas"></a>An arena:
+
+```json
+"places": [{"kind": "arena", "x": 5, "y": 1, "items": ["iron_sword", "iron_axe", "iron_bow"], "opponents": ["gladiator", "hunter"]}]
+```
+
+- `items` and `opponents` are needed. `items` are weapons that the arena lends to both sides: each fights with the type it knows best, and its own weapons stay as they are. `opponents` are characters outside the army, each once.
+  The builder refuses an opponent who can use none of the weapons.
+- The menu says **Visit**, only for a unit that can use one of the weapons. The game chooses an opponent, who appears on the nearest free tile, and names the stake: 800 gold, more against somebody stronger than the visitor and less against somebody weaker.
+  **Leave** costs nothing, but ends the action of the unit.
+- After each exchange of blows the player can fight on or give up. Who wins gets twice the stake and the experience of one fight. Who gives up loses the stake. Who falls is dead, with all that this brings, such as the defeat of the chapter. Wounds stay.
+- The opponent is of a level up to 4 above or below that of the visitor, from the `growths` of its character: write it at a low `level`. Its statistics then come closer to those of the visitor, and each side can hurt the other.
+  In a project with its own [promotions](#promotion), a unit of a class that others are promoted to meets opponents of such classes, as long as there are any, and the others meet the others.
+- They only meet when both weapons reach the same distance: a sword never meets a bow.
+- An arena stays open: any player unit can come, in any turn. The other sides never do.
+- As for a visit, a unit may start on one, somebody on foot must be able to stand there, and nothing marks the tile in the game.
+
+This is the arena of The Blazing Blade, read from its code, with these differences: a player there gives up with a button during the fight, the game counts the wins of a unit and sends stronger opponents after five, and it gives a weak opponent a better weapon.
+
+Seen in the running game (2026-12-31, macOS ARM64, Rev 0): `tools/port/script_checks/arena/check.sh NEW_FOLDER`, fights against 29 classes of a larger campaign, and the Game Over when the unit of the defeat falls. Not tried: Windows, Rev 1, and battles without animation.
 
 All:
 

@@ -409,6 +409,7 @@ string stage(const Project& p, int index, Project& out, std::vector<int>& from, 
                 if (auto why = cast(place.speaker, "A visit"); !why.empty()) return why;
             if (auto why = equip(place.item); !why.empty()) return why;
             for (auto& id : place.stock) if (auto why = equip(id); !why.empty()) return why;
+            for (auto& id : place.opponents) if (auto why = cast(id, "An arena"); !why.empty()) return why;
             if (auto why = equip(place.needs); !why.empty()) return why;
         }
         if (auto why = equip(map.prize); !why.empty()) return why;

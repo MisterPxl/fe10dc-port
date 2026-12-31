@@ -781,6 +781,58 @@ Bytes chapter_script(const Project& p, const Chapter& c, const Slot& slot, const
         s.call("FadeIn_Wait", 300);
     };
 
+    // The commands of port/editor/campaign_arena.cpp, and the questions of the disc.
+    auto arena = [&] {
+        s.value("MindGetMe");
+        s.invoke("CampaignArenaEnter", 1); // the stake, or 0
+        s.arg(0);
+        s.op(0x30); // not equal
+        const auto open = s.skip_if_true();
+        s.call("TalkEvent", "MS_ARENA_NOBODY");
+        s.call("CampaignArenaLeave");
+        s.op(0x45);
+        s.here(open);
+        s.arg(0);
+        s.value("CampaignArenaStake");
+        s.invoke("MessSetIntArg", 2);
+        s.op(0x20);
+        s.call("TalkEvent", "MS_ARENA_ASK");
+        s.call("Dialog2Items", "MS_ARENA_YES", "MS_ARENA_NO");
+        s.value("DialogGetRes");
+        const auto refused = s.skip_if_true(); // 0: the first answer
+        s.value("CampaignArenaPay");
+        const auto paid = s.skip_if_true();
+        s.call("TalkEvent", "MS_ARENA_POOR");
+        s.call("CampaignArenaLeave");
+        s.op(0x45);
+        s.here(paid);
+        const auto again = s.mark();
+        s.call("CampaignArenaFight");
+        s.call("WaitF", 1);
+        s.value("CampaignArenaState"); // 0 while both stand
+        const auto over = s.skip_if_true();
+        s.call("Dialog2Items", "MS_ARENA_ON", "MS_ARENA_OFF");
+        s.value("DialogGetRes");
+        const auto gone = s.skip_if_true();
+        s.back(again);
+        s.here(gone);
+        s.call("CampaignArenaLeave");
+        s.call("TalkEvent", "MS_ARENA_LEFT");
+        s.op(0x45);
+        s.here(over);
+        s.arg(1);
+        s.value("CampaignArenaState");
+        s.op(0x30);
+        const auto lost = s.skip_if_true();
+        s.call("TalkEvent", "MS_ARENA_WON");
+        s.value("CampaignArenaPrize");
+        s.invoke("MindGetMoney", 1);
+        s.op(0x20);
+        s.here(lost);
+        s.here(refused);
+        s.call("CampaignArenaLeave");
+    };
+
     for (size_t i = 0; i < c.places.size(); ++i) s.call("regist", place_flag(i));
     std::vector<size_t> flagged; // the moments with a flag
     for (size_t i = 0; i < c.moments.size(); ++i) if (c.moments[i].flagged()) flagged.push_back(i);
@@ -873,8 +925,9 @@ Bytes chapter_script(const Project& p, const Chapter& c, const Slot& slot, const
             s.call("DoorOpen", x, y);
         }
         else if (place.shop()) shop(place);
+        else if (place.arena()) arena();
         else speak(place_flag(i));
-        if (!place.shop()) s.call("set", place_flag(i)); // a shop stays open
+        if (!place.shop() && !place.arena()) s.call("set", place_flag(i)); // those stay open
         for (auto& flag : place.sets) s.call("set", flag_name(flag));
         if (!place.unit.empty()) brought(i);
         if (!place.item.empty()) s.call("MindGetItem", iid(place.item));
@@ -1569,9 +1622,30 @@ string build(const Project& p, const Disc& disc, const Disc& art, Built& out, in
             dialogue.emplace(fork.no, no);
         }
         dialogue.emplace("MS_END", ""); // never an empty table
+        if (std::any_of(c.places.begin(), c.places.end(), [](auto& p) { return p.arena(); })) {
+            for (auto [name, text] : {std::pair{"ASK", "This is the arena. Whoever wins gets twice the stake.\nWhoever falls here does not get up again."}, {"POOR", "You do not have enough gold. Come back later."},
+                                      {"NOBODY", "Nobody here can fight you today."}, {"LEFT", "Giving up? Then the stake is mine."}, {"WON", "You have won! Here is twice your stake."}}) {
+                Dialogue line{"", "", text};
+                dialogue.emplace(string("MS_ARENA_") + name, narration({&line}));
+            }
+            for (auto [name, text] : {std::pair{"YES", "@Bet @{0} G"}, {"NO", "Leave"}, {"ON", "Fight on"}, {"OFF", "Give up"}}) dialogue.emplace(string("MS_ARENA_") + name, text);
+        }
         result.files["Mess/e_" + file_name(slot.script) + ".m"] = message_file(dialogue);
         for (auto& place : c.places)
             if (!place.needs.empty()) result.members.push_back({slot.script, place.position.x + c.radiant->origin.x, place.position.y + c.radiant->origin.y, iid(place.needs)});
+        for (auto& place : c.places) {
+            if (!place.arena()) continue;
+            Arena arena{slot.script, place.position.x + c.radiant->origin.x, place.position.y + c.radiant->origin.y, {}, {}, {}};
+            for (auto& role : p.classes) if (!role.promotes.empty()) arena.higher.push_back(jid(role.promotes));
+            for (auto& id : place.stock) arena.weapons.push_back(iid(id));
+            for (auto& id : place.opponents) {
+                const auto& who = p.characters[size_t(find_id(p.characters, id))];
+                auto& one = arena.opponents.emplace_back(Arena::Opponent{pid(id), levels.at(id), std::count(arena.higher.begin(), arena.higher.end(), jid(who.class_id)) > 0, {}});
+                for (size_t i = 0; i < one.growths.size(); ++i)
+                    if (auto rate = who.own.growths.find(campaign::stat_names[i]); rate != who.own.growths.end()) one.growths[i] = rate->second;
+            }
+            result.arenas.push_back(std::move(arena));
+        }
         const bool last = n + 1 == p.chapters.size();
         auto& script = result.files["Scripts/" + slot.script + ".cmb"] =
             chapter_script(p, c, slot, cues, forks, alone ? 0 : last ? ending_slot : slot_number(n + 1), n ? 0 : p.gold);

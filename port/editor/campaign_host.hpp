@@ -7,7 +7,7 @@
 #include <utility>
 #include <vector>
 
-namespace fe10::editor::rd { struct ClassLook; struct Promotion; struct Weapon; struct ItemUse; struct OwnModel; struct Members; }
+namespace fe10::editor::rd { struct ClassLook; struct Promotion; struct Weapon; struct ItemUse; struct OwnModel; struct Members; struct Arena; }
 namespace fe10::campaign::host {
 
 // Call before anything reads a setting. Checks the package, builds its files from the disc in `files`, then
@@ -23,6 +23,11 @@ void share_effects(const std::vector<editor::rd::ItemUse>& effects); // items th
 const char* keep(const std::string& text); // a copy where the game can point to it, for good. Null without memory
 void serve_shops(); // adds the commands that open one from a script. campaign_shop.cpp
 void share_members(const std::vector<editor::rd::Members>& shops); // who may enter a shop. campaign_shop.cpp
+// A command that the host adds to those of the scripts.
+struct Command { const char* name; unsigned char arguments; int (*run)(const int*); };
+const std::vector<Command>& arena_commands(); // campaign_arena.cpp
+void share_arenas(const std::vector<editor::rd::Arena>& arenas);
+int arena_takes(void* unit); // whether it can fight in the arena on its tile, or -1 without one
 void share_looks(const std::vector<editor::rd::ClassLook>& looks);
 void share_promotion(const editor::rd::Promotion& promotion);
 void share_weapons(const std::vector<editor::rd::Weapon>& weapons); // what they do beside their numbers

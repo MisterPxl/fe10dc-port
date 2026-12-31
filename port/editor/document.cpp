@@ -410,7 +410,12 @@ void rename_refs(Project& p, Table table, const string& from, const string& to) 
             if (std::find(c.departs.begin(), c.departs.end(), to) == c.departs.end()) for (auto& who : c.departs) rename(who);
             else c.departs.erase(std::remove(c.departs.begin(), c.departs.end(), from), c.departs.end());
             for (auto& e : c.events) rename(e.speaker);
-            for (auto& p : c.places) rename(p.speaker);
+            for (auto& p : c.places) {
+                rename(p.speaker);
+                if (std::find(p.opponents.begin(), p.opponents.end(), to) != p.opponents.end()) // nobody twice
+                    p.opponents.erase(std::remove(p.opponents.begin(), p.opponents.end(), from), p.opponents.end());
+                else for (auto& who : p.opponents) rename(who);
+            }
         } else if (table == Table::Terrain) {
             for (auto& row : c.map) for (auto& t : row) rename(t);
             for (auto& p : c.places) rename(p.terrain);

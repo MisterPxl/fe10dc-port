@@ -1056,12 +1056,13 @@ struct Catalog {
         if (out.reach) taken.emplace(out.reach->target.x, out.reach->target.y);
         if (v2 && doc.value.find("places")) doc["places"].each([&](Field p) {
             auto& place = out.places.emplace_back();
-            place.kind = p["kind"].choice({"visit", "armory", "vendor", "secret", "chest", "door", "wall", "tree", "ballista"});
+            place.kind = p["kind"].choice({"visit", "armory", "vendor", "secret", "arena", "chest", "door", "wall", "tree", "ballista"});
             if (place.kind == "chest") p.object({"kind", "x", "y", "item"});
             else if (place.kind == "door") p.object({"kind", "x", "y"}, {"turn", "sealed", "set"});
             else if (place.kind == "wall") p.object({"kind", "x", "y", "hp"}, {"turn"});
             else if (place.fells()) p.object({"kind", "x", "y", "hp", "to", "terrain"});
             else if (place.shop()) p.object({"kind", "x", "y", "items"}, {"needs"});
+            else if (place.arena()) p.object({"kind", "x", "y", "items", "opponents"});
             else if (place.shoots()) p.object({"kind", "x", "y", "item"}, {"turn"});
             else p.object({"kind", "x", "y", "text"}, {"speaker", "item", "gold", "unit", "destroyable", "later", "set"});
             place.position = position(p);
@@ -1069,13 +1070,22 @@ struct Catalog {
             if (place.closed() && occupied.count({place.position.x, place.position.y})) p.fail("a unit stands on the tile of the " + place.kind);
             if (place.kind == "visit") place.text = p["text"].text();
             if (p.value.find("set")) sets_flags(p, place.sets);
-            if (place.shop()) {
+            if (place.shop() || place.arena()) {
                 Ids sold;
                 p["items"].each([&](Field item) {
                     place.stock.push_back(item.ref(items, "item"));
-                    if (!sold.insert(place.stock.back()).second) item.fail("sold twice here");
+                    if (!sold.insert(place.stock.back()).second) item.fail(place.arena() ? "lent twice here" : "sold twice here");
                 });
                 if (sold.empty()) p["items"].fail("expected at least one item");
+            }
+            if (place.arena()) {
+                Ids met;
+                p["opponents"].each([&](Field who) {
+                    place.opponents.push_back(who.ref(characters, "character"));
+                    if (army.count(place.opponents.back())) who.fail(place.opponents.back() + " is in the army");
+                    if (!met.insert(place.opponents.back()).second) who.fail("duplicate character");
+                });
+                if (met.empty()) p["opponents"].fail("expected at least one character");
             }
             if (p.value.find("needs")) place.needs = p["needs"].ref(items, "item");
             if (p.value.find("speaker")) place.speaker = p["speaker"].ref(characters, "character");

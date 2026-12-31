@@ -2,6 +2,8 @@
 // player's own disc is made here, in memory: a package never holds it. See docs/formats/campaign.md.
 #pragma once
 
+#include <array>
+
 #include "formats.hpp"
 #include "radiant.hpp"
 
@@ -34,6 +36,16 @@ struct ItemUse { string item, base, effect; };
 // A shop for those who carry an item: the script of its chapter, its tile in the scene, and the item.
 struct Members { string script; int x, y; string item; };
 
+// An arena: the script of its chapter, its tile in the scene, whom one can meet, the weapons it lends, and the classes that
+// others are promoted to, which only meet each other.
+struct Arena {
+    struct Opponent { string person; int level; bool higher; std::array<int, 8> growths; }; // in percent, in the order of stat_names
+    string script;
+    int x, y;
+    std::vector<Opponent> opponents;
+    std::vector<string> weapons, higher;
+};
+
 struct Built {
     Files files; // by disc path
     // Items that need the effect of another one when used. The game finds an effect by the name <IID>_UFX, which only the host
@@ -45,6 +57,7 @@ struct Built {
     std::vector<std::pair<string, string>> people; // new character ID, copied character ID
     std::vector<OwnModel> models;
     std::vector<Members> members;
+    std::vector<Arena> arenas;
     std::vector<string> notes; // what this disc cannot show: not an error for a player, one for the author
 };
 

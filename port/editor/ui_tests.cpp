@@ -906,6 +906,12 @@ static int run() {
     }
     hit("remove place");
     CHECK(encode(q) == whole);
+    square({0,0}); hit("arena");
+    CHECK(places().size() == 1 && places()[0].arena() && places()[0].stock.size() == 1 && places()[0].opponents.size() == 1 && tale.problem.empty() && tale.unplayable.empty());
+    hit("met/"+places()[0].opponents[0]+"/remove"); // the last one stays
+    CHECK(places()[0].opponents.size() == 1);
+    hit("remove place");
+    CHECK(encode(q) == whole);
     square({0,0}); hit("secret");
     CHECK(places().size() == 1 && places()[0].kind == "secret" && places()[0].needs.empty() && tale.problem.empty() && tale.unplayable.empty());
     pick("Only for who carries",q.items[0].id);

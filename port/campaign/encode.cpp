@@ -167,7 +167,7 @@ string chapter(const Chapter& c) {
            (c.places.empty() ? "" : ",\n  \"places\": " + list(c.places, [](const Place& p) {
                return "{\"kind\": " + quote(p.kind) + position(p.position) + optional("speaker", p.speaker) +
                       optional("text", p.text) + optional("item", p.item) + (p.gold ? ", \"gold\": " + to_string(p.gold) : "") + optional("unit", p.unit) +
-                      (p.stock.empty() ? "" : ", \"items\": " + ids(p.stock)) + optional("needs", p.needs) + (p.hp ? ", \"hp\": " + to_string(p.hp) : "") +
+                      (p.stock.empty() ? "" : ", \"items\": " + ids(p.stock)) + (p.opponents.empty() ? "" : ", \"opponents\": " + ids(p.opponents)) + optional("needs", p.needs) + (p.hp ? ", \"hp\": " + to_string(p.hp) : "") +
                       (p.fells() ? ", \"to\": {\"x\": " + to_string(p.to.x) + ", \"y\": " + to_string(p.to.y) + "}" + optional("terrain", p.terrain) : "") +
                       (p.turn ? ", \"turn\": " + to_string(p.turn) : "") + (p.sealed ? ", \"sealed\": true" : "") +
                       (p.destroyable ? ", \"destroyable\": true" : "") +

@@ -536,6 +536,7 @@ Files tell(const campaign::Project& source) {
     campaign::host::share_people(built.people);
     campaign::host::share_models(built.models);
     campaign::host::share_members(built.members);
+    campaign::host::share_arenas(built.arenas);
     for (auto& note : built.notes) std::fprintf(stderr, "fe10: campaign: %s\n", note.c_str());
     return std::move(built.files);
 }

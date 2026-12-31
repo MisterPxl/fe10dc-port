@@ -784,11 +784,12 @@ class Format2Tests(Project):
         door = {"kind": "door", "x": 0, "y": 0}
         wall = {"kind": "wall", "x": 0, "y": 0, "hp": 20}
         shop = {"kind": "vendor", "x": 1, "y": 0, "items": ["hatchet", "lamp"]}
+        arena = {"kind": "arena", "x": 1, "y": 0, "items": ["hatchet"], "opponents": ["watch"]}
         tree = {"kind": "tree", "x": 0, "y": 0, "hp": 20, "to": {"x": 1, "y": 0}, "terrain": "path"}
         original = self.read(MAP)
         for places, problem in (
                 ([visit], None), ([dict(visit, speaker="watch", item="lamp"), dict(visit, x=0)], None),
-                ([dict(visit, kind="shop")], "#/places/0/kind: expected one of visit armory vendor secret chest door wall tree ballista"),
+                ([dict(visit, kind="shop")], "#/places/0/kind: expected one of visit armory vendor secret arena chest door wall tree ballista"),
                 ([chest, visit], None), ([dict(chest, text="Open.")], "unknown field text"), ([dict(visit, kind="chest", item="lamp")], "unknown field text"),
                 ([{"kind": "chest", "x": 0, "y": 0}], "missing field item"),
                 ([dict(chest, x=original["units"][2]["x"], y=original["units"][2]["y"])], "#/places/0: a unit stands on the tile of the chest"),
@@ -806,6 +807,11 @@ class Format2Tests(Project):
                 ([dict(visit, x=5)], "#/places/0/x: outside map width"),
                 ([visit, visit], "#/places/1: tile already used"),
                 ([dict(shop, kind="armory"), dict(shop, x=0)], None), ([dict(shop, kind="secret", needs="lamp"), dict(shop, x=0, needs="lamp")], None),
+                ([arena, dict(arena, x=0)], None), ([dict(arena, opponents=[])], "#/places/0/opponents: expected at least one character"),
+                ([dict(arena, opponents=["watch", "watch"])], "#/places/0/opponents/1: duplicate character"), ([dict(arena, opponents=["nobody"])], "unknown character nobody"),
+                ([dict(arena, opponents=["nell"])], "#/places/0/opponents/0: nell is in the army"), ([dict(arena, items=[])], "#/places/0/items: expected at least one item"),
+                ([dict(arena, items=["hatchet"] * 2)], "#/places/0/items/1: lent twice here"), ([dict(arena, needs="lamp")], "unknown field needs"),
+                ([dict(shop, opponents=["watch"])], "unknown field opponents"),
                 ([dict(shop, needs="gold")], "unknown item gold"), ([dict(visit, needs="lamp")], "unknown field needs"), ([dict(shop, items=[])], "#/places/0/items"),
                 ([dict(shop, items=["lamp", "lamp"])], "#/places/0/items/1: sold twice here"), ([dict(shop, items=["gold"])], "unknown item gold"),
                 ([dict(shop, text="Hello.")], "unknown field text"), ([dict(visit, items=["lamp"])], "unknown field items"),
