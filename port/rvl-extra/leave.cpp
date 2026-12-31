@@ -77,6 +77,8 @@ void heapFreeAligned(void* p);                    /* free */
 int scriptCmFreeScript(void);                        /* CmFreeScript: drop the last event script */
 void scriptCmWakeupScripts(void);                       /* CmWakeupScripts */
 int scriptCmbMessUnload(const char* name);            /* CmbMessUnload */
+extern void* lbl_804CB908[2];                 /* the maps of a narration (rF) */
+void worldMapDestroy(void* map);                  /* GMapDelete */
 void fadeOverlayStartMapped(int kind, int ms);           /* fade: 0 clear, 1 black, 2 from black, 3 to black */
 int fadeOverlayIsRunning(void);                        /* a fade runs */
 int scriptFadeIsBlackHolding(void);                        /* black */
@@ -138,6 +140,8 @@ void endTutorial() {
     if (lbl_804CB62C) scriptCmbMessUnload("tut");
 }
 void endProcesses(Proc* gc) {
+    for (void*& m : lbl_804CB908)   /* with its process alone the slot would stay, and the next narration would look in it */
+        if (m) worldMapDestroy(m);
     for (int i = 0; i < 0x100; i++) {
         Proc* p = pool(i);
         if (!p->script || (p->flags & 3) || p == gc) continue;

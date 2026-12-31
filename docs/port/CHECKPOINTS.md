@@ -53,7 +53,8 @@ With the free cursor the map restarts as it does for "Restart chapter" ([RESTART
 1. Fade to black. A fade of the game that is running is ended, and the wait has an upper limit, so a slow computer
    cannot leave the picture black.
 2. A 3D battle or movie is skipped with the game's own buttons, at 8x speed. It has its files in the place of the map's.
-3. All processes end except the chapter controller, the faders and the map display. The three event interpreters, the
+3. All processes end except the chapter controller, the faders and the map display. The maps of a narration are deleted
+   first, as the game does it. The three event interpreters, the
    open windows' heaps, sound channels and pauses are reset.
 4. The controller runs on after the map, and the image starts like a restart.
 
