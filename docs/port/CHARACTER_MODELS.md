@@ -1,8 +1,8 @@
 # Battle models for a campaign's characters
 
 State: in campaigns, with Lyn and Hector of *Rekka no Ken* (2026-12-28). Recipes for Eliwood, Matthew, Oswin, Serra, Guy, Raven,
-Nino, Jaffar, Erk, Lucius, Dorcas and Rebecca were written and fought with in a test campaign (2026-12-30), and Kent, the
-first rider (2026-12-31), macOS ARM64, RFEE01 Rev 0.
+Nino, Jaffar, Erk, Lucius, Dorcas and Rebecca were written and fought with in a test campaign (2026-12-30), and Kent, Sain and
+Lowen, riders (2026-12-31), macOS ARM64, RFEE01 Rev 0.
 
 A new character is a battle model of the disc with other shapes and colours. The skeleton stays as it is, so every motion of the
 disc's model plays without any work. No modelling program and no 3D generator is needed for this.
@@ -55,6 +55,9 @@ A rider and its horse are one model (`zu/knisL`), so a recipe changes both. From
 - The sword rider and the lance rider are nearly the same model with the pictures in another order, so one script makes both
   recipes. A character names them as a list, `"model": ["kent.model", "kent-lance.model"]`, and fights with the first that has
   motions for the weapon in hand.
+- Hair of a model on foot fits a rider when it is placed from one `_head_` to the other: Sain's is Edward's (`zu/swoLe`, the hair
+  triangles of `head`), Lowen's is Stefan's (`zu/swoSs`) with the points below the head drawn in and the fringe pulled down over
+  the eyes. One script for all three riders takes the colours and the hair of each.
 
 A picture with fine lines of several colours needs `kit.fine`: the disc's CMPR format has blocks of 4 x 4 pixels between two colours and
 turns red next to cream on blue into mauve. RGB565 takes four times the memory.
@@ -84,6 +87,7 @@ borrowed from another model, is the difference to the disc's.
   squares away).
 - In the game (2026-12-31): Kent with both recipes in one character, one fight with a sword (`zu/knisL`) and one with a lance
   (`zu/knilL`). `models/check.sh` passes with the list.
+- In the game (2026-12-31): Sain and Lowen the same way, four fights.
 - Seen faults: a raised knee goes through the front of the skirt (Lyn, Guy); in leaps the end of the tail can touch the back.
 - A model has only the motions of its base: Eliwood's (`ikeU`) has none for a lance, Raven's (`swoU`) none for an axe, Dorcas's (`figUb`) none for
   a bow, so they have the usual look with those after a promotion. Jaffar's (`ikeU`) has none for a knife. A second recipe on
