@@ -108,6 +108,7 @@ private:
         bool confirm = false; // A question: Back becomes Cancel and takes the focus.
         bool cancels = false; // Back becomes Cancel.
         const char* dismiss = nullptr; // Back's label instead of Cancel or Back.
+        bool split = false; // The list and details of the Mods screen.
     };
 
     Rml::Element* get(const std::string& id) const { return document->GetElementById(id); }
@@ -135,6 +136,12 @@ private:
     static Screen screenFor(Action action);
     void openScreen(Screen next);
     void renderScreen(const std::string& keep = {});
+    void collectButtons();
+    void showMod(Rml::Element& row);
+    void adjustMod(int direction);
+    void focusMod(); // The row whose details are shown.
+    int neighbour(int direction) const; // The index Up or Down goes to.
+    bool within(Rml::Element& element, const char* id) const;
     void showColumn(); // Which binding column the focused row highlights.
     ScreenView view();
     ScreenView setupView();
@@ -210,6 +217,8 @@ private:
     SettingsFocus settingsFocus; // Where the screen was opened from.
     std::string recoveryFocus, screenHelp, notice;
     std::string source, target; // Dragged mod rows.
+    int step = 1;               // The direction a mod's value was last changed in.
+    bool installOpen = false;   // The Mods screen offers a ZIP or a folder.
     ModManager mods;
     fe10::ui::Campaigns campaigns;
     ModInstaller installer;

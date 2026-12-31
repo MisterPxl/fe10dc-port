@@ -225,6 +225,29 @@ void runTest(SDL_Window& window, Rml::ElementDocument& document, const fs::path&
         context->ProcessMouseButtonDown(0, 0);
         context->ProcessMouseButtonUp(0, 0);
     };
+    auto drag = [&](const char* from, const char* to) {
+        context->Update();
+        const auto centre = [&](const char* id) {
+            auto& target = element(id);
+            return target.GetAbsoluteOffset() + target.GetBox().GetSize(Rml::BoxArea::Content) * 0.5f;
+        };
+        const auto start = centre(from), end = centre(to);
+        context->ProcessMouseMove(int(start.x), int(start.y), 0);
+        context->ProcessMouseButtonDown(0, 0);
+        for (int i = 1; i <= 4; ++i)
+            context->ProcessMouseMove(int(start.x + (end.x - start.x) * i / 4), int(start.y + (end.y - start.y) * i / 4), 0);
+        context->ProcessMouseButtonUp(0, 0);
+    };
+    // Two mods for the Mods screen: "click-b" is listed first and on, "click-a" is off.
+    const std::filesystem::path modsDir = fe10_mods_dir();
+    for (const char* id : {"click-a", "click-b"}) std::filesystem::create_directories(modsDir / id);
+    std::ofstream(modsDir / "click-a/mod.json") << R"({"name": "Click A", "default": false, "settings": [
+        {"name": "fast", "type": "bool", "default": false, "label": "Fast"}]})";
+    std::ofstream(modsDir / "click-b/mod.json") << R"({"name": "Click B"})";
+    const auto enabledMods = [&] {
+        return std::string(fe10_mod_enabled(fe10_mods_dir(), "click-b") ? "1" : "0") +
+               (fe10_mod_enabled(fe10_mods_dir(), "click-a") ? "1" : "0");
+    };
     int step = 0, modsStep = 0;
     const AuroraEvent quit{.type = AURORA_EXIT};
     const fe10::ui::LauncherRuntime setup{
@@ -248,13 +271,32 @@ void runTest(SDL_Window& window, Rml::ElementDocument& document, const fs::path&
                     require(visible("menu") && element("setup").IsClassSet("selected"), "Setup did not restore focus.");
                     click("mods");
                 } else if (modsStep == 1) {
-                    require(visible("manager") && visible("install-zip") && visible("install-folder"),
+                    require(visible("manager") && visible("mod-remove-0") && enabledMods() == "10",
+                            "The Mods screen does not list the mods.");
+                    click("install-mod");
+                } else if (modsStep == 2) {
+                    require(visible("install-zip") && visible("install-folder"),
                             "Mods cannot be installed without dragging a file.");
+                    click("mod-toggle-1"); // The name, not the switch: shows the details only.
+                } else if (modsStep == 3) {
+                    require(enabledMods() == "10" && visible("mod-remove-1") &&
+                            element("mod-row-1").IsClassSet("current"), "A click on a mod did not show its details.");
+                    click("mod-switch-1");
+                } else if (modsStep == 4) {
+                    require(enabledMods() == "11" && visible("mod-cfg-1-0"), "The switch did not turn the mod on.");
+                    click("mod-cfg-1-0");
+                } else if (modsStep == 5) {
+                    require(std::string_view(fe10_setting("mod-config.click-a.fast", "")) == "on",
+                            "A click did not change a mod's setting.");
+                    drag("mod-drag-1", "mod-row-0");
+                } else if (modsStep == 6) {
+                    require(contains("mod-toggle-0", "Click A") && element("mod-row-0").IsClassSet("current"),
+                            "Dragging did not move the mod.");
                     click("manager-back");
                 } else {
                     click("settings");
                 }
-                if (modsStep++ < 2) step = 2;
+                if (modsStep++ < 7) step = 2;
                 break;
             case 3:
                 require(element("general-tab").IsClassSet("active"), "Settings did not open on General.");

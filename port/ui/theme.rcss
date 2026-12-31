@@ -235,7 +235,6 @@ button.manager-button, #manager-back {
 }
 #manager-back { width: 164dp; }
 .mod-row { border-bottom: 1dp #acc2ce40; padding: 6dp 0dp; }
-.mod-handle { display: inline-block; margin-right: 12dp; padding: 0dp 8dp; background-color: #09162690; drag: clone; cursor: move; color: #ffdf9e; }
 .mod-row:dragover { background-color: #ae88405a; }
 .mod-conflict { color: #ffceaa; }
 .mod-blocked { color: #ffcba0; }
@@ -245,6 +244,67 @@ button.manager-button, #manager-back {
 .slot-summary { flex: 1; margin-right: 10dp; text-align: left; }
 #manager-content p { display: block; width: 100%; margin-bottom: 6dp; }
 #manager-content > button.manager-button { width: 100%; box-sizing: border-box; height: auto; min-height: 36dp; }
+/* The Mods screen: a list beside the details of one mod, as wide as Settings. */
+#manager.split { width: 960dp; }
+#manager.split #manager-content {
+    display: flex; flex-direction: column; height: 410dp; overflow: hidden; padding: 0dp; text-align: left;
+}
+#mod-toolbar { display: flex; align-items: center; height: 48dp; padding: 0dp 12dp; border-bottom: 1dp #dbb87855; }
+.mod-count { flex: 1; font-size: 16dp; color: #bccfdc; }
+#mod-toolbar button.manager-button { width: 160dp; text-align: center; margin: 0dp 0dp 0dp 8dp; }
+#manager-content p.mod-empty { margin-top: 60dp; text-align: center; }
+#mod-columns { display: flex; flex: 1; min-height: 0dp; }
+#mod-list { width: 420dp; height: 100%; overflow-y: auto; border-right: 1dp #dbb87855; }
+#mod-detail { display: flex; flex-direction: column; flex: 1; height: 100%; }
+#mod-body { flex: 1; min-height: 0dp; overflow-y: auto; box-sizing: border-box; padding: 14dp 20dp; }
+#mod-body > button#mod-remove-confirm { margin: 6dp 0dp; text-align: center; }
+#mod-list .mod-row { display: flex; align-items: center; padding: 0dp; }
+#mod-list .mod-row.current { background-color: #1d476399; }
+.mod-handle { width: 32dp; padding: 16dp 9dp; box-sizing: border-box; drag: clone; cursor: move; }
+.mod-handle .grip { height: 2dp; margin: 3dp 0dp; background-color: #c4b38c; pointer-events: none; }
+.mod-item {
+    display: flex; align-items: center; flex: 1; min-width: 0dp; box-sizing: border-box; min-height: 58dp;
+    padding: 6dp 0dp 6dp 8dp;
+}
+#mod-list button.mod-item {
+    width: auto; height: auto; margin: 0dp; text-align: left; line-height: 21dp;
+    background-color: transparent; border: 1dp transparent;
+}
+#mod-list button.mod-item.selected { border-color: #ffdf99; }
+.mod-label { flex: 1; min-width: 0dp; }
+.mod-name { font-size: 17dp; line-height: 21dp; }
+.mod-item.off .mod-name { color: #bccfdc; }
+.mod-sub { font-size: 14dp; line-height: 19dp; color: #bccfdc; }
+.mod-sub.mod-conflict { color: #ffceaa; }
+.mod-switch {
+    display: flex; align-items: center; justify-content: flex-end; width: 92dp; height: 44dp;
+    padding-right: 12dp; box-sizing: border-box; font-size: 14dp; color: #bccfdc;
+}
+.mod-switch.on { color: #ffdf99; }
+.mod-track {
+    width: 40dp; height: 22dp; box-sizing: border-box; margin-left: 8dp; padding: 2dp;
+    border: 1dp #8d9aa3; border-radius: 11dp; background-color: #091626;
+}
+.mod-knob { width: 16dp; height: 16dp; border-radius: 8dp; background-color: #a9b6be; }
+.mod-switch.on .mod-track { border-color: #ffdf99; background-color: #2f657f; }
+.mod-switch.on .mod-knob { margin-left: 18dp; background-color: #ffdf99; }
+#manager-content p.mod-note { box-sizing: border-box; margin: 0dp; padding: 8dp 12dp; font-size: 14dp; line-height: 19dp; color: #bccfdc; }
+.mod-title { font-family: display; font-size: 25dp; line-height: 32dp; color: #ffe0a2; margin-bottom: 4dp; }
+#manager-content p.mod-meta { font-size: 15dp; color: #bccfdc; }
+#manager-content button.mod-setting, .mod-value {
+    display: flex; align-items: center; width: 100%; height: auto; min-height: 42dp; box-sizing: border-box;
+    margin: 0dp; padding: 0dp 4dp; text-align: left; line-height: 22dp;
+    border: 0dp transparent; border-bottom: 1dp #acc2ce40; background-color: transparent;
+}
+#manager-content button.mod-setting.selected { border-bottom: 1dp #ffdf99; }
+.mod-setting-label { flex: 1; }
+.mod-setting-value { width: 150dp; text-align: center; color: #ffda92; }
+.mod-setting .arrow { width: 36dp; line-height: 40dp; text-align: center; font-size: 20dp; color: #ffda92; }
+.mod-setting .arrow:hover { background-color: #ae88405a; }
+.mod-actions { display: flex; flex-wrap: wrap; padding: 8dp 20dp 4dp; border-top: 1dp #dbb87855; }
+.mod-actions button.manager-button { width: auto; text-align: center; padding: 0dp 14dp; margin: 0dp 8dp 6dp 0dp; }
+.mod-value > span:first-child { flex: 1; }
+.mod-panel { text-align: left; }
 scrollbarvertical { width: 12dp; background-color: #09162690; }
 scrollbarvertical slidertrack { width: 12dp; }
 scrollbarvertical sliderbar { width: 10dp; min-height: 25dp; background-color: #c4b38c; }

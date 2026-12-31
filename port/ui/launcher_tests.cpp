@@ -251,6 +251,31 @@ static bool progress(const fs::path& dir) {
     return true;
 }
 
+// The Mods screen shows the details of one mod at a time: the list, then the details of every mod.
+static std::string everyMod(ModManager& manager) {
+    auto page = manager.html();
+    const auto list = page.substr(0, page.find("<div id='mod-detail'>"));
+    page = list;
+    for (size_t i = 0; list.find("id='mod-row-" + std::to_string(i) + "'") != std::string::npos; ++i) {
+        manager.select(i);
+        page += "<div id='mod-detail'>" + manager.details();
+    }
+    return page;
+}
+
+// The details of the mod called `name` (escaped), in everyMod().
+static std::string detailOf(const std::string& page, const std::string& name) {
+    const auto at = page.find("<div class='mod-title'>" + name);
+    return at == std::string::npos ? std::string() : page.substr(at, page.find("<div id='mod-detail'>", at) - at);
+}
+
+// The ID of the switch of the mod called `name` (escaped).
+static std::string toggleOf(const std::string& page, const std::string& name) {
+    const auto at = page.find("<div class='mod-name'>" + name);
+    const auto id = at == std::string::npos ? at : page.rfind("mod-toggle-", at);
+    return id == std::string::npos ? std::string() : page.substr(id, page.find('\'', id) - id);
+}
+
 static bool mod_manager(const fs::path& dir) {
     namespace mods = fe10::mods;
     const auto modsDir = dir / "mods";
@@ -283,25 +308,28 @@ static bool mod_manager(const fs::path& dir) {
     CHECK(catalog.front().id == "alpha, pack");
 
     ModManager manager;
-    auto html = manager.html();
+    auto html = everyMod(manager);
     CHECK(html.find("Alpha &amp; player") < html.find("zeta"));
     CHECK(html.find("&lt;menu glyphs&gt;") != std::string::npos);
-    CHECK(html.find("Xbox (selected)") != std::string::npos);
-    CHECK(html.find("Switch Pro") != std::string::npos);
-    CHECK(html.find("Shares 1 disc file and 1 texture") != std::string::npos);
+    CHECK(html.find("<span class='mod-setting-value'>Xbox</span>") != std::string::npos);
+    CHECK(html.find("Shares 1 disc file and 1 texture with zeta. Move one") != std::string::npos);
+    CHECK(html.find("Shares files with zeta") != std::string::npos); // No saved order: no winner to name.
+    manager.action("mod-variant-0-prev"); // The arrows wrap.
+    CHECK(everyMod(manager).find("Switch Pro") != std::string::npos);
+    manager.action("mod-variant-0-next");
     manager.action("mod-variant-0-1");
     CHECK(std::string(fe10_mod_variant(fe10_mods_dir(), "alpha, pack")) == "PlayStation");
-    CHECK(manager.html().find("Shares") == std::string::npos);
+    CHECK(everyMod(manager).find("Shares") == std::string::npos);
     manager.action("mod-variant-0-0");
-    CHECK(manager.html().find("Shares") != std::string::npos);
+    CHECK(everyMod(manager).find("Shares") != std::string::npos);
     manager.action("mod-toggle-1");
     CHECK(!fe10_mod_enabled(fe10_mods_dir(), "zeta"));
-    CHECK(manager.html().find("Shares") == std::string::npos);
+    CHECK(everyMod(manager).find("Shares") == std::string::npos);
     manager.action("mod-toggle-1");
 
     CHECK(fs::create_directory(dir / "settings.ini.tmp"));
     manager.reorder("mod-drag-1", "mod-row-0");
-    CHECK(manager.html().find("could not be saved") != std::string::npos);
+    CHECK(everyMod(manager).find("could not be saved") != std::string::npos);
     CHECK(mods::read_order().empty());
     fs::remove(dir / "settings.ini.tmp");
 
@@ -309,10 +337,15 @@ static bool mod_manager(const fs::path& dir) {
     fe10_settings_load();
     auto order = mods::read_order();
     CHECK(order == (std::vector<std::string>{"zeta", "alpha, pack"}));
-    html = manager.html();
+    html = everyMod(manager);
     CHECK(html.find("zeta") < html.find("Alpha &amp; player"));
     CHECK(html.find("could not be saved") == std::string::npos);
+    CHECK(html.find("Wins over Alpha &amp; player") != std::string::npos);
+    CHECK(html.find("Partly hidden by zeta") != std::string::npos);
+    CHECK(manager.select(0) && !manager.select(0) && !manager.select(2) && manager.focusId() == "mod-toggle-0");
     manager.action("mod-up-1");
+    CHECK(manager.focusId("mod-up-1") == "mod-down-0"); // The moved mod is first now, and stays selected.
+    CHECK(detailOf(everyMod(manager), "zeta").find("That mod is higher") != std::string::npos);
     fe10_settings_load();
     order = mods::read_order();
     CHECK(order == (std::vector<std::string>{"alpha, pack", "zeta"}));
@@ -350,11 +383,13 @@ static bool mod_manager(const fs::path& dir) {
 
     // Removal asks first, can be cancelled, and deletes only the chosen folder.
     ModManager removal;
-    html = removal.html();
+    html = everyMod(removal);
     CHECK(html.find("mod-remove-1") != std::string::npos && html.find("Shares") != std::string::npos);
     removal.action("mod-remove-confirm"); // Ignored without a pending request.
     removal.action("mod-remove-1");
-    CHECK(removal.confirming() && removal.html().find("mod-remove-confirm") != std::string::npos);
+    html = removal.html();
+    CHECK(removal.confirming() && html.find("mod-remove-confirm") != std::string::npos);
+    CHECK(html.find("mod-toggle-") == std::string::npos && !removal.select(0)); // The list waits too.
     CHECK(removal.back() && !removal.confirming() && !removal.back());
     CHECK(fs::is_directory(zeta) && fs::is_directory(alpha));
     removal.action("mod-remove-1");
@@ -362,7 +397,7 @@ static bool mod_manager(const fs::path& dir) {
     CHECK(removal.confirming() && fe10_mod_enabled(fe10_mods_dir(), "alpha, pack"));
     removal.action("mod-remove-confirm");
     CHECK(!removal.confirming() && !fs::exists(zeta) && fs::is_directory(alpha));
-    html = removal.html();
+    html = everyMod(removal);
     CHECK(html.find("zeta") == std::string::npos && html.find("Shares") == std::string::npos);
     CHECK(html.find("Alpha &amp; player") != std::string::npos);
     return true;
@@ -1136,12 +1171,7 @@ static bool mod_manifests(const fs::path& dir) {
     fs::create_directories(screen / "mm-lib" / "overlay" / "Sub");
     std::ofstream(screen / "mm-lib" / "overlay" / "Sub" / "a.BIN").close();
     ModManager manager;
-    auto page = manager.html();
-    const auto toggleOf = [&](const std::string& text, const char* name) {
-        const auto at = text.find(name);
-        const auto id = at == std::string::npos ? at : text.find("mod-toggle-", at);
-        return id == std::string::npos ? std::string() : text.substr(id, text.find('\'', id) - id);
-    };
+    auto page = everyMod(manager);
     const auto buttonOf = [&](const std::string& text, const std::string& id) {
         const auto at = text.find("id='" + id + "'");
         return at == std::string::npos ? std::string() : text.substr(at, text.find("</button>", at) - at);
@@ -1153,13 +1183,9 @@ static bool mod_manifests(const fs::path& dir) {
     EXPECT(page.find("\xC2\xB7") != std::string::npos);   // the separator, only for the mod with both
     EXPECT(page.find("\xC2\xB7", page.find("\xC2\xB7") + 1) == std::string::npos);
     EXPECT(page.find("Version 1.0.0 ") == std::string::npos && page.find("by Zed") == page.rfind("by Zed"));
-    {
-        const auto legacyAt = page.find("LegacyMod");
-        const auto legacyEnd = page.find("mod-row-", legacyAt);
-        EXPECT(legacyAt != std::string::npos);
-        EXPECT(page.substr(legacyAt, legacyEnd - legacyAt).find("Version") == std::string::npos);
-        EXPECT(page.substr(legacyAt, legacyEnd - legacyAt).find(" by ") == std::string::npos);
-    }
+    EXPECT(!detailOf(page, "LegacyMod").empty());
+    EXPECT(detailOf(page, "LegacyMod").find("Version") == std::string::npos);
+    EXPECT(detailOf(page, "LegacyMod").find(" by ") == std::string::npos);
     EXPECT(page.find("Not loaded") == std::string::npos && page.find("mod-blocked") == std::string::npos);
     // The same path in two folders of one mod counts once, and the other mod's overlay folder counts.
     EXPECT(page.find("Shares 1 disc file with") != std::string::npos && page.find("Shares 2 disc") == std::string::npos);
@@ -1169,32 +1195,32 @@ static bool mod_manifests(const fs::path& dir) {
     const auto userToggle = toggleOf(page, "UserMod");
     const auto libToggle = toggleOf(page, "LibMod");
     EXPECT(!userToggle.empty() && !libToggle.empty() && userToggle != libToggle);
-    EXPECT(buttonOf(page, userToggle).find("Disable") != std::string::npos);
+    EXPECT(buttonOf(page, userToggle).find("<span>On</span>") != std::string::npos);
     manager.action(libToggle);
     EXPECT(std::string(fe10_setting("mods.mm-lib", "")) == "off");
-    page = manager.html();
+    page = everyMod(manager);
     EXPECT(page.find("Not loaded") != std::string::npos);
     EXPECT(page.find("switched off") != std::string::npos && page.find("class='mod-conflict mod-blocked'") != std::string::npos);
-    EXPECT(buttonOf(page, userToggle).find("Disable") != std::string::npos);   // the switch, not "loads"
-    EXPECT(buttonOf(page, libToggle).find("Enable") != std::string::npos);
+    EXPECT(buttonOf(page, userToggle).find("<span>On</span>") != std::string::npos);   // the switch, not "loads"
+    EXPECT(buttonOf(page, libToggle).find("<span>Off</span>") != std::string::npos);
     EXPECT(page.find("Shares") == std::string::npos);   // only loading mods count: the host has nobody to share with
     // The dependent can be switched off although it does not load, and the notices go away.
     manager.action(userToggle);
     EXPECT(std::string(fe10_setting("mods.mm-user", "")) == "off");
-    page = manager.html();
+    page = everyMod(manager);
     EXPECT(page.find("Not loaded") == std::string::npos && page.find("switched off") == std::string::npos);
-    EXPECT(buttonOf(page, userToggle).find("Enable") != std::string::npos);
+    EXPECT(buttonOf(page, userToggle).find("<span>Off</span>") != std::string::npos);
     manager.action(userToggle);
     manager.action(libToggle);
     EXPECT(std::string(fe10_setting("mods.mm-user", "")) == "on" && std::string(fe10_setting("mods.mm-lib", "")) == "on");
-    page = manager.html();
+    page = everyMod(manager);
     EXPECT(page.find("Not loaded") == std::string::npos && page.find("Shares 1 disc file with") != std::string::npos);
 
     // Other issues show under their mod, escaped, with a plain note for the non-blocking ones.
     put("mm-user", R"({"name": "UserMod", "dependencies": ["mm-lib"], "conflicts": ["mm-host"]})");
     put("mm-bad", R"({"name": "Bad <mod>", "dependencies": ["no.such<mod>"]})");
     manager.refresh();
-    page = manager.html();
+    page = everyMod(manager);
     EXPECT(page.find("Conflicts with &quot;HostMod&quot;.") != std::string::npos);
     EXPECT(page.find("class='mod-conflict'>Conflicts with") != std::string::npos);
     EXPECT(page.find("class='mod-conflict mod-blocked'>Needs the mod &quot;no.such&lt;mod&gt;&quot;") != std::string::npos);
@@ -1334,15 +1360,10 @@ static bool mod_settings(const fs::path& dir) {
         "settings": [{"name": "fast", "type": "bool", "default": false, "label": "BadLabel"}]})json");
     put(screen, "cfg-none", R"json({"name": "CfgNone"})json");
     ModManager manager;
-    auto page = manager.html();
-    const auto indexOf = [&](const std::string& text, const char* name) {
-        const auto at = text.find(name);
-        const auto id = at == std::string::npos ? at : text.find("mod-toggle-", at);
-        return id == std::string::npos ? std::string() : text.substr(id + 11, text.find('\'', id) - id - 11);
-    };
-    const auto section = [&](const std::string& text, const char* name) {
-        const auto at = text.find(std::string("<strong>") + name);
-        return at == std::string::npos ? std::string() : text.substr(at, text.find("mod-row-", at) - at);
+    auto page = everyMod(manager);
+    const auto indexOf = [](const std::string& text, const char* name) {
+        const auto id = toggleOf(text, name);
+        return id.empty() ? id : id.substr(11);
     };
     const auto on = indexOf(page, "CfgOn");
     const auto off = indexOf(page, "CfgOff");
@@ -1359,29 +1380,29 @@ static bool mod_settings(const fs::path& dir) {
     // The labels and descriptions are escaped; one control of each kind is there.
     EXPECT(page.find("Fast &lt;b&gt;&amp;&quot;") != std::string::npos);
     EXPECT(page.find("Desc &lt;i&gt;&amp;&#39;x&#39;") != std::string::npos);
-    EXPECT(page.find("Bee &lt;u&gt;&amp;&quot;") != std::string::npos && page.find("he&lt;l&gt;lo") != std::string::npos);
+    EXPECT(page.find("he&lt;l&gt;lo") != std::string::npos);
     EXPECT(page.find("<b>") == std::string::npos && page.find("<i>") == std::string::npos &&
            page.find("<u>") == std::string::npos && page.find("<l>") == std::string::npos);
-    EXPECT(page.find("id='" + control(on, "0-toggle") + "'") != std::string::npos);
-    EXPECT(page.find("id='" + control(on, "1-dec") + "'") != std::string::npos);
-    EXPECT(page.find("id='" + control(on, "1-inc") + "'") != std::string::npos);
-    EXPECT(page.find("id='" + control(on, "3-o0") + "'") != std::string::npos);
-    EXPECT(page.find("id='" + control(on, "3-o1") + "'") != std::string::npos);
-    EXPECT(page.find("id='" + control(on, "4-") ) == std::string::npos);   // a free string has no control
+    for (const char* row : {"0", "1", "2", "3", "5"})
+        EXPECT(page.find("id='" + control(on, row) + "'") != std::string::npos);
+    EXPECT(page.find("id='" + control(on, "4") + "'") == std::string::npos);   // a free string has no control
     EXPECT(page.find("Edit it in settings.ini.") != std::string::npos);
-    EXPECT(page.find("<span>3</span>") != std::string::npos && page.find("<span>0.5</span>") != std::string::npos);
-    EXPECT(page.find("Bee &lt;u&gt;&amp;&quot; (selected)") == std::string::npos && page.find("a (selected)") != std::string::npos);
-    EXPECT(section(page, "CfgNone").find("mod-cfg-") == std::string::npos);
+    const auto shows = [&](const std::string& text, const char* row, const char* value) {
+        return buttonOf(text, control(on, row)).find(std::string("<span class='mod-setting-value'>") + value + "</span>") !=
+               std::string::npos;
+    };
+    EXPECT(shows(page, "1", "3") && shows(page, "2", "0.5") && shows(page, "3", "a"));
+    EXPECT(detailOf(page, "CfgNone").find("mod-cfg-") == std::string::npos);
     // A mod that is switched off or whose folder cannot be part of a key gets no controls.
     EXPECT(page.find("OffLabel") == std::string::npos && page.find("BadLabel") == std::string::npos);
-    EXPECT(section(page, "CfgBad").find("folder name cannot be used") != std::string::npos);
-    EXPECT(section(page, "CfgBad").find("mod-cfg-") == std::string::npos);
+    EXPECT(detailOf(page, "CfgBad").find("folder name cannot be used") != std::string::npos);
+    EXPECT(detailOf(page, "CfgBad").find("mod-cfg-") == std::string::npos);
 
     // bool
-    EXPECT(buttonOf(page, control(on, "0-toggle")).find("Off") != std::string::npos);
+    EXPECT(shows(page, "0", "Off"));
     manager.action(control(on, "0-toggle"));
     EXPECT(stored("cfg-on", "fast") == "on");
-    EXPECT(buttonOf(manager.html(), control(on, "0-toggle")).find(">On") != std::string::npos);
+    EXPECT(shows(everyMod(manager), "0", "On"));
     manager.action(control(on, "0-toggle"));
     EXPECT(stored("cfg-on", "fast") == "off");
     // int: steps of one, clamped to min and max
@@ -1389,7 +1410,7 @@ static bool mod_settings(const fs::path& dir) {
     EXPECT(stored("cfg-on", "level") == "4");
     manager.action(control(on, "1-inc"));
     EXPECT(stored("cfg-on", "level") == "4");
-    EXPECT(manager.html().find("<span>4</span>") != std::string::npos);
+    EXPECT(shows(everyMod(manager), "1", "4"));
     for (int i = 0; i < 5; ++i) manager.action(control(on, "1-dec"));
     EXPECT(stored("cfg-on", "level") == "1");
     // float: a twentieth of the range, clamped
@@ -1409,11 +1430,26 @@ static bool mod_settings(const fs::path& dir) {
     // options
     manager.action(control(on, "3-o1"));
     EXPECT(stored("cfg-on", "mode") == "b");
-    EXPECT(manager.html().find("Bee &lt;u&gt;&amp;&quot; (selected)") != std::string::npos);
+    EXPECT(shows(everyMod(manager), "3", "Bee &lt;u&gt;&amp;&quot;"));
     manager.action(control(on, "3-o7"));
     EXPECT(stored("cfg-on", "mode") == "b");
     manager.action(control(on, "3-o0"));
     EXPECT(stored("cfg-on", "mode") == "a");
+    // The arrows of a row: switches and options wrap, numbers stop.
+    manager.action(control(on, "0-next"));
+    EXPECT(stored("cfg-on", "fast") == "on");
+    manager.action(control(on, "0-prev"));
+    EXPECT(stored("cfg-on", "fast") == "off");
+    manager.action(control(on, "3-prev"));
+    EXPECT(stored("cfg-on", "mode") == "b");
+    manager.action(control(on, "3-next"));
+    EXPECT(stored("cfg-on", "mode") == "a");
+    manager.action(control(on, "1-prev"));
+    EXPECT(stored("cfg-on", "level") == "1");
+    manager.action(control(on, "1-next"));
+    EXPECT(stored("cfg-on", "level") == "2");
+    manager.action(control(on, "1-prev"));
+    manager.action(control(on, "4-next"));
     // Values with no control, a wrong operation or a bad index change nothing.
     manager.action(control(on, "4-inc"));
     manager.action(control(on, "4-o0"));
@@ -1434,15 +1470,15 @@ static bool mod_settings(const fs::path& dir) {
     EXPECT(stored("cfg-off", "fast") == "<unset>" && stored("cfg=bad", "fast") == "<unset>");
     // Switching the mod off hides its controls; switching it on brings them back with the saved values.
     manager.action("mod-toggle-" + on);
-    page = manager.html();
+    page = everyMod(manager);
     EXPECT(page.find("Fast &lt;b&gt;") == std::string::npos && page.find("mod-cfg-" + on + "-") == std::string::npos);
     manager.action(control(on, "1-inc"));
     EXPECT(stored("cfg-on", "level") == "1");
     manager.action("mod-toggle-" + on);
-    EXPECT(manager.html().find("Fast &lt;b&gt;") != std::string::npos);
+    EXPECT(everyMod(manager).find("Fast &lt;b&gt;") != std::string::npos);
     // The switched-off mod shows them once it is switched on.
     manager.action("mod-toggle-" + off);
-    EXPECT(manager.html().find("OffLabel") != std::string::npos);
+    EXPECT(everyMod(manager).find("OffLabel") != std::string::npos);
     return pass;
 }
 
@@ -1583,11 +1619,10 @@ static bool mod_panel(const fs::path& dir) {
     };
     writeStatus(R"json({"version": 1, "values": {"last_seed": "12<34>", "bad key": "x"}})json");
     ModManager manager;
-    auto html = manager.html();
-    const auto rowOf = [&](const std::string& text, const char* name) {
-        const auto at = text.find(name);
-        const auto id = at == std::string::npos ? at : text.find("mod-toggle-", at);
-        return id == std::string::npos ? std::string() : text.substr(id + 11, text.find('\'', id) - id - 11);
+    auto html = everyMod(manager);
+    const auto rowOf = [](const std::string& text, const char* name) {
+        const auto id = toggleOf(text, name);
+        return id.empty() ? id : id.substr(11);
     };
     const auto row = rowOf(html, "Panel &lt;Mod&gt;");
     const auto plain = rowOf(html, "Plain");
@@ -1607,7 +1642,7 @@ static bool mod_panel(const fs::path& dir) {
     EXPECT(html.find("First &lt;script&gt;<br/>second") != std::string::npos);
     EXPECT(html.find("<script>") == std::string::npos && html.find("<b>") == std::string::npos);
     EXPECT(html.find("Seed &lt;n&gt;") != std::string::npos);
-    EXPECT(html.find("id='mod-cfg-" + row + "-0-inc'") != std::string::npos);
+    EXPECT(html.find("id='mod-cfg-" + row + "-0'") != std::string::npos);
     EXPECT(html.find("<span>Last &lt;seed&gt;</span><span>12&lt;34&gt;</span>") != std::string::npos);
     EXPECT(html.find("<span>Rolls</span><span>\xE2\x80\x94</span>") != std::string::npos);
     EXPECT(html.find("<span>plain</span><span>\xE2\x80\x94</span>") != std::string::npos);
@@ -1619,7 +1654,7 @@ static bool mod_panel(const fs::path& dir) {
     manager.action("mod-cfg-" + row + "-0-inc");
     fe10_settings_load();
     EXPECT(std::string(fe10_setting("mod-config.panel-mod.seed", "")) == "8");
-    EXPECT(manager.showingPanel() && manager.html().find("<span>8</span>") != std::string::npos);
+    EXPECT(manager.showingPanel() && manager.html().find("<span class='mod-setting-value'>8</span>") != std::string::npos);
     manager.action("mod-toggle-" + row);
     manager.action("mod-remove-" + row);
     EXPECT(manager.showingPanel() && !manager.confirming() && fe10_mod_enabled(fe10_mods_dir(), "panel-mod"));
@@ -1643,13 +1678,13 @@ static bool mod_panel(const fs::path& dir) {
 
     // Back returns to the list; a switched-off mod shows its settings without controls.
     EXPECT(manager.back() && !manager.showingPanel() && !manager.back());
-    EXPECT(manager.html().find("id='mod-panel-" + row + "'") != std::string::npos);
+    EXPECT(everyMod(manager).find("id='mod-panel-" + row + "'") != std::string::npos);
     manager.action("mod-toggle-" + row);
     EXPECT(!fe10_mod_enabled(fe10_mods_dir(), "panel-mod"));
     manager.action("mod-panel-" + row);
     html = manager.html();
     EXPECT(manager.showingPanel() && html.find("Enable the mod to change its settings.") != std::string::npos);
-    EXPECT(html.find("mod-cfg-") == std::string::npos && html.find("<span>8</span>") != std::string::npos);
+    EXPECT(html.find("mod-cfg-") == std::string::npos && html.find("<span class='mod-setting-value'>8</span>") != std::string::npos);
     manager.action("mod-cfg-" + row + "-0-inc");
     fe10_settings_load();
     EXPECT(std::string(fe10_setting("mod-config.panel-mod.seed", "")) == "8");

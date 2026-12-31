@@ -37,8 +37,8 @@ void Launcher::key(const InputEvent::KeyChanged& key) {
         return;
     }
     switch (key.scancode) {
-    case SDL_SCANCODE_UP: focus(visible.index() - 1); break;
-    case SDL_SCANCODE_DOWN: focus(visible.index() + 1); break;
+    case SDL_SCANCODE_UP: focus(neighbour(-1)); break;
+    case SDL_SCANCODE_DOWN: focus(neighbour(1)); break;
     case SDL_SCANCODE_LEFT: adjust(-1); break;
     case SDL_SCANCODE_RIGHT: adjust(1); break;
     case SDL_SCANCODE_TAB: {
@@ -72,8 +72,8 @@ void Launcher::button(const InputEvent::ButtonChanged& button, SDL_JoystickID id
         return;
     }
     switch (pressed) {
-    case SDL_GAMEPAD_BUTTON_DPAD_UP: focus(visible.index() - 1); break;
-    case SDL_GAMEPAD_BUTTON_DPAD_DOWN: focus(visible.index() + 1); break;
+    case SDL_GAMEPAD_BUTTON_DPAD_UP: focus(neighbour(-1)); break;
+    case SDL_GAMEPAD_BUTTON_DPAD_DOWN: focus(neighbour(1)); break;
     case SDL_GAMEPAD_BUTTON_DPAD_LEFT: adjust(-1); break;
     case SDL_GAMEPAD_BUTTON_DPAD_RIGHT: adjust(1); break;
     case SDL_GAMEPAD_BUTTON_LEFT_SHOULDER: if (page >= 0) openTab(tabs.adjacentPage(-1)); break;
@@ -97,7 +97,7 @@ void Launcher::axis(const InputEvent::AxisChanged& axis, SDL_JoystickID id) {
     if (axis.axis != SDL_GAMEPAD_AXIS_LEFTY) return;
     if (stickPad == id && std::abs(axis.value) < kAxisNeutral) stickHeld = false;
     if ((!stickHeld || stickPad != id) && std::abs(axis.value) > 0.6f) {
-        focus(visible.index() + (axis.value > 0 ? 1 : -1));
+        focus(neighbour(axis.value > 0 ? 1 : -1));
         stickHeld = true;
         stickPad = id;
     }
@@ -210,6 +210,13 @@ void Launcher::ProcessEvent(Rml::Event& event) {
     const int index = visible.indexOf(current);
     if (index < 0) return;
     if (index != visible.index()) focus(index);
+    // On a mod's row only the switch turns it on or off: the rest of the row opens its details.
+    if (current->IsClassSet("mod-item")) {
+        showMod(*current);
+        if (!closestElement(document->GetContext()->GetHoverElement(), current,
+                            [](const Rml::Element& element) { return element.IsClassSet("mod-switch"); }))
+            return;
+    }
     // A click on a binding cell picks its column before the row opens.
     if (screen == Screen::Controllers && current->IsClassSet("binding-row"))
         if (const int side = adjustmentDirection(*current)) adjust(side);
@@ -228,6 +235,10 @@ void Launcher::adjust(int direction) {
             showColumn();
             audio.play(LauncherSound::Move);
         }
+        return;
+    }
+    if (screen == Screen::Mods) {
+        adjustMod(direction);
         return;
     }
     if (visible.current().action == Action::Direct) {
@@ -292,6 +303,7 @@ void Launcher::activate(int direction) {
     if (action == Action::Option || action == Action::Direct) adjust(direction);
     else {
         audio.play(action == Action::Cancel ? LauncherSound::Back : LauncherSound::Confirm);
+        step = direction;
         pending = action;
     }
 }

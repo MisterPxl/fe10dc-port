@@ -85,7 +85,13 @@ then set aside under a hidden name, the new one takes its place, and the old one
 deleted. If the new package fails a check, the installed mod is untouched. If the
 final move fails, the old folder is put back.
 
-**Remove** on a row asks for confirmation and then deletes that mod's folder from the
+The **Mods** screen lists the mods on the left and shows the selected one on the right: version,
+author, description, problems, shared files, variant and settings. In the list, Up and Down
+choose a mod, Confirm turns it on or off, and Right goes to its details. There, Left and Right
+change a value; Back returns to the list. With the mouse, a click on a row shows the details and
+a click on its switch turns the mod on or off. **Install mod** offers a ZIP or a folder.
+
+**Remove** in the details asks for confirmation and then deletes that mod's folder from the
 mods folder. A linked folder loses its link and keeps the target's files. Replacing or
 removing a mod keeps its entries in `settings.ini`, so its switch, variant and place
 in the order carry over to the next version.
@@ -96,6 +102,10 @@ replacements with the same source key. Mods installed later start below the save
 Until the first reorder, the game keeps its existing defaults. A higher `mod.ini`
 `priority` wins for textures, and later folder names alphabetically win for disc files.
 The launcher initially lists mods in texture priority order.
+
+The list names the mod that wins ("Wins over", "Partly hidden by") when the saved order contains at
+least one of the two. Otherwise it only says that they share files, because disc files and
+textures have different defaults.
 
 The conflict count covers matching disc paths and matching Aurora replacement keys across
 enabled mods, using each mod's selected variant and active texture categories. Disc paths

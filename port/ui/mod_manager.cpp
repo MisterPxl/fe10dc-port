@@ -30,41 +30,43 @@ bool read_index(std::string_view text, size_t& index) {
     return result.ec == std::errc{} && result.ptr == end;
 }
 
-std::string button(const std::string& id, const std::string& label, bool selected = false) {
-    return managerButton("mod-" + id, label, {.classes = selected ? "mod-selected" : ""});
+std::string button(const std::string& id, const std::string& label) { return managerButton("mod-" + id, label); }
+
+// One line of the details: a label, and a value that Left and Right change. The launcher adds
+// "-prev" or "-next" to the ID for action(). `label` and `value` are plain text.
+std::string valueRow(const std::string& id, const std::string& label, const std::string& value,
+                     const std::string& help = {}) {
+    return buttonMarkup("mod-" + id, "manager-button", "<span class='mod-setting-label'>" + escapeMarkup(label) +
+                        "</span>" + adjustmentArrow(-1, "arrow") + "<span class='mod-setting-value'>" +
+                        escapeMarkup(value) + "</span>" + adjustmentArrow(1, "arrow"),
+                        {.classes = "mod-setting", .help = help});
+}
+
+std::string counted(size_t count, const char* noun) {
+    return std::to_string(count) + " " + noun + (count == 1 ? "" : "s");
 }
 
 constexpr const char* unsafeFolderNote =
     "<p class='mod-conflict'>Settings cannot be edited: the folder name cannot be used in settings.ini.</p>";
 
-// One setting of a mod's mod.json, with its controls ("mod-cfg-<row>-<setting>-<operation>",
-// handled by change()) or, when `editable` is false, its value only. Every manifest string is
-// escaped by managerButton() or escapeMarkup().
+// One setting of a mod's mod.json: a row to change it ("mod-cfg-<row>-<setting>") or, when
+// `editable` is false or it is a free string, its value only. Every manifest string is escaped.
 std::string settingMarkup(const mods::Manifest& manifest, const std::string& index, size_t k, bool editable) {
     const auto& setting = manifest.settings[k];
-    const auto value = mods::setting_value(manifest, setting);
-    const auto id = "cfg-" + index + "-" + std::to_string(k) + "-";
-    std::string html = "<div class='mod-options'><span>" + escapeMarkup(setting.label) + "</span>";
-    if (!editable) {
-        std::string shown = setting.type == mods::settingBool ? (value == "on" ? "On" : "Off") : value;
-        for (const auto& option : setting.options)
-            if (option.value == value) shown = option.label;
-        html += "<span>" + escapeMarkup(shown) + "</span>";
-    } else if (setting.type == mods::settingBool) {
-        html += button(id + "toggle", value == "on" ? "On" : "Off", value == "on");
-    } else if (!setting.options.empty()) {
-        for (size_t o = 0; o < setting.options.size(); ++o) {
-            const bool selected = setting.options[o].value == value;
-            html += button(id + "o" + std::to_string(o),
-                           setting.options[o].label + (selected ? " (selected)" : ""), selected);
+    std::string shown = mods::setting_value(manifest, setting);
+    if (setting.type == mods::settingBool) shown = shown == "on" ? "On" : "Off";
+    for (const auto& option : setting.options)
+        if (option.value == shown) {
+            shown = option.label;
+            break;
         }
-    } else if (setting.type == mods::settingString) {
-        html += "<span>" + escapeMarkup(value) + "</span><span>Edit it in settings.ini.</span>";
-    } else {
-        html += button(id + "dec", "\xE2\x88\x92") + "<span>" + escapeMarkup(value) + "</span>" + button(id + "inc", "+");
-    }
-    html += "</div>";
+    const bool typed = setting.type == mods::settingString && setting.options.empty();
+    if (editable && !typed)
+        return valueRow("cfg-" + index + "-" + std::to_string(k), setting.label, shown, setting.description);
+    std::string html = "<div class='mod-value'><span class='mod-setting-label'>" + escapeMarkup(setting.label) +
+                       "</span><span class='mod-setting-value'>" + escapeMarkup(shown) + "</span></div>";
     if (!setting.description.empty()) html += "<p>" + escapeMarkup(setting.description) + "</p>";
+    if (editable) html += "<p>Edit it in settings.ini.</p>";
     return html;
 }
 
@@ -72,7 +74,7 @@ bool settingsEditable(const mods::Manifest& manifest) {
     return manifest.settings.empty() || !mods::setting_key(manifest, manifest.settings.front().name).empty();
 }
 
-// The "Settings" lines of a switched-on mod: one control per setting declared in its mod.json.
+// The settings of a switched-on mod: one row per setting declared in its mod.json.
 std::string settingsMarkup(const mods::Manifest& manifest, const std::string& index) {
     if (manifest.settings.empty()) return {};
     if (!settingsEditable(manifest)) return unsafeFolderNote;
@@ -128,79 +130,143 @@ void add_owner(std::map<Key, std::vector<size_t>>& entries, const Key& key, size
 }
 } // namespace
 
+size_t ModManager::selected() const {
+    for (size_t i = 0; i < rows_.size(); ++i)
+        if (rows_[i].manifest.id == selected_) return i;
+    return 0;
+}
+
+bool ModManager::select(size_t index) {
+    if (confirming() || showingPanel() || index >= rows_.size() || index == selected()) return false;
+    selected_ = rows_[index].manifest.id;
+    return true;
+}
+
+std::string ModManager::focusId(std::string_view after) const {
+    if (rows_.empty()) return {};
+    const auto index = selected();
+    const auto id = std::to_string(index);
+    const bool up = after.starts_with("mod-up-"), down = after.starts_with("mod-down-");
+    if (up || down) {
+        // The mod has another row now, and the first and last rows have one button only.
+        if (rows_.size() < 2) return "mod-toggle-" + id;
+        const bool first = index == 0, last = index + 1 == rows_.size();
+        return ((up && !first) || last ? "mod-up-" : "mod-down-") + id;
+    }
+    if (after.starts_with("mod-cfg-") || after.starts_with("mod-variant-")) return std::string(after);
+    return "mod-toggle-" + id;
+}
+
+std::string ModManager::summary() const {
+    if (rows_.empty()) return {};
+    const auto on = std::count_if(rows_.begin(), rows_.end(), [](const Row& row) { return row.switchedOn; });
+    return std::to_string(on) + " of " + std::to_string(rows_.size()) + " on";
+}
+
 std::string ModManager::html() {
     if (!loaded_) refresh();
     std::string html;
     if (!status_.empty()) html += "<p class='mod-conflict'>" + escapeMarkup(status_) + "</p>";
-    if (confirming()) {
-        for (const auto& row : rows_) {
-            if (row.manifest.id != removing_) continue;
-            return html + confirmationMarkup("Remove " + row.manifest.name + "?\nIts folder will be deleted from "
-                                             "your mods folder. This cannot be undone.",
-                                             "mod-remove-confirm", "Remove mod");
-        }
-        removing_.clear();
-    }
     if (showingPanel()) {
         for (size_t i = 0; i < rows_.size(); ++i)
             if (rows_[i].manifest.id == panel_ && rows_[i].panel.present) return html + panelHtml(i);
         panel_.clear();
         panelValues_.clear();
     }
-    if (rows_.empty()) return html + "<p>No mods installed.</p>";
+    if (rows_.empty()) {
+        removing_.clear();
+        return html + "<p class='mod-empty'>No mods installed.<br/>Drop a mod folder or .zip here, or use the "
+                      "buttons above.</p>";
+    }
+    html += "<div id='mod-columns'><div id='mod-list'>";
+    for (size_t i = 0; i < rows_.size(); ++i) html += rowHtml(i);
+    if (rows_.size() > 1)
+        html += ordered_ ? "<p class='mod-note'>Mods higher in the list take priority. Drag to reorder.</p>"
+                         : "<p class='mod-note'>Drag a mod to set priority. Mods higher in the list will take "
+                           "priority.</p>";
+    return html + "</div><div id='mod-detail'>" + details() + "</div></div>";
+}
 
-    if (rows_.size() > 1) {
-        html += ordered_ ? "<p>Mods higher in the list take priority.</p>"
-                         : "<p>Drag a mod to set priority. Mods higher in the list will take priority.</p>";
+// One line of the list. While a removal waits for its answer the lines are not buttons.
+std::string ModManager::rowHtml(size_t i) const {
+    const auto& row = rows_[i];
+    const auto index = std::to_string(i);
+    std::string html = "<div class='mod-row" + std::string(i == selected() ? " current" : "") + "' id='mod-row-" +
+                       index + "'>";
+    if (rows_.size() > 1) // Without its ID a handle moves nothing.
+        html += "<div class='mod-handle'" + (confirming() ? "" : " id='mod-drag-" + index + "'") +
+                "><div class='grip'></div><div class='grip'></div><div class='grip'></div></div>";
+    std::string note, noteClass = "mod-sub";
+    if (row.switchedOn && !row.enabled) {
+        note = "Not loaded";
+        noteClass += " mod-conflict mod-blocked";
+    } else if (!row.shared.empty()) {
+        // Rows are in priority order: the first mod above this one hides it, else it hides the others.
+        const auto& other = row.shared.front();
+        const bool hidden = other.decided && other.row < i;
+        note = (!other.decided ? "Shares files with " : hidden ? "Partly hidden by " : "Wins over ") +
+               rows_[other.row].manifest.name;
+        if (!other.decided || hidden) noteClass += " mod-conflict";
+    } else if (!row.manifest.version.empty()) {
+        note = "Version " + row.manifest.version;
     }
-    for (size_t i = 0; i < rows_.size(); ++i) {
-        const auto& row = rows_[i];
-        const auto index = std::to_string(i);
-        html += "<div class='mod-row' id='mod-row-" + index + "'>";
-        if (rows_.size() > 1)
-            html += "<span class='mod-handle' id='mod-drag-" + index + "'>Drag</span>";
-        html += "<strong>" + escapeMarkup(row.manifest.name) + "</strong>";
-        if (!row.manifest.description.empty()) html += "<p>" + escapeMarkup(row.manifest.description) + "</p>";
-        if (!row.manifest.version.empty() || !row.manifest.author.empty()) {
-            html += "<p>";
-            if (!row.manifest.version.empty()) html += "Version " + escapeMarkup(row.manifest.version);
-            if (!row.manifest.version.empty() && !row.manifest.author.empty()) html += " \xC2\xB7 ";
-            if (!row.manifest.author.empty()) html += "by " + escapeMarkup(row.manifest.author);
-            html += "</p>";
-        }
-        html += "<div class='mod-options'>";
-        if (row.switchedOn && !row.enabled) html += "<span class='mod-conflict mod-blocked'>Not loaded</span>";
-        html += button("toggle-" + index, row.switchedOn ? "Disable" : "Enable");
-        if (i > 0) html += button("up-" + index, "Move up");
-        if (i + 1 < rows_.size()) html += button("down-" + index, "Move down");
-        if (row.panel.present) html += button("panel-" + index, "Panel");
-        html += button("remove-" + index, "Remove");
-        html += "</div>";
-        if (!row.manifest.variants.empty()) {
-            html += "<div class='mod-options'><span>Variant</span>";
-            for (size_t v = 0; v < row.manifest.variants.size(); ++v) {
-                const bool selected = row.manifest.variants[v] == row.variant;
-                html += button("variant-" + index + "-" + std::to_string(v),
-                               row.manifest.labels[v] + (selected ? " (selected)" : ""), selected);
-            }
-            html += "</div>";
-        }
-        if (row.switchedOn) html += settingsMarkup(row.manifest, index);
-        for (const auto& issue : row.issues)
-            html += std::string("<p class='") + (issue.blocking ? "mod-conflict mod-blocked" : "mod-conflict") + "'>" +
-                    escapeMarkup(issue.text) + "</p>";
-        if (row.discConflicts || row.textureConflicts) {
-            html += "<p class='mod-conflict'>Shares ";
-            if (row.discConflicts)
-                html += std::to_string(row.discConflicts) + (row.discConflicts == 1 ? " disc file" : " disc files");
-            if (row.discConflicts && row.textureConflicts) html += " and ";
-            if (row.textureConflicts)
-                html += std::to_string(row.textureConflicts) + (row.textureConflicts == 1 ? " texture" : " textures");
-            html += " with other enabled mods.</p>";
-        }
-        html += "</div>";
+    std::string contents = "<div class='mod-label'><div class='mod-name'>" + escapeMarkup(row.manifest.name) + "</div>";
+    if (!note.empty()) contents += "<div class='" + noteClass + "'>" + escapeMarkup(note) + "</div>";
+    contents += std::string("</div><div class='mod-switch") + (row.switchedOn ? " on" : "") + "' id='mod-switch-" + index + "'><span>" +
+                (row.switchedOn ? "On" : "Off") + "</span><div class='mod-track'><div class='mod-knob'></div></div></div>";
+    if (confirming()) html += std::string("<div class='mod-item") + (row.switchedOn ? "" : " off") + "'>" + contents + "</div>";
+    else html += buttonMarkup("mod-toggle-" + index, "manager-button", contents,
+                              {.classes = row.switchedOn ? "mod-item" : "mod-item off",
+                               .help = "Confirm turns the mod on or off. Right opens its details.",
+                               .row = static_cast<int>(i)});
+    return html + "</div>";
+}
+
+std::string ModManager::details() const {
+    if (rows_.empty()) return {};
+    const size_t i = selected();
+    const auto& row = rows_[i];
+    const auto& manifest = row.manifest;
+    const auto index = std::to_string(i);
+    std::string html = "<div id='mod-body'><div class='mod-title'>" + escapeMarkup(manifest.name) + "</div>";
+    if (confirming())
+        return html + confirmationMarkup("Remove " + manifest.name + "?\nIts folder will be deleted from "
+                                         "your mods folder. This cannot be undone.", "mod-remove-confirm", "Remove mod") + "</div>";
+    if (!manifest.version.empty() || !manifest.author.empty()) {
+        html += "<p class='mod-meta'>";
+        if (!manifest.version.empty()) html += "Version " + escapeMarkup(manifest.version);
+        if (!manifest.version.empty() && !manifest.author.empty()) html += " \xC2\xB7 ";
+        if (!manifest.author.empty()) html += "by " + escapeMarkup(manifest.author);
+        html += "</p>";
     }
-    return html;
+    if (!manifest.description.empty()) html += "<p>" + escapeMarkup(manifest.description) + "</p>";
+    for (const auto& issue : row.issues)
+        html += std::string("<p class='") + (issue.blocking ? "mod-conflict mod-blocked" : "mod-conflict") + "'>" +
+                escapeMarkup(issue.text) + "</p>";
+    for (const auto& other : row.shared) {
+        html += "<p class='mod-conflict'>Shares ";
+        if (other.disc) html += counted(other.disc, "disc file");
+        if (other.disc && other.textures) html += " and ";
+        if (other.textures) html += counted(other.textures, "texture");
+        html += " with " + escapeMarkup(rows_[other.row].manifest.name) + ". ";
+        html += !other.decided ? "Move one of them to choose which wins."
+                : other.row < i ? "That mod is higher in the list, so its versions are used."
+                                : "This mod is higher in the list, so its versions are used.";
+        html += "</p>";
+    }
+    if (!manifest.variants.empty()) {
+        std::string label = row.variant;
+        for (size_t v = 0; v < manifest.variants.size(); ++v)
+            if (manifest.variants[v] == row.variant) label = manifest.labels[v];
+        html += valueRow("variant-" + index, "Variant", label);
+    }
+    if (row.switchedOn) html += settingsMarkup(manifest, index);
+    else if (!manifest.settings.empty()) html += "<p class='mod-meta'>Turn the mod on to change its settings.</p>";
+    html += "</div><div class='mod-actions'>"; // Below the part that scrolls.
+    if (row.panel.present) html += button("panel-" + index, "Panel");
+    if (i > 0) html += button("up-" + index, "Move up");
+    if (i + 1 < rows_.size()) html += button("down-" + index, "Move down");
+    return html + button("remove-" + index, "Remove") + "</div>";
 }
 
 std::string ModManager::panelHtml(size_t index) const {
@@ -228,7 +294,7 @@ std::string ModManager::panelHtml(size_t index) const {
                                             [&](const auto& entry) { return entry.first == item.name; });
             const std::string& shown = value != panelValues_.end() ? value->second
                                        : !item.fallback.empty() ? item.fallback : std::string("\xE2\x80\x94");
-            html += "<div class='mod-options'><span>" + escapeMarkup(item.label.empty() ? item.name : item.label) +
+            html += "<div class='mod-value'><span>" + escapeMarkup(item.label.empty() ? item.name : item.label) +
                     "</span><span>" + escapeMarkup(shown) + "</span></div>";
             break;
         }
@@ -333,12 +399,25 @@ void ModManager::rebuild() {
     }
     for (size_t i = 0; i < rows_.size(); ++i)
         for (auto& text : panelProblems[i]) rows_[i].issues.push_back({rows_[i].manifest.id, false, std::move(text)});
-    for (const auto& [key, owners] : discOwners)
-        if (owners.size() > 1)
-            for (size_t row : owners) ++rows_[row].discConflicts;
-    for (const auto& [key, owners] : textureOwners)
-        if (owners.size() > 1)
-            for (size_t row : owners) ++rows_[row].textureConflicts;
+    // A saved order puts the mods it names first, for disc files and textures alike. Between two
+    // mods it does not name, each kind of file has its own default, so the list cannot tell.
+    const auto placed = [&](size_t row) {
+        return std::find(order.begin(), order.end(), rows_[row].manifest.id) != order.end();
+    };
+    const auto share = [&](const auto& entries, size_t Shared::*count) {
+        for (const auto& [key, owners] : entries)
+            for (size_t row : owners)
+                for (size_t other : owners) {
+                    if (row == other) continue;
+                    auto& shared = rows_[row].shared;
+                    auto at = std::find_if(shared.begin(), shared.end(), [&](const Shared& s) { return s.row >= other; });
+                    if (at == shared.end() || at->row != other)
+                        at = shared.insert(at, Shared{.row = other, .decided = placed(row) || placed(other)});
+                    ++((*at).*count);
+                }
+    };
+    share(discOwners, &Shared::disc);
+    share(textureOwners, &Shared::textures);
 }
 
 void ModManager::save(const std::string& key, const std::string& value) {
@@ -358,13 +437,23 @@ void ModManager::change(size_t index, std::string_view spec) {
     if (!rows_[index].switchedOn || separator == std::string_view::npos ||
         !read_index(spec.substr(0, separator), k) || k >= manifest.settings.size()) return;
     const auto& setting = manifest.settings[k];
-    const auto operation = spec.substr(separator + 1);
+    auto operation = spec.substr(separator + 1);
     const auto key = mods::setting_key(manifest, setting.name);
     if (key.empty()) return;
     const auto current = mods::setting_value(manifest, setting);
     std::string next;
     size_t option = 0;
-    if (setting.type == mods::settingBool && operation == "toggle") {
+    // The row's two arrows. Options and switches wrap, numbers stop at their limits.
+    const bool forward = operation == "next";
+    if (forward || operation == "prev") {
+        if (setting.type == mods::settingBool) operation = "toggle";
+        else if (setting.options.empty()) operation = forward ? "inc" : "dec";
+    }
+    if (!setting.options.empty() && (forward || operation == "prev")) {
+        const size_t count = setting.options.size();
+        while (option < count && setting.options[option].value != current) ++option;
+        next = setting.options[option == count ? 0 : (option + (forward ? 1 : count - 1)) % count].value;
+    } else if (setting.type == mods::settingBool && operation == "toggle") {
         next = current == "on" ? "off" : "on";
     } else if (!setting.options.empty() && operation.starts_with("o") && read_index(operation.substr(1), option) &&
                option < setting.options.size()) {
@@ -408,6 +497,9 @@ void ModManager::remove() {
     fs::remove_all(folder, ec); // A linked mod folder loses its link, not the target's files.
     if (ec || fs::exists(fs::symlink_status(folder, ec)))
         status_ = "Could not remove " + row->manifest.name + ". Check the mods folder permissions.";
+    // The next mod takes the place of the removed one, or the one above when it was the last.
+    else if (rows_.size() > 1)
+        selected_ = (row + 1 != rows_.end() ? row + 1 : row - 1)->manifest.id;
     refresh();
 }
 
@@ -435,10 +527,19 @@ void ModManager::action(std::string id) {
             change(index, input.substr(extra + 1));
         return;
     }
+    selected_ = row.manifest.id;
     if (verb == "variant") {
+        if (extra == std::string_view::npos || row.manifest.variants.empty()) return;
+        const auto choice = input.substr(extra + 1);
+        const size_t count = row.manifest.variants.size();
         size_t variant = 0;
-        if (extra != std::string_view::npos && read_index(input.substr(extra + 1), variant) &&
-            variant < row.manifest.variants.size() && row.variant != row.manifest.variants[variant])
+        if (choice == "next" || choice == "prev") {
+            while (variant < count && row.manifest.variants[variant] != row.variant) ++variant;
+            variant = variant == count ? 0 : (variant + (choice == "next" ? 1 : count - 1)) % count;
+        } else if (!read_index(choice, variant) || variant >= count) {
+            return;
+        }
+        if (row.variant != row.manifest.variants[variant])
             save("mods." + row.manifest.id + ".variant", row.manifest.variants[variant]);
     } else if (verb == "cfg") {
         if (extra != std::string_view::npos) change(index, input.substr(extra + 1));
@@ -472,6 +573,7 @@ void ModManager::reorder(std::string from, std::string to) {
     std::vector<std::string> ids;
     for (const auto& row : rows_) ids.push_back(row.manifest.id);
     std::string moved = ids[source];
+    selected_ = moved;
     ids.erase(ids.begin() + source);
     ids.insert(ids.begin() + target, std::move(moved));
 

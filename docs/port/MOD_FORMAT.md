@@ -212,14 +212,14 @@ wrote during the last game session. Source: `port/include/fe10/mod_catalog.hpp`
 |---|---|---|
 | `heading` | `text` (required, not empty) | A bold line. |
 | `text` | `text` (required, not empty) | A paragraph. `\n` starts a new line. |
-| `setting` | `name` (required) | The control of that setting, the same as on the mod's row. `name` must be a valid entry of the mod's `settings`. |
+| `setting` | `name` (required) | The control of that setting, the same as in the mod's details. `name` must be a valid entry of the mod's `settings`. |
 | `status` | `key` (required), `label`, `fallback` | `label` (default: the key), then the value of `key` from the status file, or `fallback` when there is none (an em dash when `fallback` is missing or empty). `key`: 1 to 64 of `A-Z a-z 0-9 _ -`. |
 
 - **Text limits.** `text`, `label` and `fallback` are at most 1024 bytes with no control
   characters; only `text` of a `text` item may contain line feeds. Every string is shown as
   plain text (escaped): no markup, images or file paths. Unknown keys are ignored.
 - **Game and installer.** The game ignores `panel`. The launcher is lenient and shows a
-  warning on the mod's row: a `panel` that is not an object gives no panel; an invalid
+  warning in the mod's details: a `panel` that is not an object gives no panel; an invalid
   `title` gives the default; an `items` that is not an array gives an empty page; an invalid
   item (unknown `type`, missing or invalid text, a `setting` not among the valid settings, an
   invalid `key`, `label` or `fallback`, not an object) is skipped, and items after the 64th are

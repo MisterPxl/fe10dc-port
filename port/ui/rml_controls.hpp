@@ -30,6 +30,7 @@ public:
     int size() const { return static_cast<int>(items_.size()); }
     int index() const { return selected_; }
     const Item& current() const { return items_[selected_]; }
+    const Item& at(int index) const { return items_[wrapIndex(index, size())]; }
     std::string focusedId() const { return selected_ < 0 ? std::string{} : current().element->GetId(); }
 
     // Clear before replacing the list's RML. Its entries borrow elements from the document.

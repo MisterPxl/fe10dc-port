@@ -34,6 +34,7 @@ void Launcher::openScreen(Screen next) {
     }
     screen = next;
     notice.clear();
+    installOpen = false;
     if (screen == Screen::Mods) mods.refresh();
     else if (screen == Screen::Campaigns) campaigns.refresh();
     else if (screen == Screen::Saves) saves.refresh();
@@ -73,17 +74,22 @@ Launcher::ScreenView Launcher::clearCacheView() const {
 }
 
 Launcher::ScreenView Launcher::modsView() {
-    ScreenView view{"Mods", "Drop a folder or ZIP to install. Drag the handles to change priority. "
-                            "Remove deletes a mod's folder.", notice};
+    ScreenView view{"Mods", "Drop a folder or ZIP to install it.", notice};
     if (installer.active()) {
         view.content = installer.html();
     } else {
-        if (view.notice.empty()) view.notice = "Drop a mod folder or .zip here, or install one below.";
-        view.content = mods.html();
-        // Two buttons: a native dialog picks either files or folders.
-        if (!mods.confirming())
-            view.content += managerButton("install-zip", "Install mod from ZIP...") +
-                            managerButton("install-folder", "Install mod folder...");
+        const auto list = mods.html(); // Reads the folder first when needed.
+        view.split = !mods.showingPanel();
+        if (view.split) {
+            view.content = "<div id='mod-toolbar'><span class='mod-count'>" + mods.summary() + "</span>";
+            // Two choices: a native dialog picks either files or folders.
+            if (!mods.confirming())
+                view.content += installOpen || mods.empty()
+                    ? managerButton("install-zip", "From a ZIP...") + managerButton("install-folder", "From a folder...")
+                    : managerButton("install-mod", "+ Install mod");
+            view.content += "</div>";
+        }
+        view.content += list;
     }
     view.confirm = installer.confirming() || mods.confirming();
     return view;
@@ -159,31 +165,97 @@ Launcher::Action Launcher::buttonAction(const std::string& id) const {
 }
 
 void Launcher::renderScreen(const std::string& keep) {
+    const auto scrolled = [this](const char* id) {
+        auto* element = get(id);
+        return element ? element->GetScrollTop() : 0.f;
+    };
+    const float listTop = scrolled("mod-list"), detailTop = scrolled("mod-body");
     visible.clear();
     get("menu")->SetClass("hidden", true);
     get("manager")->SetClass("hidden", false);
     auto* body = get("manager-content");
     body->SetScrollTop(0);
     const auto shown = view();
+    get("manager")->SetClass("split", shown.split);
     get("manager-title")->SetInnerRML(art.label(shown.title, 34));
     screenHelp = shown.help;
     get("manager-notice")->SetInnerRML(Rml::StringUtilities::EncodeRml(shown.notice));
     body->SetInnerRML(shown.content);
     showColumn();
-    Rml::ElementList items;
-    // Query in document order so nested import actions precede Export all.
-    body->QuerySelectorAll(items, ".manager-button");
-    for (auto* item : items) visible.add({item, buttonAction(item->GetId())});
     auto* back = get("manager-back");
     back->SetInnerRML(shown.dismiss ? shown.dismiss : shown.confirm || shown.cancels ? "Cancel" : "Back");
     back->SetClass("hidden", busy());
     if (shown.confirm) back->SetAttribute("data-confirm-cancel", true);
     else back->RemoveAttribute("data-confirm-cancel");
-    if (!busy()) visible.add({back, Action::Cancel});
+    collectButtons();
     // The rebuilt rows need their layout before focus can scroll to one.
     document->UpdateDocument();
     if (visible.empty()) setHelp(*get("manager-help"), screenHelp);
-    else focus(visible.initialIndex(keep));
+    else {
+        if (shown.split) {
+            // The same rows as before, most of the time. The focus still scrolls to its button.
+            if (auto* list = get("mod-list")) list->SetScrollTop(listTop);
+            if (auto* detail = get("mod-body")) detail->SetScrollTop(detailTop);
+        }
+        focus(visible.initialIndex(shown.split && keep.empty() ? mods.focusId() : keep));
+    }
+}
+
+void Launcher::collectButtons() {
+    Rml::ElementList items;
+    // Query in document order so nested import actions precede Export all.
+    get("manager-content")->QuerySelectorAll(items, ".manager-button");
+    for (auto* item : items) visible.add({item, buttonAction(item->GetId())});
+    if (!busy()) visible.add({get("manager-back"), Action::Cancel});
+}
+
+// The details follow the focused row. The list stays as it is, so the row keeps the focus.
+void Launcher::showMod(Rml::Element& row) {
+    const int index = row.GetAttribute<int>("data-row", -1);
+    if (index < 0 || !mods.select(size_t(index))) return;
+    Rml::ElementList rows;
+    get("mod-list")->QuerySelectorAll(rows, ".mod-row");
+    for (auto* item : rows) item->SetClass("current", item == row.GetParentNode());
+    visible.clear();
+    get("mod-detail")->SetInnerRML(mods.details());
+    collectButtons();
+    visible.select(visible.indexOf(&row), false);
+}
+
+// Up and Down stay in the list or in the details of the Mods screen, and reach the buttons around both.
+int Launcher::neighbour(int direction) const {
+    int index = visible.index() + direction;
+    if (screen != Screen::Mods || visible.empty()) return index;
+    const char* other = within(*visible.current().element, "mod-detail") ? "mod-list" : "mod-detail";
+    for (int i = 0; i < visible.size() && within(*visible.at(index).element, other); ++i) index += direction;
+    return index;
+}
+
+bool Launcher::within(Rml::Element& element, const char* id) const {
+    return closestElement(&element, get("manager"), [&](const Rml::Element& parent) { return parent.GetId() == id; });
+}
+
+// Left and Right on the Mods screen: change a value, or go between the list and the details.
+void Launcher::adjustMod(int direction) {
+    auto& current = *visible.current().element;
+    if (current.IsClassSet("mod-setting")) {
+        step = direction;
+        pending = Action::Manage;
+        audio.play(LauncherSound::Move);
+    } else if (direction > 0 && within(current, "mod-list")) {
+        showMod(current); // The pointer may have left the focus on another row.
+        for (int i = 0; i < visible.size(); ++i)
+            if (within(*visible.at(i).element, "mod-detail")) {
+                focus(i);
+                return;
+            }
+    } else if (direction < 0 && within(current, "mod-detail")) {
+        focusMod();
+    }
+}
+
+void Launcher::focusMod() {
+    if (const int index = visible.indexOf(get(mods.focusId())); index >= 0) focus(index);
 }
 
 void Launcher::showColumn() {
@@ -211,9 +283,18 @@ void Launcher::manage(const std::string& id) {
         break;
     case Screen::Diagnostics: diagnostics.action(id); break;
     case Screen::Mods:
+        if (id == "install-mod") {
+            installOpen = true;
+            renderScreen("install-zip");
+            return;
+        }
+        installOpen = false;
         if (!installer.action(id)) {
             notice.clear();
-            mods.action(id);
+            const bool value = visible.current().element->IsClassSet("mod-setting");
+            mods.action(value ? id + (step < 0 ? "-prev" : "-next") : id);
+            renderScreen(mods.showingPanel() ? id : mods.focusId(id));
+            return;
         }
         break;
     case Screen::Campaigns:
@@ -318,7 +399,15 @@ bool Launcher::stepBack() {
         break;
     case Screen::Mods:
         if (installer.cancel()) mods.refresh();
-        else if (!mods.back()) return false;
+        else if (mods.back()) break;
+        else if (installOpen) {
+            installOpen = false;
+            renderScreen("install-mod");
+            return true;
+        } else if (!visible.empty() && within(*visible.current().element, "mod-detail")) {
+            focusMod();
+            return true;
+        } else return false;
         break;
     case Screen::Campaigns:
         if (installer.cancel()) campaigns.refresh();
@@ -351,6 +440,7 @@ void Launcher::finishModPick(const std::string& path, const std::string& error) 
 void Launcher::offerMod(const std::string& path) {
     installer.offer(path);
     notice.clear();
+    installOpen = false;
     mods.back(); // A pending removal gives way to the new package.
     campaigns.back();
     if (screen != Screen::Campaigns) screen = Screen::Mods; // pollJobs() moves to Campaigns when it is one.

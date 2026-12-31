@@ -123,6 +123,7 @@ Launcher::Action Launcher::takeAction(bool ready) {
         return action;
     case Action::Manage: manage(visible.current().element->GetId()); break;
     case Action::Reorder:
+        installOpen = false;
         mods.reorder(source, target);
         renderScreen();
         break;
@@ -145,7 +146,9 @@ Launcher::Action Launcher::takeAction(bool ready) {
 void Launcher::focus(int index, bool reveal) {
     if (visible.empty()) return;
     if (visible.select(index, reveal && screen != Screen::None)) audio.play(LauncherSound::Move);
-    const auto* item = visible.current().element;
+    auto* item = visible.current().element;
+    // Not under a passing pointer: the details would change on the way to them.
+    if (reveal && screen == Screen::Mods && item->IsClassSet("mod-item")) showMod(*item);
     if (std::getenv("FE10_TRACE_LAUNCHER"))
         std::fprintf(stderr, "fe10-launcher: focus %s\n", item->GetId().c_str());
     if (screen != Screen::None) {
