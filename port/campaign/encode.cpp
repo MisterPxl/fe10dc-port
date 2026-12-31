@@ -42,6 +42,10 @@ string optional(const char* field, const string& value) {
     return value.empty() ? "" : ", \"" + string(field) + "\": " + quote(value);
 }
 
+string one_or_list(const char* field, const std::vector<string>& values) {
+    return values.size() < 2 ? optional(field, values.empty() ? "" : values[0]) : ", \"" + string(field) + "\": " + ids(values);
+}
+
 string frames(const char* field, const Frames& f) {
     return f.picture.empty() ? "" : ", \"" + string(field) + "\": {\"picture\": " + quote(f.picture) + ", \"x\": " + to_string(f.at.x) +
                                     ", \"y\": " + to_string(f.at.y) + "}";
@@ -205,7 +209,7 @@ Documents encode(const Project& p) {
         }) +
         ",\n  \"characters\": " + list(p.characters, [](const Character& c) {
             return record(c) + ", \"class\": " + quote(c.class_id) + ", \"hp\": " + to_string(c.hp) +
-                   optional("base", c.base) + optional("portrait", c.portrait) + optional("model", c.model) + frames("mouth", c.mouth) + frames("eyes", c.eyes) + values(c.own) + "}";
+                   optional("base", c.base) + optional("portrait", c.portrait) + one_or_list("model", c.models) + frames("mouth", c.mouth) + frames("eyes", c.eyes) + values(c.own) + "}";
         }) +
         ",\n  \"items\": " + list(p.items, [](const Item& i) {
             return record(i) + ", \"uses\": " + to_string(i.uses) + preset(i.radiant) +

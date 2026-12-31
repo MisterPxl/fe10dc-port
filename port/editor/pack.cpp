@@ -108,15 +108,15 @@ string copied_from_disc(const fe10::campaign::Package& package, const fs::path& 
 string copied_models(const fe10::campaign::Package& package, const fs::path& disc_files) {
     const auto disc = disc_folder(disc_files), art = art_of(package);
     std::set<string> seen;
-    for (auto& c : package.project.characters) {
+    for (auto& c : package.project.characters) for (auto& path : c.models) {
         Bytes file;
         Recipe recipe;
         RecipeParts parts;
-        if (c.model.empty() || !seen.insert(c.model).second) continue;
-        if (!art(c.model, file) || !recipe_read(file, recipe) || !recipe_parts(recipe, disc, parts)) return "art/" + c.model + ": cannot be read.";
+        if (!seen.insert(path).second) continue;
+        if (!art(path, file) || !recipe_read(file, recipe) || !recipe_parts(recipe, disc, parts)) return "art/" + path + ": cannot be read.";
         parts.drawn.push_back(std::move(parts.own));
         for (auto& ours : parts.drawn) for (auto& theirs : parts.disc)
-            if (shared_run(ours, theirs)) return "art/" + c.model + ": holds parts of a model of the disc as they are. A package cannot hold it.";
+            if (shared_run(ours, theirs)) return "art/" + path + ": holds parts of a model of the disc as they are. A package cannot hold it.";
     }
     return {};
 }

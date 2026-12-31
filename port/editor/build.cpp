@@ -1214,12 +1214,11 @@ std::map<string, int> icon_cells(const Project& p, const std::map<string, int>& 
 }
 // The battle models of characters that have their own. The game keeps paths in 64 bytes: the folders have short names.
 string add_models(const Project& p, const Disc& disc, const Disc& art, Built& out) {
-    for (auto& c : p.characters) {
-        if (c.model.empty()) continue;
-        const string what = "Battle model of " + c.name + ", art/" + c.model + ": ";
+    for (auto& c : p.characters) for (auto& path : c.models) {
+        const string what = "Battle model of " + c.name + ", art/" + path + ": ";
         Bytes file;
         Recipe recipe;
-        if (!art(c.model, file) || !recipe_read(file, recipe)) return what + "not a recipe of tools/mods/model_kit.py.";
+        if (!art(path, file) || !recipe_read(file, recipe)) return what + "not a recipe of tools/mods/model_kit.py.";
         BattleModel model;
         bool other_disc = false;
         if (auto why = make_model(recipe, disc, model, other_disc); !why.empty()) {

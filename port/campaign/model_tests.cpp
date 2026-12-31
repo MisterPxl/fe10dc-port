@@ -185,8 +185,9 @@ int main() {
         auto drawn = *next;
         drawn.characters[0].portrait = drawn.characters[1].portrait = "army/nell.png";
         drawn.characters[0].eyes = {"army/eyes.png", {4, 5}};
-        drawn.characters[1].model = "army/nell.model";
+        drawn.characters[1].models = {"army/nell.model", "army/lance.model"};
         std::ofstream(copy / "art/army/nell.model") << "a recipe";
+        std::ofstream(copy / "art/army/lance.model") << "another one";
         drawn.chapters[0].events[0].background = "views/hall.png";
         drawn.chapters[0].events[0].side = "center";
         drawn.chapters[1].events[0].background = "s/f94"; // of the disc
@@ -204,14 +205,14 @@ int main() {
         drawn.chapters[1].music = "BGM_MAP04";
         drawn.chapters[1].preparations = true;
         std::ofstream(copy / "art/ford.wav") << "a song";
-        const std::vector<std::string> named{"army/eyes.png", "army/nell.model", "army/nell.png", "ford.wav", "knife.png", "views/dusk.png", "views/hall.png", "views/sea.png"};
+        const std::vector<std::string> named{"army/eyes.png", "army/lance.model", "army/nell.model", "army/nell.png", "ford.wav", "knife.png", "views/dusk.png", "views/hall.png", "views/sea.png"};
         CHECK(fe10::campaign::art_files(drawn) == named && fe10::campaign::art_files(*next).empty());
         fe10::campaign::ProjectFiles pictured;
         CHECK(pictured.open(copy, error) && pictured.save(drawn).empty() && pictured.save_as(drawn, own).empty());
         CHECK(fs::file_size(own / "art/army/nell.png") == 9 && fs::file_size(own / "art/knife.png") == 7 && !fs::exists(own / "art/spare.png"));
         auto again = pictured.open(own, error);
         CHECK(again && again->characters[0].portrait == "army/nell.png" && again->characters[2].portrait.empty() &&
-              again->characters[1].model == "army/nell.model" && fs::file_size(own / "art/army/nell.model") == 8 &&
+              (again->characters[1].models == std::vector<std::string>{"army/nell.model", "army/lance.model"}) && fs::file_size(own / "art/army/nell.model") == 8 &&
               again->characters[0].eyes.picture == "army/eyes.png" && again->characters[0].eyes.at.y == 5 && again->characters[0].mouth.picture.empty() &&
               fs::file_size(own / "art/views/hall.png") == 6 && again->chapters[0].events[0].background == "views/hall.png" &&
               again->chapters[0].events[0].side == "center" && again->chapters[1].events[0].background == "s/f94" &&

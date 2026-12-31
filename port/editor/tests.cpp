@@ -452,7 +452,7 @@ int check_terrain_bonuses() {
         q.items.push_back({{"axe", "Axe"}, 5, {}, "IID_IRONAXE"});
         q.items[1].icon = "i.png", q.items[1].effective = {"armor"}, q.items[1].reaver = q.items[1].magic = true, q.items[1].effect = "halves", q.items[1].only = "foe";
         auto who = q.characters[0];
-        who.id = "foe", who.portrait = "a.png", who.model = "a.model", who.mouth = {"m.png", {1, 2}}, who.eyes = {"e.png", {3, 4}}, who.own.level = 3;
+        who.id = "foe", who.portrait = "a.png", who.models = {"a.model"}, who.mouth = {"m.png", {1, 2}}, who.eyes = {"e.png", {3, 4}}, who.own.level = 3;
         q.characters.push_back(who);
         auto& c = q.chapters[0];
         auto foe = c.units[0];
@@ -464,8 +464,8 @@ int check_terrain_bonuses() {
         c.moments.push_back({"end", "death"}), c.moments.back().unit = "foe";
         c.events.push_back({"end", "foe", "No..."});
         CHECK(rd::stage(q, 0, out, from, false).empty() && out.characters.size() == 2 && validate(out, ".").empty());
-        CHECK(out.characters[1].mouth.picture.empty() && out.characters[1].eyes.picture.empty() && out.characters[1].model.empty() && out.characters[1].hp == who.hp);
-        CHECK(rd::stage(q, 0, out, from, true).empty() && out.characters[1].mouth.picture == "m.png" && out.characters[1].model == "a.model" && out.chapters[0].moments.size() == 1);
+        CHECK(out.characters[1].mouth.picture.empty() && out.characters[1].eyes.picture.empty() && out.characters[1].models.empty() && out.characters[1].hp == who.hp);
+        CHECK(rd::stage(q, 0, out, from, true).empty() && out.characters[1].mouth.picture == "m.png" && out.characters[1].models == std::vector<std::string>{"a.model"} && out.chapters[0].moments.size() == 1);
     }
     CHECK(rd::stage(p, 0, out, from, true).empty() && out.terrain[0].own == p.terrain[0].own);
     CHECK(rd::stage(p, 0, out, from, false).empty() && out.terrain[0].own.empty() && out.terrain[2].own.empty());

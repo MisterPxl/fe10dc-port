@@ -5,6 +5,11 @@
   "additionalProperties": false,
   "required": ["classes", "characters", "items", "terrain"],
   "definitions": {
+    "recipe": {
+      "type": "string",
+      "maxLength": 240,
+      "pattern": "[^/]\\.model$"
+    },
     "frames": {
       "type": "object",
       "additionalProperties": false,
@@ -171,10 +176,11 @@
             "pattern": "[^/]\\.png$"
           },
           "model": {
-            "description": "Recipe in the folder art/ that makes the battle model of this character out of models of the player's disc.",
-            "type": "string",
-            "maxLength": 240,
-            "pattern": "[^/]\\.model$"
+            "description": "Recipe in the folder art/ that makes the battle model of this character out of models of the player's disc, or a list of them: the first with motions for the weapon in hand fights.",
+            "oneOf": [
+              {"allOf": [{"$ref": "#/definitions/recipe"}]},
+              {"type": "array", "minItems": 1, "maxItems": 8, "items": {"$ref": "#/definitions/recipe"}}
+            ]
           },
           "mouth": {
             "description": "Frames of the mouth, one under the other: open, half open and closed, and the same three with a smile. x and y are their top left corner in the portrait.",

@@ -77,7 +77,8 @@ struct Character : Record {
     std::string portrait{}; // Format 2: a PNG in art/. Empty: the face of `base`
     Frames mouth{};         // open, half open, closed, then the same three with a smile
     Frames eyes{};          // open, half open, closed
-    std::string model{};    // Format 2: a recipe in art/ for the battle model. Empty: that of the class, or of `base`
+    std::vector<std::string> models{}; // Format 2: recipes in art/ for the battle model, the first with motions for the
+                                       // weapon in hand. None: that of the class, or of `base`
 };
 struct Item : Record {
     int uses;

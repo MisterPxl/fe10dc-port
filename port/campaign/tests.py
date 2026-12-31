@@ -438,6 +438,14 @@ class Format2Tests(Project):
         self.invalid(DB, [("characters/0/model", path, "#/characters/0/model: " + problem) for path, problem in (
             (3, "expected"), ("nell.png", "expected a portable relative path to a .model recipe"), (".model", "expected a portable"),
             ("../nell.model", "expected a portable"), ("Nell.model", "missing, mis-cased or linked file art/Nell.model"))])
+        (art / "lance.model").write_bytes(b"not read here")
+        db["characters"][0]["model"] = ["nell.model", "lance.model"]
+        self.write(DB, db)
+        self.check(target=True)
+        self.invalid(DB, [("characters/0/model", value, "#/characters/0/model" + problem) for value, problem in (
+            ([], ": expected 1..8 recipes"), (["nell.model"] * 9, ": expected 1..8 recipes"),
+            (["nell.model", "nell.png"], "/1: expected a portable relative path to a .model recipe"),
+            (["nell.model", "spear.model"], ": missing, mis-cased or linked file art/spear.model"))])
 
     def test_icon(self):
         art = self.root / "art"

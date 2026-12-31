@@ -198,7 +198,7 @@ stays as in the record of the disc.
 | character | `growths` | Percent for `hp`, `str`, `mag`, `skl`, `spd`, `lck`, `def`, `res`. |
 | character | `ranks` | Weapon type to rank. |
 | character | `portrait` | A picture of the project, `nell.png` for `art/nell.png`: the face everywhere in the game. See [Pictures](#pictures). |
-| character | `model` | A recipe of the project, `nell.model` for `art/nell.model`: the battle model. See [Battle models](#battle-models) |
+| character | `model` | A recipe of the project, `nell.model` for `art/nell.model`, or a list of them: the battle model. See [Battle models](#battle-models) |
 | character | `mouth`, `eyes` | Pictures with the frames that move over the `portrait`, and where they stand. See [Pictures](#pictures). |
 | class | `caps` | Highest values of `hp`, `str`, `mag`, `skl`, `spd`, `lck`, `def`, `res`. |
 | class | `promotes` | The ID of the class of this project that comes after it. See [Promotion](#promotion). |
@@ -904,12 +904,15 @@ its `base` and a promotion.
 {"id": "nell", "name": "Nell", "class": "runner", "hp": 24, "base": "PID_EDDIE", "model": "nell.model"}
 ```
 
+- A model of the disc has motions for some weapons only. A list, `["nell.model", "nell-lance.model"]`, gives one character several
+  models, at most 8: the first with motions for the weapon in hand fights. A cavalier then has one for its sword and one for its lance.
+  A game older than 2026-12-31 refuses a list.
 - A recipe says how to make the model out of one of the player's disc: which parts to keep, by how much points move, new points, colours and
   drawn pictures. It holds nothing of the disc, so a package can have it. The player's computer makes the model when the campaign starts.
 - `tools/mods/model_kit.py` writes recipes: [CHARACTER_MODELS.md](../port/CHARACTER_MODELS.md). `tools/mods/model_recipe.py` explains the bytes.
 - Several characters can start from the same model of the disc, and share a recipe. All others keep the disc's model.
-- The motions are those of the model it starts from. With a weapon that has none there, the character has the usual look of the class for that
-  fight. A transformed unit also has its usual look.
+- The motions are those of the model it starts from. With a weapon that no model of the list has motions for, the character has the usual look
+  of the class for that fight. A transformed unit also has its usual look.
 - The colours are the same on every side of the war.
 - `fe10_campaign_pack` refuses a recipe that holds 64 bytes in a row of the models it names, and one made for another version of their files.
   A player with such a disc gets the usual look, and a line on stderr.

@@ -385,11 +385,13 @@ struct Catalog {
         auto base = [&](Field record, const char* prefix, std::string& out) {
             if (record.value.find("base")) out = record["base"].disc(prefix);
         };
-        auto stored = [&](Field record, const char* name, std::string& out, const std::string& ending, const char* what) {
-            if (!record.value.find(name)) return;
-            out = record[name].text();
+        auto file = [&](Field field, std::string& out, const std::string& ending, const char* what) {
+            out = field.text();
             if (!portable_path(out) || out.size() <= ending.size() || out.compare(out.size() - ending.size(), ending.size(), ending) != 0)
-                record[name].fail("expected a portable relative path to a " + ending + " " + what);
+                field.fail("expected a portable relative path to a " + ending + " " + what);
+        };
+        auto stored = [&](Field record, const char* name, std::string& out, const std::string& ending, const char* what) {
+            if (record.value.find(name)) file(record[name], out, ending, what);
         };
         auto picture = [&](Field record, const char* name, std::string& out) { stored(record, name, out, ".png", "picture"); };
         db["classes"].each([&](Field c) {
@@ -422,7 +424,16 @@ struct Catalog {
             values(c, project.characters.back().own);
             auto& last = project.characters.back();
             picture(c, "portrait", last.portrait);
-            stored(c, "model", last.model, ".model", "recipe");
+            if (c.value.find("model")) { // one recipe, or a list of them
+                auto model = c["model"];
+                auto recipe = [&](Field one) {
+                    last.models.emplace_back();
+                    file(one, last.models.back(), ".model", "recipe");
+                };
+                if (!model.value.is_array()) recipe(model);
+                else if (model.value.array.empty() || model.value.array.size() > 8) model.fail("expected 1..8 recipes");
+                else model.each(recipe);
+            }
             for (auto [name, frames] : {std::pair{"mouth", &last.mouth}, {"eyes", &last.eyes}}) {
                 if (!c.value.find(name)) continue;
                 auto part = c[name];
@@ -1189,10 +1200,14 @@ std::optional<Project> read_project(const fs::path& root, std::string& error,
                 (there ? "unreadable or larger than " + std::to_string(most) + " MiB: art/" : "missing, mis-cased or linked file art/") + path;
         return false;
     };
-    for (size_t i = 0; i < project.characters.size(); ++i)
-        for (auto [name, path] : {std::pair{"/portrait", &project.characters[i].portrait}, {"/mouth/picture", &project.characters[i].mouth.picture},
-                                  {"/eyes/picture", &project.characters[i].eyes.picture}, {"/model", &project.characters[i].model}})
-            if (!stored(*path, "database.json#/characters/" + std::to_string(i) + name, 4)) return std::nullopt;
+    for (size_t i = 0; i < project.characters.size(); ++i) {
+        const auto& c = project.characters[i];
+        const auto where = "database.json#/characters/" + std::to_string(i);
+        for (auto [name, path] : {std::pair{"/portrait", &c.portrait}, {"/mouth/picture", &c.mouth.picture}, {"/eyes/picture", &c.eyes.picture}})
+            if (!stored(*path, where + name, 4)) return std::nullopt;
+        for (auto& path : c.models)
+            if (!stored(path, where + "/model", 4)) return std::nullopt;
+    }
     for (size_t i = 0; i < project.items.size(); ++i)
         if (!stored(project.items[i].icon, "database.json#/items/" + std::to_string(i) + "/icon", 4)) return std::nullopt;
     for (size_t i = 0; i < project.army.size(); ++i)
@@ -1254,8 +1269,10 @@ std::optional<Project> load(const fs::path& root, std::string& error, Documents&
 
 std::vector<std::string> art_files(const Project& project) {
     std::set<std::string> names;
-    for (const auto& c : project.characters)
-        for (auto& path : {c.portrait, c.mouth.picture, c.eyes.picture, c.model}) if (!path.empty()) names.insert(path);
+    for (const auto& c : project.characters) {
+        for (auto& path : {c.portrait, c.mouth.picture, c.eyes.picture}) if (!path.empty()) names.insert(path);
+        names.insert(c.models.begin(), c.models.end());
+    }
     for (const auto& c : project.chapters)
         for (const auto& e : c.events) {
             for (auto* picture : {&e.background, &e.illustration}) if (own_background(*picture)) names.insert(*picture);

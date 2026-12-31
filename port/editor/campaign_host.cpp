@@ -189,7 +189,8 @@ void* own_model(void* unit, void* usual, int air) {
         if (!record) record = static_cast<uint8_t*>(fe10_alloc(fighter + 8*std::size(armies), 4));
         const char* files = keep(m.its.folder);
         const char* folder = disc && m.its.from != follow<const char>(disc + 4) ? keep(m.its.folder + "_sky") : files;
-        if (!disc || !record || !files || !folder || !has_motions(m.its.from, slot ? follow(slot) : nullptr)) return usual;
+        // Someone may have several models: the first with motions for the weapon in hand.
+        if (!disc || !record || !files || !folder || !has_motions(m.its.from, slot ? follow(slot) : nullptr)) continue;
         std::memcpy(record, disc, fighter);
         const auto point = [](uint8_t* at, const void* to) { *reinterpret_cast<uint32_t*>(at) = fe10_c32(to); };
         point(record + 4, folder);
