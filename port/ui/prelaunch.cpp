@@ -2,6 +2,7 @@
 
 #include "fe10/input_bindings.hpp"
 #include "fe10/mods.h"
+#include "desktop.hpp"
 #include "launcher.hpp"
 #include "launcher_runtime.hpp"
 #include "prelaunch_rml.hpp"
@@ -168,6 +169,10 @@ bool playSession(Launcher& home, const LauncherRuntime& runtime, const std::stri
     }
     home.startSession();
     SDL_HideWindow(runtime.window);
+    // The session test has no real window. A process that enters the Dock and exits at once leaves a dead icon there.
+    const char* driver = SDL_GetCurrentVideoDriver();
+    const bool dock = driver && SDL_strcmp(driver, "dummy") != 0;
+    if (dock) showInDock(false);
     std::vector<SDL_Event> controllerChanges;
     bool quitRequested = false;
     const auto poll = [&] {
@@ -195,6 +200,7 @@ bool playSession(Launcher& home, const LauncherRuntime& runtime, const std::stri
     home.show(!root.empty(), error);
     if (campaign) home.showCampaigns(result);
     else if (result != fe10_return_to_launcher) home.showSessionFailure();
+    if (dock) showInDock(true);
     SDL_ShowWindow(runtime.window);
     SDL_RaiseWindow(runtime.window);
     // Replay device changes through Aurora after restoring the launcher.

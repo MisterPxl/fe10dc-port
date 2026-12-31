@@ -27,5 +27,7 @@ std::string consumeShaderCacheClear();
 inline constexpr char directLaunchKey[] = "launcher.direct_launch";
 bool directLaunchEnabled();
 bool startupShiftHeld();
+// macOS: the launcher leaves the Dock while the game, a second process of the same app, has its own icon there.
+void showInDock(bool shown);
 
 } // namespace fe10::ui

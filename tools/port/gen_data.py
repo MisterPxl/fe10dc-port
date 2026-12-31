@@ -582,7 +582,7 @@ def system_symbols():
     paths = glob.glob(os.path.join(sdk, 'usr/lib/system/*.tbd')) + \
         [os.path.join(sdk, 'usr/lib', n) for n in ('libc++.tbd', 'libc++abi.tbd', 'libSystem.B.tbd')] + \
         [os.path.join(sdk, 'System/Library/Frameworks/%s.framework/%s.tbd' % (f, f))
-         for f in ('AudioToolbox', 'CoreAudio', 'CoreFoundation', 'AVFAudio', 'CoreGraphics')]
+         for f in ('AudioToolbox', 'CoreAudio', 'CoreFoundation', 'AVFAudio', 'CoreGraphics', 'ApplicationServices')]
     out = set()
     for p in paths:
         if os.path.exists(p):

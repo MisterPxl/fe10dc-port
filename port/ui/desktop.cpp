@@ -20,7 +20,7 @@
 #include <windows.h>
 #include <shellapi.h>
 #elif defined(__APPLE__)
-#include <CoreGraphics/CoreGraphics.h>
+#include <ApplicationServices/ApplicationServices.h>
 #include <spawn.h>
 #include <sys/wait.h>
 extern char** environ;
@@ -216,4 +216,14 @@ bool startupShiftHeld() {
     return false;
 #endif
 }
+
+void showInDock(bool shown) {
+#ifdef __APPLE__
+    ProcessSerialNumber self{0, kCurrentProcess};
+    TransformProcessType(&self, shown ? kProcessTransformToForegroundApplication : kProcessTransformToUIElementApplication);
+#else
+    (void)shown;
+#endif
+}
+
 } // namespace fe10::ui
