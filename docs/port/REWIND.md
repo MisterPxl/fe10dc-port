@@ -267,7 +267,11 @@ entry is a restore without its lasting parts: random numbers, mod streams, music
 those; Cancel restores `gPresent`. No steps are taken meanwhile, and `fe10.units` refuses writes. Without a picture
 (offscreen runs) a caught Game Over goes back to the newest step at once, as before; `FE10_REWIND_ASK=1` opens the window.
 
-Check: `tools/port/script_checks/rewind_view/check.sh OUT_DIR SAVE_DIR` (13 lines, 20 seconds; the save comes from
+The mod menu (F1) has the input alone. Before that was handled, the window stood in front of the menu and Confirm in
+the menu also rewound behind it. Opening the menu now closes the window (the present comes back), and the restart window
+too. After a caught Game Over the window waits below the menu instead, until the button that closed the menu is released.
+
+Check: `tools/port/script_checks/rewind_view/check.sh OUT_DIR SAVE_DIR` (19 lines, 20 seconds; the save comes from
 `rewind_save.sh`). Also run: `b2` and `f` (mods and rewind), all PASS. A dump of the whole state before opening the window
 and after Cancel differs only in pointers, the AI target of three enemies (+0x3AC) and the cursor tile stored by the last save
 (GameData +0x9A). On the maps of the

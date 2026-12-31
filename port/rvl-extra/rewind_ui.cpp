@@ -3,7 +3,8 @@
    the map, and the map itself shows the selected one. Up/down pick a moment, left/right a turn,
    Confirm rewinds there, Cancel or the rewind button brings the present back. While it is open (and
    until every button is released after it) the game gets no input from the port. After a caught Game
-   Over it opens by itself; its last entry takes the Game Over. */
+   Over it opens by itself; its last entry takes the Game Over. The mod menu closes the window; after
+   a Game Over it covers it instead, and the window waits until the menu is gone. */
 #include "fe10/rewind.h"
 #include "fe10/restart.h"
 #include "fe10/checkpoints.h"
@@ -35,6 +36,7 @@ std::atomic<bool> gReq{false};
 int gReqWait;            /* frames a request may wait for the free cursor (map menu entry) */
 std::atomic<bool> gOpen{false};
 std::atomic<bool> gSwallow{false};
+bool gCovered;           /* the mod menu covered the window: what is held since then is no press here */
 int gSel;                /* selected point (rewind.h: 0 = oldest, the last one = the present) */
 int gShowWait;           /* frames until the map follows the selection (held direction) */
 int gSettle;             /* frames a press waited for the cursor to come to rest */
@@ -69,6 +71,8 @@ int openWindow() {
     if (!fe10_rewind_view_begin()) return 0;
     gAnim = 0;
     gRepeatAct = -1;
+    gReqWait = 0;
+    gCovered = false;
     gShowWait = 0;
     gToastFrames = 0;
     gSel = fe10_rewind_points() - 2;   /* the newest step is undone: confirming at once is a plain undo */
@@ -144,6 +148,7 @@ void draw() {
         }
         return;
     }
+    if (fe10_mods_menu_open()) return;
     const int n = fe10_rewind_points();
     const bool over = fe10_rewind_view_gameover() != 0;
     GTimeline t;
@@ -159,6 +164,7 @@ void draw() {
     t.hints = {{0, "Moment"}, {1, "Turn"}, {2, over ? "Give Up" : "Back"}, {3, undo ? "Rewind" : over ? "Game Over" : "Close"}};
     if (over && !undo) t.hints.erase(t.hints.begin() + 2);
     GPopupResult r = fe10_gamemenu_timeline(t);
+    if (gCovered) return;
     if (r.wheel) select(gSel + r.wheel, true);
     if (r.clicked == gSel) confirm();   /* a second click on the selected moment */
     else if (r.clicked >= 0) select(r.clicked, true);
@@ -310,8 +316,10 @@ void fe10_rewind_ui_frame(int drawUi) {
         fe10_mods_menu_toggle();
     }
     if (gReq.exchange(false)) {
-        if (gOpen) cancel();
-        else if (!fe10_mods_menu_open() && !fe10_restart_overlay_open() && !fe10_checkpoint_overlay_open()) {
+        if (gOpen) {
+            if (gReqWait > 0) gReqWait = 0;   /* "Rewind now" in the menu over a Game Over: the window is there */
+            else cancel();
+        } else if (!fe10_mods_menu_open() && !fe10_restart_overlay_open() && !fe10_checkpoint_overlay_open()) {
             if (gReqWait > 0 && !fe10_rewind_ready()) gReq = true;   /* wait for the free cursor */
             else if (fe10_rewind_enabled() && fe10_map_free_cursor() && !fe10_rewind_ready() && gSettle++ < 60) gReq = true;   /* pressed right after an action */
             else gSettle = 0, open();
@@ -321,7 +329,12 @@ void fe10_rewind_ui_frame(int drawUi) {
     if (gOpen) {
         if (!fe10_rewind_viewing()) {   /* the map is gone, or a script took it */
             close();
+        } else if (fe10_mods_menu_open()) {
+            if (fe10_rewind_view_gameover()) gCovered = true;
+            else close();
+        } else if (gCovered && now) {   /* the button that closed the menu */
         } else {
+            gCovered = false;
             int dir = 0;   /* with auto-repeat for held directions */
             bool pressed = false;
             {

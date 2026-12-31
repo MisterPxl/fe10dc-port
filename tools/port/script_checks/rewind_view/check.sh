@@ -1,9 +1,11 @@
 #!/bin/bash
 # The rewind window (docs/port/REWIND.md): the map shows the selected moment, Cancel brings the present back
-# without a trace, Confirm costs one use, a caught Game Over can be undone or taken.
+# without a trace, Confirm costs one use, a caught Game Over can be undone or taken. The mod menu (F1) closes the
+# window, or covers it after a Game Over; its keys do nothing in the window, nor in
+# the restart window.
 # usage: tools/port/script_checks/rewind_view/check.sh OUT_DIR SAVE_DIR
 #   SAVE_DIR  a folder with FE10_US.dat (and banner.bin) whose slot 1 has a battle save of the prologue's first
-#             turn: OUT_DIR/tmpl of rewind_save.sh. Four short games run side by side, about 20 seconds.
+#             turn: OUT_DIR/tmpl of rewind_save.sh. Seven short games run side by side, about 20 seconds.
 # Needs fe10_host (lib.sh) and the disc extract in orig/RFEE01/files. Rev 0 timing. Prints PASS/FAIL lines.
 set -e
 . "$(dirname "$0")/../lib.sh"
@@ -100,10 +102,65 @@ settle 200
 log MARK second
 rewindinfo
 B
+game menu 3 <<B &
+act 5 1 1
+nextturn
+settle 300
+act 6 1 1
+settle 200
+log MARK present
+dump
+key R
+wait 40
+key Up
+wait 40
+key F1
+wait 40
+key Down
+wait 20
+key Return
+wait 40
+key F1
+wait 60
+settle 200
+log MARK closed
+dump
+rewindinfo
+B
+game menuover 3 <<B &
+setflag gf_gameover
+act 5 1 1
+wait 600
+key F1
+wait 40
+key Return
+wait 40
+key F1
+wait 60
+log MARK covered
+rewindinfo
+key Return
+wait 60
+settle 200
+log MARK undone
+rewindinfo
+B
+game restart 3 <<B &
+restartopen
+wait 60
+key F1
+wait 40
+key Return
+wait 40
+key Down
+wait 20
+key Return
+wait 200
+B
 wait
 log() { tr -d '\r' < "$OUT/$1/game.log"; }
 part() { log "$1" | sed -n "/MARK $2 /,/MARK $3 /p"; }
-units() { part look "$1" "$2" | sed -nE 's/^fe10-bot: +unit +([0-9]+) (side [0-9] at [-0-9]+,[-0-9]+ hp [0-9]+) .* (lv [0-9]+ exp [0-9]+) .*/\1 \2 \3/p'; }
+units() { part "${3:-look}" "$1" "$2" | sed -nE 's/^fe10-bot: +unit +([0-9]+) (side [0-9] at [-0-9]+,[-0-9]+ hp [0-9]+) .* (lv [0-9]+ exp [0-9]+) .*/\1 \2 \3/p'; }
 uses() { log "$1" | sed -n "/MARK $2 /,\$p" | sed -nE 's/.*rewind ready [01], uses ([0-9]+)\/.*/\1/p' | head -1; }
 check() { if [[ $2 == "$3" ]]; then echo "PASS $1"; else echo "FAIL $1: ${2:-nothing}, not ${3:-nothing}"; fi; }
 differ() { if [[ -n $2 && $2 != "$3" ]]; then echo "PASS $1"; else echo "FAIL $1: ${2:-nothing}"; fi; }
@@ -122,3 +179,9 @@ check "or taken" "$(log take | grep -c 'the Game Over is accepted')" 1
 check "without a use" "$(uses take taken)" 0
 check "the last use" "$(uses spent first)" 1
 check "none is left after it" "$(uses spent second)" 1
+check "the mod menu opens over the window" "$(log menu | grep -c 'fe10-menu: open')" 1
+check "which closes and brings the present back" "$(units closed END menu)" "$(units present closed menu)"
+check "the keys of the menu rewind nothing" "$(uses menu closed)" 0
+check "nor after a Game Over" "$(uses menuover covered)" 0
+check "where the window is still there afterwards" "$(uses menuover undone)" 1
+check "the keys of the menu restart nothing" "$(log restart | grep -c 'restart chapter')" 0

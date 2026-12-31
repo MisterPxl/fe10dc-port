@@ -123,7 +123,7 @@ void fe10_restart_ui_frame(int drawUi) {
     }
     if (gOpen) {
         auto edge = [&](int a) { return (now & (1u << a)) && !(gPrev & (1u << a)); };
-        if (!fe10_restart_ready()) {
+        if (!fe10_restart_ready() || fe10_mods_menu_open()) {
             close();
         } else {
             int n = rows(), old = gSel;

@@ -1576,7 +1576,7 @@ GPopupResult fe10_gamemenu_timeline(const GTimeline& t) {
 }
 
 void fe10_gamemenu_message(const std::string& text_, int frames, bool warn) {
-    if (!popupArt()) return;
+    if (fe10_mods_menu_open() || !popupArt()) return;   /* never over the mod menu */
     PicBox pb = picBox();
     float u = pb.u;
     float sc = u * 0.95f;
