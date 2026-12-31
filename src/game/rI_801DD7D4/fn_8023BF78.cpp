@@ -130,9 +130,18 @@ static inline void post(FE* e, u32 fl) {
 }
 u32 fileTableLoad(const char* name, u32 fl) {
     FE* e;
+#if TARGET_PC
+    bool held = false;
+#endif
     if ((fl & 0x80) && (fl & 0x40)) fl &= ~0x40;
     e = fileTableFindByName(name);
     if (e != NULL) {
+#if TARGET_PC
+        /* in use from here on: fileNodeAlloc below evicts unused entries when the table is full,
+           this one too, before it is copied */
+        inc0(e);
+        held = true;
+#endif
         FE_EV("found", e, fl)
 #if TARGET_PC
         FE_OR(e, fl);
@@ -146,6 +155,10 @@ u32 fileTableLoad(const char* name, u32 fl) {
                     waitLoaded(e);
                     n = fileNodeAlloc();
                     fileNodeCreateCopy(n, name, e, fl, fileDecompressStartCallback);
+#if TARGET_PC
+                    dec0(e);   /* the copy holds it now */
+                    held = false;
+#endif
                     e = n;
                 }
             } else {
@@ -174,6 +187,9 @@ u32 fileTableLoad(const char* name, u32 fl) {
         else fileNodeInitFromMemory(e, name, a, fl);
     }
     waitLoaded(e);
+#if TARGET_PC
+    if (!held)
+#endif
     inc0(e);
     touch(e);
 #if TARGET_PC

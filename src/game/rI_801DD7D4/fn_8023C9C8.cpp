@@ -114,8 +114,13 @@ void fileTablePreload(const char* name, u32 fl) {
                     fn_80320978((s64)5 * ((*(u32*)0x800000F8 >> 2) / 1000));
 #endif
                 }
+#if TARGET_PC
+                fileNodeCreateCopy(fileNodeAlloc(), name, e, fl | 0x80000, fileDecompressStartCallback);
+                dec0(e);   /* not before: fileNodeAlloc evicts unused entries when the table is full */
+#else
                 dec0(e);
                 fileNodeCreateCopy(fileNodeAlloc(), name, e, fl | 0x80000, fileDecompressStartCallback);
+#endif
             } else {
 #if TARGET_PC
                 e->a58 = fn_8028C418(OSGetTime(), *(u32*)FE10_ABS(0x800000F8) >> 2);
