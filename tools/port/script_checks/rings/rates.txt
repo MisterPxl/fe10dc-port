@@ -1,0 +1,108 @@
+# The flat map has a margin of 7 columns and 6 rows. Critical rate and avoid, then nothing in turn 2. A priest cannot use a ring.
+wait 5830
+need 0 40 60000
+press 0x200 4 40
+press 0x200 4 40
+press 0x200 4 40
+wait 200
+log MARK ring2
+cursor 7 10
+wait 30
+press 0x100 4 60
+press 0x100 4 150
+pick Staff
+wait 60
+press 0x100 4 90
+shot
+press 0x100 4 90
+shot
+press 0x100 4 60
+press 0x100 4 400
+press 0x200 4 60
+press 0x200 4 60
+press 0x200 4 60
+log MARK ring3
+cursor 7 12
+wait 30
+press 0x100 4 60
+press 0x100 4 150
+pick Staff
+wait 60
+press 0x100 4 90
+shot
+press 0x100 4 90
+shot
+press 0x100 4 60
+press 0x100 4 400
+press 0x200 4 60
+press 0x200 4 60
+press 0x200 4 60
+log MARK fight2
+cursor 8 10
+wait 30
+press 0x100 4 60
+press 0x100 4 150
+pick Attack
+wait 60
+press 0x100 4 90
+press 0x100 4 90
+shot
+press 0x100 4 900
+log MARK fight3
+cursor 8 12
+wait 30
+press 0x100 4 60
+press 0x100 4 150
+pick Attack
+wait 60
+press 0x100 4 90
+press 0x100 4 90
+shot
+press 0x100 4 900
+log MARK fight4
+cursor 8 14
+wait 30
+press 0x100 4 60
+press 0x100 4 150
+pick Attack
+wait 60
+press 0x100 4 90
+press 0x100 4 90
+shot
+press 0x100 4 900
+log MARK priest
+cursor 7 14
+wait 30
+press 0x100 4 60
+press 0x100 4 150
+shot
+press 0x200 4 60
+press 0x200 4 60
+press 0x200 4 60
+log MARK enemies
+nextturn 30000
+wait 200
+log MARK later
+log MARK fight2
+cursor 8 10
+wait 30
+press 0x100 4 60
+press 0x100 4 150
+pick Attack
+wait 60
+press 0x100 4 90
+press 0x100 4 90
+shot
+press 0x100 4 900
+log MARK fight3
+cursor 8 12
+wait 30
+press 0x100 4 60
+press 0x100 4 150
+pick Attack
+wait 60
+press 0x100 4 90
+press 0x100 4 90
+shot
+press 0x100 4 900
+quit

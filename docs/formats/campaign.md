@@ -215,7 +215,7 @@ stays as in the record of the disc.
 | item | `effective` | Kinds of units it is effective against, in place of those of the copy: `armor`, `horse`, `flier`, `beast`, `dragon`. Only when `base` is a weapon or a staff. |
 | item | `classes` | The classes that this item can promote. Only when `base` is `IID_MASTERPROOF`, `IID_MASTERCROWN` or `IID_HOLYCROWN`. See [Promotion](#promotion). |
 | item | `reaver` | `true`: the weapon turns the [triangle](#reaver) around. Only when `base` is a sword, a lance, an axe or a tome. |
-| item | `effect` | What the weapon does beside its numbers: `drains`, `pierces`, `halves` or `backfires`. For a staff, `enrages` when `base` is `IID_SLEEP`, or `warps` when it is `IID_RESCUE`. See [Effects](#effects). |
+| item | `effect` | What the weapon does beside its numbers: `drains`, `pierces`, `halves` or `backfires`. For a staff, `enrages` when `base` is `IID_SLEEP`, `warps` when it is `IID_RESCUE`, or one that starts with `raises-` when it is `IID_MSHIELD`. See [Effects](#effects). |
 | item | `magic` | `true`: the weapon strikes as [magic](#magic). Only when `base` is a sword, a lance, an axe, a bow or a knife. |
 
 A staff heals like its `base`: `IID_LIVE` 10 HP, `IID_RELIVE` 20 and `IID_RECOVER` all, plus the magic of the user. Its `might` changes nothing.
@@ -270,13 +270,17 @@ Seen in the running game (2026-12-28, macOS ARM64, Rev 0, swords and axes): `too
 - `halves`: takes half of the HP that the target had when the fight started, rounded up, whatever the might, and the statistics. The triangle still changes its hit rate. It is never a critical hit. A second strike in the same fight takes as much again.
 - `backfires`: a strike that hits can take the HP of its user in place of the target's, with the whole damage, that of a critical hit too. It happens 31 times in 100, less one for each point of luck of the user: never from 31 on. The user can die of it. The target takes nothing, and the game says "No damage". The weapon is used up as always.
 
-Two effects are for a staff, and replace what the copied one does:
+These effects are for a staff, and replace what the copied one does:
 
 - `enrages` (`base` is `IID_SLEEP`): the target attacks anybody within reach, friend or foe, or goes to the nearest one, for five turns. The player cannot give orders to such a unit: it acts when the phase of its side ends, or in the turn of the computer. The staff hits as Sleep does, an enemy uses it by itself, and what cures Sleep cures it.
   It uses the status Shock of the disc, with its icon and its place in the save, and a mark in two bits of the unit (+0x112) that the game does not use. In a project with such a staff the status is called Berserk everywhere, also when a mastery skill of the disc gives the real Shock.
 - `warps` (`base` is `IID_RESCUE`): sends an ally next to the user to a free tile that the ally could enter, as far as half of the magic of the user, from 5 to 20 tiles. The computer never uses it.
+- `raises-attack`, `raises-defense`, `raises-critical` and `raises-avoid` (`base` is `IID_MSHIELD`): 10 more for an ally next to the user until the next phase of its side starts, so also when the enemies attack. The defense counts against every weapon, tomes too.
+  Only a unit with [`SID_GALLDRER`](#songs) can use such an item, with the rank of a staff that it asks for: give it `"rank": "E"`. These are the rings of the bard and the dancer in The Blazing Blade, with the numbers of its code.
+  One of them ends another, and every other status but the light of a torch and the barrier of a staff; every status ends it. No icon on the map shows it, only the numbers of a fight. It is kept in two fields of the unit (+0x112) that the save has.
 
 Seen in the running game (2026-12-29, macOS ARM64, Rev 0): `tools/port/script_checks/fury/check.sh NEW_FOLDER`: an enemy that attacks another enemy, one of the player's units enraged by an enemy, five turns each, Restore against it, and an ally sent to a tile. Not tried: a Battle Save while it lasts, and an allied unit.
+What raises a number: 2026-12-31, `rings/check.sh`, for the player and in the phase of the enemies, with and without the rules of the GBA games. Not tried: a Battle Save while it lasts, a unit of the side `ally`, and Windows. The `item` of an `area`: the same day, `hidden/check.sh`.
 
 <a id="magic"></a>With `magic`, a weapon counts half of the strength of its user, rounded down, strikes the resistance of the target and not its defense, and is never a critical hit. So it is at any distance. It can have an `effect` too: `drains` makes the Runesword of the GBA games. Its rank, its triangle and who can use it stay those of its type.
 
@@ -768,7 +772,9 @@ The first three points of a visit, who opens a chest or a door and what happens 
   and the `outro` too, and so do the next chapters. Nothing clears a flag, but a chapter that starts again has those it began with.
 - `"opens": [{"x": 3, "y": 2}]` on a moment of any kind opens these [doors](#doors) after its lines and its flags, without a key: a lever, for example, is an `area` of one tile.
   The camera goes to each one as it opens. One that is open already stays as it is.
-- A moment gives no item, and only a talk with `joins` changes a side.
+- `"item": "lamp"` on an `area` gives this item to the unit, after the lines. Such a moment needs no line. With a full pack the game asks what to drop.
+  With `"chance": 9` beside it, in percent, a unit that ends its move there finds it only so often, and can come back; whoever has the skill `SID_STEAL` always finds it. Nothing tells the player that there is one.
+- The other moments give no item, and only a talk with `joins` changes a side.
 - Each one but those of a turn, a death or an arrival takes a flag position while its chapter lasts, like a place: 96 at most with those and the flags of the campaign.
 
 <a id="talks-that-recruit"></a>A talk that recruits:

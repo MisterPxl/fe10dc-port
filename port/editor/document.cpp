@@ -432,6 +432,7 @@ void rename_refs(Project& p, Table table, const string& from, const string& to) 
                     p.stock.erase(std::remove(p.stock.begin(), p.stock.end(), from), p.stock.end());
                 else for (auto& i : p.stock) rename(i);
             }
+            for (auto& m : c.moments) rename(m.item);
             rename(c.prize);
         }
     }

@@ -194,7 +194,14 @@ Inv* unitEquipStaff(Unit* u, int idx) {
         return 0;                                                       \
     }
 
+#if TARGET_PC
+/* An item of a campaign that asks for more than its record can say (port/editor/campaign_host.cpp). The value makes it a definition. */
+int (*fe10_may_use)(void* unit, void* item) = 0;
+#endif
 int unitCanUseItem(Unit* u, Item* it) {
+#if TARGET_PC
+    if (fe10_may_use && !fe10_may_use(u, it)) return 0;
+#endif
     if (it->flags & 0x1FFFE00000ULL) {
         NEED(0x800000, lbl_804CA4D8)
         if ((it->flags & 0x1000000) && !(*(u16*)((u8*)u->job + 0xEE) & 0x20)) {

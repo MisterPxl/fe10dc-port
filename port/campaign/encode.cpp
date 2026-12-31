@@ -162,6 +162,7 @@ string chapter(const Chapter& c) {
                       optional("unit", m.unit) + optional("with", m.with) + (m.joins ? ", \"joins\": true" : "") +
                       (m.also.empty() ? "" : ", \"also\": " + ids(m.also)) +
                       (m.sets.empty() ? "" : ", \"set\": " + ids(m.sets)) +
+                      optional("item", m.item) + (m.chance ? ", \"chance\": " + to_string(m.chance) : "") +
                       (m.opens.empty() ? "" : ", \"opens\": " + list(m.opens, [](Tile t) { return "{\"x\": " + to_string(t.x) + ", \"y\": " + to_string(t.y) + "}"; }, false)) + "}";
            })) +
            (c.places.empty() ? "" : ",\n  \"places\": " + list(c.places, [](const Place& p) {

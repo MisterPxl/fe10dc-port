@@ -94,6 +94,10 @@ DRAW_FN(previewDispatchItemForUnit, fn_80034294_u)
 
 CMP_FN(previewDispatchStaffHitRate, unitStaffHitRate, unitInfoCardResistanceHitPanelDraw)
 
+#if TARGET_PC
+extern int (*fe10_item_raises)(void*); /* fn_801C92D0.c */
+u8* selectedItemSlotAddress(char*);
+#endif
 void previewDispatchResistance(Win8* self, Ctx* c)
 {
     int x, y, col;
@@ -106,6 +110,10 @@ void previewDispatchResistance(Win8* self, Ctx* c)
     gfxStateEnd();
     {
         MapUnit* u = armyUnitRecordFromIndex(c->x40);
+#if TARGET_PC   /* it raises another number, which this panel does not know */
+        if (fe10_item_raises && fe10_item_raises(fe10_p32(*(u32*)selectedItemSlotAddress((char*)&lbl_803CA870)))) unitInfoCardHpPanelDraw(u);
+        else
+#endif
         unitInfoCardResistancePanelDraw(armyUnitRecordFromIndex(c->x40), 7, 7 - ((BitUnit*)u)->x112_8);
     }
     self->x8->x30->flags &= ~0x10;

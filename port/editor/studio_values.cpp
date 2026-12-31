@@ -338,10 +338,13 @@ void Studio::item_values(Item& item) {
         reference("What it does",item.effect,{{"","As the copy"},{"enrages","The target attacks anybody"}});
     else if (item.base == "IID_RESCUE")
         reference("What it does",item.effect,{{"","As the copy"},{"warps","Sends an ally to a tile"}});
+    else if (item.base == "IID_MSHIELD")
+        reference("What it does",item.effect,{{"","As the copy"},{"raises-attack","Raises the attack"},{"raises-defense","Raises the defense"},{"raises-critical","Raises the critical rate"},{"raises-avoid","Raises the avoid"}});
     else if (!item.effect.empty() || (listed && rd::weapon_kind(listed->type) != "staff"))
         reference("Beside the damage",item.effect,{{"","As the copy"},{"drains","Gives the damage as HP"},{"pierces","Ignores the defense"},{"halves","Takes half of the HP"},{"backfires","May strike its user"}});
     if (item.effect == "enrages") wrap("For five turns the target obeys nobody: when its side has moved, it attacks somebody within reach, friend or foe.",faint);
     if (item.effect == "warps") wrap("An ally next to the user goes to a tile as far as half of the user's magic, and at least 5. The computer never uses it.",faint);
+    if (campaign::raises(item.effect)) wrap("10 more for an ally next to the user, until the next phase of its side. Only for who has the skill Galdrar, which lets others act again.",faint);
     if (item.effect == "backfires") wrap("Once in about three hits, its user takes the damage and not the target. Less often with luck, and never from 31 on.",faint);
     const auto own_kind = listed ? rd::weapon_kind(listed->type) : string{};
     bool magic = item.magic;

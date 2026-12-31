@@ -433,6 +433,7 @@ bases = lambda t, key, parse: {r[key]: r for r in parse(old)}
 taken = {s[-1] for r in db['characters'] for s in bases('characters', 'pid', fe10data.parse_persons)[r['base']]['skills'] if s.startswith('SID_EQ_') and len(s) == 8}
 taken |= {a[-1] for r in db['items'] for a in bases('items', 'iid', fe10data.parse_items)[r['base']]['attributes'] if a.startswith('eq')}
 owner = dict(zip(dict.fromkeys(r['only'] for r in db['items'] if 'only' in r), [c for c in 'ABCDEFGHI' if c not in taken]))
+raising = [r for r in db['items'] if r.get('effect', '').startswith('raises-')]  # who can use them is up to the host
 KINDS = {'armor': 'SFXC_ARMOR', 'horse': 'SFXC_KNIGHT', 'flier': 'SFXC_FLY', 'beast': 'SFXC_BEAST', 'dragon': 'SFXC_DRAGON'}
 for table, key, parse in (('classes', 'jid', fe10data.parse_jobs), ('characters', 'pid', fe10data.parse_persons),
                           ('items', 'iid', fe10data.parse_items)):
@@ -464,6 +465,10 @@ for table, key, parse in (('classes', 'jid', fe10data.parse_jobs), ('characters'
                 want['rank'] = letter(r['rank'])
             if 'only' in r:
                 want['attributes'] = [a for a in base['attributes'] if not a.startswith('eq')] + ['eq' + owner[r['only']]]
+            if r in raising:
+                want['help_msg'] = 'MH_IID_' + r['id']
+                if 'stat_bonus' in base:
+                    want['stat_bonus'] = dict.fromkeys(base['stat_bonus'], 0)
             if 'reaver' in r:
                 want['attributes'] = want.get('attributes', base['attributes']) + ['revatr']
             if 'effect' in r:
@@ -806,6 +811,10 @@ for n, (cid, ch) in enumerate(zip(slots, chapters)):
     check(cid + ': item won', re.findall(r'UnitGetItemShowing\(UnitGetByPID\("(\w+)"\), "(\w+)"\)', code) == ([(leader, 'IID_' + win['item'])] if 'item' in win else []))
     wanted = ' '.join((by_id['characters'][e['speaker']]['name'] + ': ' if 'speaker' in e else '') + e['text']
                       for e in [e for e, behind, _ in in_scenes(ch.get('events', [])) if 'side' not in e and not behind] + [v for v in places if v['kind'] == 'visit'])
+    hidden = [m for m in ch.get('moments', []) if 'item' in m]
+    found_at = [b.split('\n}', 1)[0] for b in code.split('event[area ')[1:]]
+    check(cid + ': items of the areas', sorted(('IID_' + m['item'], m.get('chance', 0)) for m in hidden) ==
+          sorted((re.findall(r'MindGetItem\("(\w+)"\)', b)[0], int(re.findall(r'GetRnd\(\w+\) <= (\w+)', b)[0], 0) + 1 if 'GetRnd' in b else 0) for b in found_at if 'MindGetItem(' in b))
     fights = [v for v in places if v['kind'] == 'arena']
     check(cid + ': arenas', all(code.count('%s(' % n) == len(fights) for n in ('CampaignArenaEnter', 'CampaignArenaPay', 'CampaignArenaFight', 'CampaignArenaPrize')) and
           len(arena_lines) == 9 * bool(fights))

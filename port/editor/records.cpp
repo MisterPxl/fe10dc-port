@@ -774,9 +774,12 @@ string add_records(Image& image, const Project& p, const std::map<string, int>& 
             }
             if (!i.effect.empty()) {
                 if (for_staff(i.effect)) {
-                    const bool rage = i.effect == "enrages";
-                    if (i.base != (rage ? "IID_SLEEP" : "IID_RESCUE"))
-                        return "Item " + i.id + ": a staff that " + i.effect + " has to copy " + (rage ? "IID_SLEEP." : "IID_RESCUE.");
+                    const string base = raises(i.effect) ? "IID_MSHIELD" : i.effect == "enrages" ? "IID_SLEEP" : "IID_RESCUE";
+                    if (i.base != base) return "Item " + i.id + ": a staff with the effect " + i.effect + " has to copy " + base + ".";
+                    if (raises(i.effect)) {
+                        r.text(8, "MH_" + iid(i.id)); // the help of the copied one speaks of resistance
+                        if (const uint32_t bonus = 0x38 + 4*(r.bytes[0x35] + r.bytes[0x36]); r.bytes[0x37] & 1) std::fill_n(r.bytes.begin() + bonus, 10, uint8_t(0)); // for who holds it
+                    }
                 } else if (type == "rod") return "Item " + i.id + ": " + i.base + " is a staff, and a staff does not strike.";
                 for (uint32_t n = for_staff(i.effect) ? 0 : r.bytes[0x35]; n-- > 0;) { // that of the copied one
                     auto kept = r.pointers.find(0x38 + 4*n);

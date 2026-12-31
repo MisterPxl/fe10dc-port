@@ -31,7 +31,7 @@ struct OwnModel { string person, folder, from; };
 struct Weapon { string id, effect; bool magic = false; };
 
 // A new item, the disc's item that it copies, and the one whose effect it has: the copied one, but for a staff that enrages or warps.
-struct ItemUse { string item, base, effect; };
+struct ItemUse { string item, base, effect; int raises = 0; }; // raises: which number of its target, see campaign::raises
 
 // A shop for those who carry an item: the script of its chapter, its tile in the scene, and the item.
 struct Members { string script; int x, y; string item; };

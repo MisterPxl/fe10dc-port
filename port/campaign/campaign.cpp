@@ -926,7 +926,13 @@ struct Catalog {
                 m.object({"id", "on", "turn"}, {"set", "opens"});
                 moment.turn = turns(m["turn"]);
             } else if (moment.kind == "area") {
-                m.object({"id", "on", "x", "y", "width", "height"}, {"set", "opens"});
+                m.object({"id", "on", "x", "y", "width", "height"}, {"set", "opens", "item", "chance"});
+                if (m.value.find("item")) moment.item = m["item"].ref(items, "item");
+                if (m.value.find("chance")) {
+                    moment.chance = m["chance"].number(1);
+                    if (moment.chance > 99) m["chance"].fail("expected an integer in 1..99");
+                    if (moment.item.empty()) m["chance"].fail("there is no item to find");
+                }
                 moment.position = position(m);
                 moment.width = m["width"].number(1);
                 moment.height = m["height"].number(1);
@@ -1050,7 +1056,7 @@ struct Catalog {
             if (v2) staged(e, line, stages[line.trigger]);
         });
         for (size_t i = 0; i < out.moments.size() && doc.error.empty(); ++i)
-            if (std::none_of(out.events.begin(), out.events.end(), [&](auto& e) { return e.trigger == out.moments[i].id; }))
+            if (out.moments[i].item.empty() && std::none_of(out.events.begin(), out.events.end(), [&](auto& e) { return e.trigger == out.moments[i].id; }))
                 doc["moments"].fail("no line of the dialogue plays at " + out.moments[i].id);
         std::set<std::pair<int, int>> taken;
         if (out.reach) taken.emplace(out.reach->target.x, out.reach->target.y);

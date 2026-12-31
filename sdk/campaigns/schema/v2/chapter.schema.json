@@ -656,8 +656,11 @@
               "x": {"$ref": "../common.schema.json#/definitions/natural"},
               "y": {"$ref": "../common.schema.json#/definitions/natural"},
               "width": {"type": "integer", "minimum": 1},
-              "height": {"type": "integer", "minimum": 1}
-            }
+              "height": {"type": "integer", "minimum": 1},
+              "item": {"description": "Optional. For the unit, after the lines. It needs no line then.", "$ref": "../common.schema.json#/definitions/id"},
+              "chance": {"description": "Optional, with item. In percent, each time a unit that cannot steal ends its move here.", "type": "integer", "minimum": 1, "maximum": 99}
+            },
+            "dependencies": {"chance": ["item"]}
           },
           {
             "type": "object",

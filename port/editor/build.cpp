@@ -978,8 +978,22 @@ Bytes chapter_script(const Project& p, const Chapter& c, const Slot& slot, const
                     s.op(0x45);
                     s.here(free);
                 }
+        if (m.chance) { // as the treasures in the desert of The Blazing Blade: a thief finds them, the others with luck
+            s.value("MindGetMe");
+            s.arg("SID_STEAL");
+            s.invoke("UnitTstSkill", 2);
+            const auto thief = s.skip_if_true();
+            s.value("GetRnd", 100);
+            s.arg(m.chance - 1);
+            s.op(0x32); // no more than that
+            const auto lucky = s.skip_if_true();
+            s.op(0x45); // it stays there
+            s.here(thief);
+            s.here(lucky);
+        }
         said(m);
         s.call("set", moment_flag(i));
+        if (!m.item.empty()) s.call("MindGetItem", iid(m.item));
         if (m.joins) { // as the disc. Nobody else can win them over any more
             for (size_t k = 0; k < c.moments.size(); ++k) if (k != i && c.moments[k].joins && m.recruits(c.moments[k].with)) s.call("set", moment_flag(k));
             s.call("UnitTransferToForceByPID", who(m.with), 0); // of startup.cmb. It skips who is not there any more
@@ -1654,6 +1668,9 @@ string build(const Project& p, const Disc& disc, const Disc& art, Built& out, in
     if (!problem.empty()) return problem;
 
     if (auto why = read("Mess/e_common.m", file); !why.empty()) return why;
+    for (auto& i : p.items)
+        if (const int number = raises(i.effect))
+            common["MH_" + iid(i.id)] = string("Raises the ") + std::array{"attack", "defense and resistance", "critical rate", "avoid"}[size_t(number - 1)] + " of an ally\nby 10 for one turn.";
     if (std::any_of(p.items.begin(), p.items.end(), [](auto& i) { return i.effect == "enrages"; })) common["MP_SHOCK"] = "Berserk"; // the status it borrows
     if (!messages(file, common, true)) return "Mess/e_common.m has an unknown layout.";
     result.files["Mess/e_common.m"] = file;
@@ -1680,7 +1697,7 @@ string build(const Project& p, const Disc& disc, const Disc& art, Built& out, in
         if (!add_flags(file, p.flags)) return "Scripts/startup.cmb has an unknown layout.";
         result.files["Scripts/startup.cmb"] = file;
     }
-    for (auto& i : p.items) result.effects.push_back({iid(i.id), i.base, i.effect == "enrages" ? "IID_BERSERK" : i.effect == "warps" ? "IID_WARP" : i.base});
+    for (auto& i : p.items) result.effects.push_back({iid(i.id), i.base, i.effect == "enrages" ? "IID_BERSERK" : i.effect == "warps" ? "IID_WARP" : i.base, raises(i.effect)});
     for (auto& i : p.items)
         if (i.magic || (!i.effect.empty() && i.effect != "drains" && !for_staff(i.effect))) result.weapons.push_back({iid(i.id), i.effect, i.magic});
     result.promotion.lines = campaign::own_promotions(p);

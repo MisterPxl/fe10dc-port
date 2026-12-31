@@ -1,0 +1,99 @@
+# The flat map has a margin of 7 columns and 6 rows. Attack and defense, then nothing in turn 2.
+wait 5830
+need 0 40 60000
+press 0x200 4 40
+press 0x200 4 40
+press 0x200 4 40
+wait 200
+log MARK ring0
+cursor 7 6
+wait 30
+press 0x100 4 60
+press 0x100 4 150
+pick Staff
+wait 60
+press 0x100 4 90
+shot
+press 0x100 4 90
+shot
+press 0x100 4 60
+press 0x100 4 400
+press 0x200 4 60
+press 0x200 4 60
+press 0x200 4 60
+log MARK ring1
+cursor 7 8
+wait 30
+press 0x100 4 60
+press 0x100 4 150
+pick Staff
+wait 60
+press 0x100 4 90
+shot
+press 0x100 4 90
+shot
+press 0x100 4 60
+press 0x100 4 400
+press 0x200 4 60
+press 0x200 4 60
+press 0x200 4 60
+log MARK fight0
+cursor 8 6
+wait 30
+press 0x100 4 60
+press 0x100 4 150
+pick Attack
+wait 60
+press 0x100 4 90
+press 0x100 4 90
+shot
+press 0x100 4 900
+log MARK fight1
+cursor 8 8
+wait 30
+press 0x100 4 60
+press 0x100 4 150
+pick Attack
+wait 60
+press 0x100 4 90
+press 0x100 4 90
+shot
+press 0x100 4 900
+log MARK fight4
+cursor 8 14
+wait 30
+press 0x100 4 60
+press 0x100 4 150
+pick Attack
+wait 60
+press 0x100 4 90
+press 0x100 4 90
+shot
+press 0x100 4 900
+log MARK enemies
+nextturn 30000
+wait 200
+log MARK later
+log MARK fight0
+cursor 8 6
+wait 30
+press 0x100 4 60
+press 0x100 4 150
+pick Attack
+wait 60
+press 0x100 4 90
+press 0x100 4 90
+shot
+press 0x100 4 900
+log MARK fight1
+cursor 8 8
+wait 30
+press 0x100 4 60
+press 0x100 4 150
+pick Attack
+wait 60
+press 0x100 4 90
+press 0x100 4 90
+shot
+press 0x100 4 900
+quit

@@ -1387,6 +1387,12 @@ void Studio::moment_fields(int index) {
         number("Columns",m.width,1,columns-m.position.x);
         number("Rows",m.height,1,lines-m.position.y);
         wrap("Once, when a player unit ends its move here.",faint);
+        reference("Gives",m.item,with("Nothing",records(doc.project.items)));
+        if (m.item.empty()) m.chance = 0;
+        else {
+            number("Chance to find it",m.chance,0,99);
+            wrap(m.chance ? "In percent, each time. Who can steal always finds it. Nothing says that it is there." : "0: whoever comes first gets it.",faint);
+        }
         return;
     }
     std::vector<Record> players, foes, others, all;

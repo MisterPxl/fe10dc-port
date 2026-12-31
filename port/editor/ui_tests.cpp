@@ -1462,7 +1462,7 @@ static int run() {
     CHECK(q.items[0].only.empty() && q.items[0].effective.empty() && !q.items[0].reaver && !q.items[0].magic && encode(q) == whole);
     while (tale.dirty()) hit("undo");
     CHECK(back());
-    for (auto [base,effect] : {std::pair{"IID_SLEEP","enrages"},std::pair{"IID_RESCUE","warps"}}) { // two staves have a list of their own
+    for (auto [base,effect] : {std::pair{"IID_SLEEP","enrages"},std::pair{"IID_RESCUE","warps"},std::pair{"IID_MSHIELD","raises-avoid"}}) { // these staves have a list of their own
         auto& draft = const_cast<Document&>(tale); // the picker of the copied item has no staff in this catalog
         draft.before_change();
         draft.project.items[0].base = base;

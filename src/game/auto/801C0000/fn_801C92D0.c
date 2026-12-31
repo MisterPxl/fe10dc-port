@@ -7,6 +7,9 @@ FE10_PROTO unsigned char * selectedItemSlotAddress(char *);
 FE10_PROTO void battleStaffExpAward(void *);
 FE10_PROTO void unitHolyWaterStatusSet(void *, void *, unsigned char);
 FE10_PROTO void itemApplyUseEffect(void *, void *, int);
+FE10_PROTO void fe10_raise(void *, int); /* fn_8010889C.cpp */
+/* What a campaign's copy of this staff raises, 1 to 4, or 0 (port/editor/campaign_host.cpp). The value makes it a definition. */
+FE10_PROTO int (*fe10_item_raises)(void *) = 0;
 #else
 M2C_UNK battleInitDuelFromTemplates();
 M2C_UNK weaponSlotSetAndDispatch();
@@ -25,7 +28,15 @@ s32 itemUseMShield(s32 arg0) {
     battleInitDuelFromTemplates(lbl_803C8E80, M2C_FIELD(lbl_803CA870, s32 *, 0), M2C_FIELD(lbl_803CA870, s32 *, 4));
 #endif
     weaponSlotSetAndDispatch(lbl_803C8E80, (s8) M2C_FIELD(lbl_803CA870, u8 *, 0xE));
+#if TARGET_PC
+    {
+        int kind = fe10_item_raises ? fe10_item_raises(fe10_p32(*(u32*)selectedItemSlotAddress(lbl_803CA870))) : 0;
+        if (kind) fe10_raise(lbl_803C8E80 + 0x5B0, kind);
+        else unitHolyWaterStatusSet(lbl_803C8E80 + 0x5B0, lbl_803C8E80 + 0x4A0, 7);
+    }
+#else
     unitHolyWaterStatusSet(lbl_803C8E80 + 0x5B0, lbl_803C8E80 + 0x4A0, 7);
+#endif
     battleStaffExpAward(lbl_803C8E80);
 #if TARGET_PC
     itemApplyUseEffect(fe10_p32(*(u32*)selectedItemSlotAddress(lbl_803CA870)), fe10_i2p(arg0), 0);

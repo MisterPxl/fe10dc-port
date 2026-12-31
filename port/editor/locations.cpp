@@ -57,6 +57,8 @@ std::vector<Link> references(const Project& p, Table table, const string& id) {
         for (size_t i = 0; i < c.places.size(); ++i)
             if (table == Table::Items ? c.places[i].item == id || c.places[i].needs == id || std::count(c.places[i].stock.begin(),c.places[i].stock.end(),id) : table == Table::Characters && (c.places[i].speaker == id || std::count(c.places[i].opponents.begin(),c.places[i].opponents.end(),id)))
                 links.push_back({label+kind_name(c.places[i])+" "+to_string(i+1),path+"places/"+to_string(i)});
+        if (table == Table::Items)
+            for (size_t i = 0; i < c.moments.size(); ++i) if (c.moments[i].item == id) links.push_back({label+"Moment "+c.moments[i].id,path+"moments/"+to_string(i)});
         if (table == Table::Items && c.prize == id) links.push_back({label+"Victory",path+"victory"});
     }
     return links;

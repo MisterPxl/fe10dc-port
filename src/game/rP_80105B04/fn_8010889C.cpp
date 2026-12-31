@@ -111,6 +111,19 @@ int fe10_enraged(void* p) {
     Hist* h = (Hist*)p;
     return h->f3 != 0 && h->lo == 1;
 }
+/* A campaign's item that raises a number of its target for one turn, 1 to 4: in the same two bits. G0 says so with 3 turns, which
+   the game never gives it. The next phase of the side of the unit ends it, whatever is set after it too. */
+void fe10_raise(void* p, int kind) {
+    Hist* h = (Hist*)p;
+    if (h->lock) return;
+    Reset(h);
+    h->g0 = 3;
+    h->lo = kind - 1;
+}
+int fe10_raised(void* p) {
+    Hist* h = (Hist*)p;
+    return h->g0 == 3 ? h->lo + 1 : 0;
+}
 #endif
 void unitStatusSetSlotA(Hist* h, UnitA* u, u8 v) {
     if (h->lock) return;
@@ -181,6 +194,10 @@ void unitTimersTick(Hist* h, int mode) {
         if (h->g3) h->g3--;
         if (h->g2) h->g2--;
         if (h->g1) h->g1--;
+#if TARGET_PC
+        if (h->g0 == 3) h->g0 = h->lo = 0; /* fe10_raise */
+        else
+#endif
         if (h->g0) h->g0--;
         if (h->h1) h->h1--;
         if (h->h0) h->h0--;

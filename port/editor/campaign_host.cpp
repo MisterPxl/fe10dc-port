@@ -37,6 +37,11 @@ extern int (*fe10_promotes)(void* unit, void* item);  // in unitCanUsePromoteIte
 extern int fe10_promotion_by_item;                    // in unitExpUntilLevelCap, no experience for a promotion
 extern void (*fe10_ai_unit)(void* unit);               // in procCpSetupOrderRun, before the computer moves a unit; 0 after the last one
 extern int fe10_everyone_hostile;                     // in disposFilesLoad, for as long as it is set
+extern void (*fe10_raised_numbers)(void* a, void* d, int final); // in battleStatsPrepare, for both sides of a fight
+extern int (*fe10_item_raises)(void* item);            // in itemUseMShield, what a copy of the staff does instead
+extern int (*fe10_may_use)(void* unit, void* item);    // in unitCanUseItem
+int unitHasHeronSongSkill(void* unit);                // SID_GALLDRER
+int fe10_raised(void* status);                        // what such a staff has raised for a unit, 1 to 4, or 0
 int fe10_enraged(void* status);                       // in unitStatusClearAll, whether the status word of a unit (+0x110) says so
 void* residentSymbolFind(const char* name);                  // the game's records by name, 0 without one
 extern int (*fe10_weapon_strike)(void* a, void* d);   // in battleBlowResolve, for each strike before it takes HP
@@ -65,6 +70,7 @@ std::optional<Session> session;
 struct Effect { const char *name, *base; };
 std::vector<Effect> effects; // the item, and the item whose effect it has
 std::vector<Effect> copies;  // the same without the _UFX
+std::vector<std::pair<const char*, int>> raising; // items, and which number they raise
 std::vector<Effect> people;  // characters, and those they copy
 
 bool playing = false; // a campaign, or one of its chapters from the editor
@@ -248,6 +254,22 @@ void weapon_effect(uint8_t* own, uint8_t* other) {
     put(own, 0x448, std::max(1, (int8_t((target ? target : other)[0x114]) + 1)/2));
     put(own, 0x454, 0), put(own, 0x458, 0);
 }
+// Those of the ROM of The Blazing Blade (0x08029364): attack, defense against whatever strikes, critical rate, avoid.
+void raised_numbers(void* a, void* d, int final) {
+    constexpr int fields[]{0x448, 0x44a, 0x454, 0x450}; // in the order of campaign::raises
+    for (auto* own : {static_cast<uint8_t*>(a), static_cast<uint8_t*>(d)}) {
+        const int kind = fe10_raised(own + 0x110);
+        if (!kind || (kind <= 2) != (final != 0)) continue; // the rules of a script count the attack again
+        put(own, fields[kind - 1], number(own, fields[kind - 1]) + 10);
+    }
+}
+int item_raises(void* item) {
+    const auto* name = item ? static_cast<const char*>(fe10_p32(*static_cast<const uint32_t*>(item))) : nullptr;
+    for (auto& [id, kind] : raising) if (name && !std::strcmp(name, id)) return kind;
+    return 0;
+}
+int may_use(void* unit, void* item) { return !item_raises(item) || unitHasHeronSongSkill(unit); } // as bards and dancers
+
 void weapon_effects(void* a, void* d) {
     weapon_effect(static_cast<uint8_t*>(a), static_cast<uint8_t*>(d));
     weapon_effect(static_cast<uint8_t*>(d), static_cast<uint8_t*>(a));
@@ -477,7 +499,8 @@ void mount() {
 }
 
 void share_effects(const std::vector<rd::ItemUse>& items) {
-    for (const auto& [item, base, use] : items) {
+    for (const auto& [item, base, use, raised] : items) {
+        if (raised) raising.push_back({keep(item), raised}), fe10_raised_numbers = raised_numbers, fe10_item_raises = item_raises, fe10_may_use = may_use;
         const Effect effect{keep(item + "_UFX"), keep(use + "_UFX")};
         if (effect.name && effect.base) effects.push_back(effect);
         if (use == "IID_BERSERK") fe10_ai_unit = enraged_acts;

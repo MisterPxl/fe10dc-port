@@ -26,9 +26,15 @@ inline constexpr const char* terrain_numbers[]{"avoid", "def", "res", "heal"};
 inline constexpr const char* effective_kinds[]{"armor", "horse", "flier", "beast", "dragon"};
 // What a weapon does beside its numbers. drains: who strikes gets the damage as HP. pierces: as if the target had no defense, or no resistance.
 // halves: half of the HP the target has, whatever the statistics, and never a critical hit. backfires: may strike its user instead.
-// The last two are for a staff. enrages: its target attacks whoever is near, for five turns. warps: sends an ally to a tile.
-inline constexpr const char* weapon_effects[] = {"drains", "pierces", "halves", "backfires", "enrages", "warps"};
-inline bool for_staff(const std::string& effect) { return effect == "enrages" || effect == "warps"; }
+// The others are for a staff. enrages: its target attacks whoever is near, for five turns. warps: sends an ally to a tile.
+inline constexpr const char* weapon_effects[] = {"drains", "pierces", "halves", "backfires", "enrages", "warps",
+                                                   "raises-attack", "raises-defense", "raises-critical", "raises-avoid"};
+// Which number of an ally a staff raises for a turn, by 10: 1 to 4 in the order above, or 0.
+inline int raises(const std::string& effect) {
+    for (int i = 0; i < 4; ++i) if (effect == weapon_effects[6 + i]) return i + 1;
+    return 0;
+}
+inline bool for_staff(const std::string& effect) { return effect == "enrages" || effect == "warps" || raises(effect); }
 // Who pays a cost to enter a terrain.
 inline constexpr const char* terrain_walkers[]{"foot", "armor", "mage", "rider", "flier", "thief", "brigand"};
 // The ground texture of a terrain on a flat map.
@@ -197,6 +203,8 @@ struct Moment {
     bool joins = false;   // talk: `with`, who is not the player's, joins the army after the lines
     std::vector<std::string> sets{}; // flags of the campaign, after the lines
     std::vector<Tile> opens{};       // doors of the chapter, after the lines
+    std::string item{};   // area: for the unit, after the lines
+    int chance = 0;       // area with an item: in percent, each time a unit without SID_STEAL ends its move there. 0: always found
     std::vector<std::string> also{}; // talk that joins: the other units who join with `with`, if they still live
     bool recruits(const std::string& id) const { return joins && (with == id || std::find(also.begin(), also.end(), id) != also.end()); }
 };

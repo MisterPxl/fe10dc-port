@@ -1004,7 +1004,7 @@ class Format2Tests(Project):
                               ({"effective": ["horse", "horse"]}, "#/items/0/effective/1: duplicate kind"), ({"effective": ["ship"]}, "#/items/0/effective/0: expected one of"),
                               ({"reaver": True}, None), ({"reaver": False}, "#/items/0/reaver: expected true, or no such field"), ({"reaver": 1}, "#/items/0/reaver"),
                               ({"magic": True}, None), ({"magic": False}, "#/items/0/magic: expected true, or no such field"), ({"effect": "backfires", "magic": True}, None),
-                              ({"effect": "drains"}, None), ({"effect": "enrages"}, None), ({"effect": "warps"}, None), ({"effect": "halves", "reaver": True}, None), ({"effect": "burns"}, "#/items/0/effect: expected one of")):
+                              ({"effect": "drains"}, None), ({"effect": "enrages"}, None), ({"effect": "warps"}, None), ({"effect": "raises-attack"}, None), ({"effect": "raises-luck"}, "#/items/0/effect: expected one of"), ({"effect": "halves", "reaver": True}, None), ({"effect": "burns"}, "#/items/0/effect: expected one of")):
             with self.subTest(more=more):
                 self.write("database.json", dict(database, items=[dict(database["items"][0], **more)] + database["items"][1:]))
                 self.check(problem, target=True)
@@ -1117,7 +1117,9 @@ class Format2Tests(Project):
                 ([turn], None), ([area], None), ([talk], None), ([dict(talk, **{"with": "sentry"})], None),
                 ([battle], None), ([dict(battle, **{"with": "courier"})], None),
                 ([dict(turn, id="start")], "#/moments/0/id: duplicate ID start"), ([turn, area], "#/moments/1/id: duplicate ID soon"),
-                ([turn, dict(area, id="never")], "#/moments: no line of the dialogue plays at never"),
+                ([turn, dict(area, id="never")], "#/moments: no line of the dialogue plays at never"), ([turn, dict(area, id="never", item="lamp", chance=9)], None),
+                ([dict(area, item="gold")], "unknown item gold"), ([dict(area, item="lamp", chance=100)], "#/moments/0/chance: expected an integer in 1..99"),
+                ([dict(area, chance=9)], "#/moments/0/chance: there is no item to find"), ([dict(turn, item="lamp")], "unknown field item"),
                 ([dict(turn, on="visit")], "#/moments/0/on: expected one of turn area talk battle death arrival"),
                 ([dict(turn, turn=0)], "#/moments/0/turn: expected an integer in 1.."), ([dict(turn, turn=99)], "#/moments/0/turn: expected an integer in 1..98"),
                 ([dict(turn, x=1)], "unknown field x"), ([without(turn, "turn")], "missing field turn"),

@@ -401,8 +401,9 @@ string stage(const Project& p, int index, Project& out, std::vector<int>& from, 
             }), place.sets.end());
         // One whose lines all wait for a flag has nothing to say.
         map.moments.erase(std::remove_if(map.moments.begin(), map.moments.end(), [&](auto& m) {
-            return std::none_of(map.events.begin(), map.events.end(), [&](auto& e) { return e.trigger == m.id; });
+            return m.item.empty() && std::none_of(map.events.begin(), map.events.end(), [&](auto& e) { return e.trigger == m.id; });
         }), map.moments.end());
+        for (auto& m : map.moments) if (auto why = equip(m.item); !why.empty()) return why;
         for (auto& u : map.units) if (map.recruits(u.id)) out.army.push_back(u.character);
         for (auto& place : map.places) {
             if (!place.speaker.empty())

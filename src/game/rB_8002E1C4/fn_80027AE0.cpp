@@ -99,6 +99,8 @@ static inline int ne(int a, int b) { return a != b; }
 void fe10_scripts_forecast(void* b, void* a, void* d);   /* script mods (port/mods) */
 /* The weapons of a campaign that pierce or halve (port/editor/campaign_host.cpp). The value makes it a definition: the host link takes a common symbol for a missing one. */
 void (*fe10_weapon_effects)(void* a, void* d) = 0;
+/* What an item of a campaign has raised for a turn: the critical rate and the avoid before the final rates, then attack and defense. */
+void (*fe10_raised_numbers)(void* a, void* d, int final) = 0;
 #endif
 void battleStatsPrepare(Battle* b, BU* a, BU* d, int quiet) {
     if (!(b->f15ec & 1)) {
@@ -114,6 +116,9 @@ void battleStatsPrepare(Battle* b, BU* a, BU* d, int quiet) {
         battleStatsAffinityBonusFill(a);
         if (!(b->f15ec & 1)) battleStatsAffinityBonusFill(d);
     }
+#if TARGET_PC
+    if (d && !(b->f15ec & 1) && fe10_raised_numbers) fe10_raised_numbers(a, d, 0);
+#endif
     if (!(b->f15ec & 1)) {
         battleFinalHitCritCompute(a, d);
         battleFinalHitCritCompute(d, a);
@@ -128,6 +133,7 @@ void battleStatsPrepare(Battle* b, BU* a, BU* d, int quiet) {
     }
 #if TARGET_PC
     if (d) fe10_scripts_forecast(b, a, d);   /* the stats are final here (preview, battle start, every exchange) */
+    if (d && !(b->f15ec & 1) && fe10_raised_numbers) fe10_raised_numbers(a, d, 1);
     if (d && fe10_weapon_effects) fe10_weapon_effects(a, d); /* whatever the rules of a script made of them */
 #endif
     if (quiet == 0) {
