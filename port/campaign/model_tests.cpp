@@ -204,6 +204,8 @@ int main() {
         drawn.chapters[0].music = "ford.wav"; // it goes with the pictures
         drawn.chapters[1].music = "BGM_MAP04";
         drawn.chapters[1].preparations = true;
+        drawn.chapters[1].fog = 3;
+        drawn.classes[0].own.sight = 8;
         std::ofstream(copy / "art/ford.wav") << "a song";
         const std::vector<std::string> named{"army/eyes.png", "army/lance.model", "army/nell.model", "army/nell.png", "ford.wav", "knife.png", "views/dusk.png", "views/hall.png", "views/sea.png"};
         CHECK(fe10::campaign::art_files(drawn) == named && fe10::campaign::art_files(*next).empty());
@@ -218,7 +220,8 @@ int main() {
               again->chapters[0].events[0].side == "center" && again->chapters[1].events[0].background == "s/f94" &&
               again->items[0].icon == "knife.png" && again->items[1].icon.empty() &&
               again->chapters[0].music == "ford.wav" && again->chapters[1].music == "BGM_MAP04" &&
-              !again->chapters[0].preparations && again->chapters[1].preparations);
+              !again->chapters[0].preparations && again->chapters[1].preparations &&
+              !again->chapters[0].fog && again->chapters[1].fog == 3 && again->classes[0].own.sight == 8 && !again->classes[1].own.sight);
         fs::remove_all(own);
         CHECK(pictured.open(copy, error) && pictured.save(*next).empty() && files.open(copy, error));
     }

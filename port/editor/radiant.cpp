@@ -114,6 +114,7 @@ string lay(const Project& p, const Chapter& c, Plan& out, bool standing) {
         return "Choose the bmap0101 scene or a flat map in Chapter settings.";
     out.map = disc_scene; // the slot of the prologue, also for a flat map
     out.flat = c.radiant->map == flat_scene;
+    out.fog = c.fog;
     auto origin = c.radiant->origin;
     if (out.flat) {
         // The border keeps units off the edge. The disc's smallest chapter maps are about this large.

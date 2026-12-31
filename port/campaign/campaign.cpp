@@ -354,6 +354,10 @@ struct Catalog {
         numbers("growths", grown, out.growths);
         numbers("caps", grown, out.caps);
         numbers("gains", grown, out.gains);
+        if (record.value.find("sight")) {
+            out.sight = record["sight"].number();
+            if (*out.sight > farthest_sight) record["sight"].fail("expected an integer in 0.." + std::to_string(farthest_sight));
+        }
         if (record.value.find("ranks")) {
             auto group = record["ranks"];
             const Keys types(std::begin(weapon_types), std::end(weapon_types));
@@ -395,7 +399,7 @@ struct Catalog {
         };
         auto picture = [&](Field record, const char* name, std::string& out) { stored(record, name, out, ".png", "picture"); };
         db["classes"].each([&](Field c) {
-            c.object({"id", "name", "move"}, fields({"caps", "gains", "ranks", "skills", "looks", "promotes"}, {"radiant", "base"}));
+            c.object({"id", "name", "move"}, fields({"caps", "gains", "sight", "ranks", "skills", "looks", "promotes"}, {"radiant", "base"}));
             project.classes.push_back({{c["id"].define(classes), c["name"].text()}, c["move"].number()});
             if (c.value.find("radiant")) project.classes.back().radiant = c["radiant"].id();
             base(c, "JID_", project.classes.back().base);
@@ -727,7 +731,7 @@ struct Catalog {
     void chapter(Field doc, Chapter& out) {
         std::map<std::string, Stage> stages; // by trigger
         const bool v2 = format == 2;
-        doc.object({"name", "map", "units", "victory", "defeat", "events"}, v2 ? Keys{"radiant", "heights", "props", "places", "moments", "music", "preparations", "next", "depart"} : Keys{"radiant", "heights", "props"});
+        doc.object({"name", "map", "units", "victory", "defeat", "events"}, v2 ? Keys{"radiant", "heights", "props", "places", "moments", "music", "fog", "preparations", "next", "depart"} : Keys{"radiant", "heights", "props"});
         out.name = doc["name"].text();
         if (doc.value.find("radiant")) {
             auto scene = doc["radiant"];
@@ -738,6 +742,11 @@ struct Catalog {
             out.music = doc["music"].text();
             if (own_music(out.music) ? !portable_path(out.music) : (doc["music"].disc("BGM_"), false))
                 doc["music"].fail("expected a portable relative path to a .wav file");
+        }
+        if (doc.value.find("fog")) {
+            doc["fog"].object({"turn"});
+            out.fog = doc["fog"]["turn"].number(1);
+            if (out.fog > last_turn) doc["fog"]["turn"].fail("expected an integer in 1.." + std::to_string(last_turn));
         }
         if (doc.value.find("preparations")) {
             out.preparations = doc["preparations"].boolean();

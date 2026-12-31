@@ -102,7 +102,7 @@ Checks:
 | 0x0E | s8,s8 | `shadow_center` → map+0xAD/AE, about (w/2, h/2) | C |
 | 0x10 | u8 | `shadow_size` → map+0xAF (32 or 64); half of it is the ortho extent (`mapOverheadTextureStageSetup`) | C |
 | 0x11 | u8 | → map+0xB0: border width in tiles. `mapGridBuildFromScenery` sets the playable rectangle `Map +8..+0xB` to `border .. w - border`, `border .. h - border`; the AI skips units outside it (`MapOutU`, rQ `aiBuildUnitOrder`). 10 on `bmap0101` (see SERVICES.md, fe10.units 1.5) | C |
-| 0x12 | u8 | `fow_fill` → `lbl_804CA734`: fill byte of the fog/shadow tile texture (`fn_80144xxx` l.2871) | C |
+| 0x12 | u8 | `fow_fill` → `lbl_804CA734`: light of the tiles in the dark, 255 as bright as the others (`fogBufferRebuild`). 50 to 120 on the fog maps, 120 to 255 where only the outside is dark | V |
 | 0x13 | u8 | skipped | V |
 | 0x14 | u32 | flags, see below | C |
 | 0x18 | u8 | grid overlay alpha (→ map+0xBB; replaced at draw time by the option value, fn_80134000.c l.2307) | G |
@@ -119,7 +119,7 @@ Flags @0x14:
 |---|---|---|
 | 0x10000000 | roof layer active. Set in exactly the 33 maps that have `roofpanel`/`roofindex` and roof props | V |
 | 0x40000000 | props drawn in 3 extra passes (`sceneryDrawEntriesByFlags`) | C |
-| 0x000C0000 | `lbl_804CB830`: 0x80000 → 1, 0xC0000 → 2, 0x40000 → 3. Value 1 appears on the night maps 2-2, 3-P, 3-1, 3-6, 4-1 and is excluded by several systems (`!= 1 && != 2`), so it is probably fog of war. Value 3 builds a darkened tile texture with `fow_fill` | G |
+| 0x000C0000 | `lbl_804CB830`: 0x80000 → 1, 0xC0000 → 2, 0x40000 → 3. Value 1 appears on the night maps 2-2, 3-P, 3-1, 3-6, 4-1 and is excluded by several systems (`!= 1 && != 2`), and it is fog of war: `SetSight(1)` hides the enemies out of sight (`script_checks/fog`). Value 3 builds a darkened tile texture with `fow_fill` | G |
 | 0x01F00000 | `lbl_804CB834` enum (0..0x15, `sceneryPickSightAndWeather`), copied into the battle struct +0x15FC (battle background set?) | G |
 | 0x20000000, low bits 0x01..0x80 | set on almost all maps, meaning unknown | – |
 
@@ -854,7 +854,7 @@ Bits that only the port knows (`#if TARGET_PC`), for campaigns: 0x100 in the mod
 
 - Which US difficulty uses which dispos file. Read the settings byte +0x11 at runtime.
 - Unit bytes 0x11 (high values), 0x13, 0x14..0x1B (stat modifiers?), 0x1C, and the 0x1D/0x1E facing encoding. Also group byte 3.
-- map.bin: the low flag bits; what the `lbl_804CB834` enum (flags 0x1F00000) selects; whether fow_mode 1 really is fog of war.
+- map.bin: the low flag bits; what the `lbl_804CB834` enum (flags 0x1F00000) selects.
 - map.bin: which light set (0 or 1) lights props versus units; consumers of mapshader +0x54..0x69 and the shader version-2 material override fields.
 - map.bin: the `easeInCurve` y-scale curve (desc flag 0x10000000), several descriptor flag bits, the exact meaning of the maplink bits, and the old 'B' layout of 6 zbg files.
 - Trigger kinds 2, 13, 17, 18 and 19. Exact hook points of kinds 3 vs 6 and 7 vs 15.

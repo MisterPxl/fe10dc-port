@@ -1,0 +1,44 @@
+# A torch, then a staff in hand. The flat map has a margin of 7 columns and 6 rows.
+wait 5830
+need 0 40 60000
+press 0x200 4 40
+press 0x200 4 40
+press 0x200 4 40
+wait 200
+shot
+log MARK torch
+cursor 7 6
+wait 30
+press 0x100 4 60
+press 0x100 4 150
+shot
+pick Items
+wait 60
+press 0x2 4 60
+shot
+press 0x100 4 60
+shot
+press 0x100 4 300
+shot
+wait 200
+log MARK beacon
+cursor 32 23
+wait 30
+press 0x100 4 60
+press 0x100 4 150
+pick Staff
+wait 60
+press 0x100 4 90
+shot
+press 0x1 4 40
+press 0x1 4 40
+press 0x1 4 40
+press 0x1 4 40
+press 0x1 4 40
+press 0x1 4 40
+shot
+press 0x100 4 60
+press 0x100 4 400
+shot
+wait 200
+quit

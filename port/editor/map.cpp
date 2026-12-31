@@ -259,6 +259,9 @@ string scene(Bytes& archive, const Plan& plan, const Disc& disc) {
             if (auto why = repaint(image, plan, layer); !why.empty()) return why;
         }
     }
+    if (plan.fog) for (auto& label : image.labels)
+        if (const string end = ":mapdata"; label.name.size() > end.size() && label.name.compare(label.name.size() - end.size(), end.size(), end) == 0 && label.offset + 0x12 < image.data.size())
+            image.data[label.offset + 0x12] = fog_shade;
     // The game finds the layers of a map by the map's name.
     const string old = string(disc_scene) + ":";
     if (!plan.flat) for (auto& label : image.labels)

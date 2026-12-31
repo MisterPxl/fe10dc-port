@@ -358,7 +358,7 @@ class Format2Tests(Project):
 
     NEW_FIELDS = {
         "classes": {"caps": {"hp": 60, "res": 20}, "ranks": {"sword": "SS", "staff": "E"}, "skills": [],
-                    "looks": {"staff": "JID_PRIEST"}, "gains": {"hp": 5, "def": 0}, "promotes": "warden"},
+                    "looks": {"staff": "JID_PRIEST"}, "gains": {"hp": 5, "def": 0}, "sight": 8, "promotes": "warden"},
         "characters": {"level": 5, "stats": {"str": 9, "con": 8}, "growths": {"hp": 80, "res": 0},
                        "ranks": {"sword": "B"}, "skills": ["SID_WRATH", "SID_A/B"]},
         "items": {"might": 9, "hit": 0, "crit": 5, "weight": 7, "rank": "C"},
@@ -483,6 +483,20 @@ class Format2Tests(Project):
         self.check(target=True)
         self.invalid(self.LAST, [("preparations", value, "#/preparations: " + problem) for value, problem in (
             (False, "expected true, or no such field"), (1, "expected"), ("yes", "expected"))])
+
+    def test_fog(self):
+        chapter, database = self.read(self.LAST), self.read(DB)
+        for turn in (1, 98):
+            self.write(self.LAST, dict(chapter, fog={"turn": turn}))
+            self.check(target=True)
+        self.invalid(self.LAST, [("fog", value, "#/fog" + problem) for value, problem in (
+            (True, ": expected an object"), ({}, ""), ({"turn": 0}, "/turn: expected"), ({"turn": 99}, "/turn: expected an integer in 1..98"),
+            ({"turn": 1, "sight": 3}, ""))])
+        self.write(self.LAST, chapter)
+        for value, problem in ((0, None), (20, None), (21, "#/classes/0/sight: expected an integer in 0..20"), (-1, "#/classes/0/sight"), ("3", "#/classes/0/sight")):
+            with self.subTest(sight=value):
+                self.write(DB, dict(database, classes=[dict(database["classes"][0], sight=value)] + database["classes"][1:]))
+                self.check(problem, target=True)
 
     def test_terrain_bonuses(self):
         db = self.read(DB)
@@ -1418,7 +1432,7 @@ class Format2Tests(Project):
         self.write(MAP, told)
         self.write(DB, self.with_new_fields())
         self.assertTrue(match(self.root, folder / "v2", DB))
-        for table, field, value in (("classes", "caps", {"con": 1}), ("classes", "gains", {"hp": 128}), ("classes", "promotes", 1), ("items", "classes", []), ("items", "classes", ["runner"] * 2), ("classes", "ranks", {"sword": "F"}),
+        for table, field, value in (("classes", "caps", {"con": 1}), ("classes", "gains", {"hp": 128}), ("classes", "sight", 21), ("characters", "sight", 3), ("classes", "promotes", 1), ("items", "classes", []), ("items", "classes", ["runner"] * 2), ("classes", "ranks", {"sword": "F"}),
                                     ("classes", "ranks", {}), ("classes", "looks", {}),
                                     ("classes", "looks", {"sword": "blade"}), ("characters", "looks", {"sword": "JID_BLADE"}),
                                     ("characters", "stats", {"hp": 1}), ("characters", "stats", {"str": 128}),

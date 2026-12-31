@@ -795,6 +795,8 @@ Bytes chapter_script(const Project& p, const Chapter& c, const Slot& slot, const
     speak("intro");
     quiet("intro");
     s.call("MapLoad", slot.map);
+    // Fog of war, as the disc's C0110: before anybody stands on the map. MapLoad has set what the scene says.
+    if (c.fog == 1) s.call("SetSight", 1);
     for (auto& place : c.places) if (place.fells()) s.call("BuildInstHide", place.to.x + c.radiant->origin.x, place.to.y + c.radiant->origin.y);
     for (auto& u : c.units) if (u.deploy == "forced" && u.turn) hero_skill("UnitAddSkill", pid(u.character));
     // The tiles of the preparations: those of the army's group. The disc sets them before the group stands on the map.
@@ -817,6 +819,11 @@ Bytes chapter_script(const Project& p, const Chapter& c, const Slot& slot, const
     speak("start");
     s.call("MapInfoShow");
     s.finish(c.preparations ? "Opening2" : "Opening0");
+
+    if (c.fog > 1) { // before whoever comes at this turn, and what is said then
+        s.call("SetSight", 1);
+        s.finish("", Turn, {uint16_t(c.fog), uint16_t(c.fog), 0});
+    }
 
     // Arrivals, as the player's phase starts, or that of the enemies. DisposRank waits until they stand.
     std::set<int> arrivals;

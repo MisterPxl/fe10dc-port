@@ -1488,6 +1488,20 @@ int main() {
     }
     auto flat_again = flat_disc;
     CHECK(rd::scene(flat_again, flat, ground_disc).empty() && flat_again == flat_made);
+    { // fog: one byte of the header of the map, and nothing else
+        auto dark = changed;
+        dark.chapters[0].fog = 3;
+        rd::Plan foggy;
+        auto made = flat_disc;
+        rd::Pack one, two;
+        rd::Image clear, shaded;
+        CHECK(!flat.fog && rd::plan(dark, 0, foggy).empty() && foggy.fog && rd::scene(made, foggy, ground_disc).empty());
+        CHECK(open_scene(flat_made, one, clear) && open_scene(made, two, shaded));
+        const auto* head = clear.find("bmap0101:mapdata");
+        CHECK(head && shaded.data[head->offset + 0x12] == rd::fog_shade);
+        clear.data[head->offset + 0x12] = rd::fog_shade;
+        CHECK(clear.data == shaded.data);
+    }
     rd::Pack flat_pack, disc_pack;
     rd::Image out, in;
     CHECK(open_scene(flat_made, flat_pack, out) && open_scene(flat_disc, disc_pack, in));

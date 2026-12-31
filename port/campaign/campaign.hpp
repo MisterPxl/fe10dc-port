@@ -50,6 +50,7 @@ struct Values {
     std::map<std::string, int> growths{};           // character, in percent
     std::map<std::string, int> caps{};              // class
     std::map<std::string, int> gains{};             // class: what a unit gains as it is promoted to it
+    std::optional<int> sight{};                     // class: the tiles that a unit sees in the fog of war
     std::map<std::string, std::string> ranks{};     // by weapon type: a character's own, or the highest of a class
     std::optional<std::vector<std::string>> skills{}; // SID_*, those a player sees. Character and class
     std::map<std::string, int> weapon{};            // item
@@ -286,6 +287,7 @@ struct Chapter : Record {
     std::vector<Way> next{}; // Format 2: the first that can be taken. None: the next chapter of the project
     std::vector<std::string> departs{}; // Format 2: characters who leave the army for good after the victory
     bool goes_on() const { return next.empty() || !next.back().sure(); } // to the next chapter of the project, perhaps
+    int fog = 0; // Format 2: the turn that starts with fog of war, until the end of the chapter. 0: none
     bool preparations = false; // Format 2: before the battle, the player chooses who takes the free places
     bool keeps(const std::string& unit) const { // a defeat if it dies
         return unit == lose_if_lost || std::find(also_lost.begin(), also_lost.end(), unit) != also_lost.end();
@@ -303,6 +305,7 @@ inline constexpr size_t most_chapters = 78; // the numbers up to the first tutor
 inline constexpr size_t most_played = 59;   // in one playthrough: a save has room for 60, and the ending may take one
 inline constexpr int most_gold = 9999999;   // the game counts no further
 inline constexpr int highest_price = 65535; // of one use
+inline constexpr int farthest_sight = 20;   // of a class
 inline constexpr int last_turn = 98;        // of a limit or a survival: the event comes one turn later
 
 struct Project : Record {

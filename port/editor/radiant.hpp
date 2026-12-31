@@ -19,6 +19,7 @@ constexpr char disc_scene[] = "bmap0101"; // the only scene of the disc a projec
 constexpr int scene_width = 32, scene_height = 30;
 // Scene name of a map made from the chapter's own grid. Its origin is the margin around the grid.
 constexpr char flat_scene[] = "flat";
+constexpr uint8_t fog_shade = 90; // of the tiles that nobody sees, 255: as bright as the others. The disc's fog maps have 50 to 120, and less light
 constexpr char light_scene[] = "bmap0202"; // lends a flat map its light and shader settings: a clear day
 
 constexpr int apron = 28; // tiles of ground around a flat map, for the camera
@@ -274,6 +275,7 @@ struct Paint {
 struct Plan {
     string map;       // the native map slot
     bool flat = false;
+    bool fog = false; // fog of war, at some turn
     int width = scene_width, height = scene_height;
     Tile margin{};    // of a flat map
     std::vector<Paint> terrain; // on the disc scene, only tiles with a preset

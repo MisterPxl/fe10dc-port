@@ -133,6 +133,7 @@
           "move": {"$ref": "../common.schema.json#/definitions/natural"},
           "caps": {"$ref": "#/definitions/caps"},
           "gains": {"allOf": [{"$ref": "#/definitions/caps"}], "description": "Optional. What a unit gains as it is promoted to this class."},
+          "sight": {"description": "Optional. How many tiles a unit of this class sees in the fog of war.", "type": "integer", "minimum": 0, "maximum": 20},
           "ranks": {"$ref": "#/definitions/ranks"},
           "skills": {"$ref": "#/definitions/skills"},
           "looks": {"$ref": "#/definitions/looks"},

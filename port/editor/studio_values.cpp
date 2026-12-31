@@ -235,6 +235,7 @@ void Studio::class_values(Class& role) {
         });
         role.looks[added] = (same == like.end() ? like.front() : *same).id;
     }
+    value_field("SIGHT IN THE FOG",role.own.sight,copied && copied->sight ? to_string(*copied->sight) : "copy",0,campaign::farthest_sight);
     skill_list(role.own,copied);
     std::vector<Record> next{{"",campaign::own_promotions(doc.project) ? "Nothing: the last of its line" : "As the copy"}};
     for (auto& c : doc.project.classes) if (&c != &role) next.push_back({c.id,c.name});

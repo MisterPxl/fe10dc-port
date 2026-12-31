@@ -1,0 +1,23 @@
+# On to the next chapter, and its turn 2. The flat map has a margin of 7 columns and 6 rows.
+wait 5830
+need 0 40 60000
+press 0x200 4 40
+press 0x200 4 40
+press 0x200 4 40
+wait 200
+shot
+log MARK victory
+nextturn 30000
+need 1 40 9000
+need 0 40 9000
+press 0x200 4 40
+press 0x200 4 40
+press 0x200 4 40
+wait 200
+shot
+log MARK dusk
+nextturn 30000
+wait 200
+shot
+wait 100
+quit

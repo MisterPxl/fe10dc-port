@@ -940,6 +940,10 @@ void Studio::chapter_properties() {
     if (doc.army()) wrap("The unit of a goal or a defeat must be alive in every version of the story. Whoever could have died before is refused.",faint);
     if (doc.army()) {
         rule();
+        section("Fog of war");
+        number("From turn",c.fog,0,campaign::last_turn);
+        wrap(c.fog ? "Enemies show only near the units of the player and their allies. How far a unit sees is a number of its class. The scene here stays clear." : "0: no fog.",faint);
+        rule();
         section("Before the battle");
         bool prepared = c.preparations;
         const bool ticked = Checkbox("Battle preparations",&prepared);

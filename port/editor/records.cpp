@@ -152,7 +152,7 @@ int8_t s8(uint8_t v) { return int8_t(v); }
 constexpr const char* disc_types[]{"sword", "lance", "axe", "bow", "knife", "blow", "flame", "thunder", "wind", "light", "dark", "rod"};
 constexpr const char* disc_kinds[]{"SFXC_ARMOR", "SFXC_KNIGHT", "SFXC_FLY", "SFXC_BEAST", "SFXC_DRAGON"}; // as effective_kinds
 constexpr uint32_t weapon_offset = 0x28, item_rank = 0x14, item_icon = 0x24, item_price = 0x26;
-constexpr uint32_t job_ranks = 0x24, job_best = 0x28, job_con = 0x2c, job_movement = 0x34, job_skills = 0x3c, person_ranks = 0x1c, person_skills = 0x20;
+constexpr uint32_t job_ranks = 0x24, job_best = 0x28, job_con = 0x2c, job_movement = 0x34, job_sight = 0x37, job_skills = 0x3c, person_ranks = 0x1c, person_skills = 0x20;
 
 // TerrainData: a fixed number of records of 16 bytes. The third word points at a block that variants share, with
 // terrain_numbers at these places. Units that fly have a set of their own, in 3 to 5.
@@ -398,6 +398,7 @@ string read_catalog(const Disc& disc, Catalog& out) {
             v.stats[stat_names[i]] = i == 5 ? 0 : s8(image.data[caps + 8 + i]); // the game ignores this luck
         }
         v.stats["con"] = image.data[at + job_con];
+        v.sight = image.data[at + job_sight];
         v.ranks = read_ranks(data.text(at + job_best));
         v.skills = known(at + 0x31, at + job_skills);
     }
@@ -651,6 +652,7 @@ string add_records(Image& image, const Project& p, const std::map<string, int>& 
         r.text(0, jid(c.id));
         r.text(4, "M" + jid(c.id));
         r.bytes[0x35] = uint8_t(c.move);
+        if (c.own.sight) r.bytes[job_sight] = uint8_t(*c.own.sight);
         Role role;
         role.best = data.text(found->second.first + job_best);
         if (!c.own.ranks.empty()) {

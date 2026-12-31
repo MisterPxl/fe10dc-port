@@ -129,7 +129,7 @@ The table is a u32 count followed by variable-length records, walked by `gameDat
 | 0x34 | 1 | u8 | movement type: the column of a terrain's move costs (`mapMoveCostGridBuildForUnit`). Thief 11, Rogue 12, armours 4, ... | +0xf9 | code |
 | 0x35 | 1 | u8 | movement | +0xf5 | verified (Hero 7, Myrmidon 6, Light Mage 5) |
 | 0x36 | 1 | u8 | skill capacity (15/20/30/50/60) | +0xf7 | guessed |
-| 0x37 | 1 | u8 | unknown (0..5, 20) | +0xf8 | unknown |
+| 0x37 | 1 | u8 | sight in the fog of war, in tiles (`unitEffectiveVision`): most on foot 3, riders and armours 2, Thief 4, Assassin 5, goddesses 20 | +0xf8 | verified in the game with copies of 0, 3 and 8 (`script_checks/fog`) |
 | 0x38 | 1 | u8 | unknown (always 0) | +0xf6 | code |
 | 0x39 | 3 | | padding | | code |
 | 0x3c | 4·n | ptr[] | SID class skills | skill list +0x24 | verified |

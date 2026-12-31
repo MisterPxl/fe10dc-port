@@ -449,7 +449,7 @@ for table, key, parse in (('classes', 'jid', fe10data.parse_jobs), ('characters'
             want['promo_gains'] = dict(base['promo_gains'], **r.get('gains', {}))
             if any('promotes' in c for c in db['classes']):
                 want['next_job'] = 'JID_' + r['promotes'] if 'promotes' in r else None
-            want.update(move=r['move'], caps=dict(base['caps'], **r.get('caps', {})),
+            want.update(move=r['move'], unk_b11=r.get('sight', base['unk_b11']), caps=dict(base['caps'], **r.get('caps', {})),
                         skills=[s for s in skills(base, r) if s != 'SID_EVENT_CC' or 'promotes' not in r])
             if 'ranks' in r:
                 top = ranks(r)
@@ -592,6 +592,7 @@ for n, (cid, ch) in enumerate(zip(slots, chapters)):
     place, (ox, oy) = r['map'], (ch['radiant']['x'], ch['radiant']['y'])
 
     m = mapdata.open_file(os.path.join(built, 'zmap', place, 'map.cmp'))
+    check(cid + ': shade of the fog', m.header['fow_fill'] == (90 if 'fog' in ch else 180))
     # What the game sees at the start: a map of ours has a roof layer only for its closed doors, cracked walls and dead trees.
     grid, rows = m.terrain_grid('roof' if 'roof' in m.layers and ch['radiant']['map'] == 'flat' else 'main'), ch['map']
     w, h = len(rows[0]), len(rows)
@@ -719,9 +720,13 @@ for n, (cid, ch) in enumerate(zip(slots, chapters)):
     for block in code.split('event[turn ')[1:]:
         body = block.split('\n}', 1)[0]
         if 'Dispos' in body: got['event[turn ' + body.split(']')[0] + ']'] = sorted(l.strip().rstrip(';') for l in body.split('\n') if 'Dispos' in l)
-    moments = ch.get('moments', [])
+    moments, fog = ch.get('moments', []), ch.get('fog', {}).get('turn', 0)
     check(cid + ': arrivals', got == want and code.count('event[turn ') == len(want) + ('turns' in win) + ('turns' in loss) +
-          sum(m['on'] == 'turn' for m in moments))
+          sum(m['on'] == 'turn' for m in moments) + (fog > 1))
+    # Before anybody stands on the map, or first of all that comes at its turn.
+    first = code.split('event[turn %d, %d, 0]' % (fog, fog), 1)[-1].split('}', 1)[0]
+    check(cid + ': fog of war', code.count('SetSight(') == (fog > 0) and
+          (not fog or 'SetSight(1);' in (first if fog > 1 else code.split('MapLoad(', 1)[1].split('Dispos', 1)[0])))
     def asks(u, text):
         """Past the group: without the flag, or with it, or with too many or too few of those that count."""
         group = '_%s%s"' % ({'player': 'mikata', 'enemy': 'teki', 'ally': 'midori', 'other': 'ki'}[u['side']], when(u))

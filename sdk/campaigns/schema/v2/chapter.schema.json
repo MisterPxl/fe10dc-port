@@ -150,6 +150,13 @@
       "uniqueItems": true,
       "items": {"$ref": "../common.schema.json#/definitions/id"}
     },
+    "fog": {
+      "description": "Optional. Fog of war from the start of this turn to the end of the chapter: enemies show only near the units of the player and their allies.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["turn"],
+      "properties": {"turn": {"type": "integer", "minimum": 1, "maximum": 98}}
+    },
     "preparations": {
       "description": "Optional. The battle preparations open before the battle: the player chooses who takes the free places.",
       "const": true

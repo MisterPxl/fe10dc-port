@@ -203,6 +203,7 @@ stays as in the record of the disc.
 | class | `caps` | Highest values of `hp`, `str`, `mag`, `skl`, `spd`, `lck`, `def`, `res`. |
 | class | `promotes` | The ID of the class of this project that comes after it. See [Promotion](#promotion). |
 | class | `gains` | What a unit gains as it is promoted **to** this class: the same names as `caps`, up to 127. |
+| class | `sight` | How many tiles a unit sees in the [fog of war](#fog-of-war), 0 to 20. Absent: as the copied class. |
 | class | `ranks` | Weapon type to **highest** rank. A type left out can no longer be used. Only types of the copied class, or of `looks`. |
 | class | `looks` | Weapon type to a `JID_*` of the disc that fights with it: the models and motions of a unit with such a weapon in hand. See below. |
 | class, character | `skills` | `SID_*` list in place of the skills the player sees on the copy. `[]` removes them all. Internal ones stay. `SID_KEYFREE` is one of those, which [opens locks](#doors), and the only one that can be named. `SID_GALLDRER` lets others [act again](#songs). |
@@ -225,7 +226,7 @@ The copies of the other staves do what those of the disc do. Seen in the game (2
 `IID_REBLOW` (Physic), `IID_RESERVE` (Fortify), `IID_UNLOCK` on a door and `IID_REST` (Restore), and the far tomes
 `IID_THUNDERSTORM` (Bolting) and `IID_PURGE`. An enemy uses a copy of `IID_SILENCE` or `IID_SLEEP` by itself.
 Two rules of the disc show there: Silence and Sleep last five turns, and whoever carries Restore is cured as their turn starts.
-`IID_TORCH` has no entry in the menu on a map without fog. Not tried: `IID_REWARP`, `IID_ELSILENCE`, `IID_ELSLEEP`, and the far tomes in the hands of an enemy.
+`IID_TORCH` has no entry in the menu on a map without fog; with [fog](#fog-of-war) it works. Not tried: `IID_REWARP`, `IID_ELSILENCE`, `IID_ELSLEEP`, and the far tomes in the hands of an enemy.
 
 <a id="promotion"></a>**Promotion.** A copied class comes with the next class of the disc: its name, caps and looks are not those of the project. `promotes` gives the project its own lines:
 
@@ -478,6 +479,26 @@ With `"preparations": true` in the chapter, the battle preparations of the game 
 In Campaign Studio: **Battle preparations**, in the goal of the chapter.
 
 Seen in the running game (2026-12-27, macOS ARM64, Rev 0): `tools/port/script_checks/preparations/check.sh NEW_FOLDER`. Items, Conditions and Options were not opened there.
+
+### Fog of war
+
+With `fog` in the chapter, enemies show only where a unit of the player or of an ally sees them. The rest of the map is dark.
+
+```json
+"fog": {"turn": 3}
+```
+
+- `turn`, 1 to 98, is the turn that starts with fog. It stays until the end of the chapter. With 1 it is there before anybody stands on the map.
+  At a later turn it comes first: whoever arrives at that turn and is not seen stays hidden, and a [moment](#moments) of the turn can speak about it.
+- How far a unit sees is a number of its class, `sight`. On the disc most classes on foot have 3, armors and riders 2, thieves 4, assassins 5. Two units see for each other.
+- A copy of `IID_JACKLIGHT` lights the way of who uses it by 4 tiles, one less each turn. A copy of the staff `IID_TORCH` shows 2 more in hand, and lights more of the map when it is used.
+- The tiles in the dark have 90/255 of their light. Before the fog comes, only the margin of the map is that dark.
+- There is no fog that goes away, and none that one enemy brings.
+
+In Campaign Studio: **Fog of war**, in the goal of the chapter, and **Sight in the fog** of a class. The scene there stays clear.
+
+Seen in the running game (2026-12-31, macOS ARM64, Rev 0): `tools/port/script_checks/fog/check.sh NEW_FOLDER`, and 13 chapters of a larger campaign for some turns against the computer. Not tried: a Battle Save
+in the fog, Windows, Rev 1.
 
 ### Behaviour
 

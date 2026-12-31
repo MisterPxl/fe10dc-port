@@ -74,6 +74,7 @@ string values(const Values& v) {
     group("growths", stat_names, v.growths, number);
     group("caps", stat_names, v.caps, number);
     group("gains", stat_names, v.gains, number);
+    if (v.sight) out += ", \"sight\": " + to_string(*v.sight);
     group("ranks", weapon_types, v.ranks, quote);
     if (v.skills) out += ", \"skills\": " + ids(*v.skills);
     for (const char* name : weapon_numbers)
@@ -123,6 +124,7 @@ string chapter(const Chapter& c) {
         scene = ",\n  \"radiant\": {\"map\": " + quote(c.radiant->map) + position(c.radiant->origin) + "}";
     return "{\n  \"name\": " + quote(c.name) + scene +
            (c.music.empty() ? "" : ",\n  \"music\": " + quote(c.music)) +
+           (c.fog ? ",\n  \"fog\": {\"turn\": " + to_string(c.fog) + "}" : "") +
            (c.preparations ? ",\n  \"preparations\": true" : "") +
            ",\n  \"map\": " + list(c.map, ids) +
            (c.heights.empty() ? "" : ",\n  \"heights\": " + list(c.heights, [](const std::vector<int>& row) {
