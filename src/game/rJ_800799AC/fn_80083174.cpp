@@ -163,6 +163,9 @@ int nodeCountWithScript(void* script) {
 void procScriptGotoState(Proc* p, int label) {
     u32 w;
     u32* c = p->script;
+#if TARGET_PC
+    if (c == 0) return;   /* an ended process, from the end of a timer that knew it (muTackleSpawnWithCallback); the Wii reads 0 at address 0 */
+#endif
     while ((w = *c) != 0) {
         if ((w & 0xFFF) == 1 && (s16)(w >> 16) == label) {
             p->cur = c;
