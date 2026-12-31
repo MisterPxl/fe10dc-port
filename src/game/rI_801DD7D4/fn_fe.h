@@ -46,15 +46,22 @@ struct FE {
 static_assert(__builtin_offsetof(FE, a98) == 0x98, "FE keeps the Wii layout");
 /* Releasing an entry. The main thread and the loader thread both evict unused entries, and a
    release can switch threads halfway (locks, sleeps): both then released the same entry, the
-   second one through the free list's link instead of the vtable. So a thread first claims the
-   entry: it takes it off its list under sLock, and only the thread that got it frees it.
-   (fn_8023E264.cpp) */
+   second one through the free list's link instead of the vtable. So
+   - a thread first claims the entry: it takes it off its list under sLock, and only the thread
+     that got it frees it (fe10_fe_claim, fn_8023E264.cpp);
+   - collecting and freeing run under the game heaps' mutex (FE_HEAP_LOCK), always taken before
+     sLock: the allocator evicts and heapDestroyCurrent drops a heap with that mutex held. One thread
+     evicts at a time, the other gets the memory, and no release is under way in a dropped heap.
+     Never wait for a load with it held: the loader needs it. */
 extern "C" {
 int fe10_fe_claim(FE* e, int heap, int unused);   /* 0: not listed any more, a child of a pack, of another heap
                                                       (heap >= -1; -2 any) or, with unused, referenced again */
-void fe10_fe_busy(int n);                         /* +1 / -1 around freeing claimed entries */
-void fe10_fe_settle(void);                        /* waits until no other thread is freeing entries */
+extern u8 lbl_803CD8A8[];
+void fn_8031DD44(void*);   /* OSLockMutex: recursive */
+void fn_8031DE20(void*);
 }
+#define FE_HEAP_LOCK() fn_8031DD44(lbl_803CD8A8 + 4)
+#define FE_HEAP_UNLOCK() fn_8031DE20(lbl_803CD8A8 + 4)
 #else
 struct FE {
     void* vt;

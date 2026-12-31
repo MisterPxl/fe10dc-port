@@ -232,9 +232,7 @@ static inline void freeData(u32 p) {
 }
 static inline void freeE(FE* c) {
     if (c->name[0] != 0) {
-#if TARGET_PC
-        fe10_fe_busy(1);   /* claimed: off its list already (fn_fe.h) */
-#else
+#if !TARGET_PC   /* host: claimed, off its list already (fn_fe.h) */
         VO0N* k;
 #endif
         if (flg(c, 0x00200000)) {
@@ -254,9 +252,6 @@ static inline void freeE(FE* c) {
 #endif
         ((VD*)c)->d(-1);
         fn_8030EC2C(lbl_804CBF94, c);
-#if TARGET_PC
-        fe10_fe_busy(-1);
-#endif
     }
 }
 static inline void drop(FE* e) {
@@ -287,11 +282,14 @@ static inline void relE(FE* e) {
         if (n == 0) {
             if (flg(e, 0x200000)) fileArchiveReleaseCopies(e);
             if ((!flg(e, 0x200000) || flg(e, 0x120)) && !flg(e, 0x10000000)) {
-#if TARGET_PC
-                if (!fe10_fe_claim(e, -2, 1)) return;
-#endif
                 waitDone(e);
+#if TARGET_PC
+                FE_HEAP_LOCK();
+                if (fe10_fe_claim(e, -2, 1)) freeE(e);
+                FE_HEAP_UNLOCK();
+#else
                 freeE(e);
+#endif
             }
         }
     }
@@ -310,6 +308,9 @@ void fileTableReleaseGroup(s8 h) {
     FE* e;
     T* it;
     T* end;
+#if TARGET_PC
+    FE_HEAP_LOCK();   /* held by heapDestroyCurrent already */
+#endif
     {
         Guard g((VO0N*)sLock);
         reserve(&v1, listSize((NList*)sA));
@@ -348,7 +349,7 @@ void fileTableReleaseGroup(s8 h) {
 #endif
     }
 #if TARGET_PC
-    fe10_fe_settle();   /* the caller drops the heap: nobody may still be freeing in it */
+    FE_HEAP_UNLOCK();
 #endif
 }
 #pragma pop
