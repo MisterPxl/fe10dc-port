@@ -100,7 +100,11 @@ int skillGetName(void*);
 #endif
 int fn_80290D04(char*, int, const char*, ...);
 void messageArgSetString(int, const char*);
+#if TARGET_PC
+const char* messageTextResolve(const char*);
+#else
 void messageTextResolve(const char*);
+#endif
 #if TARGET_PC
 FE10_PROTO p32ret itemSlotNameText(Slot*);
 #else
@@ -291,7 +295,11 @@ int dropSkillMenuSlot20BackCode(void) {
     return helpWindowIsOpen(lbl_8041EB20) ? 0x40 : 0x10;
 }
 
+#if TARGET_PC   /* a window title: the text is read from the returned pointer */
+const char* dropSkillConfirmSlot08CaptionBuild(void) {
+#else
 void dropSkillConfirmSlot08CaptionBuild(void) {
+#endif
     char buf[0x40];
     int n = skillGetName(lbl_804CB3E8);
 #if TARGET_PC
@@ -301,14 +309,22 @@ void dropSkillConfirmSlot08CaptionBuild(void) {
 #endif
     buf[0x3f] = 0;
     messageArgSetString(0, buf);
+#if TARGET_PC
+    return messageTextResolve(lbl_8037D268);
+#else
     messageTextResolve(lbl_8037D268);
+#endif
 }
 
 int inventoryFullMenuSlot20BackCode(void) {
     return helpWindowIsOpen(lbl_8041EB20) ? 0x40 : 0x10;
 }
 
+#if TARGET_PC
+const char* inventoryFullConfirmSlot08CaptionBuild(void) {
+#else
 void inventoryFullConfirmSlot08CaptionBuild(void) {
+#endif
     char buf[0x40];
     Slot* s = getSlot((s8)lbl_803CA870.item);
     u16 m = s->data ? *(u16*)(s->data + 0x16) : 0;
@@ -320,6 +336,10 @@ void inventoryFullConfirmSlot08CaptionBuild(void) {
 #endif
     buf[0x3f] = 0;
     messageArgSetString(0, buf);
+#if TARGET_PC
+    return messageTextResolve(lbl_8037D294);
+#else
     messageTextResolve(lbl_8037D294);
+#endif
 }
 }
