@@ -64,7 +64,6 @@ public:
     void updatePresentation();
 
     // Disc, artwork and file drops.
-    void loadArt();
     void progress(DiscBytes bytes);
     void completeProgress();
     void finishDiscChange(const std::string& error, bool cancelled = false);
@@ -109,6 +108,8 @@ private:
         bool cancels = false; // Back becomes Cancel.
         const char* dismiss = nullptr; // Back's label instead of Cancel or Back.
         bool split = false; // The list and details of the Mods screen.
+        bool open = false;  // Drawn on the map, without the sheet: the Mods and Saves screens.
+        std::string tools;  // Buttons for the band under the title.
     };
 
     Rml::Element* get(const std::string& id) const { return document->GetElementById(id); }
@@ -117,6 +118,12 @@ private:
     void toast(const std::string& text);
     void configurePresentation();
     void refreshArt();
+    void showFacts();
+    std::string confirmLabel(const Rml::Element& item) const; // What Confirm does on it.
+    // A question keeps its way out beside it; elsewhere Back is part of the bottom line.
+    bool backInLine() const { return screen != Screen::None && !asking; }
+    std::string playerOne() const { return portStatus.empty() ? "Keyboard and mouse" : portStatus; }
+    std::string installationLabel() const; // The disc and its revision.
     void renderProgress();
 
     // launcher_settings.cpp
@@ -130,6 +137,7 @@ private:
     void refreshGeneral();
     void renderValue(int row);
     void renderDirect();
+    void pick(int choice); // A click on one of a row's values.
     void hint();
 
     // launcher_screens.cpp
@@ -192,12 +200,11 @@ private:
 
     LauncherArt art;
     LauncherAudio audio;
-    std::optional<std::string> artRoot; // Unset until the first loadArt().
     Artwork picked = Artwork::Background;
     bool picking = false; // A file dialog is open.
     Rml::Vector2i sceneSize{};
     ExtractionBar extraction;
-    std::string progressText, portStatus, shortcuts;
+    std::string progressText, portStatus, shortcuts, backMarkup;
     uint64_t toastUntil = 0, nextControllers = 0;
     ShaderProgress shaders;
     std::string shaderText, shaderWidth;
@@ -219,6 +226,7 @@ private:
     std::string source, target; // Dragged mod rows.
     int step = 1;               // The direction a mod's value was last changed in.
     bool installOpen = false;   // The Mods screen offers a ZIP or a folder.
+    bool asking = false;        // The screen is a question or can be cancelled.
     ModManager mods;
     fe10::ui::Campaigns campaigns;
     ModInstaller installer;

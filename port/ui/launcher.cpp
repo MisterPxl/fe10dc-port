@@ -23,12 +23,7 @@ Launcher::Launcher(Rml::ElementDocument* doc, SDL_Window* hostWindow, const std:
     configurePresentation();
     refreshArt();
     buildSettings();
-    for (auto button : buttons) {
-        auto* el = button.element;
-        if (el->GetParentNode() == get("actions"))
-            el->SetAttribute("data-label", el->GetInnerRML());
-        el->AddEventListener(Rml::EventId::Click, this);
-    }
+    for (auto button : buttons) button.element->AddEventListener(Rml::EventId::Click, this);
     for (auto type : {Rml::EventId::Click, Rml::EventId::Dragdrop, Rml::EventId::Change})
         get("manager")->AddEventListener(type, this);
     get("rows")->AddEventListener(Rml::EventId::Change, this);
@@ -80,6 +75,10 @@ void Launcher::show(bool ready, const std::string& error, const std::string& bus
     if (!busy.empty()) message = busy;
     status->SetInnerRML((error.empty() ? "" : errorMark) + message);
     status->SetClass("error", !error.empty());
+    if (busy.empty()) showFacts();
+    if (!busy.empty()) setHelp(*get("home-line"), "");
+    get("facts")->SetClass("hidden", !busy.empty());
+    get("about-title")->SetInnerRML(busy.empty() ? "Your game" : "Set up game");
     visible.clear();
     int initial = 0;
     for (auto button : buttons) {
@@ -156,8 +155,26 @@ void Launcher::focus(int index, bool reveal) {
         if (screen == Screen::Saves && item->GetId().starts_with("save-backup-"))
             help = saves.backupHint(item->GetId());
         setHelp(*get("manager-help"), help);
+    } else if (page < 0) {
+        setHelp(*get("home-line"), item->GetAttribute<Rml::String>("data-help", ""));
     }
     hint();
+}
+
+// The parchment beside the buttons of Home: what is installed, whichever button has the focus.
+void Launcher::showFacts() {
+    const auto fact = [](const char* name, const std::string& value, const char* id = "") {
+        return std::string("<div class='fact'><div class='fact-name'>") + name + "</div><div class='fact-value' id='" + id + "'>" +
+               Rml::StringUtilities::EncodeRml(value) + "</div></div>";
+    };
+    mods.refresh();
+    saves.refresh();
+    const auto active = mods.summary(), last = saves.lastSave();
+    get("facts")->SetInnerRML(fact("Disc", root.empty() ? "None yet" : installationLabel()) +
+                              fact("Campaign", "Radiant Dawn") +
+                              fact("Last save", last.empty() ? "None yet" : last) +
+                              fact("Mods on", active.empty() ? "None installed" : active) +
+                              fact("Player 1", playerOne(), "port-one"));
 }
 
 void Launcher::toast(const std::string& text) {
@@ -174,39 +191,15 @@ void Launcher::configurePresentation() {
 }
 
 void Launcher::refreshArt() {
-    bool custom = art.appearance.get(Artwork::Background) != nullptr;
-    const auto landscape = custom ? "<img class='landscape' src='fe10ui://background'/>" : art.image("landscape");
-    get("scene")->SetInnerRML(landscape.empty() ? "" : "<div class='drift'>" + landscape + "</div>");
-    get("scene")->SetClass("animated", !custom && !art.image("landscape").empty());
+    const bool custom = art.appearance.get(Artwork::Background) != nullptr;
+    get("scene")->SetInnerRML("<div class='drift'><img class='landscape' src='fe10ui://" + art.background() + "'/></div>");
+    get("scene")->SetClass("animated", !custom);
+    get("sky")->SetClass("custom-scene", custom);
     sceneSize = {};
-    auto logo = art.appearance.preview(Artwork::Logo, 420, 136);
+    auto logo = art.appearance.preview(Artwork::Logo, 460, 84);
     get("custom-logo")->SetInnerRML(logo);
     get("custom-logo")->SetClass("hidden", logo.empty());
     get("branding")->SetClass("hidden", !logo.empty());
-}
-
-void Launcher::loadArt() {
-    if (root == artRoot) return;
-    artRoot = root;
-    art.load(root);
-    refreshArt();
-    get("ornament")->SetInnerRML(art.image("crest"));
-    get("rule")->SetInnerRML("<div id='star'></div>");
-    if (auto vine = art.image("vine"); !vine.empty())
-        get("rule")->SetInnerRML("<div class='left-vine'>" + vine + "</div><div id='star'></div>"
-                                  "<div class='right-vine'>" + vine + "</div>");
-    std::string corners;
-    for (auto side : {"tl", "tr", "bl", "br"})
-        corners += std::string("<div class='") + side + "'>" + art.image("corner") + "</div>";
-    get("frame")->SetInnerRML(corners);
-    for (auto button : buttons) {
-        auto* el = button.element;
-        if (el->GetParentNode() == get("actions")) {
-            el->SetInnerRML(art.image("pointer") + art.label(el->GetAttribute<Rml::String>("data-label", ""), 30));
-        }
-    }
-    tabs.renderLabels([this](const std::string& label) { return art.label(label, 20); });
-    get("heading")->SetInnerRML(art.label("Settings", 40));
 }
 
 void Launcher::fitBackground() {
@@ -299,19 +292,45 @@ void Launcher::updateControllers() {
         auto status = controllers.footerStatus();
         if (status != portStatus) {
             portStatus = std::move(status);
-            get("port-one")->SetInnerRML(Rml::StringUtilities::EncodeRml(portStatus));
+            if (auto* fact = get("port-one")) fact->SetInnerRML(Rml::StringUtilities::EncodeRml(playerOne()));
         }
     }
-    auto hints = screen == Screen::Controllers && controllers.isCapturing()
-        ? "Esc Cancel" : Controllers::shortcuts(shortcutPad, page >= 0, shortcutMouse);
-    if (hints != shortcuts) {
-        shortcuts = std::move(hints);
-        get("shortcuts")->SetInnerRML(Rml::StringUtilities::EncodeRml(shortcuts));
+    using Shortcut = Controllers::Shortcut;
+    auto list = capturing() ? std::vector<Shortcut>{{"Esc", "Cancel"}}
+                            : Controllers::shortcuts(shortcutPad, page >= 0, shortcutMouse);
+    const auto markup = [](const Shortcut& item) {
+        return "<div class='cap'>" + Rml::StringUtilities::EncodeRml(item.key) + "</div><span>" +
+               Rml::StringUtilities::EncodeRml(item.label) + "</span>";
+    };
+    // Home has nothing to go back to. On the other screens Back is a button at the end of the line.
+    const bool atHome = page < 0 && screen == Screen::None;
+    const auto back = markup(list.back());
+    if (atHome || (backInLine() && !capturing())) list.pop_back();
+    std::string line;
+    const bool value = page >= 0 && !visible.empty() &&
+                       (visible.current().action == Action::Option || visible.current().action == Action::Direct);
+    for (auto& item : list) {
+        if (item.label == "Change" && !value) item = {"Enter", "Select"};
+        if (item.label == "Select" && !visible.empty()) item.label = confirmLabel(*visible.current().element);
+        line += "<div class='key'>" + markup(item) + "</div>";
+    }
+    if (line != shortcuts) {
+        shortcuts = line;
+        get("shortcuts")->SetInnerRML(shortcuts);
+    }
+    get("shortcuts")->SetClass("beside-back", backInLine());
+    if (backInLine() && back != backMarkup) {
+        backMarkup = back;
+        get("manager-back")->SetInnerRML(backMarkup);
     }
 }
 
+std::string Launcher::confirmLabel(const Rml::Element& item) const {
+    if (item.IsClassSet("mod-item")) return "On / Off";
+    return item.IsClassSet("slot") ? "Export" : "Select";
+}
+
 void Launcher::updatePresentation() {
-    audio.update();
     if (toastUntil && SDL_GetTicks() >= toastUntil) {
         get("toast")->SetClass("hidden", true);
         toastUntil = 0;

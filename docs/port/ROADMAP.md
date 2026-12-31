@@ -60,7 +60,7 @@ This roadmap covers the evolution of [MisterPxl/fe10dc-port](https://github.com/
 
 - [x] Enable `AURORA_ENABLE_RMLUI` for desktop Aurora builds in `port/CMakeLists.txt`. The iOS build keeps it off. Windows and macOS share the [launcher document, input layer and disc checks](MAC_APP.md#desktop-prelaunch).
 - [x] Adapt Dusklight's CC0 shell patterns in `port/ui/`. M2.7 extracted common controls and markup into [rml_controls.hpp](../../port/ui/rml_controls.hpp) and [ui_markup.hpp](../../port/ui/ui_markup.hpp).
-- [~] The [Radiant Dawn theme](MAC_APP.md#launcher-appearance) uses a left-aligned menu, disc font, cursor and ornaments, with panoramic settings and contextual help. The macOS preview rendered these assets. M2.6 extends these styles to the secondary screens.
+- [~] The [Radiant Dawn theme](MAC_APP.md#launcher-appearance) looks like the game's menus and uses the launcher's own pictures (`tools/launcher_art`), before a disc is chosen too. All screens were rendered off-screen (`fe10_launcher_shots`); a real window and Windows remain to be checked.
 - [~] **Return to launcher** keeps the launcher alive during a child game session. A confirmed F1 return restored the launcher in [macOS Rev 0 tests](MAC_APP.md#session-lifecycle-checks-2026-12-14). Native fullscreen transitions remain open.
 
 ### M2.2 — Prelaunch Home Screen
@@ -98,8 +98,8 @@ This roadmap covers the evolution of [MisterPxl/fe10dc-port](https://github.com/
 
 - [~] Setup, Mods, Saves, Controllers, Diagnostics, Appearance and the F1 overlay share typography, selection, spacing, help and Back behavior. Review visual readability and controller focus on both platforms.
 - [x] Cursor and highlight motion, short transitions, temporary notifications, a Play transition and **Reduce motion** are available.
-- [x] [Launcher audio](MAC_APP.md#launcher-appearance) has navigation cues, independent music volume and mute, with device teardown before game startup. SDL recordings checked mute and volume independently.
-- [x] The local panorama loops behind a scalable title. First launch, missing media, reduced motion and custom PNGs have static fallbacks.
+- [x] [Launcher audio](MAC_APP.md#launcher-appearance) has navigation cues with their own volume, with device teardown before game startup. Its music loop was removed on 2026-12-31.
+- [x] The launcher's map moves slowly behind a scalable title. Reduced motion and custom PNGs keep it still.
 
 **Checks** — [Metal layout and session checks](MAC_APP.md#desktop-and-recovery-checks-2026-12-14) covered Play → F1 → launcher in a small window and fullscreen with macOS Spaces disabled. Native Spaces transitions, physical devices and Windows remain open.
 

@@ -107,16 +107,16 @@ before Play. Both screens are accessible before disc selection.
 ### General and direct launch
 
 **Settings → General** shows the installed revision and the active files location.
-**Recheck installation** repeats the tree checks above. It checks for the file table,
+**Installation → Recheck** repeats the tree checks above. It checks for the file table,
 without hashing every data file. If validation fails, Home offers setup. **Change game
 image or folder** shows the selected source. A valid choice is saved immediately.
 Cancellation, failed validation or a settings write error leaves the previous selection
 in place. Previous successful image extracts stay on disk, about 3 GB each. Confirm
 which folder is active before removing an old copy.
 
-**Open folder** reveals game files, mods, local saves or the profile in Finder or
+**Folders → Open** reveals game files, mods, local saves or the profile in Finder or
 Explorer. It respects profile, mods and NAND overrides. Missing folders are reported
-without creating a save. **Clear shader cache** shows the current size of Aurora's
+without creating a save. **Shader cache → Clear** shows the current size of Aurora's
 pipeline and Dawn databases, including SQLite sidecar files. Confirmation writes
 `clear-shader-cache` to the profile. Close the app and reopen it to clear those
 files before Aurora initializes. The launcher keeps its databases open while a child
@@ -131,27 +131,51 @@ and a confirmed F1 return opens Home. Neither automatically launches a second se
 
 ### Launcher appearance
 
-Before setup, the launcher uses a gradient and system fonts. After validation,
-`port/ui/launcher_art.cpp` reads the local tree and serves in-memory textures to
-Aurora through `fe10ui://`. The looping panorama slowly pans and zooms over the local river still `s/emn`
-(see [background records](../formats/containers.md)). The crest, frame corners,
-mirrored cursor and scrollwork use images 4, 11, 29 and 38 from
-`window/always/always_en.cms`. English labels use the I4 glyphs and advances in
-`Fonts/system.cms`. The title uses a scalable display face with a shadow at framebuffer resolution. Values and descriptive text retain system fonts.
-Missing artwork falls back independently. No disc artwork ships in the launcher.
+The launcher looks like the game's own menus and is drawn with its own pictures, so it looks the
+same before and after setup. It reads no picture or font from the disc.
+
+- **Pictures:** `assets/launcher/ui/*.png`, drawn by `tools/launcher_art/art.py` and `gauntlet.py`
+  (numpy and Pillow; noise, curves and lighting, no game file is read). The map shows an invented
+  land. The outline of the menu hand follows the pose of the game's cursor closely; its armour is new.
+  Run a script again after changing it and commit the PNGs: the build does not run them.
+- **In the program:** CMake lists the PNGs in `launcher_pictures.cpp` and the assembler embeds them
+  (`.incbin`, about 8 MB). `port/ui/launcher_art.cpp` decodes each one when the theme first asks
+  Aurora for `fe10ui://NAME`, with mipmaps, because most are drawn smaller than they are.
+- **Theme:** `port/ui/launcher.rcss`, after the rules shared with the in-game settings
+  (`theme.rcss`). Bars, plates and parchments stretch as nine-patches: `@spritesheet` gives their
+  parts in pixels, so a picture that changes size changes there too.
+- **Fonts:** system fonts (`rml_fonts.hpp`). Menus use Palatino, the ribbons Apple Chancery; Windows
+  uses Palatino Linotype, and Monotype Corsiva where it is installed, else the Palatino italic.
+- **Size:** one 16:9 stage of 1209x680 dp grows and shrinks as a whole (`launcherScale`). In a window
+  of another shape the title stays at the top, the bottom line at the bottom and the rest in the middle.
+- **Home** keeps the disc, the last save, the mods and the controller on the parchment; the bottom
+  line explains the focused button. An import shows its progress on the parchment. **Settings** lists every value of a row; the chosen
+  one is a plate. **Saves** shows the six slots as bars: green for the newest save, red while a battle
+  save waits, else blue. Its other buttons, and those of **Mods**, stand in the band under the title.
+- **Bottom line:** help on the left, keys on the right. **Back** there is a button; a question keeps
+  its way out beside it.
+
+`fe10_launcher_shots OUTDIR [WIDTHxHEIGHT] [GAMEROOT]` writes a PNG of every screen without a window
+or a GPU (`port/ui/launcher_shots.cpp`, a CPU renderer for RmlUi with a temporary profile):
+
+```bash
+build/ui-tools/bin/ninja -C build/ci-gfx fe10_launcher_shots && build/ci-gfx/fe10_launcher_shots build/launcher-shots 1280x720 orig/RFEE01
+```
 
 **Settings → General → Appearance** saves launcher preferences immediately. **Reduce
-motion** freezes the panorama and disables cursor motion, panel fades and the Play
+motion** freezes the map and disables cursor motion, panel fades and the Play
 transition. A custom PNG remains still. The F1 overlay also respects reduced motion.
-**Launcher volume** is a slider from Off to 100% (the default) for the launcher music and
-navigation cues together. These settings use `[launcher] reduce_motion` and `volume`,
+**Launcher volume** is a slider from Off to 100% (the default) for the navigation
+cues. The launcher has no music. These settings use `[launcher] reduce_motion` and `volume`,
 independently of game audio. A profile without `volume` keeps its older settings: `mute = on`
 reads as Off, a `music_volume` above 0 as that volume.
-`launcher_audio.cpp` synthesizes a short original loop and navigation cues, releases
+`launcher_audio.cpp` synthesizes the navigation cues, releases
 the SDL device before starting a game and reopens it on return. A missing playback
 device leaves the launcher usable.
 
-The macOS preview was checked with a local RFEE01 tree. The session test uses
+The theme of 2026-12-31 was checked with `fe10_launcher_shots` at 1280x720, 1024x768 and 860x680, with and
+without a disc. Home was also captured once from a real macOS window (860x680) and matches. Not yet checked:
+the other screens in a real window, Windows, a real import. The session test uses
 no game data and checks navigation and draft retention, not GPU rendering.
 
 #### Custom artwork
@@ -165,7 +189,7 @@ current image intact. The size limit is 32 MiB per file.
 | Profile file | Recommended image | Display |
 | --- | --- | --- |
 | `background.png` | Landscape, up to 4096 × 4096 | Centered and cropped to fill the window |
-| `logo.png` | Wide transparent PNG, up to 4096 × 4096 | Fits above the menu in place of the title and crest |
+| `logo.png` | Wide transparent PNG, up to 4096 × 4096 | Replaces the title ribbon of Home |
 | `icon.png` | Square, up to 1024 × 1024 | SDL window icon for the launcher and game process |
 
 Restart the launcher after restoring the default running icon. The installed
@@ -176,7 +200,7 @@ controls which running icons it displays.
 
 **Settings** is available before and after disc selection. Click a tab, or use Tab
 and Shift+Tab. Use Up/Down to move, Left/Right to change a value, or click the
-arrows on a row. A gold line marks an edited row. **Reset tab** restores only that
+value you want. A gold line marks an edited row. **Reset tab** restores only that
 tab's defaults in the draft. **Save and return** writes all changed tabs together.
 **Cancel** or Escape discards the entire draft, after a **Discard** / **Keep editing**
 question when something changed. Unknown keys and untouched custom values survive a

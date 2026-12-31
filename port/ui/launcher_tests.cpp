@@ -251,6 +251,13 @@ static bool progress(const fs::path& dir) {
     return true;
 }
 
+// The shortcuts of the bottom line as one text.
+static std::string spoken(const std::vector<Controllers::Shortcut>& shortcuts) {
+    std::string text;
+    for (const auto& [key, label] : shortcuts) text += (text.empty() ? "" : " · ") + key + " " + label;
+    return text;
+}
+
 // The Mods screen shows the details of one mod at a time: the list, then the details of every mod.
 static std::string everyMod(ModManager& manager) {
     auto page = manager.html();
@@ -617,11 +624,11 @@ static bool controllers(const fs::path& dir) {
     const auto xboxProfile = profileId(xboxId, xbox);
     const auto psProfile = profileId(psId, ps);
     CHECK(xboxProfile != psProfile);
-    CHECK(Controllers::shortcuts(0, false).find("Enter Select") != std::string::npos);
-    CHECK(Controllers::shortcuts(0, false, true).find("Click Select") != std::string::npos);
-    CHECK(Controllers::shortcuts(xboxId, true).find("LB / RB Tabs") != std::string::npos);
-    CHECK(Controllers::shortcuts(psId, true).find("L1 / R1 Tabs · × Select · ○ Back") != std::string::npos);
-    CHECK(Controllers::shortcuts(swId, true).find("L / R Tabs · A Select · B Back") != std::string::npos);
+    CHECK(spoken(Controllers::shortcuts(0, false)).find("Enter Select") != std::string::npos);
+    CHECK(spoken(Controllers::shortcuts(0, false, true)).find("Click Select") != std::string::npos);
+    CHECK(spoken(Controllers::shortcuts(xboxId, true)).find("LB / RB Tabs") != std::string::npos);
+    CHECK(spoken(Controllers::shortcuts(psId, true)).find("L1 / R1 Tabs · × Select · ○ Back") != std::string::npos);
+    CHECK(spoken(Controllers::shortcuts(swId, true)).find("L / R Tabs · A Select · B Back") != std::string::npos);
 
     Controllers manager;
     manager.open();
@@ -633,7 +640,7 @@ static bool controllers(const fs::path& dir) {
     fe10_setting_set("input.layer", "on");
     CHECK(manager.column() == Column::Controller && manager.html().find("cell-pad") != std::string::npos);
     CHECK(manager.status().find("Test PlayStation") != std::string::npos);
-    CHECK(manager.footerStatus() == "Controller: Test PlayStation");
+    CHECK(manager.footerStatus() == "Test PlayStation");
     CHECK(std::string(fe10_setting(port1Key, "")) == psProfile);
 
     const auto confirm = "bind-" + std::to_string(FE10_ACT_CONFIRM);

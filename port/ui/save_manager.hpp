@@ -17,6 +17,7 @@ public:
         enum Kind { Note, Error, Action, ImportPicker, Slot } kind;
         std::string text;
         std::string id = {};
+        int slot = -1; // Of a Slot row, in the save file the page is about.
     };
 
     explicit SaveManager(AfterImport afterImport = AfterImport::Stay) : afterImport(afterImport) {}
@@ -25,6 +26,9 @@ public:
     std::string backupHint(std::string_view id) const;
     std::vector<Row> rows() const;
     std::string html() const;
+    std::string toolbar() const;  // The buttons of the first page, apart from its slots.
+    std::string focusId() const;  // The first slot with a save, on the first page.
+    std::string lastSave() const; // The chapter of the newest save, or empty.
     bool action(std::string_view id); // true after a successful import or restore
     bool back(); // consume Back while reviewing a transfer or while the native dialog is open
     void poll();
@@ -60,6 +64,8 @@ private:
     void showDialog();
     void inspect(const std::filesystem::path& path);
     bool confirm();
+    std::string slotMarkup(const saves::Source& data, int slot, bool exports) const;
+    int newestSlot() const;
 };
 
 } // namespace fe10::ui

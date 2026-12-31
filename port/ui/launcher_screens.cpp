@@ -74,20 +74,19 @@ Launcher::ScreenView Launcher::clearCacheView() const {
 }
 
 Launcher::ScreenView Launcher::modsView() {
-    ScreenView view{"Mods", "Drop a folder or ZIP to install it.", notice};
+    ScreenView view{"Mods", "Drop a folder or ZIP to install it. Right opens the details.", notice};
     if (installer.active()) {
         view.content = installer.html();
     } else {
         const auto list = mods.html(); // Reads the folder first when needed.
-        view.split = !mods.showingPanel();
+        view.split = view.open = !mods.showingPanel();
         if (view.split) {
-            view.content = "<div id='mod-toolbar'><span class='mod-count'>" + mods.summary() + "</span>";
+            const auto tool = [](const char* id, const char* text) { return buttonMarkup(id, "manager-button tab", text); };
             // Two choices: a native dialog picks either files or folders.
             if (!mods.confirming())
-                view.content += installOpen || mods.empty()
-                    ? managerButton("install-zip", "From a ZIP...") + managerButton("install-folder", "From a folder...")
-                    : managerButton("install-mod", "+ Install mod");
-            view.content += "</div>";
+                view.tools = installOpen || mods.empty()
+                    ? tool("install-zip", "From a ZIP...") + tool("install-folder", "From a folder...")
+                    : tool("install-mod", "+ Install mod");
         }
         view.content += list;
     }
@@ -136,8 +135,14 @@ Launcher::ScreenView Launcher::view() {
     case Screen::Appearance:
         return {"Appearance", "Changes apply immediately to this profile.", notice, art.appearance.rows()};
     case Screen::Saves:
-        return {"Saves", "Changes apply immediately. Review the destination before replacing a save.", notice,
-                saves.html() + (saves.browsing() ? cloudRow() : "")};
+    {
+        ScreenView view{"Saves", saves.browsing() ? "Import, back up and restore. Changes apply immediately."
+                                                  : "Review the destination before replacing a save.", notice};
+        view.content = saves.html();
+        view.open = saves.browsing();
+        if (view.open) view.tools = saves.toolbar() + cloudRow();
+        return view;
+    }
     case Screen::Controllers:
         return {"Controllers", "Changes apply immediately. Left and Right pick the keyboard or controller binding.",
                 controllers.notice(),
@@ -177,13 +182,18 @@ void Launcher::renderScreen(const std::string& keep) {
     body->SetScrollTop(0);
     const auto shown = view();
     get("manager")->SetClass("split", shown.split);
-    get("manager-title")->SetInnerRML(art.label(shown.title, 34));
+    get("manager")->SetClass("open", shown.open);
+    asking = shown.dismiss || shown.confirm || shown.cancels;
+    get("manager")->SetClass("asking", asking);
+    backMarkup.clear(); // updateControllers() writes the key that goes back.
+    get("manager-title")->SetInnerRML(Rml::StringUtilities::EncodeRml(shown.title));
     screenHelp = shown.help;
     get("manager-notice")->SetInnerRML(Rml::StringUtilities::EncodeRml(shown.notice));
     body->SetInnerRML(shown.content);
+    get("manager-tools")->SetInnerRML(shown.tools);
     showColumn();
     auto* back = get("manager-back");
-    back->SetInnerRML(shown.dismiss ? shown.dismiss : shown.confirm || shown.cancels ? "Cancel" : "Back");
+    back->SetInnerRML(shown.dismiss ? shown.dismiss : asking ? "Cancel" : "<span>Back</span>");
     back->SetClass("hidden", busy());
     if (shown.confirm) back->SetAttribute("data-confirm-cancel", true);
     else back->RemoveAttribute("data-confirm-cancel");
@@ -197,13 +207,15 @@ void Launcher::renderScreen(const std::string& keep) {
             if (auto* list = get("mod-list")) list->SetScrollTop(listTop);
             if (auto* detail = get("mod-body")) detail->SetScrollTop(detailTop);
         }
-        focus(visible.initialIndex(shown.split && keep.empty() ? mods.focusId() : keep));
+        focus(visible.initialIndex(!keep.empty() ? keep : shown.split ? mods.focusId()
+                                   : screen == Screen::Saves ? saves.focusId() : keep));
     }
 }
 
 void Launcher::collectButtons() {
     Rml::ElementList items;
-    // Query in document order so nested import actions precede Export all.
+    // In document order: the band under the title, then the screen.
+    get("manager-tools")->QuerySelectorAll(items, ".manager-button");
     get("manager-content")->QuerySelectorAll(items, ".manager-button");
     for (auto* item : items) visible.add({item, buttonAction(item->GetId())});
     if (!busy()) visible.add({get("manager-back"), Action::Cancel});
@@ -313,8 +325,8 @@ std::string Launcher::cloudRow() const {
     const bool on = std::string_view(fe10_setting(fe10::cloud::key, "off")) != "off";
     const char* unavailable = fe10_cloud_unavailable();
     if (unavailable && !on) return {};
-    return managerButton(cloudId, std::string("Cloud saves · ") + (on ? "On" : "Off"),
-                         {.help = unavailable ? unavailable : fe10::cloud::help});
+    return buttonMarkup(cloudId, "manager-button tab", std::string("Cloud saves · ") + (on ? "On" : "Off"),
+                        {.help = unavailable ? unavailable : fe10::cloud::help});
 }
 
 void Launcher::toggleCloud() {

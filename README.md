@@ -64,7 +64,7 @@ Mac and Windows builds open the launcher:
 
 The profile holds `settings.ini`, saves, mods, artwork, caches and reports. The defaults are
 `~/Library/Application Support/Radiant Dawn/` on macOS and `%APPDATA%\Radiant Dawn\` on
-Windows. **Settings → General → Open folder** opens the active profile and related folders.
+Windows. **Settings → General → Folders** opens the active profile and related folders.
 
 On Linux one window asks for everything instead: your game, and optionally a mod folder. **Start** does
 the rest and makes the HD pack once (**Skip** starts the game right away).
@@ -86,7 +86,7 @@ the rest and makes the HD pack once (**Skip** starts the game right away).
 - **Settings → General** lets you change or recheck the installation and queue a shader-cache
   clear for the next app startup. Enable **Direct launch** there to go straight to the game.
   Hold **Shift** while opening the app to show the launcher.
-- **Settings → General → Appearance** adjusts launcher music, mute and motion. Use **Choose PNG**
+- **Settings → General → Appearance** adjusts launcher sounds and motion. Use **Choose PNG**
   to set a background, title logo or running window icon, and **Restore** to return to the
   default for that item. [Artwork dimensions and behavior](docs/port/MAC_APP.md#custom-artwork)
 - Drop a mod folder or ZIP containing `mod.ini` on Home or **Mods**, then confirm **Install**.

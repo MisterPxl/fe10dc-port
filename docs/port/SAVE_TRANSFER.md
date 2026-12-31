@@ -7,7 +7,7 @@ write the same console-format files.
 ## Desktop launcher
 
 Open **Saves** on the launcher's Home, before or after selecting the disc.
-To find your local save files, use **Settings → General → Open folder → Saves**.
+To find your local save files, use **Settings → General → Folders → Saves**.
 
 - **Import file** accepts `FE10_US.dat`, `.rdsave`, or Wii SD `data.bin`. **Import folder**
   accepts the directory containing `FE10_US.dat` and, when available, `banner.bin`.

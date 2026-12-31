@@ -108,6 +108,9 @@ inline constexpr char errorMark[] = "<span class='error-mark'>!</span>";
 
 inline void setHelp(Rml::Element& element, const std::string& text, bool error = false) {
     element.SetClass("error", error);
+    // The launcher has one line for it: longer text is smaller, then takes two lines.
+    element.SetClass("long", text.size() > 56);
+    element.SetClass("lines", text.size() > 70);
     element.SetInnerRML((error ? errorMark : "") + Rml::StringUtilities::EncodeRml(text));
     element.SetScrollTop(0);
 }
@@ -118,7 +121,7 @@ public:
 
     void add(std::string id, int page, std::string_view label) {
         tabs_.push_back({std::move(id), page, std::string(label)});
-        markup_ += buttonMarkup(tabs_.back().id, "tab", escapeMarkup(label));
+        markup_ += buttonMarkup(tabs_.back().id, "tab", escapeMarkup(label) + "<div class='tab-line'></div>");
     }
 
     void mount(Rml::EventListener& listener) {
@@ -132,11 +135,6 @@ public:
 
     void unmount(Rml::EventListener& listener) const {
         for (const auto& tab : tabs_) button(tab)->RemoveEventListener(Rml::EventId::Click, &listener);
-    }
-
-    template<typename Render>
-    void renderLabels(Render render) const {
-        for (const auto& tab : tabs_) button(tab)->SetInnerRML(render(tab.label));
     }
 
     void activate(int page) {

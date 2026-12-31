@@ -102,6 +102,16 @@ std::string chapterName(int c) {
     if (c == 55) return "Endgame";
     return snprintf(b, sizeof b, "chapter %d", c), b;
 }
+/* "Part I, Chapter 4", from the short name */
+std::string chapterTitle(int c) {
+    const std::string name = chapterName(c);
+    if (name == "Prologue") return "Part I, Prologue";
+    if (name.size() < 3 || name[1] != '-') return name;
+    static const char* const parts[] = {"I", "II", "III", "IV"};
+    const std::string rest = name.substr(2);
+    return std::string("Part ") + parts[name[0] - '1'] + ", " +
+           (rest == "P" ? "Prologue" : rest == "E" ? "Endgame" : rest[0] == 'E' ? "Endgame " + rest.substr(2) : "Chapter " + rest);
+}
 const char* diffName(int d) { return d == 0 ? "Easy" : d == 1 ? "Normal" : d == 2 ? "Hard" : "?"; }
 
 /* "1-4, Normal, 3:12 h" (+ ", Battle Save 1-5 turn 3") */
@@ -381,6 +391,30 @@ bool Source::has(int slot) const {
 }
 
 std::string Source::slotText(int slot) const { return describeSlot(save(slot), susp(slot)); }
+
+SlotInfo Source::slotInfo(int slot) const {
+    const auto* normal = save(slot);
+    const auto* battle = susp(slot);
+    SlotInfo info;
+    info.save = normal && slotOk(normal);
+    info.battle = battle && slotOk(battle);
+    info.damaged = !info.save && !info.battle &&
+                   ((normal && !slotEmpty(normal)) || (battle && !slotEmpty(battle)));
+    if (info.battle) {
+        info.turn = unsigned(battle[0x38] << 8 | battle[0x39]);
+        info.saved = be64(battle + 0x20);
+    }
+    if (info.save) info.saved = std::max(info.saved, be64(normal + 0x20));
+    if (const auto* shown = info.save ? normal : info.battle ? battle : nullptr) {
+        const uint64_t minutes = be64(shown + 0x28) / 60750000ull / 60;
+        char time[32];
+        snprintf(time, sizeof time, "%llu:%02llu", (unsigned long long)(minutes / 60), (unsigned long long)(minutes % 60));
+        info.time = time;
+        info.title = chapterTitle(shown[0x36]);
+        info.difficulty = diffName(shown[0x35]);
+    }
+    return info;
+}
 
 /* everything the player may pick: a folder or file of FE10_US.dat, banner.bin, a .rdsave, data.bin */
 Source readSource(fs::path path, bool wait) {

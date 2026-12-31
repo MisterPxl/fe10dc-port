@@ -8,6 +8,17 @@
 
 namespace fe10::saves {
 
+// What a menu shows of a slot. A slot can hold a chapter save, a battle save or both.
+struct SlotInfo {
+    bool save = false, battle = false;
+    bool damaged = false;
+    std::string title;      // "Part I, Chapter 4", of the battle save when it is the only one.
+    std::string difficulty;
+    std::string time;       // Hours and minutes played, "12:41".
+    unsigned turn = 0;      // Of the battle save.
+    uint64_t saved = 0;     // Console clock of the newest save in the slot.
+};
+
 struct Source {
     std::string err;
     bool unreadable = false;   // The file is there, but another program holds it or access is denied.
@@ -23,6 +34,7 @@ struct Source {
     const uint8_t* susp(int slot) const;
     bool has(int slot) const;
     std::string slotText(int slot) const;
+    SlotInfo slotInfo(int slot) const;
 };
 
 std::string displayPath(const std::filesystem::path& path);

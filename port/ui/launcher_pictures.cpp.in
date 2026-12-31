@@ -1,0 +1,29 @@
+// Written by CMake from port/ui/launcher_pictures.cpp.in. The assembler reads the PNG files, so
+// packaged launches do not depend on the cwd or on files beside the program.
+#include "launcher_pictures.hpp"
+
+#if defined(__APPLE__)
+#define SECTION ".section __TEXT,__const\n"
+#define SYMBOL(name) "_" #name
+#elif defined(_WIN32)
+#define SECTION ".section .rdata,\"dr\"\n"
+#define SYMBOL(name) #name
+#else
+#define SECTION ".section .rodata\n"
+#define SYMBOL(name) #name
+#endif
+#define PICTURE(symbol, file)                                                                      \
+    __asm__(SECTION ".globl " SYMBOL(symbol) "\n.balign 16\n" SYMBOL(symbol) ":\n"                 \
+            ".incbin \"" file "\"\n.byte 0\n.text\n");                                             \
+    extern "C" const unsigned char symbol[];
+
+@FE10_PICTURE_DATA@
+namespace fe10::ui {
+
+std::span<const LauncherPicture> launcherPictures() {
+    static const LauncherPicture pictures[] = {
+@FE10_PICTURE_TABLE@    };
+    return pictures;
+}
+
+} // namespace fe10::ui

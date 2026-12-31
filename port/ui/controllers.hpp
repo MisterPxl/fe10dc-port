@@ -64,14 +64,20 @@ public:
     bool setColumn(fe10::input::Column column);
 
     std::string status() const;
-    std::string footerStatus() const; // Empty unless a controller is in use.
+    std::string footerStatus() const; // The name of the controller in use, or empty.
     std::string html() const;
     std::string notice() const;
     std::string focusId() const;
     void action(const std::string& id);
     bool back();
 
-    static std::string shortcuts(SDL_JoystickID id, bool settings, bool mouse = false);
+    // What the bottom line names: a key or button, and what it does.
+    struct Shortcut {
+        std::string key, label;
+        bool operator==(const Shortcut&) const = default;
+    };
+    // Tabs in Settings, Select, and Back last.
+    static std::vector<Shortcut> shortcuts(SDL_JoystickID id, bool settings, bool mouse = false);
 };
 
 } // namespace fe10::ui

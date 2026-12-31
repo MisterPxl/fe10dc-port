@@ -17,7 +17,7 @@ void applyGameIcon(SDL_Window* window);
 
 struct LauncherPreferences {
     bool reduceMotion = false;
-    int volume = 100; // Music and navigation sounds, 0–100; 0 is silent.
+    int volume = 100; // Navigation sounds, 0–100; 0 is silent.
 };
 
 inline constexpr char reduceMotionSetting[] = "launcher.reduce_motion";

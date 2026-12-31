@@ -60,7 +60,7 @@ bool frame(Launcher& home, const LauncherRuntime& runtime) {
 
 void presentLauncher() {
     const auto size = aurora_get_window_size();
-    aurora::rmlui::set_ui_scale(std::min(size.native_fb_width / 1100.f, size.native_fb_height / 680.f));
+    aurora::rmlui::set_ui_scale(launcherScale(float(size.native_fb_width), float(size.native_fb_height)));
     if (aurora_begin_frame()) aurora_end_frame();
     SDL_Delay(12);
 }
@@ -129,7 +129,6 @@ bool choose(Launcher& home, const LauncherRuntime& runtime, bool folder, const s
         if (keep && selection.error.empty()) {
             root = selection.root;
             if (!folder) closing = !holdCompletedBar(home, runtime);
-            home.loadArt();
         } else if (!selection.root.empty()) {
             disc::discardPrepared(selection.root, folder);
         }
@@ -196,7 +195,6 @@ bool playSession(Launcher& home, const LauncherRuntime& runtime, const std::stri
     home.resume();
     const auto error = runtime.installedDisc(root);
     std::fprintf(stderr, "fe10: back at launcher (game exit %d)\n", result);
-    home.loadArt();
     home.show(!root.empty(), error);
     if (campaign) home.showCampaigns(result);
     else if (result != fe10_return_to_launcher) home.showSessionFailure();
@@ -223,7 +221,6 @@ std::string runLauncher(Rml::ElementDocument& document, const LauncherRuntime& r
     std::string root;
     Launcher home(&document, runtime.window, root);
     auto error = runtime.installedDisc(root);
-    home.loadArt();
     home.show(!root.empty(), error);
     bool direct = !bypassDirectLaunch && !executable.empty() && !root.empty() && error.empty() && directLaunchEnabled();
     if (!direct) home.resume();
@@ -234,7 +231,6 @@ std::string runLauncher(Rml::ElementDocument& document, const LauncherRuntime& r
         if (action == Action::Quit) break;
         if (action == Action::Recheck) {
             error = runtime.installedDisc(root);
-            home.loadArt();
             home.rechecked(error);
         } else if (action == Action::PickArt) {
             if (!chooseArtwork(home, runtime)) break;

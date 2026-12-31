@@ -34,8 +34,8 @@ int main(int argc, char** argv) {
     }
     config.cachePath = cache.c_str();
     config.vsync = true;
-    config.windowWidth = 860;
-    config.windowHeight = 680;
+    config.windowWidth = 1280;
+    config.windowHeight = 720;
     config.logCallback = [](AuroraLogLevel level, const char* module, const char* message, unsigned len) {
         if (level >= LOG_WARNING) std::fprintf(stderr, "%s: %.*s\n", module, (int)len, message);
     };

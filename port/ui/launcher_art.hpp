@@ -2,30 +2,27 @@
 
 #include "appearance.hpp"
 #include <aurora/rmlui.hpp>
+#include <memory>
 #include <string>
+#include <string_view>
 #include <unordered_map>
-#include <vector>
 
 namespace fe10::ui {
 
-// Own the CPU pixels for Aurora's deferred texture uploads for the whole document lifetime.
+// The pictures the launcher's theme names as fe10ui://NAME: its own artwork, which is there before a
+// disc is, and the player's custom PNGs. Owns the pixels for the whole document lifetime.
 class LauncherArt {
-    struct Image {
-        unsigned width, height;
-        std::vector<uint8_t> pixels;
-    };
-    std::unordered_map<std::string, Image> images;
-    std::vector<uint8_t> font;
-    bool compose(const std::string& key, const std::string& text);
+    using Surface = std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)>;
+    std::unordered_map<std::string, Surface> pictures; // Decoded when first asked for.
+    const SDL_Surface* picture(std::string_view name);
 
 public:
     Appearance appearance;
     LauncherArt();
     ~LauncherArt();
-    void load(const std::string& root);
-    Rml::Vector2i backgroundSize() const;
-    std::string image(const std::string& name) const;
-    std::string label(const std::string& text, int height);
+    // The scene behind the menus: the player's background or the launcher's map.
+    std::string background() const;
+    Rml::Vector2i backgroundSize();
 };
 
 } // namespace fe10::ui

@@ -8,7 +8,7 @@ namespace fe10::ui {
 
 enum class LauncherSound { Move, Confirm, Back };
 
-// Private playback device and two gains. The game session owns its own audio.
+// Navigation sounds on a private playback device. The game session owns its own audio.
 class LauncherAudio {
 public:
     LauncherAudio() = default;
@@ -18,17 +18,14 @@ public:
 
     void start();
     void stop();
-    void update();
     void configure(LauncherPreferences preferences);
     void play(LauncherSound sound);
 
 private:
     LauncherPreferences settings;
     SDL_AudioDeviceID device = 0;
-    SDL_AudioStream* music = nullptr;
     SDL_AudioStream* navigation = nullptr;
     bool initialized = false;
-    size_t musicOffset = 0;
 };
 
 } // namespace fe10::ui

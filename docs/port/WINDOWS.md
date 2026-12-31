@@ -56,7 +56,7 @@ profile. The game reads its data tables from your `main.dol` at every start, and
 only the disc revision it was made from.
 
 Settings, disc imports, mods, saves and reports live under `%APPDATA%\Radiant Dawn`.
-Use **Settings → General → Open folder** to find them in Explorer. See the [launcher
+Use **Settings → General → Folders** to find them in Explorer. See the [launcher
 guide](../../README.md#first-start) for controls, settings, mods and recovery. Use the
 [release checks](RELEASE_CHECKS.md) to track verification on a clean Windows system.
 

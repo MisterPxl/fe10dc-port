@@ -9,8 +9,23 @@
 
 namespace fe10::ui {
 namespace {
-// Seen on the selected row too, where the orange bar is easy to miss.
+// On a slider's value; the other rows show the change on their label and choices.
 constexpr char changedMark[] = "• ";
+
+std::string choiceMarkup(const std::string& row, int index, const std::string& label) {
+    const auto choice = std::to_string(index);
+    return "<div class='pick' id='" + row + "-choice" + choice + "' data-choice='" + choice + "'>" + Rml::StringUtilities::EncodeRml(label) + "</div>";
+}
+
+// The last child stands for a value outside the choices, when a row has one.
+void markChoice(Rml::Element& value, int chosen) {
+    for (int i = 0; i < value.GetNumChildren(); ++i) {
+        auto* child = value.GetChild(i);
+        const int index = child->GetAttribute<int>("data-choice", -1);
+        child->SetClass("on", index == chosen);
+        if (index < 0) child->SetClass("hidden", chosen >= 0);
+    }
+}
 }
 
 void Launcher::buildSettings() {
@@ -20,27 +35,36 @@ void Launcher::buildSettings() {
         Action action;
         std::string choice = {};
     };
-    const Row general[] = {
-        {"change-disc", "Change game image or folder", Action::ChangeDisc},
-        {"recheck", "Recheck installation", Action::Recheck},
-        {"folders", "Open folder", Action::Folders},
-        {"cache", "Clear shader cache", Action::ClearCache, "<div class='choice' id='cache-size'></div>"},
-        {"direct", "Direct launch", Action::Direct, "<div class='choice'>" + adjustmentArrow(-1, "arrow previous") +
-            "<div class='value' id='direct-value'></div>" + adjustmentArrow(1, "arrow") + "</div>"},
-        {"appearance", "Appearance", Action::Appearance},
-        {"diagnostics", "Diagnostics", Action::Diagnostics},
+    // A row that opens or does something has a plate for it, and what it is about beside the plate.
+    const auto act = [](const char* name, const char* about = nullptr) {
+        return std::string("<div class='choice'><div class='act'>") + name + "</div>" +
+               (about ? std::string("<div class='about' id='") + about + "'></div>" : "") + "</div>";
     };
-    const Row bindings{"controllers", "Controllers and bindings", Action::Controllers};
+    const Row general[] = {
+        {"change-disc", "Game image or folder", Action::ChangeDisc, act("Change...", "game-location")},
+        {"recheck", "Installation", Action::Recheck, act("Recheck")},
+        {"folders", "Folders", Action::Folders, act("Open...")},
+        {"cache", "Shader cache", Action::ClearCache, act("Clear...", "cache-size")},
+        {"direct", "Direct launch", Action::Direct, "<div class='choice'><div class='value' id='direct-value'>" +
+            choiceMarkup("direct", 1, "On") + choiceMarkup("direct", 0, "Off") + "</div></div>"},
+        {"appearance", "Appearance", Action::Appearance, act("Customize...")},
+        {"diagnostics", "Diagnostics", Action::Diagnostics, act("View...")},
+    };
+    const Row bindings{"controllers", "Controllers and bindings", Action::Controllers, act("Configure...")};
     const auto rowMarkup = [](const Row& row) {
         return buttonMarkup(row.id, "option",
-                            "<div class='label' data-text='" + Rml::StringUtilities::EncodeRml(row.label) + "'></div>" + row.choice);
+                            "<div class='pointer'></div><div class='label'>" + Rml::StringUtilities::EncodeRml(row.label) +
+                            "</div>" + row.choice);
     };
     const auto mount = [this, &rowMarkup](const char* container, std::string markup, std::span<const Row> rows) {
         for (const Row& row : rows) markup += rowMarkup(row);
         get(container)->SetInnerRML(markup);
         for (const Row& row : rows) buttons.push_back({get(row.id), row.action});
     };
-    mount("general", "<div class='location' id='game-location'></div>", general);
+    // The page is ruled under each of its nine rows.
+    std::string rules;
+    for (int i = 1; i <= 9; ++i) rules += "<div class='rule' style='top: " + std::to_string(i * 465 / 10) + "dp'></div>";
+    mount("general", rules, general);
 
     tabs.add("general-tab", generalPage, "General");
     size_t maxRows = 0;
@@ -50,23 +74,22 @@ void Launcher::buildSettings() {
     }
     tabs.mount(*this);
 
-    // The option tabs share one set of rows. openTab() shows either the arrows or the slider.
+    // The option tabs share one set of rows. openTab() fills in the choices or shows the slider.
     // The Controls tab opens with the row that leads to the bindings.
-    std::string rows = rowMarkup(bindings);
+    std::string rows = rules + rowMarkup(bindings);
     for (size_t i = 0; i < maxRows; ++i) {
         const std::string id = std::to_string(i);
-        rows += buttonMarkup("row" + id, "option", "<div class='label' id='label" + id +
-            "'></div><div class='choice'>" + adjustmentArrow(-1, "arrow previous") +
-            sliderMarkup("slider" + id, (int)i) +
-            "<div class='value' id='value" + id + "'></div>" + adjustmentArrow(1, "arrow") + "</div>");
+        rows += buttonMarkup("row" + id, "option", "<div class='pointer'></div><div class='label' id='label" + id +
+            "'></div><div class='choice'>" + sliderMarkup("slider" + id, (int)i) +
+            "<div class='value' id='value" + id + "'></div></div>");
     }
     get("rows")->SetInnerRML(rows);
     buttons.push_back({get(bindings.id), bindings.action});
     for (int i = 0; i < (int)maxRows; ++i)
         buttons.push_back({get("row" + std::to_string(i)), Action::Option, i});
-    buttons.push_back({get("save"), Action::Save});
     buttons.push_back({get("reset"), Action::Reset});
     buttons.push_back({get("cancel"), Action::Cancel});
+    buttons.push_back({get("save"), Action::Save});
 }
 
 void Launcher::loadSettings() {
@@ -108,28 +131,28 @@ void Launcher::openTab(int index, std::string_view keep) {
     get("menu")->SetClass("hidden", true);
     get("preferences")->SetClass("hidden", false);
     visible.clear();
-    // Drawn here, like the option rows, so the labels follow the disc's artwork once it loads.
-    const auto drawLabel = [this](Rml::Element& row) {
-        auto* label = row.QuerySelector(".label");
-        label->SetInnerRML(art.image("pointer") + art.label(label->GetAttribute<Rml::String>("data-text", ""), 20));
-    };
     for (auto button : buttons) {
         if (button.action == Action::Option) {
             bool hidden = general || button.index >= (int)pages[page].options.size();
             button.element->SetClass("hidden", hidden);
             if (hidden) continue;
-            button.element->SetClass("slider", pages[page].options[button.index].slider);
-            get("label" + std::to_string(button.index))->SetInnerRML(
-                art.image("pointer") + art.label(pages[page].options[button.index].label, 20));
+            const auto& option = pages[page].options[button.index];
+            const auto id = std::to_string(button.index);
+            button.element->SetClass("slider", option.slider);
+            get("label" + id)->SetInnerRML(Rml::StringUtilities::EncodeRml(option.label));
+            button.element->SetClass("many", option.choices.size() > 7);
+            if (!option.slider) {
+                std::string choices;
+                for (int i = 0; i < (int)option.choices.size(); ++i) choices += choiceMarkup("row" + id, i, option.choices[i].label);
+                get("value" + id)->SetInnerRML(choices + choiceMarkup("row" + id, -1, "Custom"));
+            }
             renderValue(button.index);
             visible.add(button);
         } else if (button.action == Action::Controllers) {
             button.element->SetClass("hidden", page != controlsPage);
             if (page != controlsPage) continue;
-            drawLabel(*button.element);
             visible.add(button);
         } else if (general && button.element->GetParentNode() == get("general")) {
-            drawLabel(*button.element);
             visible.add(button);
         } else if (button.action == Action::Save || (!general && button.action == Action::Reset) ||
                    button.action == Action::Cancel) {
@@ -154,65 +177,82 @@ std::string homeRelative(std::string path) {
     if (!prefix.empty() && path.starts_with(prefix)) path = "~" + path.substr(prefix.size() - 1);
     return path;
 }
+
+// Keeps both ends of a long path: "~/Library/.../game-1/files". Cuts between UTF-8 characters.
+std::string shortened(const std::string& path, size_t length) {
+    if (path.size() <= length) return path;
+    const auto boundary = [&](size_t at) {
+        while (at < path.size() && (static_cast<unsigned char>(path[at]) & 0xC0) == 0x80) ++at;
+        return at;
+    };
+    return path.substr(0, boundary(length / 3)) + "..." + path.substr(boundary(path.size() - (length - length / 3 - 3)));
+}
+}
+
+std::string Launcher::installationLabel() const {
+    if (root.empty()) return "No verified installation";
+    const int revision = disc::revision(root);
+    return revision < 0 ? "RFEE01" : "RFEE01, revision " + std::to_string(revision);
 }
 
 void Launcher::refreshGeneral() {
-    const int rev = disc::revision(root);
-    std::string info = "<div class='location-title'>Game files</div>";
-    info += root.empty() ? "No verified installation" :
-        (rev < 0 ? std::string("RFEE01") : "RFEE01, revision " + std::to_string(rev)) +
-        "<br/>" + Rml::StringUtilities::EncodeRml(homeRelative(desktopFolderPath(DesktopFolder::GameFiles, root)));
-    if (const auto mismatch = disc::revisionNotice(root); !mismatch.empty())
-        info += "<br/>" + Rml::StringUtilities::EncodeRml(mismatch);
+    std::string info = "<div>" + installationLabel() + "</div>";
+    if (!root.empty()) {
+        // A revision this build cannot play matters more than where the files are.
+        const auto mismatch = disc::revisionNotice(root);
+        const auto path = shortened(homeRelative(desktopFolderPath(DesktopFolder::GameFiles, root)), 60);
+        info += std::string("<div class='path") + (mismatch.empty() ? "" : " notice") + "'>" +
+                Rml::StringUtilities::EncodeRml(mismatch.empty() ? path : mismatch) + "</div>";
+    }
     get("game-location")->SetInnerRML(info);
     cache = shaderCache();
-    get("cache-size")->SetInnerRML("<span>" + shaderCacheLabel(cache) + "</span>");
+    const bool size = cache.error.empty() && !cache.clearPending;
+    get("cache-size")->SetInnerRML(shaderCacheLabel(cache) + (size ? " used" : ""));
     renderDirect();
 }
 
 void Launcher::renderValue(int row) {
     const auto id = std::to_string(row);
     const bool changed = draft.changed(page, row);
-    get("value" + id)->SetInnerRML(std::string(changed ? changedMark : "") + draft.label(page, row));
     get("row" + id)->SetClass("changed", changed);
-    if (pages[page].options[row].slider)
+    if (pages[page].options[row].slider) {
+        get("value" + id)->SetInnerRML(std::string(changed ? changedMark : "") + draft.label(page, row));
         sliders.set(*get("slider" + id), (int)pages[page].options[row].choices.size() - 1, draft.position(page, row));
+    } else {
+        markChoice(*get("value" + id), draft.choice(page, row));
+    }
 }
 
 void Launcher::renderDirect() {
-    const bool changed = direct != directLaunchEnabled();
-    get("direct-value")->SetInnerRML(std::string(changed ? changedMark : "") + (direct ? "On" : "Off"));
-    get("direct")->SetClass("changed", changed);
+    markChoice(*get("direct-value"), direct);
+    get("direct")->SetClass("changed", direct != directLaunchEnabled());
 }
 
 void Launcher::hint() {
     if (page < 0) return;
     const auto& button = visible.current();
     const char* text = "";
-    const char* title = "Settings";
     switch (button.action) {
     case Action::Option: {
         const auto& option = pages[page].options[button.index];
         const char* unavailable = option.unavailable ? option.unavailable() : nullptr;
-        title = option.label;
         text = unavailable ? unavailable : option.hint;
         break;
     }
-    case Action::ChangeDisc: title = "Game installation"; text = "Choose a new disc image or extracted folder. The change is saved after validation."; break;
-    case Action::Recheck: title = "Recheck installation"; text = validationHelp; break;
-    case Action::Folders: title = "Open folder"; text = "Find your game files, mods, saves or profile on disk."; break;
-    case Action::ClearCache: title = "Shader cache"; text = "Clear cached shaders on the next app startup. You will be asked to confirm."; break;
-    case Action::Direct: title = "Direct launch"; text = "Go straight to the game when the installation is valid. Hold Shift while opening the app to show the launcher."; break;
-    case Action::Appearance: title = "Appearance"; text = "Adjust motion, launcher audio, background, title logo and app icon."; break;
-    case Action::Controllers: title = "Controllers"; text = "Choose a controller and change keyboard and controller bindings. Changes there apply at once."; break;
-    case Action::Saves: title = "Saves"; text = "Manage local saves and transfers."; break;
-    case Action::Diagnostics: title = "Diagnostics"; text = "Review session logs and crash reports."; break;
+    case Action::ChangeDisc: text = "Choose another disc image or folder. It is checked first."; break;
+    case Action::Recheck: text = validationHelp; break;
+    case Action::Folders: text = "Find your game files, mods, saves or profile on disk."; break;
+    case Action::ClearCache: text = "Clear cached shaders on the next app startup. You will be asked to confirm."; break;
+    case Action::Direct: text = "Go straight to the game when the installation is valid. Hold Shift while opening the app to show the launcher."; break;
+    case Action::Appearance: text = "Adjust motion, launcher audio, background, title logo and app icon."; break;
+    case Action::Controllers: text = "Choose a controller and change keyboard and controller bindings. Changes there apply at once."; break;
+    case Action::Saves: text = "Manage local saves and transfers."; break;
+    case Action::Diagnostics: text = "Review session logs and crash reports."; break;
     case Action::Save: text = "Save changes from all tabs to settings.ini."; break;
     case Action::Reset: text = "Restore the defaults for this tab. Choose Save to keep them."; break;
     case Action::Cancel: text = "Discard changes from all tabs."; break;
     default: break;
     }
-    get("hint-title")->SetInnerRML(art.label(title, 24));
     setHelp(*get("hint"), text);
 }
 

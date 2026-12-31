@@ -211,7 +211,7 @@ void runTest(SDL_Window& window, Rml::ElementDocument& document, const fs::path&
     };
 
     auto* context = document.GetContext();
-    context->SetDensityIndependentPixelRatio(760.f / 1100.f);
+    context->SetDensityIndependentPixelRatio(fe10::ui::launcherScale(760.f, 680.f));
     auto click = [&](const char* id) {
         context->Update();
         auto& target = element(id);
@@ -388,12 +388,9 @@ void runTest(SDL_Window& window, Rml::ElementDocument& document, const fs::path&
                 } else if (homeStep == 1) {
                     require(visible("manager") && contains("manager-title", "Saves") &&
                             contains("cloud-saves", "Off"), "Saves did not open from Home with Cloud saves off.");
-                    const Rml::String rml = element("manager-content").GetInnerRML();
-                    const size_t imports = rml.find("save-file");
-                    const size_t slots = std::min(rml.find("No local saves"), rml.find("save-export-all"));
-                    const size_t backups = rml.find("save-backups");
-                    require(imports < slots && slots < backups && backups != Rml::String::npos,
-                            "Saves rows are not ordered imports, slots, backups.");
+                    require(contains("manager-tools", "save-file") && contains("manager-tools", "save-backups") &&
+                            contains("manager-content", "No local saves"), // The fixture has none.
+                            "The Saves screen lacks its buttons or its slots.");
                     click("cloud-saves");
                 } else if (homeStep == 2) {
                     require(contains("cloud-saves", "On") &&
@@ -421,10 +418,21 @@ void runTest(SDL_Window& window, Rml::ElementDocument& document, const fs::path&
                     require(visible("general") || visible("row0"), "A Settings tab was empty.");
                 }
                 require(element("general-tab").IsClassSet("active"), "Tab did not cycle back to General.");
-                click("direct");
-                require(contains("direct-value", "On"), "Direct launch did not toggle.");
+                click("direct-choice1");
+                require(element("direct-choice1").IsClassSet("on") && !element("direct-choice0").IsClassSet("on"),
+                        "A click on On did not turn direct launch on.");
                 click("tab1");
                 require(element("tab1").IsClassSet("active"), "Audio tab did not open.");
+                // Mute audio: a click on a value picks it, on the current value it changes nothing.
+                require(element("row1-choice0").IsClassSet("on"), "The current value is not marked.");
+                click("row1-choice0");
+                require(!element("row1").IsClassSet("changed"), "A click on the current value changed it.");
+                click("row1-choice1");
+                require(element("row1-choice1").IsClassSet("on") && !element("row1-choice0").IsClassSet("on") &&
+                        element("row1").IsClassSet("changed") && element("row1").IsClassSet("selected"),
+                        "A click on a value did not pick it.");
+                click("row1-choice0");
+                require(!element("row1").IsClassSet("changed"), "Picking the saved value left the row changed.");
                 require(element("row0").IsClassSet("slider"), "Master volume is not a slider.");
                 click("slider0");
                 break;
@@ -535,7 +543,7 @@ void runTest(SDL_Window& window, Rml::ElementDocument& document, const fs::path&
                 require(element("row0").IsClassSet("changed") && element("value0").GetInnerRML() == pendingVolume,
                         "Opening a panel discarded the pending audio edit.");
                 click("general-tab");
-                require(element("direct").IsClassSet("changed") && contains("direct-value", "On"),
+                require(element("direct").IsClassSet("changed") && element("direct-choice1").IsClassSet("on"),
                         "Opening a panel discarded the pending direct launch edit.");
                 click("cancel");
                 break;

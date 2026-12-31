@@ -3,58 +3,65 @@
     <title>Radiant Dawn</title>
     <style>
 ${FE10_THEME}
+${FE10_LAUNCHER_STYLE}
     </style>
 </head>
 <body>
     <div id="sky">
         <div id="scene"></div>
         <div id="shade"></div>
-        <div id="frame"></div>
+        <div id="leather"></div>
+        <div id="frieze"></div>
+        <div id="bar"></div>
         <div id="menu">
             <div id="custom-logo" class="hidden"></div>
-            <div id="branding">
-                <div id="ornament"></div>
-                <div id="series">FIRE EMBLEM</div>
-                <div id="title">Radiant Dawn</div>
-            </div>
-            <div id="rule"><div id="star"></div></div>
+            <div id="branding" class="ribbon">Radiant Dawn</div>
+            <div class="middle">
             <div id="actions">
-                <button id="play">Play</button>
-                <button id="setup">Set up game</button>
-                <button id="campaigns">Campaigns</button>
-                <button id="mods">Mods</button>
-                <button id="saves">Saves</button>
-                <button id="settings">Settings</button>
-                <button id="quit">Quit</button>
+                <button id="play" data-help="Start the game from its title screen."><div class="pointer"></div>Play</button>
+                <button id="setup" data-help="Choose your own US Wii disc image or its folder."><div class="pointer"></div>Set up game</button>
+                <button id="campaigns" data-help="Play an installed campaign. Each one keeps its own saves."><div class="pointer"></div>Campaigns</button>
+                <button id="mods" data-help="Install mods, turn them on or off and set their order."><div class="pointer"></div>Mods</button>
+                <button id="saves" data-help="Import, export and restore your saves."><div class="pointer"></div>Saves</button>
+                <button id="settings" data-help="Graphics, sound, controls and rules."><div class="pointer"></div>Settings</button>
+                <button id="quit" data-help="Close the launcher."><div class="pointer"></div>Quit</button>
             </div>
-            <div id="status"></div>
-            <div id="progress" class="hidden"><div id="fill"></div></div>
-            <button id="cancel-import" class="hidden">Cancel</button>
-            <div id="port-one"></div>
+            <div id="about" class="paper">
+                <div id="about-title"></div>
+                <div id="facts"></div>
+                <div id="status"></div>
+                <div id="progress" class="hidden"><div id="fill"></div></div>
+                <button id="cancel-import" class="hidden">Cancel</button>
+            </div>
+            </div>
+            <div id="home-line" class="context-help"></div>
         </div>
         <div id="preferences" class="hidden">
-            <div id="heading">Settings</div>
+            <div id="heading" class="ribbon">Settings</div>
             <div id="tabs"></div>
+            <div class="middle">
+            <div id="values"></div>
             <div id="columns">
                 <div id="rows"></div>
                 <div id="general" class="hidden"></div>
-                <div id="help">
-                    <div id="hint-title"></div>
-                    <div id="hint" class="context-help"></div>
-                </div>
             </div>
             <div id="footer">
-                <button id="save">Save and return</button>
                 <button id="reset">Reset tab</button>
                 <button id="cancel">Cancel</button>
+                <button id="save">Save and return</button>
             </div>
+            </div>
+            <div id="hint" class="context-help"></div>
         </div>
         <div id="manager" class="hidden">
-            <div id="manager-title"></div>
+            <div id="manager-title" class="ribbon"></div>
+            <div id="manager-tools" class="band"></div>
+            <div class="middle">
             <div id="manager-notice"></div>
-            <div id="manager-content"></div>
-            <div id="manager-help" class="context-help compact"></div>
+            <div id="manager-sheet"><div id="manager-content"></div></div>
+            </div>
             <button id="manager-back">Back</button>
+            <div id="manager-help" class="context-help"></div>
         </div>
         <div id="shortcuts"></div>
         <div id="pipelines" class="hidden">

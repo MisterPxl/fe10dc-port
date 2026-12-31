@@ -241,7 +241,7 @@ text and controls only: no markup, images or files.
 
 1. Copy `sdk/examples/template_mod/` and edit `mod.json` ([MOD_FORMAT.md](MOD_FORMAT.md)).
 2. Put your changed files under `files/<disc path>`, textures under `textures/`.
-3. Test by placing the folder in the mods folder (Settings, General, Open folder, Mods) and
+3. Test by placing the folder in the mods folder (Settings, General, Folders, Mods) and
    pressing Play. Check the launcher's Mods screen for warnings.
 4. Zip it with `mod.json` at the root or inside one enclosing folder. The folder or ZIP name
    becomes the mod's folder identity; keep it between versions.

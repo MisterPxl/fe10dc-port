@@ -160,7 +160,7 @@ std::string ModManager::focusId(std::string_view after) const {
 std::string ModManager::summary() const {
     if (rows_.empty()) return {};
     const auto on = std::count_if(rows_.begin(), rows_.end(), [](const Row& row) { return row.switchedOn; });
-    return std::to_string(on) + " of " + std::to_string(rows_.size()) + " on";
+    return std::to_string(on) + " of " + std::to_string(rows_.size());
 }
 
 std::string ModManager::html() {
@@ -210,14 +210,13 @@ std::string ModManager::rowHtml(size_t i) const {
     } else if (!row.manifest.version.empty()) {
         note = "Version " + row.manifest.version;
     }
-    std::string contents = "<div class='mod-label'><div class='mod-name'>" + escapeMarkup(row.manifest.name) + "</div>";
+    std::string contents = "<div class='pointer'></div><div class='mod-label'><div class='mod-name'>" + escapeMarkup(row.manifest.name) + "</div>";
     if (!note.empty()) contents += "<div class='" + noteClass + "'>" + escapeMarkup(note) + "</div>";
     contents += std::string("</div><div class='mod-switch") + (row.switchedOn ? " on" : "") + "' id='mod-switch-" + index + "'><span>" +
                 (row.switchedOn ? "On" : "Off") + "</span><div class='mod-track'><div class='mod-knob'></div></div></div>";
     if (confirming()) html += std::string("<div class='mod-item") + (row.switchedOn ? "" : " off") + "'>" + contents + "</div>";
     else html += buttonMarkup("mod-toggle-" + index, "manager-button", contents,
                               {.classes = row.switchedOn ? "mod-item" : "mod-item off",
-                               .help = "Confirm turns the mod on or off. Right opens its details.",
                                .row = static_cast<int>(i)});
     return html + "</div>";
 }
@@ -254,6 +253,12 @@ std::string ModManager::details() const {
                                 : "This mod is higher in the list, so its versions are used.";
         html += "</p>";
     }
+    const auto fact = [](const char* name, const std::string& value) {
+        return std::string("<div class='fact'><div class='fact-name'>") + name + "</div><div class='fact-value'>" + value + "</div></div>";
+    };
+    html += fact("Load order", std::to_string(i + 1)) +
+            fact("Conflicts", row.shared.empty() ? "None" : counted(row.shared.size(), "mod")) +
+            fact("State", !row.switchedOn ? "Off" : row.enabled ? "On" : "Not loaded");
     if (!manifest.variants.empty()) {
         std::string label = row.variant;
         for (size_t v = 0; v < manifest.variants.size(); ++v)

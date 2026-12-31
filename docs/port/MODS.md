@@ -13,7 +13,7 @@ three hooks in `port/rvl-extra/gx_aurora.cpp` (init, SDL events, frame start), t
 ## User folder
 
 Packaged macOS and Windows apps use the same mod layout. Open **Settings → General
-→ Open folder → Mods** to locate the active directory. It defaults to `mods/` under
+→ Folders → Mods** to locate the active directory. It defaults to `mods/` under
 `~/Library/Application Support/Radiant Dawn/` on macOS and
 `%APPDATA%\Radiant Dawn\` on Windows. Developer runs may use a different profile
 (`FE10_USER_DIR`) or mods directory (`FE10_MODS_DIR`).

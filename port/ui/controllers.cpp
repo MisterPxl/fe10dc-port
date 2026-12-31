@@ -233,7 +233,7 @@ std::string Controllers::status() const {
 }
 
 std::string Controllers::footerStatus() const {
-    if (const auto* device = assigned()) return "Controller: " + device->name;
+    if (const auto* device = assigned()) return device->name;
     return {};
 }
 
@@ -385,19 +385,19 @@ bool Controllers::back() {
     return true;
 }
 
-std::string Controllers::shortcuts(SDL_JoystickID id, bool settings, bool mouse) {
+std::vector<Controllers::Shortcut> Controllers::shortcuts(SDL_JoystickID id, bool settings, bool mouse) {
     if (auto* pad = id ? SDL_GetGamepadFromID(id) : nullptr) {
         const bool byLabel = padByLabel();
-        const auto confirm = mappedGlyph(pad, SDL_GAMEPAD_BUTTON_SOUTH, byLabel);
-        const auto cancel = mappedGlyph(pad, SDL_GAMEPAD_BUTTON_EAST, byLabel);
-        const std::string tabs = settings
-            ? buttonGlyph(pad, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER) + " / " +
-              buttonGlyph(pad, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER) + " Tabs · "
-            : "";
-        return tabs + confirm + " Select · " + cancel + " Back";
+        std::vector<Shortcut> list;
+        if (settings)
+            list.push_back({buttonGlyph(pad, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER) + " / " +
+                            buttonGlyph(pad, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER), "Tabs"});
+        list.push_back({mappedGlyph(pad, SDL_GAMEPAD_BUTTON_SOUTH, byLabel), "Select"});
+        list.push_back({mappedGlyph(pad, SDL_GAMEPAD_BUTTON_EAST, byLabel), "Back"});
+        return list;
     }
-    if (mouse) return "Click Select · Esc Back";
-    return settings ? "Tab Switch tabs · Left / Right Change · Esc Back" : "Enter Select · Esc Back";
+    if (settings && !mouse) return {{"Tab", "Next tab"}, {"\xE2\x86\x90 \xE2\x86\x92", "Change"}, {"Esc", "Back"}};
+    return {{mouse ? "Click" : "Enter", "Select"}, {"Esc", "Back"}};
 }
 
 } // namespace fe10::ui

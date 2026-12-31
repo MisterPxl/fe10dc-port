@@ -70,6 +70,9 @@ public:
         return index < 0 ? "Custom" : pages[page].options[row].choices[index].label.c_str();
     }
 
+    // The chosen index, or -1 while the saved value is none of the choices.
+    int choice(int page, int row) const { return values[page][row].current; }
+
     // The slider position: the choice, or the nearest one while the saved value has none.
     int position(int page, int row) const {
         const auto& value = values[page][row];

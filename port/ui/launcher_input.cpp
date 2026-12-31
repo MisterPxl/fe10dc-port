@@ -220,7 +220,27 @@ void Launcher::ProcessEvent(Rml::Event& event) {
     // A click on a binding cell picks its column before the row opens.
     if (screen == Screen::Controllers && current->IsClassSet("binding-row"))
         if (const int side = adjustmentDirection(*current)) adjust(side);
+    if (auto* choice = closestElement(document->GetContext()->GetHoverElement(), current,
+                                      [](const Rml::Element& element) { return element.HasAttribute("data-choice"); });
+        choice && page >= 0) {
+        pick(choice->GetAttribute<int>("data-choice", -1));
+        return;
+    }
     activate(adjustmentDirection(*current, 1));
+}
+
+void Launcher::pick(int choice) {
+    const auto& button = visible.current();
+    if (button.action == Action::Direct) {
+        if (direct == (choice != 0)) return;
+        direct = !direct;
+        renderDirect();
+    } else {
+        if (button.action != Action::Option || choice < 0 || !draft.set(page, button.index, choice)) return;
+        renderValue(button.index);
+        hint();
+    }
+    audio.play(LauncherSound::Move);
 }
 
 void Launcher::adjust(int direction) {
@@ -235,6 +255,12 @@ void Launcher::adjust(int direction) {
             showColumn();
             audio.play(LauncherSound::Move);
         }
+        return;
+    }
+    // Along the buttons in the band under the title.
+    if (auto& current = *visible.current().element; screen != Screen::None && current.IsClassSet("tab")) {
+        const int next = visible.index() + direction;
+        if (next >= 0 && next < visible.size() && visible.at(next).element->IsClassSet("tab")) focus(next);
         return;
     }
     if (screen == Screen::Mods) {

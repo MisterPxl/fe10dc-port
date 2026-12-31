@@ -147,7 +147,7 @@ std::string Appearance::rows() const {
         "</div><div class='appearance-option'><span>Launcher volume</span>" +
         buttonMarkup(volumeId, "manager-button", sliderMarkup(volumeSliderId, -1, 100, settings.volume) +
                      "<span class='volume-value'>" + volumeLabel(settings.volume) + "</span>",
-                     {.classes = "slider", .help = "Music and navigation sounds in the launcher. Off is silent."}) +
+                     {.classes = "slider", .help = "Navigation sounds in the launcher. Off is silent."}) +
         "</div>";
     for (auto item : artworkItems) {
         std::string id = artworkName(item);

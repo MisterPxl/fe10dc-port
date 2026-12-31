@@ -157,7 +157,7 @@ std::vector<SaveManager::Row> SaveManager::rows() const {
         out.push_back({Row::Note, "Backup from " + backupLabel(restore.source.path)});
         if (!restore.err.empty()) out.push_back({Row::Error, restore.err});
         if (restore.source.full() && restore.source.err.empty())
-            for (int i = 0; i < 6; ++i) out.push_back({Row::Slot, slotLine(restore.source, i)});
+            for (int i = 0; i < 6; ++i) out.push_back({Row::Slot, slotLine(restore.source, i), {}, i});
         if (restore.err.empty()) {
             std::string destination = "Restore to " + saves::displayPath(restore.destination) +
                                       "\nFiles: FE10_US.dat and banner.bin";
@@ -188,21 +188,74 @@ std::vector<SaveManager::Row> SaveManager::rows() const {
     } else {
         action("export-all", "Export all saves...");
         for (int i = 0; i < 6; ++i)
-            out.push_back({Row::Slot, slotLine(local, i), local.has(i) ? "save-export-" + std::to_string(i) : ""});
+            out.push_back({Row::Slot, slotLine(local, i), local.has(i) ? "save-export-" + std::to_string(i) : "", i});
     }
     if (afterImport == AfterImport::Stay) action("backups", "Save backups...");
     return out;
 }
 
+int SaveManager::newestSlot() const {
+    int newest = -1;
+    uint64_t when = 0;
+    for (int i = 0; i < 6; ++i) {
+        const auto info = local.slotInfo(i);
+        if ((info.save || info.battle) && (newest < 0 || info.saved > when)) newest = i, when = info.saved;
+    }
+    return newest;
+}
+
+std::string SaveManager::lastSave() const {
+    const int slot = newestSlot();
+    return slot < 0 ? "" : local.slotInfo(slot).title;
+}
+
+std::string SaveManager::focusId() const {
+    if (browsing())
+        for (int i = 0; i < 6; ++i)
+            if (local.has(i)) return "save-export-" + std::to_string(i);
+    return {};
+}
+
+// A bar like the game's file menu: green for the newest save, red while a battle save waits, else blue.
+std::string SaveManager::slotMarkup(const saves::Source& data, int slot, bool exports) const {
+    const auto info = data.slotInfo(slot);
+    if (!info.save && !info.battle)
+        return std::string("<div class='slot empty'>") + (info.damaged ? "Damaged" : "No Data") + "</div>";
+    // A slot with only a battle save is named after it; otherwise the battle save is a note.
+    const std::string dot = " \xC2\xB7 ", turn = "turn " + std::to_string(info.turn);
+    const std::string title = info.save ? info.title : "Battle save";
+    std::string detail = slotName(slot) + dot;
+    if (!info.save) detail += info.title + ", " + turn + dot;
+    detail += info.difficulty;
+    if (info.save && info.battle) detail += dot + "Battle save, " + turn;
+    const std::string contents = "<div class='pointer'></div><div class='slot-text'><div class='slot-title'>" + escapeMarkup(title) +
+        "</div><div class='slot-detail'>" + escapeMarkup(detail) + "</div></div><div class='slot-time'>" + info.time + "</div>";
+    const std::string kind = info.battle ? "slot battle" : exports && slot == newestSlot() ? "slot newest" : "slot";
+    if (!exports) return "<div class='" + kind + "'>" + contents + "</div>";
+    return buttonMarkup("save-export-" + std::to_string(slot), "manager-button", contents, {.classes = kind});
+}
+
+std::string SaveManager::toolbar() const {
+    std::string tools;
+    for (const auto& row : rows())
+        if (row.kind == Row::Action || row.kind == Row::ImportPicker)
+            tools += buttonMarkup(row.id, "manager-button tab", escapeMarkup(row.text));
+    return tools;
+}
+
 std::string SaveManager::html() const {
-    std::string out;
-    bool inPickers = false;
-    for (const auto& row : rows()) {
-        const bool picker = row.kind == Row::ImportPicker;
-        if (picker != inPickers) {
-            out += picker ? "<div class='mod-options'>" : "</div>";
-            inPickers = picker;
+    const auto list = rows();
+    if (browsing()) { // The buttons are in toolbar().
+        std::string body = "<div id='save-slots'>";
+        for (const auto& row : list) {
+            if (row.kind == Row::Note) body += "<div class='slot empty'>" + escapeMarkup(row.text) + "</div>";
+            else if (row.kind == Row::Error) body += "<p class='mod-conflict'>" + escapeMarkup(row.text, true) + "</p>";
+            else if (row.kind == Row::Slot) body += slotMarkup(local, row.slot, true);
         }
+        return body + "</div>";
+    }
+    std::string out;
+    for (const auto& row : list) {
         switch (row.kind) {
         case Row::Note: out += "<p>" + escapeMarkup(row.text, true) + "</p>"; break;
         case Row::Error: out += "<p class='mod-conflict'>" + escapeMarkup(row.text, true) + "</p>"; break;
@@ -212,14 +265,9 @@ std::string SaveManager::html() const {
                 (page == Page::Confirm && row.id == "save-cancel") ||
                 (page == Page::Restore && row.id == "save-cancel-restore")});
             break;
-        case Row::Slot:
-            out += "<div class='mod-row mod-options save-row'><div class='slot-summary'>" + escapeMarkup(row.text, true) + "</div>";
-            if (!row.id.empty()) out += managerButton(row.id, "Export .rdsave...");
-            out += "</div>";
-            break;
+        case Row::Slot: out += slotMarkup(restore.source, row.slot, false); break;
         }
     }
-    if (inPickers) out += "</div>";
     return out;
 }
 

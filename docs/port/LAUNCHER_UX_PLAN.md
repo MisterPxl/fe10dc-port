@@ -28,6 +28,10 @@ its commit.
 | 5.4 UI scale | Dropped (decided 2026-12-21), see section 5 |
 | 6.1 Cancel a disc import, 6.2 Shader bar | Done in the commit after the accessibility one (launcher tests only; no real import cancelled, no visual check, in-game bar not run); notes under 6.2 |
 
+Since 2026-12-31 the launcher has a new theme ([MAC_APP.md](MAC_APP.md#launcher-appearance)): layout and
+style notes below describe the earlier one. Its rules are in `port/ui/launcher.rcss`, and
+`fe10_launcher_shots` renders every screen without a window.
+
 ## 1. Bugs and data-loss risks
 
 ### 1.1 Disc extraction bar (done)
