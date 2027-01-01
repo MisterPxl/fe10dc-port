@@ -27,6 +27,7 @@
  */
 #include <imgui.h>
 
+#include "fe10/links.h"
 #include "fe10/mods.h"
 #include "fe10/disc_image.h"
 #include "fe10/setup.h"
@@ -677,12 +678,13 @@ Found look(const std::string& dir) {
     if (!up.has_filename()) up = up.parent_path();
     bool own = false;
     for (int k = 0; k < 3 && !up.empty(); k++, up = up.parent_path()) own |= ownMod(up);
+    LinkGuard links;
     for (auto it = fs::recursive_directory_iterator(dir, fs::directory_options::skip_permission_denied |
                                                              fs::directory_options::follow_directory_symlink, ec);
          !ec && it != fs::recursive_directory_iterator() && n < 500000; it.increment(ec), n++) {
         std::error_code e2;
         if (it.depth() > 12) it.disable_recursion_pending();
-        if (it->is_directory(e2) && ownMod(it->path())) {
+        if (links.skip(*it) || (it->is_directory(e2) && ownMod(it->path()))) {
             it.disable_recursion_pending();
             continue;
         }

@@ -47,6 +47,7 @@
 #include <thread>
 #include <vector>
 
+#include "fe10/links.h"
 #include "fe10/mods.h"
 #if defined(__linux__)
 #include <strings.h>
@@ -173,9 +174,13 @@ bool isTexName(const std::string& n) {
 size_t countTextures(const fs::path& root) {
     size_t n = 0;
     std::error_code ec;
+    LinkGuard links;
     for (fs::recursive_directory_iterator it(root, fs::directory_options::follow_directory_symlink, ec), end;
-         !ec && it != end; it.increment(ec))
-        if (it->is_regular_file(ec) && isTexName(it->path().filename().string())) n++;
+         !ec && it != end; it.increment(ec)) {
+        std::error_code e2;
+        if (links.skip(*it)) it.disable_recursion_pending();
+        else if (it->is_regular_file(e2) && isTexName(it->path().filename().string())) n++;
+    }
     return n;
 }
 std::string safeName(std::string s) {

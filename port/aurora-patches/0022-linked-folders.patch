@@ -1,0 +1,40 @@
+--- a/lib/gfx/texture_replacement.cpp
++++ b/lib/gfx/texture_replacement.cpp
+@@ -1631,6 +1631,23 @@
+ 
+   std::vector<ReplacementCandidate> candidates;
+   std::error_code ec;
++  // Linked folders are followed, but each target only once and never back up to a folder that is being read:
++  // a link in a circle would otherwise run until the system gives up on the path.
++  std::vector<std::filesystem::path> followed;
++  const auto leadsInCircle = [&](const std::filesystem::path& link) {
++    std::error_code linkEc;
++    const auto target = std::filesystem::canonical(link, linkEc);
++    if (linkEc) {
++      return true;
++    }
++    const auto parent = std::filesystem::canonical(link.parent_path(), linkEc);
++    if (linkEc || std::mismatch(target.begin(), target.end(), parent.begin(), parent.end()).first == target.end() ||
++        std::find(followed.begin(), followed.end(), target) != followed.end()) {
++      return true;
++    }
++    followed.push_back(target);
++    return false;
++  };
+   for (std::filesystem::recursive_directory_iterator it(
+            root,
+            std::filesystem::directory_options::skip_permission_denied |
+@@ -1641,7 +1658,12 @@
+       break;
+     }
+ 
+-    if (!it->is_regular_file()) {
++    std::error_code entryEc;
++    if (it->is_symlink(entryEc) && it->is_directory(entryEc) && leadsInCircle(it->path())) {
++      it.disable_recursion_pending();
++      continue;
++    }
++    if (!it->is_regular_file(entryEc)) {
+       continue;
+     }
+ 
