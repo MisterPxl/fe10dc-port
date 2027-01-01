@@ -1,8 +1,11 @@
 # Battle models for a campaign's characters
 
 State: in campaigns, with Lyn and Hector of *Rekka no Ken* (2026-12-28). Recipes for Eliwood, Matthew, Oswin, Serra, Guy, Raven,
-Nino, Jaffar, Erk, Lucius, Dorcas and Rebecca were written and fought with in a test campaign (2026-12-30), and Kent, Sain and
-Lowen, riders (2026-12-31), macOS ARM64, RFEE01 Rev 0.
+Nino, Jaffar, Erk, Lucius, Dorcas and Rebecca were written and fought with in a test campaign (2026-12-30), Kent, Sain and Lowen,
+riders, then Wil, Bartre, Dart, Canas, Legault and Pent (2026-12-31), then Hawkeye, Wallace, Geitz, Louise, Harken and Karel
+(2027-01-01), then Nils, Ninian, Karla, Renault, Athos and Marcus, a rider (2027-01-01), then Priscilla, the riders Rath and
+Isadora and the pegasus riders Florina, Fiora and Farina (2027-01-01), then the wyvern riders Heath and Vaida (2027-01-01),
+macOS ARM64, RFEE01 Rev 0.
 
 A new character is a battle model of the disc with other shapes and colours. The skeleton stays as it is, so every motion of the
 disc's model plays without any work. No modelling program and no 3D generator is needed for this.
@@ -59,6 +62,17 @@ A rider and its horse are one model (`zu/knisL`), so a recipe changes both. From
   triangles of `head`), Lowen's is Stefan's (`zu/swoSs`) with the points below the head drawn in and the fringe pulled down over
   the eyes. One script for all three riders takes the colours and the hair of each.
 
+A pegasus and its rider are one model too (`zu/pknUm`), and the method holds. From the three sisters:
+
+- The bones have the same names in the pegasus and the rider, and the pegasus's come first: set `kit.node` as for a horse.
+- A model with several meshes of one name (`zu/pknUs`) cannot be moved with `kit.move`, which takes them by name.
+- The falcon knights (`zu/pknUm`, `pknUs`, `pknUt`) have motions for a lance and a sword and bare heads, so one recipe covers
+  a pegasus knight before and after the promotion.
+- `kit.fine` drops transparency: do not use it on a picture with holes.
+
+A wyvern and its rider (`zu/dknUh`, `zu/dknUj`) work the same way, with `kit.node` set to the rider's bones. No wyvern of the
+disc has motions for a sword, so a wyvern lord with a sword has the usual look.
+
 A picture with fine lines of several colours needs `kit.fine`: the disc's CMPR format has blocks of 4 x 4 pixels between two colours and
 turns red next to cream on blue into mauve. RGB565 takes four times the memory.
 
@@ -88,9 +102,25 @@ borrowed from another model, is the difference to the disc's.
 - In the game (2026-12-31): Kent with both recipes in one character, one fight with a sword (`zu/knisL`) and one with a lance
   (`zu/knilL`). `models/check.sh` passes with the list.
 - In the game (2026-12-31): Sain and Lowen the same way, four fights.
+- In the game (2026-12-31): Wil (bow), Bartre and Dart (axe), Canas (dark magic), Legault (sword) and Pent (fire), one fight each.
+  Not tried: Pent with a staff.
+- In the game (2027-01-01): Hawkeye and Geitz (axe), Wallace (lance), Harken and Karel (sword), Louise (bow), one fight each,
+  and Geitz with a crossbow. Before 2027-01-01 a model with crossbow motions (`bg`) and none for a bow was also taken for a bow
+  and stood in a T: a bow now needs `bw`, a crossbow `bg`.
+- In the game (2027-01-01): Karla (sword), Renault and Athos (light), Nils (with a fire tome, as a test only) and Marcus with
+  each of his three recipes (sword, lance, axe). Ninian has only the motions of someone unarmed and was not seen in a fight.
+- A fight against someone who holds nothing stays on the map, with an own model or without one: seen with the model on the
+  attacked unit, as an enemy and as a player's unit. So the models of Nils and Ninian, who carry no weapon in the FE7
+  campaigns, are not expected to show in a fight there.
+- In the game (2027-01-01): Priscilla (fire), Rath with a bow and with a sword, Isadora with each of her three recipes, and
+  Florina, Fiora and Farina, each with a lance and with a sword.
+- In the game (2027-01-01): Heath and Vaida, one fight each with a lance. In a critical hit the wyvern leaves the picture, as one
+  without an own model does.
+- A support staff (Ward of Mshield) is used on the map, without a battle scene, so a character who only has staves may never
+  show its model before a promotion. A healing staff was not tried.
 - Seen faults: a raised knee goes through the front of the skirt (Lyn, Guy); in leaps the end of the tail can touch the back.
-- A model has only the motions of its base: Eliwood's (`ikeU`) has none for a lance, Raven's (`swoU`) none for an axe, Dorcas's (`figUb`) none for
-  a bow, so they have the usual look with those after a promotion. Jaffar's (`ikeU`) has none for a knife. A second recipe on
-  a model with those motions closes the gap, as Kent's two do.
-- Not tried: dodging and dying, a promotion, fliers, the port's [battle models on the map](BATTLE_MODELS.md), Windows, Rev 1.
+- A model has only the motions of its base: Eliwood's (`ikeU`) has none for a lance, Raven's (`swoU`) none for an axe, Dorcas's and Geitz's
+  (`figUb`) and Bartre's (`bandi`) none for a bow, Harken's (`zelgS`) none for an axe, so they have the usual look with those after a promotion. Jaffar's (`ikeU`) has none for a knife.
+  A second recipe on a model with those motions closes the gap, as Kent's two do.
+- Not tried: dodging and dying, a promotion, the port's [battle models on the map](BATTLE_MODELS.md), Windows, Rev 1.
 - Map models (`ymu/`) can be written too, but none was changed. The campaign's [sprites](UNIT_SPRITES.md) cover the map.

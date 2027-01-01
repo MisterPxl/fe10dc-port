@@ -143,8 +143,10 @@ const char* look(void* unit, int use) {
 // Whether the model in zu/FOLDER has motions for this weapon. The game names their files by the kind of weapon.
 bool has_motions(const string& folder, const uint8_t* item) {
     static constexpr std::pair<const char*, std::array<const char*, 2>> files[]{
-        {"sword", {"sw"}}, {"lance", {"sp"}}, {"axe", {"ax"}}, {"bow", {"bw", "bg"}}, {"knife", {"kn"}}, {"strike", {"cr", "br"}},
+        {"sword", {"sw"}}, {"lance", {"sp"}}, {"axe", {"ax"}}, {"bow", {"bw"}}, {"knife", {"kn"}}, {"strike", {"cr", "br"}},
         {"fire", {"mg"}}, {"thunder", {"mg"}}, {"wind", {"mg"}}, {"light", {"mg"}}, {"dark", {"mg"}}, {"staff", {"rd"}}};
+    // 13: a crossbow. The game does not count it as a bow, and its motions are not those of a bow.
+    if (item && item[0x12] == 13) return vfs::exists("zu/" + folder + "/bg.pak");
     if (!item || item[0x12] >= std::size(weapon_types)) return true;
     for (const auto& [type, names] : files)
         if (type == string(weapon_types[item[0x12]]))
