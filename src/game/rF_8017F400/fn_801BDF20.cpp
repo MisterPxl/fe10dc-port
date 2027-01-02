@@ -1,4 +1,7 @@
 #include "game/names.h"
+#if TARGET_PC
+#include "fe10/panel_replay.h"
+#endif
 #include "game/rF_8017F400/drawinl.h"
 #pragma auto_inline off
 #pragma pool_strings on
@@ -165,8 +168,20 @@ void unitInfoWindowDraw(void* proc) {
 #else
         effectSetPosition(*(void**)(d + 0x54), 590.0f + sl[1], 287.0f, 0.0f);
 #endif
+#if TARGET_PC
+        void* unit = fe10_p32(*(u32*)(d + 0x44));
+        fe10_menu_begin(d, unit, FE10_STATUS_HEADER);
+#endif
         unitInfoTopPanelDraw(d);
+#if TARGET_PC
+        fe10_menu_end();
+        fe10_status_page_begin(d, unit, d[0xA]);
+#endif
         unitInfoPagesDraw(d);
+#if TARGET_PC
+        fe10_menu_end();
+        fe10_menu_begin(d, unit, FE10_STATUS_FOOTER);
+#endif
         gfxStateBegin();
         gfxSetAlphaScale(*(u8*)(d + 0x14));
         transformSetTranslateScale(0.0f, 0.0f, 160.0f, 1.0f);
@@ -188,6 +203,9 @@ void unitInfoWindowDraw(void* proc) {
         gfxStateBegin();
         gfxSetAlphaScale(0xFF);
         gfxStateEnd();
+#if TARGET_PC
+        fe10_menu_end();
+#endif
     }
 }
 

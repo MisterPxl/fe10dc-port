@@ -1,4 +1,7 @@
 #include "game/names.h"
+#if TARGET_PC
+#include "fe10/panel_replay.h"
+#endif
 #include "game/rK_800CF8BC/menu.h"
 
 #pragma use_lmw_stmw on
@@ -72,7 +75,9 @@ static inline BOOL ItemEq(ItemProc* a, ItemProc* b) {
 void menuNodeDrawRows(MenuDef*, MenuProc* p) {
     if (p->vis) {
 #if TARGET_PC   /* the draw slot gets the proc too (r4 on the Wii) */
+        fe10_menu_begin(p, p->def, FE10_MENU_FRAME);
         p->def->v10(p);
+        fe10_menu_end();
 #else
         p->def->v10();
 #endif
@@ -83,11 +88,23 @@ void menuNodeDrawRows(MenuDef*, MenuProc* p) {
             for (i = 0; i < p->n; i++) {
                 it = nodeTableAt(p->items[i]);
                 it->sel = ItemEq(it, nodeTableAt(p->items[p->cur]));
+#if TARGET_PC
+                fe10_menu_begin(p, it, FE10_MENU_ROW);
+#endif
                 it->item->v2C(p, it);
+#if TARGET_PC
+                fe10_menu_end();
+#endif
                 gfxSetDepth(z);
             }
             if (p->state == 0 && p->cur >= 0) {
+#if TARGET_PC
+                fe10_menu_begin(p, p->def, FE10_MENU_CURSOR);
+#endif
                 p->def->v30(p);
+#if TARGET_PC
+                fe10_menu_end();
+#endif
             }
             gfxResetState();
         }

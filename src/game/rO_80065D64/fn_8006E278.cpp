@@ -1,4 +1,7 @@
 #include "game/names.h"
+#if TARGET_PC
+#include "fe10/panel_replay.h"
+#endif
 /* Window and menu sprite drawing built on frameEdgeSegmentDraw: frames, bars, unit panels, range stats. */
 #include "game/rO_80065D64/types.h"
 #if TARGET_PC
@@ -591,6 +594,9 @@ extern int timeCycleMs(int, int);
 void menuLineHighlightIconsDraw(int x, int y, int f) {
     Spr3(x, y, 1, 0xFF, 7, 0);
     if (f) {
+#if TARGET_PC
+        fe10_menu_begin(nullptr, nullptr, FE10_MENU_MARKER);
+#endif
         Tex t;
         TexLoad(&t, 8);
         int tw = t.w;
@@ -613,11 +619,17 @@ void menuLineHighlightIconsDraw(int x, int y, int f) {
         gfxStateBegin();
         gfxDepthAdd(-0.5f);
         gfxStateEnd();
+#if TARGET_PC
+        fe10_menu_end();
+#endif
     }
 }
 void menuLineHighlightIconsAltDraw(int x, int y, int f) {
     Spr3(x, y, 1, 0xFF, 9, 0);
     if (f) {
+#if TARGET_PC
+        fe10_menu_begin(nullptr, nullptr, FE10_MENU_MARKER);
+#endif
         Tex t;
         TexLoad(&t, 0xA);
         int tw = t.w;
@@ -640,6 +652,9 @@ void menuLineHighlightIconsAltDraw(int x, int y, int f) {
         gfxStateBegin();
         gfxDepthAdd(-0.5f);
         gfxStateEnd();
+#if TARGET_PC
+        fe10_menu_end();
+#endif
     }
 }
 

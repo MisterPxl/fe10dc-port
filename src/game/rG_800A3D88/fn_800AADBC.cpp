@@ -1,4 +1,7 @@
 #include "game/names.h"
+#if TARGET_PC
+#include "fe10/actor_replay.h"
+#endif
 #include "game/rG_800A3D88/chr.h"
 extern "C" {
 #if TARGET_PC
@@ -110,6 +113,9 @@ void fxEntityDrawLayers(Chr* c) {
     if (c->flags & 1) return;
     FE* f = gActorOwnerMeshData(c->mdl);
     u8 v = ((u8*)c->mdl)[0x82];
+#if TARGET_PC
+    fe10_battle_actor(c->mdl);
+#endif
     gActorSkinVerticesCompute(c->mdl);
     gModelFlatGreyOverlayQueue(c->mdl);
     int a = f->m3c;

@@ -1,4 +1,7 @@
 #include "game/names.h"
+#if TARGET_PC
+#include "fe10/panel_replay.h"
+#endif
 /* Config menu list draw, plus two small neighbours. StringPool is scaffolding: it sets the pool offsets and is not game code. */
 #include "game/rF_8017F400/types.h"
 #pragma auto_inline off
@@ -124,7 +127,15 @@ void optionMenuRowsDraw(Cfg* c) {
         if (Vis(EntAt(p[0x7d]))) {
             f32 fr = c->x3c - (int)c->x3c;
             CfgEnt* e = EntAt(p[0x7d]);
+#if TARGET_PC
+            // The first visible row changes at each whole-line boundary.
+            // Values belong to the setting, even when its draw order shifts.
+            fe10_menu_begin(c, e, FE10_CONFIG_ROWS);
+#endif
             configMenuRowDraw(c, e, 22.0f, 32.0f * (i - fr) + 64.0f, line == c->x48 && c->x49 == 0);
+#if TARGET_PC
+            fe10_menu_end();
+#endif
         }
     }
     gfxStateBegin();

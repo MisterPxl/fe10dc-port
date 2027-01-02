@@ -5,6 +5,7 @@
 
    Script: one command per line, '#' comments.
      wait N                 idle N frames
+     waitframe N            wait for absolute bot frame N, or proceed if it has passed
      press MASK [HOLD] [AFTER]   hold MASK for HOLD reads (default 4), then idle AFTER frames (30)
      key NAME               hold a key, mouse or controller button for 6 frames ("F5", "Return", "south"), like a
                             real one: also in the mod menu, the rewind and the checkpoint window
@@ -49,9 +50,13 @@
      tutno 1|0              answer every Yes/No prompt with No (tutorial offers in 1-1)
      rnglow 1|2|0           the game's random rolls all return 0 (every hit/crit/skill chance succeeds); 2: the highest value (only what
                             is certain happens)
+     weatherfade A B MS     fade weather opacity from A to B (0 through 255) in milliseconds
+     weather KIND           apply an in-game weather preset (0 through 21) on a loaded map
      blinkpin 1|0           portraits blink without drawing random numbers, so a conversation does not move the RNG
                             (Dolphin: write 38600003 to 800C6518; docs/port/ORACLE.md)
      phase S [TIMEOUT]      end the player phase (map menu End) and wait for the start of phase side S
+     stirset N              seed randStir, the separate stream used for weather and effects
+     stirlog                report that stream without consuming a draw
      rngset A B C           set the game's RNG state (3 x u16; seeded from the clock at boot, so two
                             runs only play the same battles after this, docs/port/ORACLE.md)
      dump                   print the units (index, side, x, y, hp, flags)
@@ -74,6 +79,7 @@
      vtest PREFIX SEEDS     gameplay differential test calls (verify.cpp, docs/port/GAMEPLAY_VERIFY.md)
      tabledump PATH         FE10Data runtime tables (verify_tables.cpp)
      shot                   screenshot this frame (FE10_SHOT_DIR)
+     shotrange N            capture the next N frames including interpolation phases
      lineup U FILE          battle-model review: unit U shows every version of FILE (bmlineup.cpp)
      bmunit U E KEEP ID PID JID IID SX SY EX EY   attack films: unit U becomes that version on SX,SY, unarmed enemy E on
                             EX,EY, everybody else leaves the map (KEEP stays hidden so that the phase goes on)
@@ -135,9 +141,14 @@ extern "C" uint8_t lbl_804CB830;   /* map mode, 1 = fog of war (docs/formats/map
 extern "C" int scriptDoorOpen(int x, int y);   /* script DoorOpen */
 extern "C" int scriptInstantDoorOpen(int x, int y);   /* script InstantDoorOpen */
 extern "C" int scriptTBoxOpen(int x, int y);   /* script TBoxOpen */
+extern "C" int scriptSetWeather(uint8_t kind);
+extern "C" int scriptSetWeatherAlpha(int from, int to, int ms);
 extern "C" int scriptSet(const char* name);   /* script set(): setflag */
 extern "C" int soundBgmStartInSlot(int slot, const char* name, float ms);   /* play into pool A slot */
 extern "C" void* fe10_alloc(unsigned long size, unsigned long align);
+extern "C" int gameTimeCounterGet(void);
+extern "C" void randSeedSet(int32_t seed);
+extern "C" uint32_t lbl_804CB5D8;   /* randStir state */
 extern "C" uint16_t lbl_804CB5D0[3];   /* rngset: game RNG state (rD fn_80089AA8.cpp, seeded from OSGetTick at boot) */
 extern "C" int fe10_statedump(const char* path, const char* label, int frame);   /* statedump.cpp */
 extern "C" void fe10_statedump_tick(int frame);
@@ -173,6 +184,7 @@ int gLastX = -999, gLastY = -999;
 uint32_t gLastMask;
 int gSettle;        /* cursor: frames to wait after a press */
 bool gShotReq;
+int gShotStart, gShotCount;
 /* d-pad masks for +x, -x, +y, -y (sideways remote) */
 uint32_t gDir[4] = {0x4, 0x8, 0x1, 0x2};
 
@@ -859,6 +871,8 @@ void step() {
     }
     if (c.op == "wait") {
         if (gStepFrames >= c.a) next();
+    } else if (c.op == "waitframe") {
+        if (gFrame >= c.a) next();
     } else if (c.op == "press") {
         if (gStepFrames == 1) press((uint32_t)c.a, c.b > 0 ? (int)c.b : 4);
         if (gStepFrames >= (c.b > 0 ? c.b : 4) + (c.c > 0 ? c.c : 30)) next();
@@ -1237,11 +1251,26 @@ void step() {
         int played = turn - base + 1;
         if (played >= c.a) { fprintf(stderr, "fe10-bot: winafter %lld: turn %d (%d on this map), setflag gf_complete\n", c.a, turn, played); scriptSet("gf_complete"); }
         next();
+    } else if (c.op == "weatherfade") {
+        const bool ok = c.a >= 0 && c.a <= 255 && c.b >= 0 && c.b <= 255 && c.c >= 17 && c.c <= 60000 &&
+                        scriptSetWeatherAlpha(int(c.a), int(c.b), int(c.c));
+        fprintf(stderr, "fe10-bot: weatherfade %lld %lld %lld %s\n", c.a, c.b, c.c, ok ? "applied" : "unavailable");
+        next();
+    } else if (c.op == "weather") {
+        const bool ok = c.a >= 0 && c.a <= 21 && scriptSetWeather(static_cast<uint8_t>(c.a));
+        fprintf(stderr, "fe10-bot: weather %lld %s\n", c.a, ok ? "applied" : "unavailable");
+        next();
     } else if (c.op == "blinkpin") {
         fe10_blink_pin = c.a != 0;
         next();
     } else if (c.op == "rnglow") {
         fe10_rng_force = (int)c.a;
+        next();
+    } else if (c.op == "stirset") {
+        randSeedSet(static_cast<int32_t>(c.a));
+        next();
+    } else if (c.op == "stirlog") {
+        fprintf(stderr, "fe10-bot: stir tick %d state %08x\n", gameTimeCounterGet(), unsigned(lbl_804CB5D8));
         next();
     } else if (c.op == "rngset") {   /* rngset A B C: the game RNG state lbl_804CB5D0 (3 x u16, oracle runs) */
         lbl_804CB5D0[0] = (uint16_t)c.a;
@@ -1472,6 +1501,11 @@ void step() {
         }
         fe10_statedump(path.c_str(), label.c_str(), gFrame);
         next();
+    } else if (c.op == "shotrange") {
+        gShotStart = gFrame + 1;
+        gShotCount = c.a;
+        fprintf(stderr, "fe10-bot: shotrange %d count %d\n", gShotStart, gShotCount);
+        next();
     } else if (c.op == "shot") {
         gShotReq = true;
         next();
@@ -1629,6 +1663,9 @@ uint32_t fe10_bot_buttons(int frame, uint32_t* trig) {
 bool fe10_bot_active(void) {
     if (!gLoaded) load();
     return gActive;
+}
+bool fe10_bot_in_shot_range(int frame) {
+    return frame >= gShotStart && frame - gShotStart < gShotCount;
 }
 bool fe10_bot_shot_pending(void) { return gShotReq; }
 bool fe10_bot_take_shot(void) {

@@ -1,3 +1,6 @@
+#if TARGET_PC
+#include "fe10/panel_replay.h"
+#endif
 #include "game/names.h"
 #include "game/rF_8017F400/types.h"
 #pragma auto_inline off
@@ -103,7 +106,13 @@ void controlHelpLineBuild(CI* d) {
         transformSetTranslateScale(0.0f, 0.0f, 300.0f, 1.0f);
         gfxSetAlphaScale((u8)d->a);
         gfxStateEnd();
+#if TARGET_PC
+        fe10_panel_begin(FE10_CONTROLS, d, 0, 0, d->a);
+#endif
         textDrawWithShadowThunk(d->buf, 0xFF, 0xFF, 0);
+#if TARGET_PC
+        fe10_panel_end();
+#endif
         gfxStateBegin();
         gfxSetAlphaScale(0xFF);
         gfxStateEnd();

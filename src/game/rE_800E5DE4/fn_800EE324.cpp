@@ -1,4 +1,7 @@
 #include "game/names.h"
+#if TARGET_PC
+#include "fe10/panel_replay.h"
+#endif
 #include "game/rE_800E5DE4/types.h"
 #pragma auto_inline off
 
@@ -72,6 +75,12 @@ void numberPopupDraw(Popup* p) {
     int n = p->n;
     Vec v;
     gCameraProjectPoint(0, &p->pos, &v);
+#if TARGET_PC
+    fe10_menu_begin(p, p, FE10_NUMBER);
+#endif
     Body(p, n, v, kc2);
+#if TARGET_PC
+    fe10_menu_end();
+#endif
 }
 }

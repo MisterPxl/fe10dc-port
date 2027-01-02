@@ -1,4 +1,10 @@
+#if TARGET_PC
+#include "fe10/effect_replay.h"
+#endif
 #include "game/names.h"
+#if TARGET_PC
+#include "fe10/actor_replay.h"
+#endif
 #include "game/rA_800068A0/types.h"
 extern "C" {
 typedef struct GMat { u8 x0[4]; u16 x4; u8 x6; u8 x7; u8 x8[0x18]; } GMat;
@@ -71,6 +77,7 @@ extern void gMaterialResourcesReset(void);
 extern u32* lbl_804CB0A0;
 extern GPrim* lbl_804CB0A4;
 #if TARGET_PC
+extern void* sharedCameraViewMtx(void);
 /* Host: OSInitFastCast, fe10/gekko.h */
 static inline void FastCast(void) { fe10_fastcast_init(); }
 #else
@@ -158,6 +165,10 @@ void gModelLayerDraw(u32* a, int k) {
         }
     }
     objectLocalMatrixBuild(a + 3, buf);
+#if TARGET_PC
+    const int moving = fe10_map_actor_begin(a, md, buf, xb8, mdl ? fe10_p32(mdl[3]) : nullptr, mdl ? mdl[2] : 0);
+    if (moving == 2) fe10_battle_view(sharedCameraViewMtx());
+#endif
     gModelPassStateBegin(a, k);
     for (; p != 0; p = p->next) {
         m = &md->mats[p->mat];
@@ -239,7 +250,13 @@ void gModelLayerDraw(u32* a, int k) {
             last = m;
         }
         if (ok) {
+#if TARGET_PC
+            fe10_material_begin(a, m, p, k);
+#endif
             fn_80307B58(p->x14, p->x18);
+#if TARGET_PC
+            fe10_effect_end();
+#endif
         }
         if (gMaterialPostHooksRun(a, p, m, x68)) {
             if (endMat(last)) {
@@ -255,6 +272,9 @@ void gModelLayerDraw(u32* a, int k) {
         gSceneDrawPassSet(-1);
     }
     gMaterialResourcesReset();
+#if TARGET_PC
+    if (moving) fe10_map_actor_end();
+#endif
 }
 #pragma use_lmw_stmw off
 

@@ -1,4 +1,7 @@
 #include "game/names.h"
+#if TARGET_PC
+#include "fe10/panel_replay.h"
+#endif
 /* Snow particles: three flakes per process, 8014D370..8014DC50. */
 #include "game/rM_8014C9F8/types.h"
 #if TARGET_PC
@@ -76,6 +79,9 @@ static inline void FlakeDraw(Flake* f) {
         w = 0x6E;
     }
     f32 fw = w;
+#if TARGET_PC
+    fe10_menu_begin(f, f, FE10_FLAKE);
+#endif
     gfxStateBegin();
     transformSetTranslateScale(0.0f, 0.0f, fw, 1.0f);
     gfxStateLoadSheetTexture(lbl_804CB888, 6, 0x10);
@@ -106,6 +112,9 @@ static inline void FlakeDraw(Flake* f) {
     if (f->y > 0x1220000) {
         f->life = -1;
     }
+#if TARGET_PC
+    fe10_menu_end();
+#endif
 }
 
 void procS2DDraw(FlakeProc* p) {

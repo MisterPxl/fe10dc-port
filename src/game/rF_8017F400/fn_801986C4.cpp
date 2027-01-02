@@ -1,4 +1,7 @@
 #include "game/names.h"
+#if TARGET_PC
+#include "fe10/panel_replay.h"
+#endif
 /* fileMenuCardDraw: save slot header window draw. */
 #include "game/rF_8017F400/types.h"
 extern "C" {
@@ -49,6 +52,9 @@ static inline void Tile(int col, u8 alpha, int tile, u32 fl, f32 x, f32 y) {
 }
 void fileMenuCardDraw(HEnt* e) {
     if (!(e->flags & 1)) return;
+#if TARGET_PC
+    fe10_menu_begin(e, e, FE10_FILE_CARD);
+#endif
     gfxStateBegin();
     transformSetTranslateScale(0.0f, 0.0f, 120.0f, 1.0f);
     gfxStateEnd();
@@ -85,5 +91,8 @@ void fileMenuCardDraw(HEnt* e) {
     gfxStateBegin();
     gfxSetAlphaScale(0xff);
     gfxStateEnd();
+#if TARGET_PC
+    fe10_menu_end();
+#endif
 }
 }

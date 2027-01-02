@@ -1,4 +1,7 @@
 #include "game/names.h"
+#if TARGET_PC
+#include "fe10/panel_replay.h"
+#endif
 /* Message log draw, messageLogWindowDraw. */
 /* Message log: load a script into the text ring, messageLogBuildFromText. */
 #include "game/rM_8014C9F8/types.h"
@@ -123,6 +126,9 @@ void messageLogWindowDraw(Msg* m) {
     if (m->alpha < 0) {
         m->alpha = 0;
     }
+#if TARGET_PC
+    fe10_menu_begin(m, m, FE10_MESSAGE_LOG);
+#endif
     gfxStateBegin();
     transformSetTranslateScale(0.0f, 0.0f, 17.0f, 1.0f);
     gfxStateLoadTexture(NULL, 0x10);
@@ -197,5 +203,8 @@ void messageLogWindowDraw(Msg* m) {
     gfxStateBegin();
     gfxSetAlphaScale(0xFF);
     gfxStateEnd();
+#if TARGET_PC
+    fe10_menu_end();
+#endif
 }
 }

@@ -1,4 +1,7 @@
 #include "game/names.h"
+#if TARGET_PC
+#include "fe10/actor_replay.h"
+#endif
 #include "game/rE_800E5DE4/mapunit.h"
 #if TARGET_PC
 #include <stdio.h>
@@ -496,6 +499,7 @@ static void BMW_DrawOn(BMWeapon* w, void* mdl, GXColor c, u8 pass) {
         return;
     }
     BMW_Pose(w, mdl);
+    fe10_battle_socket(w->obj, mdl, w->node);
     if (w->bow) BMW_Bow(w, mdl);
     gModelFlatGreyOverlayQueue(w->obj);
     gActorSetRgb(w->obj, c.r, c.g, c.b);   /* tint like the unit (greyed after moving, flashes) */
@@ -793,12 +797,14 @@ static int SPR_Draw(MapUnit* m) {
     Mtx34 one = {{{1, 0, 0, 0}, {0, 1, 0, 0}, {0, 0, 1, 0}}};
     fn_80307E48(&one.m[0][0], 0);
     gfxSetCurrentMatrixCached(0);
+    const int moving = fe10_map_sprite_begin(m->model, model);
     fn_80304314(0x98, 0, 6);
     for (int r = 0; r < 3; r++) {
         f32 v = r == 0 ? s.v0 : r == 1 ? vm : s.v1;
         SPR_Vtx(vtx[r][0], c, s.u0, v);
         SPR_Vtx(vtx[r][1], c, s.u1, v);
     }
+    if (moving) fe10_map_actor_end();
     if (acted) gfxSetCombinerSwapModeCached(0, 0, 0);
     gSceneDrawPassSet(-1);
     return 1;

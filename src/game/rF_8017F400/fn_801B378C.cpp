@@ -1,4 +1,7 @@
 #include "game/names.h"
+#if TARGET_PC
+#include "fe10/panel_replay.h"
+#endif
 #include "game/rF_8017F400/types.h"
 #pragma auto_inline off
 extern "C" {
@@ -41,6 +44,9 @@ void tutorialMenuDraw(void) {
     u16 w;
     const char* s;
 /*E*/
+#if TARGET_PC
+    fe10_menu_begin(lbl_804CB9BC, lbl_804CB9BC, FE10_TUTORIAL);
+#endif
     gfxStateBegin();
     gfxSetAlphaScale(0xFF);
     transformSetTranslateScale(0.0f, 0.0f, 150.0f, 1.0f);
@@ -81,5 +87,8 @@ void tutorialMenuDraw(void) {
     gfxStateBegin();
     gfxSetAlphaScale(0xFF);
     gfxStateEnd();
+#if TARGET_PC
+    fe10_menu_end();
+#endif
 }
 }

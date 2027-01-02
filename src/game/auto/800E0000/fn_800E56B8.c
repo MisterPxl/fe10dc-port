@@ -1,4 +1,7 @@
 #include "game/names.h"
+#if TARGET_PC
+#include "fe10/effect_replay.h"
+#endif
 #include "game/auto/m2c_prelude.h"
 #if TARGET_PC
 FE10_PROTO void gModelQueueLayers(void *);
@@ -64,6 +67,9 @@ void effectDraw(s8 *arg0) {
         if (!(temp_r5 & 8) && !(M2C_FIELD(M2C_FIELD(temp_r4, s8 **, 0xC4), u16 *, 8) & 7))
 #endif
         {
+#if TARGET_PC
+            fe10_effect_model(arg0, temp_r31, 0);
+#endif
             if (temp_r5 & 0x100) {
                 gModelFlatGreyOverlayQueue(temp_r31);
             }
@@ -89,6 +95,7 @@ void effectDraw(s8 *arg0) {
         gfxStateEnd();
         gfxDrawBegin(0xB);
 #if TARGET_PC
+        fe10_effect_model(arg0, temp_r31, 1);
         drawStateCallbackSet(effectApplyAlpha, temp_r31);
 #else
         drawStateCallbackSet(effectApplyAlpha, temp_r31);

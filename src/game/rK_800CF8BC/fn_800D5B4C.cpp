@@ -1,4 +1,7 @@
 #include "game/names.h"
+#if TARGET_PC
+#include "fe10/effect_replay.h"
+#endif
 #include "game/rK_800CF8BC/types.h"
 #include "game/rH_80112B48/map.h"
 
@@ -579,6 +582,9 @@ void procOnBtLightInit(SaveProc* p) {
     void* c = gLightAt(2);
     Bat* b;
     int i;
+#if TARGET_PC
+    fe10_map_lighting(p, 1);
+#endif
     gLightArrayCopy(a, c);
     gLightSetArray(c);
     b = battleEventRecordTableGet();
@@ -599,6 +605,9 @@ void procOnBtLightEnd(SaveProc* p) {
         unitModelSetLightGroup(p->a[i], 1);
     }
     gLightSetArray(0);
+#if TARGET_PC
+    fe10_map_lighting(p, 0);
+#endif
     {
         void* t = procBMapVisualizeFind();
         lightChangeStart(0, 0x64, 0x64, 0, 0, t);

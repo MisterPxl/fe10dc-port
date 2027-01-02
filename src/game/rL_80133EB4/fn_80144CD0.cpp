@@ -1,13 +1,14 @@
 #include "game/names.h"
 #include "game/rL_80133EB4/types.h"
 #if TARGET_PC
+#include "fe10/effect_replay.h"
 #include "fe10/wgpipe.h" /* host: pipe stores go to the GX layer without a store fault */
 #endif
 #pragma use_lmw_stmw off
 struct Mtx { f32 m[12]; };
 struct Color { u8 r, g, b, a; };
 #if TARGET_PC
-struct Part { FE10_P32(Part) next; u8 pad4[8]; u8 xc; u8 padd[7]; Vec pos; };
+struct Part { FE10_P32(Part) next; u8 pad4[4]; s16 age; u8 padA[2]; u8 xc; u8 padd[7]; Vec pos; };
 #else
 struct Part { Part* next; u8 pad4[8]; u8 xc; u8 padd[7]; Vec pos; };
 #endif
@@ -135,7 +136,14 @@ Vec* o = q; Vec* b = o; for (int i = 0; i < 4; i++, o++, b++) { fn_80312DB4(&mf,
         c.g = w->x79;
         c.b = w->x7a;
         c.a = p->xc;
+#if TARGET_PC
+        // particleStep advances the age at +8. It resets on pool reuse.
+        fe10_weather_begin(FE10_WEATHER_POINT, r, p, p->age);
+#endif
         DrawP(p->pos, c);
+#if TARGET_PC
+        fe10_effect_end();
+#endif
     }
     fn_803045A0(0, 0, 0);
     gSceneDrawPassSet(-1);

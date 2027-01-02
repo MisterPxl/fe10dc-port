@@ -1,4 +1,7 @@
 #include "game/names.h"
+#if TARGET_PC
+#include "fe10/panel_replay.h"
+#endif
 #include "game/auto/m2c_prelude.h"
 #pragma use_lmw_stmw on
 M2C_UNK gfxStateBegin();
@@ -45,6 +48,9 @@ void nameWindowDraw(s8 *arg0) {
     s32 temp_r31_2;
     u8 temp_r31;
 
+#if TARGET_PC
+    fe10_menu_begin(arg0, arg0, FE10_NAME);
+#endif
     temp_r31 = M2C_FIELD(arg0, u8 *, 0x38);
     gfxStateBegin();
     transformSetTranslateScale((f32) M2C_FIELD(arg0, s16 *, 0x30), (f32) M2C_FIELD(arg0, s16 *, 0x32), (f32) M2C_FIELD(arg0, s16 *, 0x34), lbl_804CD4F0);
@@ -82,5 +88,8 @@ void nameWindowDraw(s8 *arg0) {
         textDrawAligned(0x64, 0x16 - temp_r31_2, 2, lbl_80365D94 + 3);
     }
     gfxDrawEnd();
+#if TARGET_PC
+    fe10_menu_end();
+#endif
 }
 

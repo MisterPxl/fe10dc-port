@@ -1,4 +1,7 @@
 #include "game/names.h"
+#if TARGET_PC
+#include "fe10/panel_replay.h"
+#endif
 #include "game/rE_800E5DE4/mapunit.h"
 #pragma auto_inline off
 #if TARGET_PC
@@ -44,6 +47,9 @@ void unitHpBarDraw(MapUnit* m) {
             case 2: c = &t[8]; break;
             case 3: c = &t[12]; break;
             }
+#if TARGET_PC
+    fe10_menu_begin(m, m->tbl, FE10_UNIT_HP);
+#endif
             gfxStateBegin();
             transformSetTranslateScale(p.x - 16.0f, 16.0f + p.y, 990.0f, 1.0f);
             gfxStateLoadTexture(0, 0x12);
@@ -65,6 +71,9 @@ void unitHpBarDraw(MapUnit* m) {
             gfxSetColour(0, 0, 0, 0xC0);
             gfxDrawEnd();
             gfxResetState();
+#if TARGET_PC
+    fe10_menu_end();
+#endif
         }
     }
 }

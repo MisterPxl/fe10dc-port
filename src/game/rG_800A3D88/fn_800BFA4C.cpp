@@ -1,4 +1,7 @@
 #include "game/names.h"
+#if TARGET_PC
+#include "fe10/actor_replay.h"
+#endif
 #include "game/rG_800A3D88/types.h"
 
 // Attached effect: follow the bones of the model it is attached to, then apply scale and offset.
@@ -132,6 +135,9 @@ const char* n;
         if (e->m46 & 2) return;
         Bone* b = gActorBoneAt(src, e->m44);
         gActorBoneSocketWorldPlace(src, e->m44, mf8);
+#if TARGET_PC
+        fe10_battle_socket(e->m34, src, e->m44);
+#endif
         gAnimNodeAncestorRotationInverse(b, m128);
         fn_80312378(mf8, m128, e->m34->m10);
     }

@@ -1,3 +1,6 @@
+#if TARGET_PC
+#include "fe10/panel_replay.h"
+#endif
 #include "game/names.h"
 #include "game/rF_8017F400/types.h"
 #pragma auto_inline off
@@ -158,6 +161,9 @@ void speechBubbleDrawUnitInfo(UWin* p) {
             if (faceImageNameBuild(e) == 0) return;
             p->x36 = *(s16*)(e + 0x22);
         }
+#if TARGET_PC
+        fe10_panel_begin(FE10_UNIT_INFO, u, p->x44, p->x46 - (big ? 0x18 : 0), p->alpha);
+#endif
     }
     if (big) p->x46 -= 0x18;
     gfxStateBegin();
@@ -347,6 +353,9 @@ void speechBubbleDrawUnitInfo(UWin* p) {
             itemRowDrawIfPresent(unitEquippedWeaponSlot(p->unit), 1, 0x52, ly);
         }
     }
+#if TARGET_PC
+    fe10_panel_end();
+#endif
     gfxStateBegin();
     gfxDepthAdd(0.1f);
     gfxSetAlphaScale(0xFF);

@@ -1,4 +1,7 @@
 #include "game/names.h"
+#if TARGET_PC
+#include "fe10/panel_replay.h"
+#endif
 /* fileMenuCardDraw: save slot header window draw. */
 #include "game/rF_8017F400/types.h"
 extern "C" {
@@ -49,6 +52,12 @@ static inline void Tile(int col, u8 alpha, int tile, u32 fl, f32 x, f32 y) {
 }
 typedef struct BEnt { s16 x0, x2; u8 pad4[0x10-4]; s16 x10; } BEnt;
 void fileMenuTitleDraw(BEnt* e) {
+#if TARGET_PC
+    fe10_menu_begin(e, e, FE10_FILE_TITLE);
+#endif
     u16 t = e->x10 + 2; Tile(1, 0xFF, t, 0, e->x0, e->x2);
+#if TARGET_PC
+    fe10_menu_end();
+#endif
 }
 }

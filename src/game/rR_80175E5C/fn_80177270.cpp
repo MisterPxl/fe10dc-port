@@ -1,3 +1,6 @@
+#if TARGET_PC
+#include "fe10/effect_replay.h"
+#endif
 #include "game/names.h"
 /* Sword trail ribbon and small process helpers. */
 #include "game/rR_80175E5C/types.h"
@@ -344,6 +347,9 @@ void trailRibbonDraw(Trail* t) {
     gfxSetCullModeCached(0);
     fn_80307E48(sharedCameraViewMtx(), 0);
     gfxSetCurrentMatrixCached(0);
+#if TARGET_PC
+    fe10_ribbon_begin(t, t->verts, t, 0);
+#endif
     int base = t->count * t->sub - t->x4A;
     if (t->tex != 0) {
         fn_80302B80(0xD, 1);
@@ -386,6 +392,9 @@ void trailRibbonDraw(Trail* t) {
             Col(t->c0[0], t->c0[1], t->c0[2], v->alpha);
         }
     }
+#if TARGET_PC
+    fe10_effect_end();
+#endif
     gSceneDrawPassSet(-1);
 }
 }

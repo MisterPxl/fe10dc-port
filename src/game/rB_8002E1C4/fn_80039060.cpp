@@ -1,4 +1,7 @@
 #include "game/names.h"
+#if TARGET_PC
+#include "fe10/panel_replay.h"
+#endif
 #include "game/rB_8002E1C4/types.h"
 
 /* On-screen notice frame (class lbl_803794D0). */
@@ -38,6 +41,9 @@ void textDrawFormattedSized(f32 a, f32 b, s16 x, s16 y, int c, int d, int e, con
 u32 fadeOverlayGetStateBits(void);
 
 void tipBannerDraw(Notice* n) {
+#if TARGET_PC
+    fe10_menu_begin(n, n, FE10_TIP);
+#endif
     f32 x = easeValue(6, n->x30, n->x34, n->alpha, (16.0f));
     gfxStateBegin();
     transformSetTranslateScale((24.0f), x, (0.0f), (1.0f));
@@ -49,6 +55,9 @@ void tipBannerDraw(Notice* n) {
     gfxStateEnd();
     textDrawFormattedSized((1.0f), (0.0f), 0x30, 0xe, 1, 1, 0, n->text);
     {
+#if TARGET_PC
+    fe10_menu_end();
+#endif
     u32 k = fadeOverlayGetStateBits();
     if ((k & 0xc) && (k & 2)) nodeDestroy(n);
     }

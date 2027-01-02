@@ -1,4 +1,7 @@
 #include "game/names.h"
+#if TARGET_PC
+#include "fe10/actor_replay.h"
+#endif
 /* gModelNodeSlotsAssign: MATCH. The volatile casts on the last two stores are not likely to be in the original. */
 #include "game/rA_800068A0/types.h"
 extern "C" {
@@ -176,6 +179,11 @@ void gModelNodeSlotsAssign(u32* a, GPrim* p, GMd* md, const Mtx view, const Mtx*
             fn_80312378(m470, out, out);
             fn_80312378(m440, out, out);
         }
+#if TARGET_PC
+        // Camera-facing nodes and pre-skinned vertices already have a
+        // specialized matrix. Clear the slot when it is reused for one.
+        fe10_map_joint(a, lbl_803788A8[n], (p->x8 & 1) || (nd->flags & 0x1F0000) ? -1 : idx);
+#endif
         fn_80307E48(out, lbl_803788A8[n]);
         fn_8031258C(out, out);
         if (p->x10 & 0x800) {

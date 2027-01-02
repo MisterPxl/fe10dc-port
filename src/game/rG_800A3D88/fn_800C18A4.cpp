@@ -1,4 +1,7 @@
 #include "game/names.h"
+#if TARGET_PC
+#include "fe10/panel_replay.h"
+#endif
 #include "game/rG_800A3D88/types.h"
 
 // Title slide 1: shaking logo plate, cursor arrow and counters, drawn with the Prim2D helpers.
@@ -105,6 +108,9 @@ f32 sx;
 f32 sy;
 f32 bx;
 f32 by;
+#if TARGET_PC
+    fe10_menu_begin(t, t, FE10_GAUGE);
+#endif
     fr = t->m38;
     h = textLineHeightScaled(-1, 1.0f);
     sx = 0.0f; sy = sx; bx = sx; by = sx;
@@ -227,5 +233,8 @@ f32 by;
     gfxStateLoadSheetTexture(t->m64, 0x18, 0x11);
     gfxStateEnd();
     numberDrawDigits(b4, a4, 2, textColourGet(4), 0, 0, 0xB, 0xF, 8, t->m5c);
+#if TARGET_PC
+    fe10_menu_end();
+#endif
 }
 }

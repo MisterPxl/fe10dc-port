@@ -1,3 +1,6 @@
+#if TARGET_PC
+#include "fe10/panel_replay.h"
+#endif
 #include "game/names.h"
 /* Prim2D command dispatcher: walks a node's command chain and draws each one. */
 #include "game/rJ_800799AC/types.h"
@@ -30,6 +33,7 @@ struct PrimCmd {
     u8 type;       /* 0x04 */
     u8 size;       /* 0x05 */
     u8 overHole;   /* 0x06: free on the Wii, fe10_prim_over_hole */
+    u8 panel;      /* 0x07: panel tag survives the render queue sort */
     f32 z;         /* 0x08 */
     RGBA col;      /* 0x0C */
     union {
@@ -173,7 +177,13 @@ void drawQueuedObject(PrimCmd* c, u32 alpha, u8 s) {
     u32 w;
     RGBA t2;
     int ia = alpha + 1;
+#if TARGET_PC
+    u8 panel = 0;
+#endif
     for (; c != 0; c = c->next) {
+#if TARGET_PC
+        if (panel != c->panel) fe10_panel_draw(panel = c->panel);
+#endif
         u8 r = (c->col.r * s) >> 7;
         u8 g = (c->col.g * s) >> 7;
         u8 b = (c->col.b * s) >> 7;
@@ -248,6 +258,9 @@ void drawQueuedObject(PrimCmd* c, u32 alpha, u8 s) {
             break;
         }
     }
+#if TARGET_PC
+    if (panel) fe10_panel_draw(0);
+#endif
 }
 
 }

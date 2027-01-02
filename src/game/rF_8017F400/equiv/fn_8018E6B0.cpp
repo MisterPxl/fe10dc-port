@@ -1,4 +1,7 @@
 #include "game/names.h"
+#if TARGET_PC
+#include "fe10/panel_replay.h"
+#endif
 /* symcheck: r21 review, flag was an artefact. cursorFrameSlideDraw: (a) runtime helper names; 2 blocks: stale r8/r9
    (texture size temporaries) before tplEntryQuadDraw (reads r3-r7, f1-f8). See docs/SCHED_REVIEW.md. */
 /* r20: `sched` (check_regs.py). Copy of wip/fn_8018E6B0.cpp. Moved instructions (dd.py -u), in the two bar-piece
@@ -57,6 +60,9 @@ static inline void Dr2e(void* arch, int tile, GXColor2* c, GXColor2* t, f32 x1, 
     tplEntryQuadDraw(arch, tile, t, 0x11, 0, x1, y1, x2, y2, 0.0f, 0.0f, s->x2, s->x0);
 }
 void cursorFrameSlideDraw(Cfg* c) {
+#if TARGET_PC
+    fe10_menu_begin(c, c, FE10_CONFIG_CURSOR);
+#endif
     /*P*/
     int a;
     void* ar1;
@@ -125,5 +131,8 @@ void cursorFrameSlideDraw(Cfg* c) {
 #undef t
     }
     gfxDepthAddInState(1.0f);
+#if TARGET_PC
+    fe10_menu_end();
+#endif
 }
 }

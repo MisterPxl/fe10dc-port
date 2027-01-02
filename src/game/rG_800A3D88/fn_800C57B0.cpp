@@ -1,4 +1,7 @@
 #include "game/names.h"
+#if TARGET_PC
+#include "fe10/panel_replay.h"
+#endif
 #include "game/rG_800A3D88/types.h"
 
 // Face portrait: draw one sprite from the face sheet, flipped if needed.
@@ -57,6 +60,9 @@ void faceMouthDraw(Face* f, int x, int y, int a, int k, int flag, f32 z) {
     tw = t2->m2;
     th = t2->m0;
     if (f->m48 & 1) bx = bx - tw;
+#if TARGET_PC
+    fe10_portrait_begin(f, f->m30, x, y, a, g);
+#endif
     gfxStateBegin();
     if (flag != 0) transformSetTranslateScale(0.0f, 0.0f, 96.0f + z, 1.0f);
     renderTextureLoadFromTable(f->m30, k, f->m40, 0x11);
@@ -75,5 +81,8 @@ void faceMouthDraw(Face* f, int x, int y, int a, int k, int flag, f32 z) {
     fe10_prim_over_hole();
 #endif
     gfxDrawEnd();
+#if TARGET_PC
+    fe10_menu_end();
+#endif
 }
 }

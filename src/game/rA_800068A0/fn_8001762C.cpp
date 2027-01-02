@@ -1,3 +1,6 @@
+#if TARGET_PC
+#include "fe10/effect_replay.h"
+#endif
 #include "game/names.h"
 #include "game/rA_800068A0/types.h"
 extern "C" {
@@ -155,7 +158,13 @@ void gParticleTrailDraw(u8* a, GEnt* st, GSeg* s, GMatL* m, void* e) {
                 }
                 fn_80307F10(tex, tm, 1);
             }
+#if TARGET_PC
+            fe10_ribbon_begin(a, s, p, p->x18);
+#endif
             gShapeRibbonDraw(p->x28, nd, view, vpos, size, alpha, cnt, 2);
+#if TARGET_PC
+            fe10_effect_end();
+#endif
         }
     }
 }

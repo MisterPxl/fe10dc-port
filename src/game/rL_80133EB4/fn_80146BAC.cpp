@@ -1,6 +1,7 @@
 #include "game/names.h"
 #include "game/rL_80133EB4/map3d.h"
 #if TARGET_PC
+#include "fe10/effect_replay.h"
 #include "fe10/calm.h"   /* decoration keeps its tempo in turbo */
 #endif
 #pragma auto_inline off
@@ -134,6 +135,10 @@ struct WF { u8 pad0[0x30]; u8* x30; };
 
 void weatherNodeSetKind(WeatherP* w, int kind) {
     if (w->x31 != kind) {
+#if TARGET_PC
+        // New children may reuse the addresses of the outgoing emitters.
+        fe10_weather_reset();
+#endif
         nodeDestroyChildren(w);
         w->x31 = kind;
         if (w->x32 == 0) {

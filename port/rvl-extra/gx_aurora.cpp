@@ -20,6 +20,12 @@
 #include <unordered_set>
 #include <aurora/aurora.h>
 #include <aurora/event.h>
+#include <aurora/view_replay.hpp>
+#include "map_interpolation.hpp"
+#include "interpolation_cadence.hpp"
+#include "pose_interpolation.hpp"
+#include <array>
+#include <map>
 #include <aurora/gfx.h>
 #include <chrono>
 #include <thread>
@@ -31,6 +37,9 @@
 #include <dolphin/pad.h>
 
 #include "fe10/mods.h"
+#include "fe10/effect_replay.h"
+#include "fe10/actor_replay.h"
+#include "fe10/panel_replay.h"
 #include "fe10/input.h"
 #ifdef FE10_PRELAUNCH
 #include "appearance.hpp"
@@ -44,6 +53,7 @@
 #include "fe10/restart.h"
 #include <SDL3/SDL_video.h>
 #include <filesystem>
+#include <iterator>
 
 #include <algorithm>
 #include <atomic>
@@ -91,6 +101,7 @@ extern "C" u32 fe10_bot_buttons(int frame, u32* trig);   /* bot.cpp */
 extern "C" u32 fe10_leave_buttons(u32* trig);   /* leave.cpp */
 extern "C" bool fe10_bot_active(void);
 extern "C" bool fe10_bot_take_shot(void);
+extern "C" bool fe10_bot_in_shot_range(int frame);
 namespace {
 bool gActive;
 bool gInFrame;
@@ -459,6 +470,254 @@ static void gameConfig(AuroraConfig& cfg) {
     }
 }
 
+namespace {
+using fe10::interpolation::Schedule;
+static_assert(Schedule::capacity == FE10_MAX_REPLAYS);
+unsigned gReplayHz;
+Schedule gSchedule;
+float replayPhase(unsigned i) { return gSchedule.quarters[i]; }
+bool gTraceViews;
+bool gWeatherControl;
+bool gPanelMotion, gEffectMotion, gFadeMotion;
+fe10::map_view::Sample gViewSample;
+bool gHaveView, gBattleView;
+using fe10::pose::Matrix;
+using Transforms = std::array<Matrix, Schedule::capacity>;
+std::vector<Transforms> gTransforms;
+void tagTransform(const Transforms& transform) {
+    gTransforms.push_back(transform);
+    aurora::gfx::set_view_transform(static_cast<uint32_t>(gTransforms.size()));
+}
+struct Socket {
+    int frame, joint;
+    bool traced;
+    const void* owner;
+};
+std::map<const void*, Socket> gSockets;
+struct CpuPose {
+    int frame = -2;
+    uint32_t owner = 0;
+    const void* mesh = nullptr;
+    const void* nodes = nullptr;
+    std::vector<Matrix> world;
+    Matrix root{};
+    struct Sample {
+        Matrix root{};
+        std::vector<Matrix> joints;
+        aurora::gfx::ExtraArray pending{};
+    };
+    std::array<Sample, Schedule::capacity> samples;
+};
+std::map<const void*, CpuPose> gFighters, gUnitSkins;
+// GX-skinned models use up to ten position/normal slots per primitive.
+// Keep a single history per visible actor, independent of material order.
+struct MapPalette {
+    int frame = -2;
+    const void* nodes{};
+    std::vector<Matrix> world;
+    std::vector<unsigned> indices;
+};
+struct EffectModel {
+    int queued = -2;
+    const void* owner{};
+    bool screen{};
+    fe10::map_view::Motion motion;
+    MapPalette palette;
+    bool hidden{};
+};
+std::map<const void*, EffectModel> gModels;
+std::vector<Transforms> gJoints;
+const void* gJointActor;
+const std::vector<unsigned>* gJointIndices;
+
+void samplePalette(MapPalette& pose, const fe10::map_view::Motion& motion,
+                   const void* bones, const void* nodes, int count) {
+    using namespace fe10::pose;
+    const bool consecutive = pose.frame + 1 == gFrameNo;
+    pose.frame = gFrameNo;
+    pose.indices.clear();
+    if (!bones || !nodes || count < 1 || count > 256) {
+        pose.world.clear();
+        return;
+    }
+    const size_t length = count * sizeof(Matrix);
+    const bool match = consecutive && motion.continuous && pose.nodes == nodes && pose.world.size() == size_t(count);
+    if (match && !memcmp(bones, pose.world.data(), length)) return;
+    pose.nodes = nodes;
+    auto previous = std::move(pose.world);
+    pose.world.resize(count);
+    memcpy(pose.world.data(), bones, length);
+    Matrix rootInv;
+    if (!match || !inverse(motion.root, rootInv)) return;
+    std::vector<Joint> hierarchy;
+    if (!fe10::pose::hierarchy(static_cast<const uint8_t*>(nodes), count, hierarchy)) return;
+    std::vector<Matrix> skin(count);
+    std::array<std::vector<Matrix>, Schedule::capacity> worlds;
+    for (unsigned i = 0; i < gSchedule.count; ++i)
+        if (!palette(hierarchy, previous.data(), pose.world.data(), skin, worlds[i], replayPhase(i))) return;
+    pose.indices.resize(count);
+    for (int j = 0; j < count; ++j) {
+        Matrix inv;
+        if ((hierarchy[j].flags & 0x10000000) || !memcmp(&previous[j], &pose.world[j], sizeof(Matrix)) ||
+            !inverse(pose.world[j], inv)) continue;
+        // The inverse bind cancels in intermediate * inverse(current).
+        // Root motion and camera motion are applied separately.
+        auto& delta = gJoints.emplace_back();
+        for (unsigned i = 0; i < gSchedule.count; ++i)
+            delta[i] = compose(motion.root, compose(worlds[i][j], compose(inv, rootInv)));
+        pose.indices[j] = unsigned(gJoints.size());
+    }
+}
+std::array<std::vector<aurora::gfx::ExtraArray>, Schedule::capacity> gSkins;
+const void* gSkinActor;
+
+void initInterpolation() {
+    const char* mode = getenv("FE10_INTERPOLATE");
+    if (!mode || !strcmp(mode, "0")) return;
+    char* end = nullptr;
+    long hz = std::strtol(mode, &end, 10);
+    if (hz == 1) hz = 120;
+    if (*end || hz < 90 || hz > 240) {
+        fprintf(stderr, "fe10: FE10_INTERPOLATE expects 0, 1 or an integer from 90 to 240\n");
+        return;
+    }
+    if (auto* window = aurora_get_window()) {
+        const auto* display = SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(window));
+        if (!display || !(display->refresh_rate >= 89.5f)) {
+            fprintf(stderr, "fe10: interpolation needs a 90 Hz or faster display\n");
+            return;
+        }
+        if (hz > std::lround(display->refresh_rate)) {
+            hz = std::lround(display->refresh_rate);
+            fprintf(stderr, "fe10: %.2f Hz display, using %ld Hz interpolation\n", display->refresh_rate, hz);
+        }
+    }
+    gTraceViews = getenv("FE10_TRACE_INTERPOLATE") != nullptr;
+    const char* weather = getenv("FE10_SHOT_WEATHER_AB");
+    gWeatherControl = weather && !strcmp(weather, "1");
+    gReplayHz = unsigned(hz);
+    gSchedule = fe10::interpolation::schedule(gReplayHz, 0);
+    aurora::gfx::enable_view_replay();
+    fprintf(stderr, "fe10: experimental interpolation (%u Hz)\n", gReplayHz);
+}
+
+// FE10_SHOT_RANGE=first,count uses the film readback ring for consecutive QA frames.
+static const auto gShotRange = [] {
+    struct Range { int first, count; } range{};
+    if (const char* value = getenv("FE10_SHOT_RANGE"))
+        sscanf(value, "%d,%d", &range.first, &range.count);
+    return range;
+}();
+static bool inShotRange(int frame) {
+    return fe10_bot_in_shot_range(frame) ||
+           (gShotRange.first >= 0 && frame >= gShotRange.first && frame - gShotRange.first < gShotRange.count);
+}
+
+void finishInterpolation(int frame, bool drawn) {
+    static fe10::map_view::Sample previous;
+    static bool valid, battle;
+    static std::chrono::steady_clock::time_point last;
+    const auto now = std::chrono::steady_clock::now();
+    // Synchronous disk writes for four offscreen captures can exceed the
+    // interactive stall threshold even when the game ticks are consecutive.
+    const bool capturing = inShotRange(frame) && !aurora_get_window();
+    const bool continuous = drawn && (capturing || now - last < std::chrono::milliseconds(50));
+    std::vector<aurora::gfx::ExtraView> views;
+    if (continuous && gHaveView && valid && battle == gBattleView) {
+        float zoomRatio = 1;
+        auto from = previous;
+        // A gradual battle zoom can accompany a continuous shot. Preserve
+        // the cut checks for abrupt changes, asymmetric frusta and the map.
+        if (gBattleView && gViewSample.projection[1] > 0 && gViewSample.projection[3] > 0) {
+            float x = from.projection[1] / gViewSample.projection[1];
+            float y = from.projection[3] / gViewSample.projection[3];
+            if (std::abs(x-y) < 1e-4f && std::abs(x-1) < .03f) {
+                zoomRatio = x;
+                from.projection[1] = gViewSample.projection[1];
+                from.projection[3] = gViewSample.projection[3];
+            }
+        }
+        Matrix eye, inv, camera;
+        memcpy(&eye, gViewSample.view, sizeof eye);
+        const bool moving = gPanelMotion || gFadeMotion || gEffectMotion || !gTransforms.empty() || !gJoints.empty() || !gSkins[0].empty() || zoomRatio != 1;
+        if (inverse(eye, inv)) {
+            for (unsigned i = 0; i < gSchedule.count; ++i) {
+                aurora::gfx::ExtraView view{};
+                view.phase = replayPhase(i);
+                if (!fe10::map_view::cameraDelta(from, gViewSample, view.transform, view.phase, moving)) break;
+                view.zoom = 1 + fe10::pose::previousWeight(view.phase)*(zoomRatio-1);
+                memcpy(&camera, view.transform, sizeof camera);
+                for (const auto& change : gTransforms) {
+                    // One FIFO tag identifies the same object in every replay.
+                    Matrix result = compose(camera, compose(eye, compose(change[i], inv)));
+                    memcpy(view.objects.emplace_back().matrix, &result, sizeof result);
+                }
+                memcpy(view.projection, gViewSample.projection + 1, sizeof view.projection);
+                view.trace = gTraceViews;
+                view.frame = frame;
+                for (const auto& change : gJoints) {
+                    const Matrix pos = compose(eye, compose(change[i], inv));
+                    Matrix normal;
+                    auto& joint = view.joints.emplace_back();
+                    if (inverse(pos, normal)) {
+                        memcpy(joint.position.matrix, pos.m, sizeof(pos));
+                        for (int r = 0; r < 3; ++r)
+                            for (int c = 0; c < 3; ++c) joint.normal.matrix[r][c] = normal.m[c][r];
+                    } else {
+                        for (int j = 0; j < 3; ++j)
+                            joint.position.matrix[j][j] = joint.normal.matrix[j][j] = 1.f;
+                    }
+                }
+                view.arrays = std::move(gSkins[i]);
+                views.push_back(std::move(view));
+            }
+        }
+    }
+    // A shop or a base menu can have no perspective view. A camera cut
+    // also invalidates the world history, while its overlay can still fade.
+    if (continuous && views.empty() && (gFadeMotion || gPanelMotion)) {
+        for (unsigned i = 0; i < gSchedule.count; ++i) {
+            aurora::gfx::ExtraView view{};
+            view.phase = replayPhase(i);
+            view.panelsOnly = true;
+            view.trace = gTraceViews;
+            view.frame = frame;
+            views.push_back(std::move(view));
+        }
+    }
+    if (views.size() == gSchedule.count) {
+        if (capturing && !views.empty()) views.front().weatherControl = gWeatherControl;
+        if (gTraceViews && gReplayHz % 60)
+            fprintf(stderr, "cadence: frame %d hz %u samples %u endpoint %d\n",
+                    frame, gReplayHz, gSchedule.count, int(gSchedule.endpoint));
+        aurora::gfx::set_extra_views(std::move(views), gSchedule.periodNs, gSchedule.endpoint);
+    }
+    last = now;
+    valid = drawn && gHaveView;
+    if (valid) previous = gViewSample;
+    battle = gBattleView;
+    gHaveView = gBattleView = false;
+    gPanelMotion = gEffectMotion = gFadeMotion = false;
+    gTransforms.clear();
+    gJoints.clear();
+    for (auto it = gModels.begin(); it != gModels.end();)
+        it = it->second.queued < frame ? gModels.erase(it) : std::next(it);
+    for (auto it = gSockets.begin(); it != gSockets.end();)
+        it = it->second.frame < frame ? gSockets.erase(it) : std::next(it);
+    for (auto& skins : gSkins) skins.clear();
+    for (auto* tracks : {&gFighters, &gUnitSkins})
+        for (auto it = tracks->begin(); it != tracks->end();)
+            it = it->second.frame < frame ? tracks->erase(it) : std::next(it);
+}
+} // namespace
+
+extern "C" void fe10_map_view_sample(const float* view, const float* projection) {
+    if (!gSchedule.count) return;
+    memcpy(gViewSample.view, view, sizeof gViewSample.view);
+    memcpy(gViewSample.projection, projection, sizeof gViewSample.projection);
+    gHaveView = true;
+}
+
 /* The launcher owns the window until the disc and DVD roots are ready. */
 void fe10_gfx_start_game(void) {
     fe10_mods_init();
@@ -469,6 +728,7 @@ void fe10_gfx_start_game(void) {
     else
 #endif
     VISetWindowTitle("Fire Emblem: Radiant Dawn (fe10_host)");
+    initInterpolation();
     gActive = true;
     // No game thread exists yet. Pump the window here until the first
     // drawable is ready, including startup with a minimized window.
@@ -575,7 +835,14 @@ static void pictures(int frame, bool drawn) {
 extern "C" bool fe10_film_take(char* name, size_t n, int* crop);
 static void filmShots(int frame, bool drawn) {
     struct Slot { AuroraReadbackStream s; u32 w, h; int at = -1; int crop[4]; char name[160]; };
-    static Slot slot[10];
+    static Slot slot[48];
+    static const bool compareReplays = [] {
+        const char* offscreen = getenv("FE10_OFFSCREEN");
+        const char* compare = getenv("FE10_SHOT_EFFECTS_AB");
+        const char* panels = getenv("FE10_SHOT_PANELS_AB");
+        return offscreen && *offscreen && strcmp(offscreen, "0") &&
+               (gWeatherControl || (compare && !strcmp(compare, "1")) || (panels && !strcmp(panels, "1")));
+    }();
     static int lost;
     for (Slot& c : slot) {
         if (c.at < 0) continue;
@@ -597,15 +864,39 @@ static void filmShots(int frame, bool drawn) {
             c.at = -1;
         }
     }
-    int crop[4];
+    if (!drawn) return;
+    auto capture = [&](const char* name, const int* crop, int replay) {
+        for (Slot& c : slot) {
+            if (c.at >= 0) continue;
+            if (!c.s) c.s = AuroraReadbackCreateStream();
+            if (replay >= 0 ? aurora::gfx::capture_extra_view(replay, c.s, frame, &c.w, &c.h)
+                            : AuroraReadbackCaptureColor(c.s, frame, &c.w, &c.h)) {
+                c.at = frame;
+                memcpy(c.crop, crop, sizeof c.crop);
+                strcpy(c.name, name);
+                return;
+            }
+        }
+        fprintf(stderr, "fe10-film: %s lost (%d)\n", name, ++lost);
+    };
+    int crop[4]{};
     char name[160];
-    if (!drawn || !fe10_film_take(name, sizeof name, crop)) return;
-    for (Slot& c : slot) {
-        if (c.at >= 0) continue;
-        if (!c.s) c.s = AuroraReadbackCreateStream();
-        if (AuroraReadbackCaptureColor(c.s, (u64)frame, &c.w, &c.h)) { c.at = frame, memcpy(c.crop, crop, sizeof crop), strcpy(c.name, name); return; }
+    if (inShotRange(frame)) {
+        constexpr const char* names[] = {"sample1", "sample2", "sample3", "sample4"};
+        for (unsigned i = 0; i < gSchedule.count; ++i) {
+            const char* prefix = gReplayHz == 120 ? "mid" : gReplayHz == 240 ?
+                                 (i == 0 ? "q1" : i == 1 ? "mid" : "q3") : names[i];
+            snprintf(name, sizeof name, "%s_%d", prefix, frame);
+            capture(name, crop, i);
+            if (compareReplays) {
+                snprintf(name, sizeof name, "control_%s_%d", prefix, frame);
+                capture(name, crop, gSchedule.count + i);
+            }
+        }
+        snprintf(name, sizeof name, "shot_%d", frame);
+        capture(name, crop, -1);
     }
-    fprintf(stderr, "fe10-film: %s lost (%d)\n", name, ++lost);
+    if (fe10_film_take(name, sizeof name, crop)) capture(name, crop, -1);
 }
 static void shots(int frame, bool drawn) {
     static const char* spec = getenv("FE10_SHOT");
@@ -614,7 +905,7 @@ static void shots(int frame, bool drawn) {
     static int pending = -1;
     static std::string pendName;
     static int pendCrop[4];
-    if (!spec && !fe10_bot_active()) return;
+    if (!spec && !fe10_bot_active() && gShotRange.count <= 0) return;
     filmShots(frame, drawn);
     if (!stream) stream = AuroraReadbackCreateStream();
     if (pending >= 0) {
@@ -725,6 +1016,629 @@ static void tracePad(void) {
    (screen transitions, blur, battle intro swirl) keeps its older contents in the drawn frames. */
 static int gRenderEvery = [] { const char* e = getenv("FE10_RENDER_EVERY"); int v = e ? atoi(e) : 1; return v > 1 ? v : 1; }();
 static bool gSkipping;   /* the current frame's draws are dropped */
+
+// A panel is assembled before the 2D queue is sorted. Keep the tag on each
+// command, including glyphs, rather than assuming a contiguous run of draws.
+struct PanelHistory {
+    int frame = -1;
+    const void* owner{};
+    float x{}, y{};
+    int alpha{};
+};
+static PanelHistory gPanels[FE10_PANEL_COUNT];
+// The 2D queue drains on the following frame. Keep the two batches separate
+// even if a panel already has a new sample by the time its old commands draw.
+static aurora::gfx::PanelDelta gPanelDeltas[256];
+static constexpr unsigned kMenuSlots = 128 - FE10_PANEL_COUNT;
+static unsigned char gPanelTag;
+
+static bool panelsEnabled() {
+    static const bool enabled = [] {
+        const char* mode = getenv("FE10_INTERPOLATE_PANELS");
+        return !mode || strcmp(mode, "0") != 0;
+    }();
+    return enabled;
+}
+
+void fe10_panel_begin(Fe10Panel id, const void* owner, float x, float y, int alpha) {
+    gPanelTag = 0;
+    if (!gSchedule.count || gSkipping || !owner || alpha <= 0 || !panelsEnabled()) return;
+    auto& old = gPanels[id];
+    aurora::gfx::PanelDelta delta{};
+    if (old.owner == owner && old.frame + 1 == gFrameNo &&
+        std::abs(old.x - x) <= 96 && std::abs(old.y - y) <= 96) {
+        delta = {old.x - x, old.y - y, float(old.alpha) / alpha - 1.f};
+    } else if (alpha <= 64) {
+        // The game omits fully transparent draws. Terrain starts at x = -200.
+        delta.alpha = -1.f;
+        if (id == FE10_TERRAIN && x < -100) delta.x = -200.f - x;
+    }
+    old = {gFrameNo, owner, x, y, alpha};
+    if (delta.x || delta.y || delta.alpha) {
+        gPanelTag = id + (gFrameNo & 1) * FE10_PANEL_COUNT;
+        gPanelDeltas[gPanelTag] = delta;
+        if (gTraceViews) fprintf(stderr, "panel: frame %d id %d x %.2f y %.2f alpha %d dx %.2f dy %.2f\n",
+                                 gFrameNo, int(id), x, y, alpha, delta.x, delta.y);
+    }
+}
+
+// Match commands inside each widget before depth sorting. The selected
+// ornaments belong to the menu, even when a different row emits them.
+struct MenuScope {
+    const void* owner;
+    const void* widget;
+    Fe10MenuPart part;
+    unsigned ordinal[11]{};
+    int x{}, y{}, alpha{}, light{};
+    unsigned page{};
+};
+struct MenuPose {
+    float x, y, tx, ty, sx, sy, alpha, brightness, width{}, height{};
+};
+using MenuKey = std::array<uintptr_t, 6>;
+static std::vector<MenuScope> gMenuScopes;
+static std::map<MenuKey, MenuPose> gMenuSamples[2];
+static int gMenuFrame = -2;
+static unsigned gMenuUsed;
+int fe10_menu_active;
+
+void fe10_menu_begin(const void* owner, const void* widget, Fe10MenuPart part) {
+    if (!gSchedule.count || gSkipping || !panelsEnabled()) return;
+    if (gMenuFrame != gFrameNo) {
+        gMenuSamples[gFrameNo & 1].clear();
+        if (gMenuFrame + 1 != gFrameNo) gMenuSamples[1 - (gFrameNo & 1)].clear();
+        gMenuFrame = gFrameNo;
+        gMenuUsed = 0;
+    }
+    if (part == FE10_MENU_MARKER && !gMenuScopes.empty())
+        owner = widget = gMenuScopes.back().owner;
+    gMenuScopes.push_back({owner, widget, part});
+    fe10_menu_active = owner != nullptr;
+}
+
+void fe10_portrait_begin(const void* face, const void* texture, int x, int y, int alpha, int light) {
+    fe10_menu_begin(face, texture, FE10_PORTRAIT);
+    if (!fe10_menu_active) return;
+    auto& p = gMenuScopes.back();
+    p.x = x;
+    p.y = y;
+    p.alpha = alpha;
+    p.light = light;
+}
+
+void fe10_status_page_begin(const void* window, const void* unit, unsigned page) {
+    fe10_menu_begin(window, unit, FE10_STATUS_PAGE);
+    if (fe10_menu_active) gMenuScopes.back().page = page;
+}
+
+int fe10_dialog_fading(const void* window) {
+    // The first bar segment is a type-3 gradient. Require a small positive
+    // opacity on the preceding tick, even if the same window stays open.
+    if (!fe10_menu_active || gMenuFrame != gFrameNo) return 0;
+    const auto& prev = gMenuSamples[1 - (gFrameNo & 1)];
+    auto it = prev.find({uintptr_t(window), uintptr_t(window), FE10_DIALOG, 3, 0, 0});
+    return it != prev.end() && it->second.alpha >= 256 && it->second.alpha < 65 * 256;
+}
+
+void fe10_menu_end(void) {
+    if (gMenuScopes.empty()) return;
+    gMenuScopes.pop_back();
+    fe10_menu_active = !gMenuScopes.empty() && gMenuScopes.back().owner;
+}
+
+void fe10_menu_command(unsigned char* cmd, const float* m, int alpha, int brightness) {
+    auto& scope = gMenuScopes.back();
+    const unsigned type = cmd[4];
+    if (!type || type > 10 || cmd[5] < 24 || cmd[7]) return;
+    MenuKey key{uintptr_t(scope.owner), uintptr_t(scope.widget), uintptr_t(scope.part),
+                type, scope.ordinal[type]++, scope.page};
+    if (!(m[0] > 0 && m[5] > 0) || m[1] || m[4]) return;
+    // Preparation rows use a gray/white text tint for selection, whereas
+    // the base uses the RGB scale of the entire command list.
+    const bool text = type >= 5 && type <= 9;
+    if (scope.part == FE10_PORTRAIT)
+        brightness *= scope.light;
+    else if (text && scope.part == FE10_MENU_ROW && cmd[12] == cmd[13] && cmd[13] == cmd[14])
+        brightness *= cmd[12];
+    else
+        brightness *= 255;
+    MenuPose pose{0, 0, m[3], m[7], m[0], m[5], float(cmd[15] * (alpha + 1)), float(brightness)};
+    if (scope.part == FE10_PORTRAIT) {
+        // The six portrait slices, blinking eyes and mouth belong to the same
+        // face. Their UVs and the transparent edge colours can change abruptly.
+        key[3] = key[4] = 0;
+        pose.x = float(scope.x);
+        pose.y = float(scope.y);
+        pose.alpha = float(scope.alpha * (alpha + 1));
+    } else if (scope.part != FE10_LENS_FLARE) {
+        // A flare rotates its corners around the origin. Its centre comes
+        // entirely from the parent transform, after the game's depth test.
+        memcpy(&pose.x, cmd + 16, sizeof(float));
+        memcpy(&pose.y, cmd + 20, sizeof(float));
+        // The file selector parks both parts near (-1000, -1000) when hidden.
+        if (scope.part == FE10_FILE_ARROW && pose.tx + pose.sx * pose.x < -500 &&
+            pose.ty + pose.sy * pose.y < -500) return;
+        const bool stretch = (type <= 4 && (scope.part == FE10_EXP_FILL || scope.part == FE10_HELP_BOX)) ||
+                             (scope.part == FE10_UNIT_HP && type == 3) ||
+                             (scope.part == FE10_MAP_GAUGE && type == 10);
+        if (stretch && cmd[5] >= 40) {
+            float end[2];
+            memcpy(end, cmd + 32, sizeof(end));
+            pose.width = end[0] - pose.x;
+            pose.height = end[1] - pose.y;
+        }
+    }
+    const unsigned batch = gFrameNo & 1;
+    gMenuSamples[batch][key] = pose;
+    auto& prev = gMenuSamples[1 - batch];
+    auto it = prev.find(key);
+    // These screens can omit a fully transparent draw. A page change
+    // deliberately has a new key: fade in the new page at its own position.
+    if (it == prev.end()) {
+        const bool fading = (scope.part == FE10_DIALOG && !text) ||
+                            scope.part == FE10_STATUS_PAGE || scope.part == FE10_EXPERIENCE ||
+                            scope.part == FE10_MAP_GAUGE || scope.part == FE10_DIMMER ||
+                            scope.part == FE10_LENS_FLARE;
+        if (!fading || alpha <= 0 || alpha > (scope.part == FE10_STATUS_PAGE ? 80 : 64)) return;
+    }
+    MenuPose transparent = pose;
+    transparent.alpha = 0;
+    const auto& old = it == prev.end() ? transparent : it->second;
+    // Reject page changes and discontinuous layouts. Compose the previous
+    // transform with the inverse of the current one in logical screen space.
+    const float dx = old.x - pose.x, dy = old.y - pose.y;
+    // A window can replace the whole stock list when tabs change. Keep
+    // new prices and names fixed in their local coordinates.
+    if (scope.part == FE10_MENU_WINDOW && text && (dx || dy)) return;
+    if (!(std::abs(dx) <= 96 && std::abs(dy) <= 96 &&
+          std::abs(old.tx - pose.tx) <= 96 && std::abs(old.ty - pose.ty) <= 96)) return;
+    float rx = old.sx / pose.sx, ry = old.sy / pose.sy;
+    if (!(rx >= .125f && rx <= 8.f && ry >= .125f && ry <= 8.f)) return;
+    // The help box grows in two axes. Its edges change length independently
+    // of the parent transform. Keep the top left of each strip anchored.
+    auto extent = [](float prev, float now) {
+        return prev >= 0 && now >= 1 && std::abs(prev - now) <= 64.f ? prev / now : 1.f;
+    };
+    rx *= extent(old.width, pose.width);
+    ry *= extent(old.height, pose.height);
+    aurora::gfx::PanelDelta d{
+        old.tx + old.sx * old.x - rx * (pose.tx + pose.sx * pose.x),
+        old.ty + old.sy * old.y - ry * (pose.ty + pose.sy * pose.y),
+        pose.alpha ? old.alpha / pose.alpha - 1.f : 0.f,
+        rx - 1.f, ry - 1.f, brightness ? old.brightness / brightness - 1.f : 0.f};
+    // drawQueuedObject truncates alpha to a byte. A relative factor cannot
+    // restore the last step from zero. Types 1 and 2 and verified solid
+    // rectangles have constant alpha. Leave gradients and glyph masks alone.
+    // A type-3 bar gradients its RGB but the corner alphas agree.
+    // PrimCmd::quad.c begins at 0x50. Do not lift transparent corners.
+    const bool uniformQuad = type == 3 && cmd[5] >= 0x5c && cmd[15] == cmd[0x53] &&
+                             cmd[15] == cmd[0x57] && cmd[15] == cmd[0x5b];
+    if ((type == 1 || type == 2 || uniformQuad) &&
+        scope.part != FE10_PORTRAIT && pose.alpha < 256.f &&
+        old.alpha >= 256.f && old.alpha < 81.f * 256.f) {
+        d.alpha = 0;
+        d.fadeFrom = std::floor(old.alpha / 256.f);
+    }
+    if (!std::isfinite(d.x) || !std::isfinite(d.y)) return;
+    if (!d.x && !d.y && !d.alpha && !d.scaleX && !d.scaleY && !d.brightness && !d.fadeFrom) return;
+    const unsigned start = 2 * FE10_PANEL_COUNT + batch * kMenuSlots;
+    for (unsigned i = 0; i < gMenuUsed; ++i) {
+        const auto& a = gPanelDeltas[start + i];
+        if (a.x == d.x && a.y == d.y && a.alpha == d.alpha && a.scaleX == d.scaleX &&
+            a.scaleY == d.scaleY && a.brightness == d.brightness && a.fadeFrom == d.fadeFrom) {
+            cmd[7] = start + i;
+            return;
+        }
+    }
+    if (gMenuUsed == kMenuSlots) return;
+    cmd[7] = start + gMenuUsed++;
+    gPanelDeltas[cmd[7]] = d;
+    if (gTraceViews) fprintf(stderr, "menu: frame %d part %d type %u x %.1f y %.1f dx %.2f dy %.2f scale %.3f alpha %.3f light %.3f from %.0f\n",
+                             gFrameNo, int(scope.part), type, pose.x, pose.y, d.x, d.y, d.scaleX, d.alpha, d.brightness, d.fadeFrom);
+}
+
+void fe10_panel_end(void) { gPanelTag = 0; }
+unsigned char fe10_panel_tag(void) { return gPanelTag; }
+void fe10_panel_draw(unsigned char tag) {
+    if (!gSchedule.count || gSkipping) return;
+    if (tag) gPanelMotion = true;
+    aurora::gfx::set_panel(gPanelDeltas[tag]);
+}
+
+// The host arena preserves 32-bit game addresses. The renderer only compares
+// these identifiers and never dereferences them after the frame is queued.
+static bool gEffectTagged;
+static bool effectsEnabled() {
+    static const bool enabled = [] {
+        const char* mode = getenv("FE10_INTERPOLATE_EFFECTS");
+        return !mode || strcmp(mode, "0") != 0;
+    }();
+    return enabled;
+}
+
+void fe10_effect_model(const void* owner, const void* actor, int screen) {
+    if (!gSchedule.count || gSkipping || !effectsEnabled() || (screen && !panelsEnabled())) return;
+    auto& e = gModels[actor];
+    if (e.owner != owner || e.screen != bool(screen)) e = {};
+    e.queued = gFrameNo;
+    e.owner = owner;
+    e.screen = screen != 0;
+}
+
+// Only tag ordinary terrain and units while the map battle owns a
+// separate light group. A late teardown must not clear a newer owner.
+static const void* gMapLighting;
+void fe10_map_lighting(const void* owner, int active) {
+    if (active) gMapLighting = owner;
+    else if (gMapLighting == owner) gMapLighting = nullptr;
+}
+
+static void beginEffect(aurora::gfx::EffectKind kind, const void* actor, const void* source,
+                        const void* slot, float age, uint32_t pass = 0) {
+    using Kind = aurora::gfx::EffectKind;
+    if (!gSchedule.count || gSkipping || !effectsEnabled()) return;
+    if (kind == Kind::Material) {
+        auto it = gModels.find(actor);
+        if (it != gModels.end() && it->second.screen) {
+            if (it->second.hidden) return;
+            kind = Kind::Screen;
+            gPanelMotion = true;
+        } else if (gFighters.empty() && it == gModels.end()) {
+            if (!gMapLighting) return;
+            kind = Kind::MapLight;
+        }
+    }
+    if (kind == Kind::Fade || kind == Kind::Wind) gFadeMotion = true;
+    else if (kind != Kind::Material) gEffectMotion = true;
+    auto id = [](const void* p) { return static_cast<uint32_t>(reinterpret_cast<uintptr_t>(p)); };
+    aurora::gfx::set_effect({kind, id(actor), id(source), id(slot), age, pass});
+    gEffectTagged = true;
+}
+
+void fe10_tile_begin(const void* colors, int x, int y, float amount) {
+    if (unsigned(x) <= 0xffff && unsigned(y) <= 0xffff)
+        beginEffect(aurora::gfx::EffectKind::Tile, colors, nullptr, nullptr, amount,
+                    (unsigned(y) << 16) | unsigned(x));
+}
+
+void fe10_shadow_begin(const void* unit, const void* owner, int joint) {
+    beginEffect(aurora::gfx::EffectKind::Shadow, unit, owner, nullptr, 0, unsigned(joint));
+}
+
+void fe10_particle_begin(const void* actor, const void* emitter, const void* particle, float age) {
+    beginEffect(aurora::gfx::EffectKind::Particle, actor, emitter, particle, age);
+}
+
+void fe10_ribbon_begin(const void* actor, const void* emitter, const void* particle, float age) {
+    beginEffect(aurora::gfx::EffectKind::Ribbon, actor, emitter, particle, age);
+}
+
+void fe10_material_begin(const void* actor, const void* material, const void* primitive, int pass) {
+    beginEffect(aurora::gfx::EffectKind::Material, actor, material, primitive, 0, static_cast<uint32_t>(pass));
+}
+
+void fe10_flash_begin(const void* flash) {
+    beginEffect(aurora::gfx::EffectKind::Flash, flash, nullptr, nullptr, 0);
+}
+
+void fe10_fade_begin(const void* owner, int previous, int current) {
+    // The full-screen fade task knows its previous color even on the first
+    // visible frame. Immediate wipes and jumps keep their original timing.
+    if (previous == current || std::abs(previous - current) > 64) return;
+    beginEffect(aurora::gfx::EffectKind::Fade, owner, nullptr, nullptr, (previous - current) / 255.f);
+    if (gEffectTagged && gTraceViews)
+        fprintf(stderr, "fade: frame %d alpha %d to %d\n", gFrameNo, previous, current);
+}
+
+static uint32_t gWeatherGeneration;
+void fe10_weather_reset(void) { ++gWeatherGeneration; }
+
+void fe10_weather_begin(Fe10WeatherDraw kind, const void* owner, const void* part, float value) {
+    using Kind = aurora::gfx::EffectKind;
+    switch (kind) {
+    case FE10_WEATHER_LAYER:  beginEffect(Kind::Wind, owner, part, nullptr, 0, gWeatherGeneration); break;
+    case FE10_WEATHER_SPLASH: beginEffect(Kind::Splash, owner, part, nullptr, value, gWeatherGeneration); break;
+    case FE10_WEATHER_STREAK: beginEffect(Kind::Rain, owner, part, nullptr, -value, gWeatherGeneration); break;
+    case FE10_WEATHER_POINT:  beginEffect(Kind::WeatherPoint, owner, part, nullptr, value, gWeatherGeneration); break;
+    }
+}
+
+void fe10_cloud_projection(const void* owner, const void* scroll, const void* matrix, unsigned id) {
+    if (!gSchedule.count || gSkipping || !effectsEnabled() || id < 30 || id >= 60 || id % 3) return;
+    // One world-space projector feeds every terrain mesh. Sample it once,
+    // before applying each tile's local matrix. Only its origin moves.
+    static const void* lastOwner;
+    static int tick = -2;
+    static float last[12], du, dv;
+    static uint32_t generation;
+    if (tick != gFrameNo || owner != lastOwner || generation != gWeatherGeneration) {
+        float m[12];
+        memcpy(m, scroll, sizeof(m));
+        const bool same = generation == gWeatherGeneration && owner == lastOwner && tick + 1 == gFrameNo &&
+                          !memcmp(m, last, 3 * sizeof(float)) && !memcmp(m + 4, last + 4, 3 * sizeof(float));
+        du = same ? last[3] - m[3] : 0;
+        dv = same ? last[7] - m[7] : 0;
+        memcpy(last, m, sizeof(last));
+        lastOwner = owner;
+        generation = gWeatherGeneration;
+        tick = gFrameNo;
+        if (gTraceViews) fprintf(stderr, "cloud: frame %d matrix %u du %.7f dv %.7f\n", tick, id, du, dv);
+    }
+    if ((!du && !dv) || !(std::abs(du) < .05f && std::abs(dv) < .05f)) return;
+    float m[12];
+    memcpy(m, matrix, sizeof(m));
+    gEffectMotion = true;
+    aurora::gfx::set_scroll({(id - 30) / 3, m[3], m[7], du, dv});
+}
+
+void fe10_effect_end(void) {
+    if (!gEffectTagged) return;
+    aurora::gfx::set_effect({});
+    gEffectTagged = false;
+}
+
+void fe10_battle_socket(void* weapon, void* owner, int joint) {
+    if (gSchedule.count && !gSkipping) gSockets[weapon] = {gFrameNo, joint, false, owner};
+}
+
+void fe10_battle_actor(void* actor) { gSkinActor = gSchedule.count && !gSkipping ? actor : nullptr; }
+
+extern uint8_t* lbl_804CB810;
+extern uint8_t lbl_80413510[];
+
+static constexpr size_t unitStride = 0x3f0, unitCapacity = 254;
+static size_t mapUnitIndex(const void* actor) {
+    const uintptr_t offset = uintptr_t(actor) - uintptr_t(lbl_804CB810) - 0x28;
+    return lbl_804CB810 && !(offset % unitStride) ? offset / unitStride : unitCapacity;
+}
+static uint32_t mapOwner(size_t index) {
+    uint32_t person;
+    memcpy(&person, lbl_804CB810 + index * unitStride + 0xec, sizeof(person));
+    return person;
+}
+static bool mapPosesEnabled() {
+    static const bool enabled = [] {
+        const char* mode = getenv("FE10_INTERPOLATE_MAP_POSES");
+        return !mode || strcmp(mode, "0") != 0;
+    }();
+    return enabled;
+}
+
+int fe10_skin_requested(void* actor) {
+    const bool requested = gSkinActor == actor;
+    gSkinActor = nullptr;
+    return requested || (gSchedule.count && !gSkipping && mapPosesEnabled() && mapUnitIndex(actor) < unitCapacity);
+}
+
+int fe10_skin_prepare(void* actor, void* mesh, u8* dst, u32 bytes, void* palette, void* pose,
+                        u8* nodes, int count, const void* root, void** matrices, u8** output) {
+    using namespace fe10::pose;
+    if (!actor || !mesh || !root || !nodes || !pose || !palette || !dst || count <= 0 || count > 1024 || !bytes || bytes > 4194304) return 0;
+    // This double-buffered skin is consumed by the next frame, which can
+    // have a different number of display deadlines at fractional rates.
+    const auto plan = fe10::interpolation::schedule(gReplayHz, gFrameNo + 1);
+    const size_t unit = mapUnitIndex(actor);
+    const uint32_t owner = unit < unitCapacity ? mapOwner(unit) : 0;
+    auto& track = (unit < unitCapacity ? gUnitSkins : gFighters)[actor];
+    if (track.frame == gFrameNo) return 0;
+    const bool continuous = track.frame + 1 == gFrameNo && track.owner == owner && track.mesh == mesh && track.nodes == nodes &&
+                            track.world.size() == size_t(count);
+    const Matrix oldRoot = track.root;
+    memcpy(&track.root, root, sizeof track.root);
+    for (unsigned i = 0; i < plan.count; ++i) {
+        auto& sample = track.samples[i];
+        sample.root = continuous && memcmp(&oldRoot, root, sizeof oldRoot)
+                    ? interpolate(oldRoot, track.root, plan.quarters[i]) : track.root;
+        sample.joints.clear();
+        sample.pending = {};
+    }
+    track.frame = gFrameNo;
+    track.owner = owner;
+    track.nodes = nodes;
+    track.mesh = mesh;
+    auto before = std::move(track.world);
+    track.world.resize(count);
+    const auto length = count * sizeof(Matrix);
+    memcpy(track.world.data(), pose, length);
+    if (!continuous) return 0;
+    if (!memcmp(before.data(), pose, length)) {
+        for (unsigned i = 0; i < plan.count; ++i) track.samples[i].joints = track.world;
+        return 0;
+    }
+    // The game consumes all alternate palettes immediately, before the next actor.
+    static std::array<std::vector<Matrix>, Schedule::capacity> bones;
+    std::vector<Joint> joints;
+    if (!hierarchy(nodes, count, joints)) return 0;
+    for (unsigned i = 0; i < plan.count; ++i) {
+        bones[i].resize(count);
+        memcpy(bones[i].data(), palette, length);
+        if (!fe10::pose::palette(joints, before.data(), track.world.data(), bones[i],
+                                 track.samples[i].joints, plan.quarters[i])) {
+            for (auto& sample : track.samples) sample.joints.clear();
+            return 0;
+        }
+    }
+    for (unsigned i = 0; i < plan.count; ++i) {
+        auto& skin = track.samples[i].pending;
+        skin.base = reinterpret_cast<uintptr_t>(dst);
+        skin.bytes.resize(bytes);
+        output[i] = skin.bytes.data();
+        matrices[i] = bones[i].data();
+    }
+    if (gTraceViews) fprintf(stderr, "bones: frame %d joints %d bytes %u poses %u\n",
+                             gFrameNo, count, bytes, plan.count);
+    return int(plan.count);
+}
+
+void fe10_battle_view(const void* view) {
+    if (gBattleView || !view) return;
+    float p[7];
+    GXGetProjectionv(p);
+    if (p[0] != 0) return;
+    fe10_map_view_sample(static_cast<const float*>(view), p);
+    gBattleView = true;
+}
+
+// gModelLayerDraw receives the actual instance and its computed world matrix.
+// The map table embeds one actor per record. The cursor has a centre and two
+// sets of four corners, each positioned independently on the terrain.
+int fe10_map_actor_begin(const void* actor, const void* mesh, const void* world,
+                         const void* bones, const void* nodes, int count) {
+    if (!gSchedule.count || gSkipping) return 0;
+    if (auto it = gFighters.find(actor); it != gFighters.end() && it->second.frame == gFrameNo - 1) {
+        // The scene queue consumes the previous tick's double-buffered skin.
+        auto& fighter = it->second;
+        for (unsigned i = 0; i < gSchedule.count; ++i) {
+            auto& pending = fighter.samples[i].pending;
+            if (!pending.bytes.empty()) gSkins[i].push_back(std::move(pending));
+        }
+        Matrix inv;
+        if (memcmp(&fighter.samples[0].root, &fighter.root, sizeof(Matrix)) && inverse(fighter.root, inv)) {
+            Transforms transforms{};
+            for (unsigned i = 0; i < gSchedule.count; ++i) transforms[i] = compose(fighter.samples[i].root, inv);
+            tagTransform(transforms);
+        }
+        return 2;
+    }
+    // A rigid weapon is a separate model. Move the entire draw by the
+    // change in its owner's socket, retaining the game's grip offset.
+    if (auto it = gSockets.find(actor); it != gSockets.end() && it->second.frame == gFrameNo - 1) {
+        auto& socket = it->second;
+        const size_t owner = mapUnitIndex(socket.owner);
+        auto& tracks = owner < unitCapacity ? gUnitSkins : gFighters;
+        auto found = tracks.find(socket.owner);
+        if (found != tracks.end() && found->second.frame == socket.frame &&
+            (owner >= unitCapacity || found->second.owner == mapOwner(owner))) {
+            const auto& f = found->second;
+            const size_t j = socket.joint;
+            Matrix inv;
+            const auto& first = f.samples[0];
+            if (j < first.joints.size() && (memcmp(&f.root, &first.root, sizeof(Matrix)) ||
+                memcmp(&first.joints[j], &f.world[j], sizeof(Matrix))) && inverse(compose(f.root, f.world[j]), inv)) {
+                Transforms transforms{};
+                for (unsigned i = 0; i < gSchedule.count; ++i) {
+                    const auto& sample = f.samples[i];
+                    transforms[i] = compose(compose(sample.root, sample.joints[j]), inv);
+                }
+                tagTransform(transforms);
+                if (gTraceViews && !socket.traced) {
+                    fprintf(stderr, "socket: frame %d joint %zu\n", gFrameNo, j);
+                    socket.traced = true;
+                }
+                return 1;
+            }
+        }
+    }
+    // Effect tasks either enqueue a 3D model (a projectile, for example)
+    // or issue a 2D callback (the file menu orb). The same instance can be
+    // drawn by several material passes. Sample its final transform only once.
+    if (auto it = gModels.find(actor); it != gModels.end()) {
+        auto& e = it->second;
+        auto& t = e.motion;
+        const bool first = t.frame != gFrameNo || t.mesh != mesh;
+        float m[3][4];
+        memcpy(m, world, sizeof(m));
+        if (e.screen) {
+            // The individual pieces of a phase banner animate in local
+            // space. Their final draw matrices include the parent motion.
+            e.hidden = m[0][3] < -500 && m[1][3] < -500;
+            return 0;
+        }
+        t.sample(gFrameNo, actor, mesh, 0, m);
+        if (first) samplePalette(e.palette, t, bones, nodes, count);
+        if (!e.palette.indices.empty()) {
+            gJointActor = actor;
+            gJointIndices = &e.palette.indices;
+        }
+        if (!t.moving && !t.turning) return gJointActor == actor;
+        Transforms transforms{};
+        for (unsigned i = 0; i < gSchedule.count; ++i) transforms[i] = t.correction(replayPhase(i));
+        tagTransform(transforms);
+        if (first && gTraceViews) fprintf(stderr, "model: frame %d joints %d\n", gFrameNo, count);
+        return 1;
+    }
+    constexpr size_t cursorStride = 0x9c;
+    static fe10::map_view::Motion units[unitCapacity], cursor[9];
+    const uintptr_t address = reinterpret_cast<uintptr_t>(actor);
+    const size_t unitIndex = mapUnitIndex(actor);
+    const uintptr_t cursorOffset = address - reinterpret_cast<uintptr_t>(lbl_80413510) - 8 - cursorStride;
+    const bool unit = unitIndex < unitCapacity;
+    if (!unit && (cursorOffset / cursorStride >= std::size(cursor) || cursorOffset % cursorStride)) return 0;
+    const size_t index = unit ? unitIndex : cursorOffset / cursorStride;
+    auto& track = unit ? units[index] : cursor[index];
+    const uint32_t owner = unit ? mapOwner(index) : 0;
+    float m[3][4];
+    memcpy(m, world, sizeof m);
+    const bool first = track.frame != gFrameNo || track.actor != actor ||
+                       track.mesh != mesh || track.owner != owner;
+    track.sample(gFrameNo, actor, mesh, owner, m);
+    if (mapPosesEnabled()) {
+        auto skin = gUnitSkins.find(actor);
+        if (unit && skin != gUnitSkins.end() && skin->second.frame == gFrameNo - 1 &&
+            skin->second.owner == owner && skin->second.nodes == nodes) {
+            if (first && track.continuous) {
+                for (unsigned i = 0; i < gSchedule.count; ++i) {
+                    auto& pending = skin->second.samples[i].pending;
+                    if (!pending.bytes.empty()) gSkins[i].push_back(std::move(pending));
+                }
+            }
+        } else {
+            // The centre marker and both sets of corners keep animating
+            // when the cursor is stationary. Their palettes are indexed
+            // independently of the unit under the cursor.
+            static MapPalette palettes[unitCapacity], cursorPalettes[std::size(cursor)];
+            auto& palette = unit ? palettes[index] : cursorPalettes[index];
+            if (first) samplePalette(palette, track, bones, nodes, count);
+            if (!palette.indices.empty()) {
+                gJointActor = actor;
+                gJointIndices = &palette.indices;
+            }
+        }
+    }
+    if (!track.moving && !(mapPosesEnabled() && track.turning)) return gJointActor == actor;
+    const auto& d = track.offset;
+    if (first && gTraceViews && track.moving) {
+        fprintf(stderr, "motion: frame %d %s %zu xyz %.4f %.4f %.4f offset %.4f %.4f %.4f\n",
+                gFrameNo, unit ? "unit" : "cursor", unit ? index + 1 : index,
+                m[0][3], m[1][3], m[2][3], d[0], d[1], d[2]);
+    }
+    Transforms transforms{};
+    for (unsigned i = 0; i < gSchedule.count; ++i) {
+        transforms[i] = track.correction(replayPhase(i), mapPosesEnabled());
+    }
+    tagTransform(transforms);
+    return 1;
+}
+
+int fe10_map_sprite_begin(const void* actor, const void* world) {
+    if (!gSchedule.count || gSkipping) return 0;
+    const size_t index = mapUnitIndex(actor);
+    if (index >= unitCapacity) return 0;
+    // Sprites are camera-facing. Only move their feet, never rotate or
+    // crossfade the artwork when a new animation cell is selected.
+    static fe10::map_view::Motion history[unitCapacity];
+    float m[3][4];
+    memcpy(m, world, sizeof(m));
+    auto& track = history[index];
+    if (!track.sample(gFrameNo, actor, actor, mapOwner(index), m)) return 0;
+    Transforms transforms{};
+    for (unsigned i = 0; i < gSchedule.count; ++i) transforms[i] = track.correction(replayPhase(i), false);
+    tagTransform(transforms);
+    return 1;
+}
+
+void fe10_map_joint(const void* actor, int id, int joint) {
+    if (gJointActor != actor || !gJointIndices || id < 0 || id >= 30 || id % 3) return;
+    const auto& slots = *gJointIndices;
+    aurora::gfx::set_joint_slot(unsigned(id / 3), size_t(joint) < slots.size() ? slots[joint] : 0);
+}
+
+void fe10_map_actor_end(void) {
+    gJointActor = nullptr;
+    gJointIndices = nullptr;
+    aurora::gfx::set_view_transform(0);
+}
+
 /* the scene asks for skipping too (gameplay.cpp: enemy phase at 3x and more, so the host only
    draws about 60 frames a second while the console clock runs faster); 1 = draw every frame */
 static std::atomic<int> gSceneEvery{1};
@@ -795,7 +1709,7 @@ static bool restartLeaving() {
 }
 static bool renderFrame(int frame) {
     int every = renderEvery();
-    return every <= 1 || frame % every == 0 || shotFrame(frame) || fe10_bot_shot_pending() || fe10_lineup_shot_pending();
+    return every <= 1 || frame % every == 0 || inShotRange(frame) || shotFrame(frame) || fe10_bot_shot_pending() || fe10_lineup_shot_pending();
 }
 static void renderSkipReport(int frames) {
     if (gRenderEvery > 1)
@@ -817,6 +1731,7 @@ void fe10_gfx_frame(void) {
     if (gInFrame) fe10::editor::host::frame(sFrames, !gSkipping);
     fe10::campaign::host::frame();
 #endif
+    if (gSchedule.count) finishInterpolation(sFrames, gInFrame && !gSkipping && !fe10_restart_leaving());
     if (!gSkipping) {
         gRendered++;
         /* The frame that opens next stays open while the map is taken down (below) and is the first one
@@ -844,6 +1759,7 @@ void fe10_gfx_frame(void) {
     if (gInFrame) fe10_mods_frame();
     ++sFrames;
     gFrameNo = sFrames;
+    if (gReplayHz) gSchedule = fe10::interpolation::schedule(gReplayHz, sFrames);
     if (static bool trace = getenv("FE10_TRACE_PIPELINES") != nullptr; trace && (sFrames == 1 || sFrames % 300 == 0))
         tracePipelines(sFrames);
     fe10_crash_frame(sFrames);   /* crash reports name the frame */

@@ -1,4 +1,7 @@
 #include "game/names.h"
+#if TARGET_PC
+#include "fe10/effect_replay.h"
+#endif
 /* symcheck: r21 review, flag was an artefact. rainEffectDraw: (a) stale r6/r7 before gfxSetChannelMaterialColorCached (reads r3, r4). See
    docs/SCHED_REVIEW.md. */
 /* rainEffectDraw (0x858): functionally equal at `sched` level (tools/check_regs.py, round 20): same size and blocks,
@@ -180,12 +183,18 @@ void rainEffectDraw(RP* p) {
     gfxSetBlendModeCached(1, 4, 5, 0);
     gfxSetDepthModeCached(1, 3, 0);
     gfxSetCullModeCached(0);
+#if TARGET_PC
+    fe10_weather_begin(FE10_WEATHER_SPLASH, p, p->x40, fr);
+#endif
     fn_80304314(0x80, 0, (u16)(n * 0x20));
     for (k = 7; k >= 0; k--) {
         u8 ca = al * (u8)(0xFF - k * 0x1F) / 0xFF; Part* e = p->x40 + n * fr; sz = (k + 1) * 4;
         for (int i = n - 1; i >= 0; i--) { V(e, -sz, -sz, ca, 0, 0); V(e, sz, -sz, ca, 1, 0); V(e, sz, sz, ca, 1, 1); V(e, -sz, sz, ca, 0, 1); e++; }
         fr = (fr + 1) & 7;
     }
+#if TARGET_PC
+    fe10_effect_end();
+#endif
     fn_803031CC();
     fn_80302B80(9, 3);
     fn_80303200(0, 9, 1, 3, 0);
@@ -227,11 +236,15 @@ void rainEffectDraw(RP* p) {
             fn_80312378(&mG, &mE, &mE);
             fn_80312378(&mD, &mE, &mE);
             fn_80312378(&mB, &mE, &mE);
+#if TARGET_PC
+            fe10_weather_begin(FE10_WEATHER_STREAK, p, en, en->y);
+#endif
             fn_80307E48(&mE, 0);
             gfxSetCurrentMatrixCached(0);
             fn_80304314(0xA8, 0, (u16)(n2 * 2));
             for (int q = n2 * 2 - 1; q >= 0; q--) FIFO.s = q;
 #if TARGET_PC
+            fe10_effect_end();
             en->y -= fe10_calm_tick();
 #else
             en->y -= 1.0f;

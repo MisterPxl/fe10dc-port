@@ -1,0 +1,1159 @@
+diff --git a/include/aurora/view_replay.hpp b/include/aurora/view_replay.hpp
+new file mode 100644
+index 0000000..acd1aa4
+--- /dev/null
++++ b/include/aurora/view_replay.hpp
+@@ -0,0 +1,62 @@
++#pragma once
++#include <cstdint>
++#include <vector>
++
++namespace aurora::gfx {
++// Call on the recording thread. The extra view applies only to the current frame.
++// Projection is GXGetProjectionv's first four coefficients after the type.
++// Transform takes current eye coordinates to intermediate eye coordinates.
++struct ExtraArray {
++  uintptr_t base;
++  std::vector<uint8_t> bytes;
++};
++struct ViewTransform { float matrix[3][4]; };
++struct JointTransform {
++  ViewTransform position, normal;
++};
++struct ExtraView {
++  std::vector<ExtraArray> arrays;
++  float projection[4];
++  float transform[3][4];
++  std::vector<ViewTransform> objects;
++  std::vector<JointTransform> joints;
++  float zoom = 1.f;
++  bool panelsOnly = false;
++  bool weatherControl = false;
++  bool trace;
++  unsigned frame;
++  float phase; // quarters after the previous tick
++};
++void enable_view_replay();
++// Screen-space correction from the drawn endpoint back to the previous
++// sample. Alpha is a relative change so per-vertex shading is preserved.
++// fadeFrom is an absolute byte value for uniform quads ending at zero.
++struct PanelDelta { float x, y, alpha, scaleX{}, scaleY{}, brightness{}, fadeFrom{}; };
++inline constexpr uint16_t SetPanel = 0x0063;
++void set_panel(PanelDelta delta);
++// Mark the draw scope, including any primitives expanded from a display list.
++// IDs are opaque and valid within the recording title only.
++inline constexpr uint16_t SetEffectTag = 0x0062;
++enum class EffectKind : uint32_t { None, Particle, Ribbon, Material, Flash, Fade, Tile, Shadow, Wind, Splash, Rain, Screen, ScreenMatrix, ScreenTexture, MapLight, WeatherPoint, RainAlpha };
++struct EffectTag {
++  EffectKind kind;
++  uint32_t actor, source, slot;
++  float age;
++  uint32_t pass;
++};
++void set_effect(EffectTag tag);
++// Bracket a moving object's draws with a one-based transform index, then zero.
++// The tag travels in FIFO order even with asynchronous command processing.
++inline constexpr uint16_t SetViewTransform = 0x0061;
++void set_view_transform(uint32_t index);
++// Each GX position/normal matrix slot can reference a different bone.
++// Index zero clears one slot. A new object clears the entire palette.
++inline constexpr uint16_t SetJointSlot = 0x0064;
++void set_joint_slot(uint32_t slot, uint32_t index);
++inline constexpr uint16_t SetScroll = 0x0065;
++struct TextureScroll { uint32_t slot; float u, v, du, dv; };
++void set_scroll(TextureScroll scroll);
++// QA readback of the extra EFB. Falls back to the original when replay is skipped.
++bool capture_extra_view(unsigned index, uint64_t stream, uint64_t key, uint32_t* width, uint32_t* height);
++void set_extra_views(std::vector<ExtraView> views, uint64_t periodNs, bool presentEndpoint);
++}
+diff --git a/lib/dolphin/gx/GXAurora.cpp b/lib/dolphin/gx/GXAurora.cpp
+index 4f47a7d..9fb8387 100644
+--- a/lib/dolphin/gx/GXAurora.cpp
++++ b/lib/dolphin/gx/GXAurora.cpp
+@@ -1,6 +1,7 @@
+ #include "dolphin/gx/GXAurora.h"
+
+ #include <limits>
++#include <aurora/view_replay.hpp>
+
+ #include "__gx.h"
+ #include "gx.hpp"
+@@ -10,6 +11,47 @@
+ #include "../../gx/fifo.hpp"
+ #include "../../gx/readback.hpp"
+
++void aurora::gfx::set_joint_slot(uint32_t slot, uint32_t index) {
++  GX_WRITE_AURORA(SetJointSlot);
++  GX_WRITE_U32(slot);
++  GX_WRITE_U32(index);
++}
++
++void aurora::gfx::set_scroll(TextureScroll scroll) {
++  GX_WRITE_AURORA(SetScroll);
++  GX_WRITE_U32(scroll.slot);
++  GX_WRITE_F32(scroll.u);
++  GX_WRITE_F32(scroll.v);
++  GX_WRITE_F32(scroll.du);
++  GX_WRITE_F32(scroll.dv);
++}
++
++void aurora::gfx::set_panel(PanelDelta delta) {
++  GX_WRITE_AURORA(SetPanel);
++  GX_WRITE_F32(delta.x);
++  GX_WRITE_F32(delta.y);
++  GX_WRITE_F32(delta.alpha);
++  GX_WRITE_F32(delta.scaleX);
++  GX_WRITE_F32(delta.scaleY);
++  GX_WRITE_F32(delta.brightness);
++  GX_WRITE_F32(delta.fadeFrom);
++}
++
++void aurora::gfx::set_effect(EffectTag tag) {
++  GX_WRITE_AURORA(SetEffectTag);
++  GX_WRITE_U32(tag.kind);
++  GX_WRITE_U32(tag.actor);
++  GX_WRITE_U32(tag.source);
++  GX_WRITE_U32(tag.slot);
++  GX_WRITE_F32(tag.age);
++  GX_WRITE_U32(tag.pass);
++}
++
++void aurora::gfx::set_view_transform(uint32_t index) {
++  GX_WRITE_AURORA(SetViewTransform);
++  GX_WRITE_U32(index);
++}
++
+ static void GXWriteString(const char* label) {
+   auto length = strlen(label);
+
+diff --git a/lib/gfx/frame.cpp b/lib/gfx/frame.cpp
+index 82e25ea..eaf6fdc 100644
+--- a/lib/gfx/frame.cpp
++++ b/lib/gfx/frame.cpp
+@@ -1,4 +1,6 @@
+ #include "frame.hpp"
++#include "encoding.hpp"
++#include "readback/gpu.hpp"
+
+ #include "pipeline_cache.hpp"
+ #include "readback/readback.hpp"
+@@ -18,6 +20,8 @@
+ #include <array>
+ #include <atomic>
+ #include <chrono>
++#include <cstdio>
++#include <cstdlib>
+ #include <cstdint>
+ #include <deque>
+ #include <mutex>
+@@ -675,7 +679,7 @@ void end_frame(EndFrameCallback callback) {
+     const double cpuFrameTimeMs = std::chrono::duration<double, std::milli>{cpuFrameTime}.count();
+     TracyPlot("aurora: cpuFrameTimeMs", cpuFrameTimeMs);
+   }
+-  const auto recorded = end_recording();
++  auto recorded = end_recording();
+   auto& frame = *recorded.packet;
+   const size_t frameSlot = recorded.frameSlot;
+   const uint64_t frameId = frame.frameId;
+@@ -683,10 +687,80 @@ void end_frame(EndFrameCallback callback) {
+   ++g_frameIndex;
+
+   const size_t stagingSlot = frame.stagingBuffer;
+-  render_worker::enqueue_end_frame(frameId, [frameSlot, stagingSlot, callback = std::move(callback)]() mutable {
++  render_worker::enqueue_end_frame(frameId, [frameSlot, stagingSlot, callback = std::move(callback),
++                                             replays = std::move(recorded.replays),
++                                             captures = std::move(recorded.captures),
++                                             replayFrame = recorded.replayFrame,
++                                             periodNs = recorded.periodNs,
++                                             presentEndpoint = recorded.presentEndpoint]() mutable {
+     auto& packet = g_framePackets[frameSlot];
+     g_stagingBuffers[stagingSlot].Unmap();
+     g_mappingStates[stagingSlot].store(BufferMapState::Unmapped, std::memory_order_release);
++    // Keep absolute deadlines across consecutive packets on the single render
++    // worker. Re-anchor after stalls instead of bursting through missed slots.
++    static PresentClock::time_point nextPresent{};
++    if (replays.empty() || packet.presents.empty()) nextPresent = {};
++    const auto period = std::chrono::duration_cast<PresentClock::duration>(std::chrono::nanoseconds(periodNs));
++    // after_present updates this clock only for successful primary
++    // presents. These are CPU return times, not monitor scanout times.
++    static const bool tracePresent = std::getenv("AURORA_TRACE_PRESENT") != nullptr;
++    auto submit = [&](const present::Request& request, size_t sample) {
++      if (!tracePresent || !request.primary) {
++        present::submit(request);
++        return;
++      }
++      const auto before = g_lastPresentNs.load(std::memory_order_acquire);
++      present::submit(request);
++      const auto after = g_lastPresentNs.load(std::memory_order_acquire);
++      std::fprintf(stderr, "present: packet %llu frame %u samples %zu endpoint %d sample %zu ns %lld\n",
++                   static_cast<unsigned long long>(packet.frameId), replayFrame, replays.size(),
++                   int(presentEndpoint), sample, static_cast<long long>(before == after ? 0 : after));
++    };
++    auto pace = [&] {
++      const auto now = PresentClock::now();
++      if (now > nextPresent + period / 2) nextPresent = now;
++      if (now < nextPresent) std::this_thread::sleep_until(nextPresent);
++      nextPresent += period;
++    };
++    for (size_t i = 0; i < replays.size(); ++i) {
++      // When behind, skip expired samples before spending GPU time on
++      // them. Keep one presentation per tick and never skip a readback.
++      if (!packet.presents.empty() && captures.empty() && (i + 1 < replays.size() || presentEndpoint) &&
++          nextPresent != PresentClock::time_point{} && PresentClock::now() >= nextPresent + period) {
++        nextPresent += period;
++        continue;
++      }
++      const auto& extra = replays[i].uniforms;
++      const auto& storage = replays[i].storage;
++      // Submit the in-between picture before the regular command buffer. The latter already
++      // encodes all original staging copies, including the unmodified projection matrices.
++      auto intermediate = g_device.CreateCommandEncoder();
++      g_queue.WriteBuffer(g_resources.uniformBuffer, 0, extra.data(), extra.size());
++      packet.copied = {};
++      packet.copied.uniforms = static_cast<uint32_t>(extra.size());
++      const auto& verts = replays[i].verts;
++      if (!verts.empty()) {
++        g_queue.WriteBuffer(g_resources.vertexBuffer, 0, verts.data(), verts.size());
++        packet.copied.verts = static_cast<uint32_t>(verts.size());
++      }
++      if (!storage.empty()) {
++        g_queue.WriteBuffer(g_resources.storageBuffer, 0, storage.data(), storage.size());
++        packet.copied.storage = static_cast<uint32_t>(storage.size());
++      }
++      for (const auto& op : packet.ops) {
++        if (op.type != FrameOpType::Readback) encode_op(intermediate, packet, op);
++      }
++      if (i < captures.size() && captures[i]) readback::gpu::encode_job(intermediate, packet, captures[i]);
++      const auto buffer = intermediate.Finish();
++      g_queue.Submit(1, &buffer);
++      if (!packet.presents.empty()) {
++        pace();
++        submit(packet.presents.front(), i+1);
++      }
++    }
++    for (size_t i = replays.size(); i < captures.size(); ++i) {
++      if (captures[i]) readback::gpu::encode_job(packet.encoder, packet, captures[i]);
++    }
+     auto encoder = std::move(packet.encoder);
+     const auto stats = packet.stats;
+     auto afterSubmitCallbacks = std::move(packet.afterSubmitCallbacks);
+@@ -700,8 +774,12 @@ void end_frame(EndFrameCallback callback) {
+     if (callback) {
+       callback(encoder, std::move(afterSubmitCallbacks));
+     }
+-    for (const auto& request : packet.presents) {
+-      present::submit(request);
++    // The original always runs, including callbacks and EFB copies. At
++    // fractional refresh rates a VI endpoint may fall between display slots.
++    // If replay was rejected, end_recording restores the native presentation.
++    if (presentEndpoint) {
++      if (!replays.empty() && !packet.presents.empty()) pace();
++      for (const auto& request : packet.presents) submit(request, 0);
+     }
+     webgpu::gpu_prof::frame_end();
+     webgpu::gpu_prof::after_submit();
+diff --git a/lib/gfx/recording.cpp b/lib/gfx/recording.cpp
+index c2e51f5..0ed5629 100644
+--- a/lib/gfx/recording.cpp
++++ b/lib/gfx/recording.cpp
+@@ -1,4 +1,9 @@
+ #include "recording.hpp"
++#include <aurora/view_replay.hpp>
++#include <atomic>
++#include <map>
++#include <cmath>
++#include <cstdio>
+
+ #include "encoding.hpp"
+ #include "frame.hpp"
+@@ -653,6 +658,596 @@ present::Request record_present(present::TargetSnapshot target, webgpu::TextureW
+ }
+ } // namespace
+
++// Single recorder. Only the GX worker appends offsets. end_recording runs after FIFO drain.
++static std::atomic_bool g_trackViews{false};
++struct ViewOffset {
++  size_t offset;
++  uint32_t motion;
++  std::array<uint32_t, gx::MaxPnMtx> slots;
++};
++static uint32_t g_motion{};
++static std::array<uint32_t, gx::MaxPnMtx> g_jointSlots{};
++static std::vector<ViewOffset> g_perspectiveOffsets;
++struct ArrayUpload {
++  uintptr_t source;
++  size_t offset, length;
++};
++static std::vector<ArrayUpload> g_arrayUploads;
++void note_array(const void* data, size_t offset, size_t length) {
++  if (g_trackViews.load(std::memory_order_relaxed)) {
++    g_arrayUploads.push_back({reinterpret_cast<uintptr_t>(data), offset, length});
++  }
++}
++
++static std::vector<ExtraView> g_extraViews;
++static uint64_t g_periodNs{};
++static bool g_presentEndpoint = true;
++static std::vector<std::shared_ptr<readback::Job>> g_extraCaptures;
++
++void enable_view_replay() { g_trackViews.store(true, std::memory_order_relaxed); }
++void set_extra_views(std::vector<ExtraView> views, uint64_t periodNs, bool presentEndpoint) {
++  g_extraViews = std::move(views);
++  g_periodNs = periodNs;
++  g_presentEndpoint = presentEndpoint;
++}
++void note_view_transform(uint32_t index) {
++  g_motion = index;
++  g_jointSlots.fill(0);
++}
++void note_joint_slot(uint32_t slot, uint32_t index) {
++  if (slot < g_jointSlots.size()) g_jointSlots[slot] = index;
++}
++
++// The GX worker marks immediate vertices and material parameters as they enter
++// the packet. Only owned samples survive the FIFO drain and frame retirement.
++struct EffectDraw {
++  EffectTag tag;
++  size_t offset, length, masks;
++  uint32_t stride, layout, part;
++};
++struct PanelSpan {
++  PanelDelta delta;
++  size_t offset;
++  uint32_t stride, count; // zero stride marks an orthographic projection
++};
++static PanelDelta g_panel{};
++static std::vector<PanelSpan> g_panelSpans;
++void note_panel(PanelDelta delta) { g_panel = delta; }
++static void note_screen_matrix(size_t offset, uint32_t slot);
++void note_panel_projection(size_t offset, uint32_t slot) {
++  note_screen_matrix(offset, slot);
++  if (g_panel.x || g_panel.y || g_panel.scaleX || g_panel.scaleY) g_panelSpans.push_back({g_panel, offset, 0, 0});
++}
++
++static void interpolate_panels(FramePacket& frame, std::vector<Replay>& replays) {
++  if (g_panelSpans.empty()) return;
++  for (size_t i = 0; i < replays.size(); ++i) {
++    auto& replay = replays[i];
++    const auto& view = g_extraViews[i];
++    const float weight = 1.f - .25f * view.phase;
++    unsigned projections = 0, vertices = 0;
++    for (const auto& span : g_panelSpans) {
++      if (!span.stride) {
++        // Translation in logical screen coordinates is independent of the
++        // individual scale or rotation of each icon and glyph.
++        float p[4][4];
++        if (span.offset + sizeof(p) > replay.uniforms.size()) continue;
++        auto* data = replay.uniforms.data() + span.offset;
++        std::memcpy(p, data, sizeof(p));
++        p[0][3] += p[0][0] * span.delta.x * weight;
++        p[1][3] += p[1][1] * span.delta.y * weight;
++        p[0][0] *= 1.f + weight * span.delta.scaleX;
++        p[1][1] *= 1.f + weight * span.delta.scaleY;
++        std::memcpy(data, p, sizeof(p));
++        ++projections;
++      } else {
++        if (span.offset + size_t(span.stride) * span.count > frame.verts.size()) continue;
++        if (replay.verts.empty()) {
++          replay.verts.assign(frame.verts.data(), frame.verts.data() + frame.verts.size());
++          replay.verts.resize((replay.verts.size() + 3) & ~size_t(3));
++        }
++        const float factor = 1.f + weight * span.delta.alpha;
++        for (size_t j = 0; j < span.count; ++j) {
++          auto* color = replay.verts.data() + span.offset + j * span.stride + 12;
++          color[3] = static_cast<uint8_t>(std::clamp(color[3] * factor + weight * span.delta.fadeFrom + .5f, 0.f, 255.f));
++          if (span.delta.brightness) {
++            const float light = 1.f + weight * span.delta.brightness;
++            for (int k = 0; k < 3; ++k)
++              color[k] = static_cast<uint8_t>(std::clamp(color[k] * light + .5f, 0.f, 255.f));
++          }
++        }
++        vertices += span.count;
++      }
++    }
++    if (view.trace) std::fprintf(stderr, "ui: frame %u projections %u vertices %u phase %.8g\n",
++                                 view.frame, projections, vertices, view.phase);
++  }
++}
++
++// A material callback loads a projected texture before its next draw.
++struct ScrollSpan { TextureScroll scroll; size_t offset; };
++static TextureScroll g_scroll{};
++static std::vector<ScrollSpan> g_scrollSpans;
++void note_scroll(TextureScroll scroll) { g_scroll = scroll; }
++
++static void interpolate_scrolls(FramePacket& frame, std::vector<Replay>& replays) {
++  if (replays.empty() || g_scrollSpans.empty() || g_extraViews.front().panelsOnly) return;
++  unsigned matched = 0;
++  for (const auto& [s, offset] : g_scrollSpans) {
++    if (offset + 32 > frame.uniforms.size()) continue;
++    float uv[8];
++    std::memcpy(uv, frame.uniforms.data() + offset, sizeof(uv));
++    // A material can be culled or replaced between setup and submission.
++    if (uv[3] != s.u || uv[7] != s.v) continue;
++    ++matched;
++    for (size_t i = 0; i < replays.size(); ++i) {
++      const float weight = 1.f - .25f * g_extraViews[i].phase;
++      uv[3] = s.u + weight * s.du;
++      uv[7] = s.v + weight * s.dv;
++      std::memcpy(replays[i].uniforms.data() + offset, uv, sizeof(uv));
++    }
++  }
++  if (g_extraViews.front().trace)
++    std::fprintf(stderr, "scroll: frame %u matches %u/%zu\n", g_extraViews.front().frame, matched, g_scrollSpans.size());
++}
++
++static EffectTag g_effect{};
++static uint32_t g_effectPart;
++static std::vector<EffectDraw> g_effectDraws;
++static void note_screen_matrix(size_t offset, uint32_t slot) {
++  if (g_effect.kind != EffectKind::Screen || slot >= gx::MaxPnMtx) return;
++  const auto& state = gx::g_gxState;
++  if (state.vtxDesc[GX_VA_PNMTXIDX] != GX_NONE) return;
++  // Screen-space models select a rigid joint per primitive. The material
++  // tag identifies it even when a later frame assigns another GX slot.
++  auto tag = g_effect;
++  tag.kind = EffectKind::ScreenMatrix;
++  constexpr size_t stride = sizeof(Mat3x4<float>);
++  g_effectDraws.push_back({tag, offset + 64 + slot * stride, stride, 0, 0, 0, g_effectPart++});
++  // Phase banners also scroll a glow texture over otherwise stationary
++  // geometry. Select the matrices used by this primitive, never stale slots.
++  tag.kind = EffectKind::ScreenTexture;
++  unsigned seen = 0;
++  for (size_t i = 0; i < state.numTexGens && i < state.tcgs.size(); ++i) {
++    if (state.vtxDesc[GX_VA_TEX0MTXIDX + i] != GX_NONE) continue;
++    const unsigned id = state.tcgs[i].mtx;
++    if (id < 30 || id >= 60 || id % 3) continue;
++    const unsigned index = (id - 30) / 3;
++    if (seen & (1u << index)) continue;
++    seen |= 1u << index;
++    const size_t tex = offset + 64 + (gx::MaxPnMtx + index) * stride;
++    g_effectDraws.push_back({tag, tex, stride, 0, 0, uint32_t(i), g_effectPart++});
++  }
++}
++
++static bool color_effect(EffectKind k) {
++  return k == EffectKind::MapLight || k == EffectKind::Screen || k == EffectKind::Material || k == EffectKind::Flash || k == EffectKind::Fade;
++}
++
++bool note_effect(EffectTag tag) {
++  const bool split = color_effect(g_effect.kind) || color_effect(tag.kind) ||
++                     g_effect.kind == EffectKind::Shadow || tag.kind == EffectKind::Shadow ||
++                     g_effect.kind == EffectKind::Rain || tag.kind == EffectKind::Rain;
++  g_effect = tag;
++  g_effectPart = 0;
++  return split;
++}
++
++void note_perspective(size_t offset) {
++  if (!g_trackViews.load(std::memory_order_relaxed)) return;
++  g_perspectiveOffsets.push_back({offset, g_motion, g_jointSlots});
++  if ((g_scroll.du || g_scroll.dv) && g_scroll.slot < gx::MaxTexMtx) {
++    g_scrollSpans.push_back({g_scroll, offset + 64 + (gx::MaxPnMtx + g_scroll.slot) * sizeof(Mat3x4<float>)});
++    g_scroll = {};
++  }
++  if (g_effect.kind == EffectKind::Rain) {
++    // The line mesh is indexed. Its vertical motion is entirely in PNMTX0.
++    g_effectDraws.push_back({g_effect, offset + 64, sizeof(Mat3x4<float>), 0, 0, 0, g_effectPart++});
++  } else if (g_effect.kind == EffectKind::Shadow) {
++    // The map stays put. The shadow is projected onto its terrain cells by TEXMTX0.
++    const size_t tex0 = offset + 64 + gx::MaxPnMtx * sizeof(Mat3x4<float>);
++    g_effectDraws.push_back({g_effect, tex0, sizeof(Mat3x4<float>), 0, 0, 0, g_effectPart++});
++  }
++}
++
++void note_effect_vertices(size_t offset, uint32_t stride, uint32_t count) {
++  if ((g_panel.alpha || g_panel.brightness || g_panel.fadeFrom) && (stride == 24 || stride == 16) && count)
++    g_panelSpans.push_back({g_panel, offset, stride, count});
++  if (g_effect.kind == EffectKind::WeatherPoint) {
++    if (stride == 24 && count == 1)
++      g_effectDraws.push_back({g_effect, offset, stride, 0, stride, 0, g_effectPart++});
++    return;
++  }
++  if (g_effect.kind == EffectKind::Splash) {
++    // Eight banks of quads with packed XYZ16, RGBA8 and ST8.
++    if (stride == 12 && count && count % 32 == 0)
++      g_effectDraws.push_back({g_effect, offset, stride * count, 0, stride, 0, g_effectPart++});
++    return;
++  }
++  if (g_effect.kind == EffectKind::Wind && (stride != 24 || count != 4)) return;
++  if (g_effect.kind != EffectKind::Wind && g_effect.kind != EffectKind::Particle && g_effect.kind != EffectKind::Ribbon &&
++      g_effect.kind != EffectKind::Tile) return;
++  // Direct XYZ floats and RGBA8, optionally followed by UV floats.
++  if ((stride != 16 && stride != 24) || !count || count > 4096) return;
++  g_effectDraws.push_back({g_effect, offset, stride * count, 0, stride, 0, g_effectPart++});
++}
++
++void note_effect_colors(size_t offset, size_t length, size_t maskOffset, uint32_t layout) {
++  if (g_effect.kind == EffectKind::Rain) {
++    // The line mesh uses a single unlit channel. Its opacity changes
++    // independently of the fall, including during a scripted weather fade.
++    if (layout == (1u << 8) && length == 32 && !maskOffset) {
++      auto tag = g_effect;
++      tag.kind = EffectKind::RainAlpha;
++      g_effectDraws.push_back({tag, offset, length, 0, 0, layout, 0});
++    }
++    return;
++  }
++  if (g_effect.kind == EffectKind::MapLight && !maskOffset) return;
++  if (color_effect(g_effect.kind))
++    g_effectDraws.push_back({g_effect, offset, length, maskOffset, 0, layout, g_effectPart++});
++}
++
++struct EffectSample {
++  float age;
++  std::vector<uint8_t> bytes;
++};
++using EffectKey = std::array<uint32_t, 10>;
++static std::map<EffectKey, EffectSample> g_lastEffects;
++static unsigned g_effectFrame;
++
++static bool weather_draw(const EffectDraw& draw) {
++  const auto k = draw.tag.kind;
++  return k == EffectKind::Wind || k == EffectKind::WeatherPoint || k == EffectKind::Splash ||
++         k == EffectKind::Rain || k == EffectKind::RainAlpha;
++}
++
++static void interpolate_effects(FramePacket& frame, std::vector<Replay>& replays, std::vector<Replay>* weatherControl) {
++  if (replays.empty() || g_effectDraws.empty()) {
++    g_lastEffects.clear();
++    return;
++  }
++  const auto& view = g_extraViews.front();
++  if (g_effectFrame + 1 != view.frame) g_lastEffects.clear();
++  g_effectFrame = view.frame;
++  std::map<EffectKey, EffectSample> next;
++  unsigned particles = 0, ribbons = 0, colors = 0, flashes = 0, births = 0;
++  unsigned rain = 0, splashes = 0, layers = 0, points = 0, opacity = 0, wraps = 0;
++  // Only for paired captures. Weather touches distinct draws, so put its
++  // corrections last and freeze a copy with all other motion intact.
++  if (weatherControl)
++    std::stable_partition(g_effectDraws.begin(), g_effectDraws.end(), [](const auto& d) { return !weather_draw(d); });
++  unsigned screen = 0, tint = 0, marked = 0, texture = 0, lit = 0;
++  for (const auto& draw : g_effectDraws) {
++    const auto& tag = draw.tag;
++    if (weatherControl && weather_draw(draw)) {
++      *weatherControl = replays;
++      weatherControl = nullptr;
++    }
++    if (view.panelsOnly && weather_draw(draw) && tag.kind != EffectKind::Wind) continue;
++    const auto& buffer = draw.stride ? frame.verts : frame.uniforms;
++    if (draw.offset + draw.length > buffer.size() || draw.length % 4) continue;
++    const auto* src = buffer.data() + draw.offset;
++    // A screen fade supplies its own previous alpha, including the first
++    // step of a new fade. Change only the two unlit RGBA channel uniforms.
++    if (tag.kind == EffectKind::Fade) {
++      if (draw.layout != (1u << 8) || draw.length != 32 || draw.masks) continue;
++      for (size_t i = 0; i < replays.size(); ++i) {
++        const float delta = tag.age * (1.f - .25f * g_extraViews[i].phase);
++        for (size_t j : {12u, 28u}) {
++          float value;
++          std::memcpy(&value, src + j, 4);
++          value = std::clamp(value + delta, 0.f, 1.f);
++          std::memcpy(replays[i].uniforms.data() + draw.offset + j, &value, 4);
++        }
++      }
++      continue;
++    }
++    // A primitive can be drawn repeatedly with different shadow and bloom
++    // colors. Match occurrences within a pass, never across passes.
++    const bool material = tag.kind == EffectKind::Material;
++    if (tag.kind == EffectKind::ScreenMatrix) ++marked;
++    EffectKey key{static_cast<uint32_t>(tag.kind), tag.actor, tag.source, tag.slot,
++                  draw.part, draw.stride, draw.layout, static_cast<uint32_t>(draw.masks),
++                  tag.pass, 0};
++    while (next.contains(key)) ++key.back();
++    auto& sample = next[key];
++    sample.age = tag.age;
++    sample.bytes.assign(src, src + draw.length);
++    const auto it = g_lastEffects.find(key);
++    const bool tile = tag.kind == EffectKind::Tile;
++    const bool splash = tag.kind == EffectKind::Splash;
++    const bool point = tag.kind == EffectKind::WeatherPoint;
++    // A snow slot can be recycled. Only a hold or one particle step is
++    // continuous. A prewarmed pool must not fade in as a single burst.
++    const bool match = it != g_lastEffects.end() && it->second.bytes.size() == draw.length &&
++                       (tile || splash || tag.age >= it->second.age) &&
++                       (!point || tag.age == it->second.age || tag.age == it->second.age + 1);
++    // Unlit translucent models in pass 3 can first appear at nonzero
++    // opacity. Only fade a single pair of channel colors (no lights or TEV).
++    const bool overlay = material && tag.pass == 3 && draw.layout == (1u << 8) &&
++                         draw.length == 32 && !draw.masks;
++    const bool born = !match && !g_lastEffects.empty() &&
++                      (tag.kind == EffectKind::Particle || tag.kind == EffectKind::Flash || overlay ||
++                       (point && tag.age == 1));
++    // Range cells grow from the lower left. Never animate a newly toggled
++    // full-size tile, or carry a corner from a different cell.
++    const bool growing = tile && !match && tag.age > 0 && tag.age < 1;
++    if (!match && !born && !growing) continue;
++    const auto* prev = match ? it->second.bytes.data() : src;
++    if (tag.kind == EffectKind::Rain) {
++      // Height falls by one unit per active tick. A higher streak is new.
++      // The input mesh uses a -1/256 Y scale and rotates around Y.
++      const float fall = tag.age - it->second.age;
++      if (!(fall > 0 && fall <= 1.f)) continue;
++      for (size_t i = 0; i < replays.size(); ++i) {
++        auto* dst = replays[i].uniforms.data() + draw.offset;
++        float m[3][4];
++        std::memcpy(m, dst, sizeof(m));
++        for (auto& row : m) row[3] -= 256.f * fall * (1.f - g_extraViews[i].phase * .25f) * row[1];
++        std::memcpy(dst, m, sizeof(m));
++      }
++      ++rain;
++      continue;
++    }
++    if (match && !std::memcmp(src, prev, draw.length)) continue;
++    if (tag.kind == EffectKind::MapLight) {
++      // A map battle can dim the terrain independently of its two units.
++      // Keep TEV registers, light positions, attenuation, material colors
++      // and integer masks as drawn. Only blend active light and ambient RGB.
++      constexpr size_t lights = sizeof(gx::g_gxState.lights);
++      if (view.panelsOnly || draw.masks < lights || draw.masks + 16 > draw.length ||
++          std::memcmp(prev + draw.masks, src + draw.masks, 16)) continue;
++      uint32_t masks[4];
++      std::memcpy(masks, src + draw.masks, sizeof(masks));
++      const auto active = masks[0] | masks[1] | masks[2] | masks[3];
++      bool changed = false;
++      auto blend = [&](size_t offset) {
++        if (offset + 12 > draw.length || !std::memcmp(src + offset, prev + offset, 12)) return;
++        changed = true;
++        for (size_t j = offset; j < offset + 12; j += 4) {
++          float a, b;
++          std::memcpy(&a, prev + j, 4);
++          std::memcpy(&b, src + j, 4);
++          for (size_t i = 0; i < replays.size(); ++i) {
++            float value = std::lerp(a, b, g_extraViews[i].phase * .25f);
++            std::memcpy(replays[i].uniforms.data() + draw.offset + j, &value, 4);
++          }
++        }
++      };
++      for (size_t j = 0; j < GX::MaxLights; ++j)
++        if (active & (1u << j))
++          blend(draw.masks - lights + j * sizeof(gx::Light) + offsetof(gx::Light, color));
++      for (size_t j = 0; j < 8; ++j)
++        if (draw.layout & (1u << (24 + j))) blend(draw.masks + 16 + 16 * j);
++      lit += changed;
++      continue;
++    }
++    if (tag.kind == EffectKind::ScreenMatrix) {
++      float a[12], b[12];
++      std::memcpy(a, prev, sizeof(a));
++      std::memcpy(b, src, sizeof(b));
++      // Skip a warp or an instantaneous mirror. Preserve the current
++      // depth so changes in UI ordering remain discrete.
++      if (!(std::abs(a[3]-b[3]) < 192.f && std::abs(a[7]-b[7]) < 192.f &&
++            a[0]*b[0]+a[4]*b[4] >= 0 && a[1]*b[1]+a[5]*b[5] >= 0)) continue;
++      ++screen;
++    }
++    if (tag.kind == EffectKind::ScreenTexture) {
++      // Large UV steps can select another cell in a sprite sheet.
++      float a[8], b[8];
++      std::memcpy(a, prev, sizeof(a));
++      std::memcpy(b, src, sizeof(b));
++      bool safe = true;
++      for (int j = 0; j < 8; ++j) safe &= std::abs(a[j] - b[j]) <= .125f;
++      if (!safe) continue;
++      ++texture;
++    }
++    if (tag.kind == EffectKind::Screen) ++tint;
++    const bool rotate = splash && tag.age != it->second.age;
++    if (splash) {
++      // The oldest bank disappears. The other seven move one place down
++      // the list. Never connect different drops by their draw ordinal.
++      if (rotate && (static_cast<int>(it->second.age) + 1) % 8 != static_cast<int>(tag.age)) continue;
++      ++splashes;
++    }
++    if (tag.kind == EffectKind::Wind) ++layers;
++    if (tag.kind == EffectKind::RainAlpha) ++opacity;
++    if (point) ++points;
++    if (tag.kind == EffectKind::Shadow) {
++      float a[12], b[12];
++      std::memcpy(a, prev, sizeof(a));
++      std::memcpy(b, src, sizeof(b));
++      // Skip discontinuous texture projection changes (warp, reversal).
++      if (std::abs(a[3]-b[3]) > 4 || std::abs(a[7]-b[7]) > 4 ||
++          a[0]*b[0]+a[1]*b[1]+a[2]*b[2] <= 0) continue;
++    }
++    if (born) ++births;
++    if (tag.kind == EffectKind::Particle) ++particles;
++    if (tag.kind == EffectKind::Ribbon) ++ribbons;
++    if (tag.kind == EffectKind::Material) ++colors;
++    if (tag.kind == EffectKind::Flash) ++flashes;
++    for (size_t i = 0; i < replays.size(); ++i) {
++      auto& replay = replays[i];
++      const float quarter = g_extraViews[i].phase;
++      auto& bytes = draw.stride ? replay.verts : replay.uniforms;
++      if (bytes.empty()) {
++        bytes.assign(buffer.data(), buffer.data() + buffer.size());
++        bytes.resize((bytes.size() + 3) & ~size_t(3));
++      }
++      auto* dst = bytes.data() + draw.offset;
++      if (splash) {
++        const size_t bank = draw.length / 8;
++        const float t = .25f * quarter;
++        for (size_t j = 0; j < draw.length; j += 12) {
++          const bool fresh = rotate && j + bank >= draw.length;
++          const auto* old = fresh ? src + j : prev + j + (rotate ? bank : 0);
++          // Y and UV stay fixed. X/Z corners grow by four grid units.
++          for (int field : {0, 4}) {
++            auto coord = [field](const uint8_t* v) {
++              return static_cast<int16_t>((unsigned(v[field]) << 8) | v[field + 1]);
++            };
++            const int a = coord(old), b = coord(src + j);
++            if (std::abs(a - b) > 4) continue;
++            const auto v = static_cast<uint16_t>(std::lround(std::lerp(float(a), float(b), t)));
++            dst[j + field] = uint8_t(v >> 8);
++            dst[j + field + 1] = uint8_t(v);
++          }
++          dst[j + 9] = uint8_t(std::lerp(fresh ? 0.f : float(old[9]), float(src[j + 9]), t) + .5f);
++        }
++        continue;
++      }
++      for (size_t j = 0; j < draw.length; j += 4) {
++        if (draw.stride) {
++          const size_t field = j % draw.stride;
++          if (tag.kind == EffectKind::Wind) {
++            if (field < 16) continue;
++          } else if (field > 12) continue; // Keep ordinary atlas animation discrete.
++          if (field == 12) {
++            for (int c = 0; c < 4; ++c) {
++              const unsigned a = born && c == 3 ? 0 : prev[j + c];
++              dst[j + c] = static_cast<uint8_t>((a * (4 - quarter) + src[j + c] * quarter + 2) / 4);
++            }
++            continue;
++          }
++        } else {
++          if ((tag.kind == EffectKind::ScreenMatrix || tag.kind == EffectKind::ScreenTexture) && j >= 32) continue;
++          // Four integer light masks sit between the light and channel floats.
++          if (draw.masks && j >= draw.masks && j < draw.masks + 16) continue;
++          if ((born || tag.kind == EffectKind::RainAlpha) && j % 16 != 12) continue;
++        }
++        float a, b;
++        std::memcpy(&a, prev + j, 4);
++        std::memcpy(&b, src + j, 4);
++        if (draw.stride) { a = bswap(a); b = bswap(b); }
++        if (born && !draw.stride) a = 0;
++        if (growing) {
++          if (j % draw.stride == 0) a = static_cast<float>(tag.pass & 0xffff);
++          if (j % draw.stride == 4) a = static_cast<float>((tag.pass >> 16) + 1);
++        }
++        if (a == b || !std::isfinite(a) || !std::isfinite(b)) continue;
++        // The two sandstorm layers repeat every 128 texels. Travel over
++        // the seam in the short direction, including camera compensation.
++        if (tag.kind == EffectKind::Wind) {
++          if (view.trace && i == 0 && j < 24 && std::abs(a - b) > 64.f) ++wraps;
++          a = b + std::remainder(a - b, 128.f);
++        }
++        float value = std::lerp(a, b, quarter * .25f);
++        if (draw.stride) value = bswap(value);
++        std::memcpy(dst + j, &value, 4);
++      }
++    }
++  }
++  g_lastEffects.swap(next);
++  if (view.trace && lit) std::fprintf(stderr, "maplight: frame %u draws %u\n", view.frame, lit);
++  if (view.trace && (marked || tint || texture))
++    std::fprintf(stderr, "screen: frame %u matrices %u/%u tints %u textures %u\n",
++                 view.frame, screen, marked, tint, texture);
++  if (view.trace && (layers || rain || splashes || points || opacity))
++    std::fprintf(stderr, "weather: frame %u layers %u streaks %u splashes %u points %u opacity %u wraps %u\n",
++                 view.frame, layers, rain, splashes, points, opacity, wraps);
++  if (view.trace) std::fprintf(stderr, "effects: frame %u particles %u ribbons %u materials %u flashes %u births %u\n",
++                               view.frame, particles, ribbons, colors, flashes, births);
++}
++
++// Only prepare storage for a replay that passed the projection and pass checks.
++// Match slices of the same interleaved buffer (positions and normals).
++static std::vector<uint8_t> extra_storage(FramePacket& frame, const ExtraView& view) {
++  std::vector<uint8_t> out;
++  if (view.arrays.empty()) return out;
++  size_t matched = 0;
++  for (const auto& upload : g_arrayUploads) {
++    for (const auto& array : view.arrays) {
++      const auto delta = upload.source - array.base;
++      if (delta >= array.bytes.size() || upload.length > array.bytes.size() - delta) continue;
++      if (upload.offset + upload.length > frame.storage.size()) return {};
++      if (out.empty()) out.assign(frame.storage.data(), frame.storage.data() + frame.storage.size());
++      std::memcpy(out.data() + upload.offset, array.bytes.data() + delta, upload.length);
++      ++matched;
++      break;
++    }
++  }
++  if (view.trace) std::fprintf(stderr, "pose: frame %u buffers %zu uploads %zu phase %.8g\n",
++                                      view.frame, view.arrays.size(), matched, view.phase);
++  return out;
++}
++
++// Position and normal matrices are packed in GX slot order on either
++// side of the texture matrices (fill_uniform). Never modify staging bytes.
++static void correct_matrix(uint8_t* bytes, const ViewTransform& delta) {
++  float src[3][4], out[3][4];
++  std::memcpy(src, bytes, sizeof(src));
++  for (int i = 0; i < 3; ++i) {
++    const auto& row = delta.matrix[i];
++    for (int j = 0; j < 4; ++j)
++      out[i][j] = row[0]*src[0][j] + row[1]*src[1][j] + row[2]*src[2][j] + (j == 3 ? row[3] : 0.f);
++  }
++  std::memcpy(bytes, out, sizeof(out));
++}
++
++static std::vector<uint8_t> extra_uniforms(FramePacket& frame, const ExtraView& view) {
++  if (g_perspectiveOffsets.empty() && !view.panelsOnly) return {};
++  if (!frame.encoderTasks.empty() || (frame.presents.size() > 1) ||
++      (!frame.presents.empty() && !frame.presents.front().primary)) return {};
++  for (const auto& pass : frame.renderPasses) {
++    for (const auto& command : pass.commands) {
++      if (command.type == CommandType::CustomDraw) return {};
++    }
++  }
++  std::vector<uint8_t> result;
++  auto* src = frame.uniforms.data();
++  if (view.panelsOnly) {
++    if (g_panelSpans.empty() && g_effectDraws.empty()) return {};
++    return std::vector<uint8_t>(src, src + frame.uniforms.size());
++  }
++  size_t matches = 0;
++  size_t moved = 0;
++  size_t corrected = 0;
++  for (const auto& [offset, motion, slots] : g_perspectiveOffsets) {
++    float p[4][4];
++    if (offset + sizeof(p) > frame.uniforms.size()) continue;
++    std::memcpy(p, src + offset, sizeof(p));
++    const auto& v = view.projection;
++    if (p[0][0] != v[0] || p[0][2] != v[1] || p[1][1] != v[2] || p[1][2] != v[3] || p[3][2] != -1.f) continue;
++    if (motion > view.objects.size()) return {};
++    if (motion) ++moved;
++    const auto& transform = motion ? view.objects[motion - 1].matrix : view.transform;
++    p[0][0] *= view.zoom;
++    p[1][1] *= view.zoom;
++    for (auto& row : p) {
++      float r[4];
++      for (int j = 0; j < 4; ++j) {
++        r[j] = row[0]*transform[0][j] + row[1]*transform[1][j] +
++               row[2]*transform[2][j] + (j == 3 ? row[3] : 0.f);
++      }
++      std::memcpy(row, r, sizeof(r));
++    }
++    if (result.empty()) result.assign(src, src + frame.uniforms.size());
++    std::memcpy(result.data() + offset, p, sizeof(p));
++    if (!view.joints.empty()) {
++      constexpr size_t stride = sizeof(Mat3x4<float>);
++      const size_t pos = offset + sizeof(p);
++      const size_t nrm = pos + (gx::MaxPnMtx + gx::MaxTexMtx) * stride;
++      if (nrm + gx::MaxPnMtx * stride > result.size()) return {};
++      for (size_t slot = 0; slot < slots.size(); ++slot) {
++        const auto id = slots[slot];
++        if (!id || id > view.joints.size()) continue;
++        const auto& joint = view.joints[id - 1];
++        correct_matrix(result.data() + pos + slot * stride, joint.position);
++        correct_matrix(result.data() + nrm + slot * stride, joint.normal);
++        ++corrected;
++      }
++    }
++    ++matches;
++  }
++  if (view.trace && corrected)
++    std::fprintf(stderr, "palette: frame %u joints %zu slots %zu phase %.8g\n",
++                 view.frame, view.joints.size(), corrected, view.phase);
++  if (view.trace) std::fprintf(stderr, "view: frame %u matches %zu/%zu moving %zu phase %.8g\n", view.frame, matches,
++                              g_perspectiveOffsets.size(), moved, view.phase);
++  return result;
++}
++
+ namespace detail {
+
+ void prepare_recording() {
+@@ -667,6 +1262,18 @@ void begin_recording(FramePacket& packet, size_t frameSlot) {
+     prepare_recording();
+     packet.efb = efb::capture_state();
+   }
++  g_motion = {};
++  g_jointSlots.fill(0);
++  g_perspectiveOffsets.clear();
++  g_arrayUploads.clear();
++  g_effect = {};
++  g_effectDraws.clear();
++  g_scroll = {};
++  g_scrollSpans.clear();
++  g_panel = {};
++  g_panelSpans.clear();
++  g_extraViews.clear();
++  g_extraCaptures.clear();
+   g_recorder.packet = &packet;
+   g_recorder.frameSlot = frameSlot;
+   g_passSnapshotPools[frameSlot].used = 0;
+@@ -733,7 +1340,43 @@ RecordedFrame end_recording() {
+     g_recorder.debugGroupStack.clear();
+   }
+ #endif
+-  const RecordedFrame recorded{.packet = g_recorder.packet, .frameSlot = g_recorder.frameSlot};
++  RecordedFrame recorded{.packet = g_recorder.packet, .frameSlot = g_recorder.frameSlot,
++                         .replays = {}, .captures = std::move(g_extraCaptures)};
++  for (const auto& view : g_extraViews) {
++    auto uniforms = extra_uniforms(frame, view);
++    auto storage = uniforms.empty() ? std::vector<uint8_t>{} : extra_storage(frame, view);
++    // Keep the cadence and capture indices consistent even if a draw is unsupported.
++    if (uniforms.empty() || (!view.arrays.empty() && storage.empty())) {
++      recorded.replays.clear();
++      break;
++    }
++    recorded.replays.push_back({std::move(uniforms), std::move(storage), {}});
++  }
++  if (!recorded.replays.empty()) {
++    recorded.periodNs = g_periodNs;
++    recorded.replayFrame = g_extraViews.front().frame;
++    recorded.presentEndpoint = g_presentEndpoint;
++  }
++  // Offscreen QA can request a second set of views from the very same
++  // packet. Keep camera, pose and screen shake identical in both sets.
++  std::vector<Replay> controls;
++  const bool paired = frame.presents.empty() && !recorded.replays.empty() &&
++                      recorded.captures.size() > recorded.replays.size();
++  const bool weatherOnly = paired && g_extraViews.front().weatherControl;
++  if (paired && !weatherOnly) controls = recorded.replays;
++  interpolate_effects(frame, recorded.replays, weatherOnly ? &controls : nullptr);
++  if (weatherOnly) {
++    if (controls.empty()) controls = recorded.replays; // Cloud-only or clear sky.
++    interpolate_panels(frame, controls);
++  }
++  interpolate_scrolls(frame, recorded.replays);
++  interpolate_panels(frame, recorded.replays);
++  // Report only views that actually survived packet validation. A menu
++  // fade or an orthographic overlay may have no camera or pose to trace.
++  if (!recorded.replays.empty() && g_extraViews.front().trace)
++    for (const auto& view : g_extraViews)
++      std::fprintf(stderr, "replay: frame %u overlay %d phase %.9g\n", view.frame, int(view.panelsOnly), view.phase);
++  for (auto& control : controls) recorded.replays.push_back(std::move(control));
+   g_recorder.packet = nullptr;
+   g_recorder.frameSlot = 0;
+   g_offscreenCache.end_frame();
+@@ -1297,7 +1940,9 @@ bool resolve_pass(const ResolveDesc& desc, ResolvedTargets& out) {
+   return true;
+ }
+
+-bool readback::capture_color(StreamHandle stream, uint64_t key, uint32_t* widthOut, uint32_t* heightOut) {
++static bool capture_color_impl(readback::StreamHandle stream, uint64_t key, uint32_t* widthOut, uint32_t* heightOut,
++                               int replay) {
++  using namespace readback;
+   gx::fifo::drain();
+   if (!g_recorder.active() || g_recorder.currentRenderPass == UINT32_MAX || !valid_stream(stream)) {
+     return false;
+@@ -1344,9 +1989,23 @@ bool readback::capture_color(StreamHandle stream, uint64_t key, uint32_t* widthO
+   pass.discardable = false;
+   enqueue_pass(current_frame_packet(), g_recorder.currentRenderPass);
+   resume_pass_loading(pass);
++  if (replay >= 0) {
++    if (g_extraCaptures.size() <= size_t(replay)) g_extraCaptures.resize(replay + 1);
++    g_extraCaptures[replay] = std::move(job);
++    return true;
++  }
+   return push_readback_op(std::move(job), false);
+ }
+
++bool readback::capture_color(StreamHandle stream, uint64_t key, uint32_t* widthOut, uint32_t* heightOut) {
++  return capture_color_impl(stream, key, widthOut, heightOut, -1);
++}
++
++bool capture_extra_view(unsigned index, uint64_t stream, uint64_t key, uint32_t* width, uint32_t* height) {
++  return index < 8 && (index >= g_extraCaptures.size() || !g_extraCaptures[index]) &&
++         capture_color_impl(stream, key, width, height, static_cast<int>(index));
++}
++
+ ReadbackCapture readback_capture() noexcept {
+   if (!g_recorder.active() || g_recorder.currentRenderPass == UINT32_MAX) {
+     return {};
+diff --git a/lib/gfx/recording.hpp b/lib/gfx/recording.hpp
+index 15f52cd..3d15b76 100644
+--- a/lib/gfx/recording.hpp
++++ b/lib/gfx/recording.hpp
+@@ -6,14 +6,27 @@
+ #include <cstddef>
+ #include <memory>
+ #include <string>
++#include <vector>
++
++namespace aurora::gfx { struct EffectTag; struct PanelDelta; struct TextureScroll; }
++namespace aurora::gfx::readback { struct Job; }
+
+ namespace aurora::gfx::detail {
+
+ struct FramePacket;
+
++struct Replay {
++  std::vector<uint8_t> uniforms, storage, verts;
++};
++
+ struct RecordedFrame {
+   FramePacket* packet;
+   size_t frameSlot;
++  std::vector<Replay> replays;
++  std::vector<std::shared_ptr<readback::Job>> captures;
++  uint64_t periodNs{};
++  uint32_t replayFrame{};
++  bool presentEndpoint = true;
+ };
+
+ void begin_recording(FramePacket& packet, size_t frameSlot);
+@@ -40,10 +53,6 @@ webgpu::TextureWithSampler recorded_present_source(PresentTargetId target);
+
+ } // namespace aurora::gfx::detail
+
+-namespace aurora::gfx::readback {
+-struct Job;
+-}
+-
+ namespace aurora::gfx {
+ struct ColorPassDescriptor {
+   const char* label = nullptr;
+@@ -90,6 +99,16 @@ template <typename T>
+ Range push_indices(ArrayRef<T> data, size_t alignment) {
+   return push_indices(reinterpret_cast<const uint8_t*>(data.data()), data.size() * sizeof(T), alignment);
+ }
++void note_panel(PanelDelta delta);
++void note_scroll(TextureScroll scroll);
++void note_panel_projection(size_t offset, uint32_t slot);
++bool note_effect(EffectTag tag);
++void note_effect_vertices(size_t offset, uint32_t stride, uint32_t count);
++void note_effect_colors(size_t offset, size_t length, size_t maskOffset, uint32_t layout);
++void note_view_transform(uint32_t index);
++void note_joint_slot(uint32_t slot, uint32_t index);
++void note_array(const void* data, size_t offset, size_t length);
++void note_perspective(size_t offset);
+ Range push_uniform(const uint8_t* data, size_t length);
+ template <typename T>
+ Range push_uniform(const T& data) {
+diff --git a/lib/gx/command_processor.cpp b/lib/gx/command_processor.cpp
+index e35ff5d..b30cedb 100644
+--- a/lib/gx/command_processor.cpp
++++ b/lib/gx/command_processor.cpp
+@@ -1,4 +1,5 @@
+ #include "command_processor.hpp"
++#include <aurora/view_replay.hpp>
+
+ #include "../gfx/recording.hpp"
+ #include "../internal.hpp"
+@@ -395,6 +396,7 @@ static void push_gx_draw(GXPrimitive prim, GXVtxFmt fmt, u16 vtxCount, gfx::Rang
+     auto& array = state.arrays[i];
+     if (array.cachedRange.size == 0) {
+       array.cachedRange = gfx::push_storage(static_cast<const uint8_t*>(array.data), array.size);
++      if (i == GX_VA_POS || i == GX_VA_NRM) gfx::note_array(array.data, array.cachedRange.offset, array.size);
+     }
+     immediates.arrayStart[i - GX_VA_POS] = array.cachedRange.offset;
+   }
+@@ -543,6 +545,8 @@ static void draw_prim(GXPrimitive prim, GXVtxFmt fmt, u16 vtxCount, ByteReader&
+   // Push raw vertex data to buffer. Merged draws must remain contiguous with the previous range.
+   gfx::Range vertRange = gfx::push_verts(vertexData.data(), vtxCount * vtxSize, canMerge ? 0 : 4);
+
++  gfx::note_effect_vertices(vertRange.offset, vtxSize, vtxCount);
++
+   // Try to merge with previous draw call
+   if (canMerge) {
+     u32 numIndices = 0;
+@@ -707,6 +711,24 @@ void handle_aurora(ByteReader& reader) noexcept {
+       slot.flags = newFlags;
+       g_gxState.dirty |= DirtyTextures;
+     }
++  } else if (subCmd == gfx::SetJointSlot) {
++    const auto slot = reader.read<u32>();
++    gfx::note_joint_slot(slot, reader.read<u32>());
++    g_gxState.dirty |= DirtyUniform;
++  } else if (subCmd == gfx::SetScroll) {
++    gfx::note_scroll({reader.read<u32>(), reader.read<f32>(), reader.read<f32>(), reader.read<f32>(), reader.read<f32>()});
++    g_gxState.dirty |= DirtyUniform;
++  } else if (subCmd == gfx::SetPanel) {
++    gfx::note_panel({reader.read<f32>(), reader.read<f32>(), reader.read<f32>(), reader.read<f32>(),
++                     reader.read<f32>(), reader.read<f32>(), reader.read<f32>()});
++    g_gxState.dirty |= DirtyUniform;
++  } else if (subCmd == gfx::SetEffectTag) {
++    gfx::EffectTag tag{static_cast<gfx::EffectKind>(reader.read<u32>()), reader.read<u32>(),
++                       reader.read<u32>(), reader.read<u32>(), reader.read<f32>(), reader.read<u32>()};
++    if (gfx::note_effect(tag)) g_gxState.dirty |= DirtyUniform;
++  } else if (subCmd == gfx::SetViewTransform) {
++    gfx::note_view_transform(reader.read<u32>());
++    g_gxState.dirty |= DirtyUniform; // do not reuse or merge uniforms across tags
+   } else if (subCmd == GX2_SET_POLYGON_OFFSET) {
+     const f32 frontOffset = reader.read<f32>();
+     const f32 frontScale = reader.read<f32>();
+diff --git a/lib/gx/shader_info.cpp b/lib/gx/shader_info.cpp
+index df15857..a992a77 100644
+--- a/lib/gx/shader_info.cpp
++++ b/lib/gx/shader_info.cpp
+@@ -473,7 +473,12 @@ void validate_shader_config(const ShaderConfig& config, const ShaderInfo& info,
+   }
+ }
+
+-static void fill_uniform(ByteBuffer& buf, const ShaderInfo& info) noexcept {
++struct ColorRange {
++  size_t start, length, masks;
++  uint32_t ambient;
++};
++
++static void fill_uniform(ByteBuffer& buf, const ShaderInfo& info, ColorRange& colors) noexcept {
+   buf.reserve_extra(info.uniformSize);
+
+   buf.append<f32>(g_gxState.renderViewport.width);
+@@ -513,6 +518,7 @@ static void fill_uniform(ByteBuffer& buf, const ShaderInfo& info) noexcept {
+     buf.append(g_gxState.pnMtx[i].nrm);
+   }
+
++  colors.start = buf.size();
+   for (int i = 0; i < info.loadsTevReg.size(); ++i) {
+     if (info.loadsTevReg.test(i)) {
+       buf.append(g_gxState.colorRegs[i]);
+@@ -524,6 +530,7 @@ static void fill_uniform(ByteBuffer& buf, const ShaderInfo& info) noexcept {
+     for (const auto& light : g_gxState.lights) {
+       buf.append(normalize_light_dir(light));
+     }
++    colors.masks = buf.size() - colors.start;
+     // Light state for all channels
+     for (int i = 0; i < 4; ++i) {
+       buf.append<u32>(g_gxState.colorChannelState[i].lightMask.to_ulong());
+@@ -536,6 +543,8 @@ static void fill_uniform(ByteBuffer& buf, const ShaderInfo& info) noexcept {
+     const auto& ccc = g_gxState.colorChannelConfig[i];
+     const auto& ccs = g_gxState.colorChannelState[i];
+     if (ccc.lightingEnabled && ccc.ambSrc == GX_SRC_REG) {
++      // Bit index among the channel colors following the four light masks.
++      colors.ambient |= 1u << ((buf.size() - colors.start - colors.masks - 16) / 16);
+       buf.append(ccs.ambColor);
+     }
+     if (ccc.matSrc == GX_SRC_REG) {
+@@ -544,6 +553,8 @@ static void fill_uniform(ByteBuffer& buf, const ShaderInfo& info) noexcept {
+     const auto& ccca = g_gxState.colorChannelConfig[i + GX_ALPHA0];
+     const auto& ccsa = g_gxState.colorChannelState[i + GX_ALPHA0];
+     if (ccca.lightingEnabled && ccca.ambSrc == GX_SRC_REG) {
++      // Bit index among the channel colors following the four light masks.
++      colors.ambient |= 1u << ((buf.size() - colors.start - colors.masks - 16) / 16);
+       buf.append(ccsa.ambColor);
+     }
+     if (ccca.matSrc == GX_SRC_REG) {
+@@ -555,6 +566,7 @@ static void fill_uniform(ByteBuffer& buf, const ShaderInfo& info) noexcept {
+       buf.append(g_gxState.kcolors[i]);
+     }
+   }
++  colors.length = buf.size() - colors.start;
+   if (info.usesPTTexMtx.any()) {
+     for (int i = 0; i < info.usesPTTexMtx.size(); ++i) {
+       buf.append(g_gxState.ptTexMtxs[i]);
+@@ -602,7 +614,20 @@ gfx::Range build_uniform(const ShaderInfo& info) noexcept {
+   ZoneScoped;
+   static ByteBuffer buf;
+   buf.clear();
+-  fill_uniform(buf, info);
+-  return gfx::push_uniform(buf.data(), buf.size());
++  ColorRange colors{};
++  fill_uniform(buf, info, colors);
++  auto range = gfx::push_uniform(buf.data(), buf.size());
++  if (range.size && colors.length) {
++    const uint32_t layout = info.loadsTevReg.to_ulong() | (info.sampledColorChannels.to_ulong() << 8) |
++                            (info.sampledKColors.to_ulong() << 16) | (colors.ambient << 24);
++    gfx::note_effect_colors(range.offset + colors.start, colors.length, colors.masks, layout);
++  }
++  if (g_gxState.projType == GX_PERSPECTIVE && range.size) {
++    // fill_uniform writes viewport and optional line parameters before the projection.
++    gfx::note_perspective(range.offset + (info.lineMode ? 32 : 16));
++  } else if (range.size) {
++    gfx::note_panel_projection(range.offset + (info.lineMode ? 32 : 16), g_gxState.currentPnMtx);
++  }
++  return range;
+ }
+ } // namespace aurora::gx

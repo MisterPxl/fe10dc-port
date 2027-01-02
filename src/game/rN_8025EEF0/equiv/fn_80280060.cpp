@@ -1,3 +1,6 @@
+#if TARGET_PC
+#include "fe10/panel_replay.h"
+#endif
 #include "game/names.h"
 /* r19: copied from wip/fn_80280060_r17.cpp; `sched` level (same instructions per basic block, order differs). */
 /* NEAR MISS (round 17): 16 positional lines. s16 c,d on the deadCountDigitsDrawAlt prototype gave the in-place extsh; left: float literal load order at the two first calls, OBJ[1] load placement in the D1 calls. */
@@ -41,6 +44,9 @@ void deadCountDraw(void) {
     if (*(void**)(OBJ + 0x10) == 0) tplLoadAndBind(OBJ + 0x10, lbl_803738BC);
 #endif
     if (OBJ[0xC] == 0) return;
+#if TARGET_PC
+    fe10_panel_begin(FE10_COUNTDOWN, OBJ, 0, 0, OBJ[0xC]);
+#endif
     gfxStateBegin();
     gfxSetAlphaScale((u8)OBJ[0xC]);
     gfxStateEnd();
@@ -100,6 +106,9 @@ void deadCountDraw(void) {
     D1(OBJ[1], -1.0f / s, -1.0f / s, a);
     D1(OBJ[1], -1.0f / s, 1.0f / s, a);
     D1(OBJ[1], 1.0f / s, -1.0f / s, a);
+#if TARGET_PC
+    fe10_panel_end();
+#endif
     gfxStateBegin();
     gfxSetAlphaScale(0xFF);
     gfxStateEnd();

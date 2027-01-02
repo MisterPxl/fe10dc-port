@@ -1,3 +1,6 @@
+#if TARGET_PC
+#include "fe10/effect_replay.h"
+#endif
 #include "game/names.h"
 /* gShapeRibbonBuild: exact (round m4, m4-c). From wip/fn_8001B284.cpp: the else loop indexes vpos/size/alpha per iteration, reuses c as the child walker, declaration order found by hill climb. */
 #include "game/rA_800068A0/types.h"
@@ -266,6 +269,12 @@ void gShapeRibbonBuild(u32* aa, GNd* nd) {
             }
         }
     }
+#if TARGET_PC
+    fe10_ribbon_begin(a, nd, aa, gAnimGetTime(a));
+#endif
     gShapeRibbonDraw(0.0f, nd, world, vpos, size, alpha, cnt, mode);
+#if TARGET_PC
+    fe10_effect_end();
+#endif
 }
 }

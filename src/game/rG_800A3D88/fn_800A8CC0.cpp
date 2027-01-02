@@ -1,6 +1,10 @@
 #include "game/names.h"
 #include "game/rG_800A3D88/chr.h"
 
+#if TARGET_PC
+#include "fe10/panel_replay.h"
+#endif
+
 // Lens flare: projects the sun to the screen, fades on the Z peek, draws one sprite per element along the screen centre line.
 extern "C" {
 struct FlTex { u8 p[4]; u16 m4; u8 p6[0x10 - 6]; f32 m10; f32 m14; };
@@ -136,6 +140,9 @@ u8 c3;
             v = lerpFloat(s.y, 0.0f, p->m44 / 2.0f, i);
             sx = 1.25f * (u * hw) + hw;
             sy = hh - 1.25f * (v * hh);
+#if TARGET_PC
+            fe10_menu_begin(p, e, FE10_LENS_FLARE);
+#endif
             gfxStateBegin();
             transformSetTranslateScale(sx, sy, 800.0f, sz);
             gfxStateLoadSheetTexture(res, id, 0x20);
@@ -152,6 +159,9 @@ u8 c3;
             gfxRotateQuadAbout(0.0f, 0.0f, ang);
             gfxSetColour(c0, c1, c2, c3);
             gfxDrawEnd();
+#if TARGET_PC
+            fe10_menu_end();
+#endif
         }
     }
     gfxResetState();

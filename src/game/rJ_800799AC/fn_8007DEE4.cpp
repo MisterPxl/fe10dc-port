@@ -1,3 +1,6 @@
+#if TARGET_PC
+#include "fe10/panel_replay.h"
+#endif
 #include "game/names.h"
 /* Interrupt guard object and the graphics state block at lbl_804CB5C0. */
 #include "game/rJ_800799AC/proc.h"
@@ -456,6 +459,10 @@ void renderSystemReset(void) {
 }
 
 void gfxDrawEnd(void) {
+#if TARGET_PC
+    if (fe10_menu_active)
+        fe10_menu_command(CUR(), lbl_804CB5C0->m60, lbl_804CB5C0->v23, lbl_804CB5C0->v24);
+#endif
     (*(s16*)((u8*)lbl_804CB5C0 + 0x92))++;
 }
 
@@ -1090,6 +1097,7 @@ void gfxDrawBegin(u32 type) {
     c[5] = size;
 #if TARGET_PC
     c[6] = 0;   /* free byte: fe10_prim_over_hole */
+    c[7] = fe10_panel_tag();
 #endif
     F(c, 8) = 0.0f;
     *(int*)(c + 0xC) = -1;

@@ -1,4 +1,7 @@
 #include "game/names.h"
+#if TARGET_PC
+#include "fe10/panel_replay.h"
+#endif
 /* rectDrawSolid: exact (round m1). gfxSetVertexColours takes four Color pointers; the packed colours are a local Color[4]
    (kept in memory) passed by value to the grad inline, whose parameter copies are the argument slots. */
 #include "game/rK_800CF8BC/types.h"
@@ -607,6 +610,10 @@ u8 menuObjectsAnyBusy();
 extern "C" {
 /* rectDrawSolid: ['DIFF rectDrawSolid: 35 of 103 words differ'] */
 void rectDrawSolid(RectPart* p) {
+#if TARGET_PC
+    const bool uniform = p->c[0].a == p->c[1].a && p->c[1].a == p->c[2].a && p->c[2].a == p->c[3].a;
+    fe10_menu_begin(p, p, uniform ? FE10_DIMMER : FE10_PICTURE);
+#endif
     gfxStateBegin();
     gfxStateLoadTexture(0, 0x10);
     gfxStateEnd();
@@ -631,5 +638,8 @@ void rectDrawSolid(RectPart* p) {
         grad(c[0], c[1], c[2], c[3]);
     }
     gfxDrawEnd();
+#if TARGET_PC
+    fe10_menu_end();
+#endif
 }
 }

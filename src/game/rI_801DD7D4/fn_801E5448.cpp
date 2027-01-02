@@ -1,4 +1,7 @@
 #include "game/names.h"
+#if TARGET_PC
+#include "fe10/panel_replay.h"
+#endif
 #include "game/rI_801DD7D4/types.h"
 #include "game/rI_801DD7D4/vobj.h"
 #include "game/rI_801DD7D4/rlist.h"
@@ -127,8 +130,20 @@ void listDrawRows(Seq* o) {
         LNode* n = o->list.next;
         LNode* e = (LNode*)&o->list.prev;
         for (; n != e; n = n->next) {
+#if TARGET_PC
+            fe10_menu_begin(o, n->val, FE10_MENU_WINDOW);
+#endif
             ((SeqItem*)n->val)->v1C(o);
+#if TARGET_PC
+            fe10_menu_end();
+#endif
+#if TARGET_PC
+            fe10_menu_begin(o, n->val, FE10_MENU_OVERLAY);
+#endif
             ((SeqItem*)n->val)->v20(o);
+#if TARGET_PC
+            fe10_menu_end();
+#endif
         }
     }
     gfxStateBegin();

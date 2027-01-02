@@ -2,6 +2,7 @@
 #include "game/rL_80133EB4/types.h"
 struct Color { u8 r, g, b, a; };
 #if TARGET_PC
+#include "fe10/effect_replay.h"
 struct WP {
     u8 pad[0x30];
     u8 x30; u8 x31; u8 x32; u8 x33; u8 x34; u8 pad35; s16 x36;
@@ -38,6 +39,9 @@ static inline void Set2(WP* w) {
     w->x60 = b;
 }
 WP* procMapWeatherSpawn(void* parent) {
+#if TARGET_PC
+    fe10_weather_reset();
+#endif
     WP* w = procCreate(lbl_80386540, parent);
     w->x30 = 1;
     w->x7c = 0;

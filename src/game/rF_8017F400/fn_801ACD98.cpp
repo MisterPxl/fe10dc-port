@@ -1,3 +1,6 @@
+#if TARGET_PC
+#include "fe10/panel_replay.h"
+#endif
 #include "game/names.h"
 #include "game/rF_8017F400/drawinl.h"
 #pragma auto_inline off
@@ -189,6 +192,9 @@ void statusOverlayDraw(PrepD* d) {
         if (gameDataSettingsPtr(lbl_803CAB38)->b == 1) return;
         a = d->a * 2;
         if (a > 0xFF) a = 0xFF;
+#if TARGET_PC
+        fe10_panel_begin(FE10_TERRAIN, d, d->x, d->y, a);
+#endif
         terrainInfoPanelDraw((TileD*)d, d->tex, a, 24.0f + d->x, 24.0f + d->y);
         k = 0x6B;
         for (i = 0; i < 3; i++, k += 0x24) {
@@ -210,6 +216,9 @@ void statusOverlayDraw(PrepD* d) {
             statusOverlayDrawIcon(d->tex, 0x10, a, d->x, d->y + k);
             statusOverlayDrawNumber(d->tex, *(s16*)(lbl_803CAB38 + 0x12), a, 24.0f + d->x, d->y + k);
         }
+#if TARGET_PC
+        fe10_panel_end();
+#endif
         if (gameDataSettingsPtr(lbl_803CAB38)->d == 2) statusOverlayDrawScoreRows();
         gfxResetState();
     }

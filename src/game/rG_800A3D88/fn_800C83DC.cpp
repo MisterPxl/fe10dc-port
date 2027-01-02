@@ -1,3 +1,6 @@
+#if TARGET_PC
+#include "fe10/effect_replay.h"
+#endif
 #include "game/names.h"
 #include "game/rG_800A3D88/types.h"
 #if TARGET_PC
@@ -86,10 +89,16 @@ void flashUpdate(Blink* p) {
     gfxSetChannelMaterialColorCached(4, p->m34);
     gfxSetBlendModeCached(1, 4, 5, 0);
     gfxSetDepthModeCached(1, 3, 0);
+#if TARGET_PC
+    fe10_flash_begin(p);
+#endif
     fn_80304314(0x98, 0, 4);
     GX3(0, 0, 0);
     GX3(0x260, 0, 0);
     GX3(0, 0x1C0, 0);
     GX3(0x260, 0x1C0, 0);
+#if TARGET_PC
+    fe10_effect_end();
+#endif
 }
 }

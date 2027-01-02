@@ -1,4 +1,7 @@
 #include "game/names.h"
+#if TARGET_PC
+#include "fe10/panel_replay.h"
+#endif
 /* NEAR MISS: battleForecastWindowDraw, 13 positions of 1620 (not counting the pool label): after the arrow draws, xb wants r29 and yc r27; this gives r27 and r25 (yc takes y's register). See NOTES.md round 14. */
 #include "game/rE_800E5DE4/types.h"
 typedef unsigned long long u64;
@@ -434,5 +437,13 @@ static inline void body(Arw* o, int sh, int x, int y, int alpha, int& show, char
     gfxSetAlphaScale(0xff);
     gfxStateEnd();
 }
-void battleForecastWindowDraw(Arw* o, int sh, int x, int y, int alpha) { char buf[0x60]; Pt4 cp; int xs[4]; C4 c; void* tex; int show; body(o, sh, x, y, alpha, show, buf, cp, xs, c, tex); }
+void battleForecastWindowDraw(Arw* o, int sh, int x, int y, int alpha) {
+#if TARGET_PC
+    fe10_menu_begin(o, o, FE10_FORECAST);
+#endif
+    char buf[0x60]; Pt4 cp; int xs[4]; C4 c; void* tex; int show; body(o, sh, x, y, alpha, show, buf, cp, xs, c, tex);
+#if TARGET_PC
+    fe10_menu_end();
+#endif
+}
 }

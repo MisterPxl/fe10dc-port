@@ -1,4 +1,7 @@
 #include "game/names.h"
+#if TARGET_PC
+#include "fe10/panel_replay.h"
+#endif
 #include "game/rE_800E5DE4/types.h"
 #pragma auto_inline off
 #if TARGET_PC
@@ -76,14 +79,26 @@ void namePlateDraw(G* p) {
             if (p->t2 >= p->dur2) {
                 p->dur2 = 0;
             } else {
+#if TARGET_PC
+                fe10_menu_begin(p, p->h, FE10_MAP_HIGHLIGHT);
+#endif
                 namePlateDrawFrame(ix, iy, p, p->alpha * f / 255.0f, 1);
+#if TARGET_PC
+                fe10_menu_end();
+#endif
             }
         }
+#if TARGET_PC
+        fe10_menu_begin(p, p->h, FE10_MAP_GAUGE);
+#endif
         namePlateDrawNameBox(p, p->alpha, lv, name, ix, iy);
         gaugeRowsDraw(p, p->alpha, hp, max, 0, ix, iy);
         namePlateDrawNumbers(p, p->alpha, hp, max, 0, ix, iy, c, d);
         gaugeIconDraw(p, p->alpha, lv, 0, ix, iy);
         namePlateDrawFrame(ix, iy, p, p->alpha, 0);
+#if TARGET_PC
+        fe10_menu_end();
+#endif
     }
 }
 }

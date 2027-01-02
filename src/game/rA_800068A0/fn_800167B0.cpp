@@ -1,3 +1,6 @@
+#if TARGET_PC
+#include "fe10/effect_replay.h"
+#endif
 #include "game/names.h"
 /* gParticleBillboardDraw: MATCH. `volatile C4 col` with non-volatile reads through RC keeps the colour in memory; the volatile is a device, probably not in the original. */
 #include "game/rA_800068A0/types.h"
@@ -214,6 +217,9 @@ void gParticleBillboardDraw(u8* a, GEnt* st, GSeg* s, GMatL* m, void* e) {
             v.z = 0.0f;
             v.x = -sx;
             fn_80312DB4(q, &v, &corner[3]);
+#if TARGET_PC
+            fe10_particle_begin(a, s, p, p->x18);
+#endif
             fn_80304314(0x80, 0, 4);
             if (lit != 0) {
 #define center corner[4]
@@ -258,6 +264,9 @@ void gParticleBillboardDraw(u8* a, GEnt* st, GSeg* s, GMatL* m, void* e) {
                 pos3(corner[2]); col4(r, g, b, a2); tex2(1.0f, 1.0f);
                 pos3(corner[3]); col4(r, g, b, a2); tex2(0.0f, 1.0f);
             }
+#if TARGET_PC
+            fe10_effect_end();
+#endif
         }
     }
 }

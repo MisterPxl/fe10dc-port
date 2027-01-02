@@ -1,4 +1,7 @@
 #include "game/names.h"
+#if TARGET_PC
+#include "fe10/panel_replay.h"
+#endif
 #include "game/rK_800CF8BC/types.h"
 
 #pragma use_lmw_stmw on
@@ -562,6 +565,9 @@ void sheetSlotUnload(PicPart* p) {
 }
 
 void rectPictureDraw(PicPart* p, int a) {
+#if TARGET_PC
+    fe10_menu_begin(p, p, FE10_PICTURE);
+#endif
     int f;
     if (!(p->fl & 0x80)) {
         p->v08(0);
@@ -607,10 +613,16 @@ void rectPictureDraw(PicPart* p, int a) {
             gfxDrawEnd();
         }
     }
+#if TARGET_PC
+    fe10_menu_end();
+#endif
 }
 
 #pragma use_lmw_stmw off
 void rectPictureDrawGradient(PicPart* p, int a) {
+#if TARGET_PC
+    fe10_menu_begin(p, p, FE10_PICTURE);
+#endif
     gfxStateBegin();
     if (p->fl & 2) {
         renderTextureLoadFromTable(p->tex, p->b12, p->b11, 0x11);
@@ -654,12 +666,18 @@ void rectPictureDrawGradient(PicPart* p, int a) {
         gfxSetVertexColours(c0, c1, c2, c3);
         gfxDrawEnd();
     }
+#if TARGET_PC
+    fe10_menu_end();
+#endif
 }
 
 void rectDrawSolid(RectPart* p);
 #pragma use_lmw_stmw on
 
 void rectTextDraw(TextPart* p, int a) {
+#if TARGET_PC
+    fe10_menu_begin(p, p, FE10_TEXT);
+#endif
     f32 x = 0.0f;
     const char* s = messageTextResolve(p->msg);
     switch (p->align) {
@@ -685,6 +703,9 @@ void rectTextDraw(TextPart* p, int a) {
     gfxTextSetOffsetY(p->b11, 1.0f);
     gfxAppendText(s);
     gfxDrawEnd();
+#if TARGET_PC
+    fe10_menu_end();
+#endif
 }
 
 static inline void OutSet(Out6* o, s16 a, s16 b, u8 d) {

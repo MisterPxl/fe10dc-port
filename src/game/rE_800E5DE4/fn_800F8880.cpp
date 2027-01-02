@@ -1,4 +1,7 @@
 #include "game/names.h"
+#if TARGET_PC
+#include "fe10/panel_replay.h"
+#endif
 #include "game/rE_800E5DE4/mapunit.h"
 #if TARGET_PC
 #include "fe10/calm.h"   /* decoration at normal tempo in turbo */
@@ -79,6 +82,9 @@ extern void gfxSetAlphaScale(u8);
 extern void gfxResetState(void);
 
 void unitStatusIconCycleDraw(MU2* m) {
+#if TARGET_PC
+    fe10_menu_begin(m, m->tbl, FE10_UNIT_STATUS);
+#endif
     if (lbl_804CB73D && gameDataSettingsPtr(lbl_803CAB38)->b != 1 && (m->flags & 0x40)) {
         s16 list[0x20];
         s16 n = 0;
@@ -135,5 +141,8 @@ void unitStatusIconCycleDraw(MU2* m) {
             }
         }
     }
+#if TARGET_PC
+    fe10_menu_end();
+#endif
 }
 }

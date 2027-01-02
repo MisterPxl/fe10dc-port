@@ -1,4 +1,7 @@
 #include "game/names.h"
+#if TARGET_PC
+#include "fe10/panel_replay.h"
+#endif
 #include "game/rF_8017F400/types.h"
 #pragma auto_inline off
 extern "C" {
@@ -37,6 +40,9 @@ static const C4 kA = {0, 0, 0, 160};
 static const C4 kB = {0, 0, 0, 160};
 void popupCaptionBoxDraw(Bar* p) {
     void* arch = lbl_804CB58C;
+#if TARGET_PC
+    fe10_menu_begin(p, p, FE10_CAPTION);
+#endif
     gfxStateBegin();
     transformSetTranslateScale(0.0f, 0.0f, 9.0f, 1.0f);
     gfxSetAlphaScale(p->x32);
@@ -78,5 +84,8 @@ void popupCaptionBoxDraw(Bar* p) {
     gfxStateBegin();
     gfxSetAlphaScale(0xFF);
     gfxStateEnd();
+#if TARGET_PC
+    fe10_menu_end();
+#endif
 }
 }

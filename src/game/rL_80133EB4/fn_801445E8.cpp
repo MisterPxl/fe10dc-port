@@ -2,6 +2,7 @@
 /* Cloud shadow layer draw: two scrolling quads with vertex colours. */
 #include "game/rL_80133EB4/types.h"
 #if TARGET_PC
+#include "fe10/effect_replay.h"
 #include "fe10/wgpipe.h" /* host: pipe stores go to the GX layer without a store fault */
 #endif
 #pragma use_lmw_stmw off
@@ -63,6 +64,9 @@ void sandStormLayersDraw(u8* o) {
         uv[7] = v1;
         uv[9] = u1;
         uv[10] = v1;
+#if TARGET_PC
+        fe10_weather_begin(FE10_WEATHER_LAYER, o, o2, 0);
+#endif
         fn_80304314(0x98, 0, 4);
         for (int k = 0; k < 4; k++) {
             *fifo = p[0];
@@ -75,6 +79,9 @@ void sandStormLayersDraw(u8* o) {
             t += 3;
             c += 4;
         }
+#if TARGET_PC
+        fe10_effect_end();
+#endif
         o2 += 4;
         a *= b;
     }

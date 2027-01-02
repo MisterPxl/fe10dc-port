@@ -1,4 +1,7 @@
 #include "game/names.h"
+#if TARGET_PC
+#include "fe10/panel_replay.h"
+#endif
 #include "game/rF_8017F400/types.h"
 #if TARGET_PC
 #include "fe10/calm.h"   /* decoration at normal tempo in turbo */
@@ -629,6 +632,9 @@ static inline void FM_Ortho(void)
 
 void fileMenuFadeDraw(Tween8* p)
 {
+#if TARGET_PC
+    fe10_menu_begin(p, p, FE10_FILE_FADE);
+#endif
     FM_Ortho();
     if (p->cur != 0) {
         gfxDepthAddInState(p->z);
@@ -641,6 +647,9 @@ void fileMenuFadeDraw(Tween8* p)
         gfxDrawEnd();
         gfxDepthAddInState(-p->z);
     }
+#if TARGET_PC
+    fe10_menu_end();
+#endif
 }
 
 #if TARGET_PC
@@ -650,6 +659,9 @@ void fileMenuFadeDraw(Tween8* p)
 #endif
 void fileMenuArrowDraw(FMMarker* m)
 {
+#if TARGET_PC
+    fe10_menu_begin(m, m, FE10_FILE_ARROW);
+#endif
     if (m->model != NULL) {
         effectSetPositionOnGround(m->model, -1000, -1000);
     }
@@ -676,6 +688,9 @@ void fileMenuArrowDraw(FMMarker* m)
             break;
         }
     }
+#if TARGET_PC
+    fe10_menu_end();
+#endif
 }
 
 }

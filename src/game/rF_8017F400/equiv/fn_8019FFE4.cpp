@@ -1,4 +1,7 @@
 #include "game/names.h"
+#if TARGET_PC
+#include "fe10/panel_replay.h"
+#endif
 /* symcheck: r21 review, flag was an artefact. helpWindowDraw: (a) 12 blocks: our `@stringBase0` is lbl_8036CA00 (111
    bytes equal); block 49: stale f9 before tplEntryQuadDraw (reads r3-r7, f1-f8). See docs/SCHED_REVIEW.md. */
 /* r20: `sched` (check_regs.py). helpWindowDraw: help window draw, with the item stat block.
@@ -173,6 +176,9 @@ void helpWindowDraw(HWin* e, void* proc) {
         e->x10c = easeValue(4, e->x114, e->x11c, t, d);
         e->x110 = easeValue(4, e->x118, e->x120, t, d);
     }
+#if TARGET_PC
+    fe10_menu_begin(e, proc, FE10_HELP_BOX);
+#endif
     gfxStateBegin();
     gfxSetAlphaScale(0xff);
     gfxStateEnd();
@@ -212,7 +218,13 @@ void helpWindowDraw(HWin* e, void* proc) {
     tile = 8;
     if (e->xd8 == 1) tile = 0xa;
     DRAW(e, col, tile, w - 40.0f, h - 32.0f, 40.0f, 32.0f);
+#if TARGET_PC
+    fe10_menu_end();
+#endif
     if (e->flags & 1) return;
+#if TARGET_PC
+    fe10_menu_begin(e, proc, FE10_HELP_TEXT);
+#endif
     x = 15.0f + e->xf4;
     y = 20.0f + e->xf8;
     gfxStateBegin();
@@ -361,5 +373,8 @@ void helpWindowDraw(HWin* e, void* proc) {
     gfxStateBegin();
     gfxClearStateCallback();
     gfxStateEnd();
+#if TARGET_PC
+    fe10_menu_end();
+#endif
 }
 }

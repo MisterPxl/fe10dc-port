@@ -1,4 +1,7 @@
 #include "game/names.h"
+#if TARGET_PC
+#include "fe10/actor_replay.h"
+#endif
 /* gActorSkinVerticesCompute: near miss, 4 of 167 words differ. The last block count must land in r26, the old "next" register, not r20. */
 #include "game/rA_800068A0/types.h"
 extern "C" {
@@ -34,6 +37,10 @@ extern void positionsTransformByBlend(u32 a, u32 b, u16 n);
 extern void normalsTransformByBlend(u32 a, u32 b, u16 n);
 #define LC(d) ((d) - 0x20000000)
 #if TARGET_PC
+struct SkinModel { u32 flags, strings; s32 count; FE10_P32(u8) nodes; };
+extern SkinModel* gActorOwnerSkeleton(void*);
+extern void* gActorInheritedPoseMatrices(void*);
+extern void objectLocalMatrixBuild(u32*, void*);
 extern s32 gActorSkinBufferSize(void* env);   /* bytes per skinned buffer (slot count * 16, 64-aligned) */
 extern void fe10_gx_array_extent(const void* p, u32 size);   /* port/rvl-extra/gx_aurora.cpp */
 #endif
@@ -70,12 +77,19 @@ void gActorSkinVerticesCompute(void* a) {
 #if TARGET_PC
     /* host: tell the GX layer how big this buffer is (Aurora uploads arrays by size; the
        generic estimate is capped at 64 KiB, the unit models need ~66 KiB) */
-    fe10_gx_array_extent(dst, (u32)gActorSkinBufferSize(e));
+    const u32 bytes = (u32)gActorSkinBufferSize(e);
+    fe10_gx_array_extent(dst, bytes);
+    void* original = gActorInheritedBoneMatrices(a);
+    // Reuse the game's weight, normal and quantization paths. Run the normal
+    // pass last so the game retains its own palette, buffer and scratch state.
+    auto skin = [&](void* mt, u8* dst) {
 #endif
     seg = e->segs;
     next = seg + 1;
     fn_80318AE0(0xE0001000, e->base + seg->data, (seg->size + 0x1F) / 32);
+#if !TARGET_PC
     mt = gActorInheritedBoneMatrices(a);
+#endif
     gqrSetSix((e->xC * 0x100 + 7) << 16);
     gqrSetSeven(0x8040606);
     for (i = 0; i < e->count - 1; i++, seg++, next++) {
@@ -120,6 +134,21 @@ void gActorSkinVerticesCompute(void* a) {
         fn_80318B04(w2 + 0x1000, r2 + 0x1000, n2 - 0x80);
     }
 #if TARGET_PC
+    };
+    if (fe10_skin_requested(a)) {
+        SkinModel* model = gActorOwnerSkeleton(a);
+        u8* output[FE10_MAX_REPLAYS];
+        void* matrices[FE10_MAX_REPLAYS];
+        if (model) {
+            float root[3][4];
+            objectLocalMatrixBuild((u32*)a + 3, root);
+            int samples = fe10_skin_prepare(a, e, dst, bytes, original, gActorInheritedPoseMatrices(a),
+                                            model->nodes, model->count, root, matrices, output);
+            for (int k = 0; k < samples; ++k) skin(matrices[k], output[k]);
+        }
+    }
+    mt = original;
+    skin(mt, dst);
     {   /* FE10_DUMP_SKIN=MINBYTES: write each skinned buffer of at least MINBYTES once (debugging:
            compare the port's CPU skinning with tools/formats/gmodel.py) */
         static const char* dm = getenv("FE10_DUMP_SKIN");

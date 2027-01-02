@@ -1,4 +1,7 @@
 #include "game/names.h"
+#if TARGET_PC
+#include "fe10/effect_replay.h"
+#endif
 /*
  * unitShadowDraw (round 22 draft, `other`: size 0x99C, want 0x980; 530 of 608 words differ, mostly
  * frame offsets and scheduling). Draws a unit's ground shadow (blob) with mapSplatColourAt.
@@ -225,7 +228,13 @@ void unitShadowDraw(MapUnit* m, int a, int b, int alphaMul)
     gfxSetTextureCoordGenCached(0, 0, 0, 0x1E);
     {
         GXColor c = {0xff, 0xff, 0xff, alpha};
+#if TARGET_PC
+        fe10_shadow_begin(m, m->tbl, a);
+#endif
         mapSplatColourAt(c, 1, x, y);
+#if TARGET_PC
+        fe10_effect_end();
+#endif
     }
 }
 }

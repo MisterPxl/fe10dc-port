@@ -1,4 +1,7 @@
 #include "game/names.h"
+#if TARGET_PC
+#include "fe10/actor_replay.h"
+#endif
 #include "game/rA_800068A0/types.h"
 extern "C" {
 typedef f32 Mtx[3][4];
@@ -167,6 +170,11 @@ void gModelSkinnedPartMatricesLoad(u32* a, GPrim* p, GMd* md, const Mtx view, co
             fn_80312378(m470, out, out);
             fn_80312378(m440, out, out);
         }
+#if TARGET_PC
+        // Camera-facing nodes and pre-skinned vertices already have a
+        // specialized matrix. Clear the slot when it is reused for one.
+        fe10_map_joint(a, *id, (nd->flags & 0x1F0000) ? -1 : idx);
+#endif
         fn_80307E48(out, *id);
         fn_8031258C(out, out);
         if (p->x10 & 0x800) {

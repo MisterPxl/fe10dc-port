@@ -1,4 +1,7 @@
 #include "game/names.h"
+#if TARGET_PC
+#include "fe10/panel_replay.h"
+#endif
 /* Title-card banner draw, procFaceNameDraw. */
 #include "game/rM_8014C9F8/types.h"
 struct Banner : Proc {
@@ -94,5 +97,13 @@ static inline void F_i(Banner* b) {
     gfxSetAlphaScale(0xFF);
     gfxStateEnd();
 }
-void procFaceNameDraw(Banner* b) { F_i(b); }
+void procFaceNameDraw(Banner* b) {
+#if TARGET_PC
+    fe10_menu_begin(b, b, FE10_SPEAKER);
+#endif
+    F_i(b);
+#if TARGET_PC
+    fe10_menu_end();
+#endif
+}
 }

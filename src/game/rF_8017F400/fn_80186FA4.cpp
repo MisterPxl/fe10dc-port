@@ -1,4 +1,7 @@
 #include "game/names.h"
+#if TARGET_PC
+#include "fe10/panel_replay.h"
+#endif
 /* Config menu line draw and frame draw. StringPool is scaffolding: it sets the pool offsets and is not game code. */
 #include "game/rF_8017F400/types.h"
 #pragma auto_inline off
@@ -82,6 +85,9 @@ void optionMenuHeaderDraw(Cfg* c) {
     if (c->x34 & 1) return;
     c->x58 = -1;
     c->x5C = -1;
+#if TARGET_PC
+    fe10_menu_begin(c, c, FE10_OPTIONS);
+#endif
     gfxStateBegin();
     gfxSetAlphaScale(0xff);
     transformSetTranslateScale(0.0f, 0.0f, 140.0f, 1.0f);
@@ -124,5 +130,8 @@ void optionMenuHeaderDraw(Cfg* c) {
     gfxStateBegin();
     gfxSetAlphaScale(0xff);
     gfxStateEnd();
+#if TARGET_PC
+    fe10_menu_end();
+#endif
 }
 }

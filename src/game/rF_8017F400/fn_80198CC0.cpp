@@ -1,4 +1,7 @@
 #include "game/names.h"
+#if TARGET_PC
+#include "fe10/panel_replay.h"
+#endif
 #include "game/rF_8017F400/types.h"
 #pragma inline_depth(30)
 #pragma inline_max_size(4000)
@@ -271,6 +274,9 @@ void fileMenuDrawSlots(SEnt* e) {
     /*E*/
     char buf[0x40];
     if (!(e->flags & 1)) return;
+#if TARGET_PC
+    fe10_menu_begin(e, e, FE10_FILE_SLOT);
+#endif
     gfxStateBegin();
     transformSetTranslateScale(0.0f, 0.0f, 120.0f, 1.0f);
     gfxStateEnd();
@@ -397,5 +403,8 @@ void fileMenuDrawSlots(SEnt* e) {
     gfxSetAlphaScale(0xff);
     gfxSetRgbScale(0x80);
     gfxStateEnd();
+#if TARGET_PC
+    fe10_menu_end();
+#endif
 }
 }

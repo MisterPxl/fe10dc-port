@@ -1,6 +1,7 @@
 #include "game/names.h"
 #include "game/rG_800A3D88/types.h"
 #if TARGET_PC
+#include "fe10/effect_replay.h"
 #include "fe10/wgpipe.h" /* host: pipe stores go to the GX layer without a store fault */
 #endif
 
@@ -44,6 +45,9 @@ static inline void GX3(s16 x, s16 y, s16 z) {
 void fadeLayer2Update(Fade* p) {
     Mtx34 v;
     Mtx44 pr;
+#if TARGET_PC
+    const int previous = !p->m34 && (p->m32 & 1) ? (int)(255.99f * p->m38) : p->m40.a;
+#endif
     if (p->m34 >= p->m36) {
         p->m32 = (p->m32 & 0xFFFE) | 2;
         p->m40.a = (int)(255.99f * p->m3c);
@@ -73,10 +77,16 @@ void fadeLayer2Update(Fade* p) {
     gfxSetChannelControlCached(4, 0, 0, 0, 0, 0, 2);
     gfxSetBlendModeCached(1, 4, 5, 0);
     gfxSetDepthModeCached(0, 3, 0);
+#if TARGET_PC
+    fe10_fade_begin(p, previous, p->m40.a);
+#endif
     fn_80304314(0x98, 0, 4);
     GX3(0, 0, 0);
     GX3(0x260, 0, 0);
     GX3(0, 0x1C0, 0);
     GX3(0x260, 0x1C0, 0);
+#if TARGET_PC
+    fe10_effect_end();
+#endif
 }
 }

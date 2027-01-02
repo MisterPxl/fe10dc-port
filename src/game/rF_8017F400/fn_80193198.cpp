@@ -1,4 +1,7 @@
 #include "game/names.h"
+#if TARGET_PC
+#include "fe10/panel_replay.h"
+#endif
 #include "game/rF_8017F400/types.h"
 
 extern "C" {
@@ -435,10 +438,16 @@ void expGaugeDraw(void* tex, int x, int y, int max, int cur)
         transformSetTranslateScale(x, y, 100.0f, 1.0f);
         gfxStateLoadSheetTexture(tex, 1, 0x11);
         gfxStateEnd();
+#if TARGET_PC
+    fe10_menu_begin(tex, tex, FE10_EXP_FILL);
+#endif
         gfxDrawBegin(2);
         gfxSetQuadRectOffset(81.0f, 35.0f, 0.0f, 0.0f, w, 16.0f);
         drawStateQuadFinish(0);
         gfxDrawEnd();
+#if TARGET_PC
+    fe10_menu_end();
+#endif
     }
     gfxStateBegin();
     transformSetTranslateScale(x, y, 100.0f, 1.0f);
@@ -524,6 +533,9 @@ void expWindowSheetLoad(ExpProc* p)
 
 void procExpWindowDraw(ExpProc* p)
 {
+#if TARGET_PC
+    fe10_menu_begin(p, p, FE10_EXPERIENCE);
+#endif
     gfxStateBegin();
     gfxSetAlphaScale(p->alpha);
     gfxStateEnd();
@@ -534,6 +546,9 @@ void procExpWindowDraw(ExpProc* p)
         laguzGaugeDraw(p->tex, 30.0f, p->x40, 0xAC, 0x130, p->x32);
     }
     gfxResetState();
+#if TARGET_PC
+    fe10_menu_end();
+#endif
 }
 
 void expWindowFadeInUpdate(ExpProc* p)

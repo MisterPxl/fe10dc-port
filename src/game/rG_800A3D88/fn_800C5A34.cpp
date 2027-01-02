@@ -1,4 +1,7 @@
 #include "game/names.h"
+#if TARGET_PC
+#include "fe10/panel_replay.h"
+#endif
 // faceEyeDraw (round m4, m4-b): exact. From wip/fn_800C5A34.cpp: `bx += ...` compound adds keep x/y above bx/by,
 // and reading the sheet size through `Dim** t` (one load, two derefs) puts t in r3 and w/h in r4/r5.
 #include "game/rG_800A3D88/types.h"
@@ -81,6 +84,9 @@ int h;
     tw = t2->m2;
     th = t2->m0;
     if (f->m48 & 1) bx = bx - tw;
+#if TARGET_PC
+    fe10_portrait_begin(f, f->m30, x, y, a, g);
+#endif
     gfxStateBegin();
     if (flag != 0) transformSetTranslateScale(0.0f, 0.0f, 96.0f + z, 1.0f);
     renderTextureLoadFromTable(f->m30, n, f->m40, 0x11);
@@ -99,5 +105,8 @@ int h;
     fe10_prim_over_hole();
 #endif
     gfxDrawEnd();
+#if TARGET_PC
+    fe10_menu_end();
+#endif
 }
 }

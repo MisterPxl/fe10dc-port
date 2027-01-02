@@ -1,3 +1,6 @@
+#if TARGET_PC
+#include "fe10/effect_replay.h"
+#endif
 #include "game/names.h"
 #include "game/rA_800068A0/types.h"
 #if TARGET_PC
@@ -288,6 +291,9 @@ void gParticlePointsDraw(void* a, Seg* s, Part* p, MatH* m, void* x) {
         if (!(p->age < 0.0f) && p->a != 0) {
             fn_80312DB4(mv, p, &v);
             fn_8030456C(6.0f * p->size, 5);
+#if TARGET_PC
+            fe10_particle_begin(a, s, p, p->age);
+#endif
             fn_80304314(0xB8, 0, 1);
             gxPos3(v.x, v.y, v.z);
             gxCol4(p->r, p->g, p->b, p->a);
@@ -295,6 +301,9 @@ void gParticlePointsDraw(void* a, Seg* s, Part* p, MatH* m, void* x) {
                 GXFIFO_F32 = 0.0f;
                 GXFIFO_F32 = 0.0f;
             }
+#if TARGET_PC
+            fe10_effect_end();
+#endif
         }
     }
 }

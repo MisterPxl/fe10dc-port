@@ -1,4 +1,7 @@
 #include "game/names.h"
+#if TARGET_PC
+#include "fe10/panel_replay.h"
+#endif
 /* fileMenuDrawRankPrompt: difficulty select window draw. */
 #include "game/rF_8017F400/types.h"
 extern "C" {
@@ -78,6 +81,9 @@ void fileMenuDrawRankPrompt(DEnt* e) {
     hh = 0.5f * h;
     sys = saveSystemBlockAddress();
     if (!(e->flags & 1)) return;
+#if TARGET_PC
+    fe10_menu_begin(e, e, FE10_FILE_RANK);
+#endif
     gfxStateBegin();
     transformSetTranslateScale(e->x6 + hw, e->x8 + hh, 120.0f, e->x1c);
     gfxStateEnd();
@@ -141,5 +147,8 @@ void fileMenuDrawRankPrompt(DEnt* e) {
         scrollArrowsUpdate(e->x20);
         scrollArrowsUpdate(e->x24);
     }
+#if TARGET_PC
+    fe10_menu_end();
+#endif
 }
 }

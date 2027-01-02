@@ -1,4 +1,7 @@
 #include "game/names.h"
+#if TARGET_PC
+#include "fe10/panel_replay.h"
+#endif
 /* symcheck: r21 review, flag was an artefact. talkWindowDraw: (a) `slots`: colour temporary and its two copies in
    permuted slots, same bytes. See docs/SCHED_REVIEW.md. */
 /* Round 20, functionally equal (check_regs.py: slots): talkWindowDraw. Self-contained. fn_80150AC0.cpp with exported bodies removed plus the fragment from wip/near.cpp, completed: W1 (colour from four bytes) written out, the window colours lbl_804CA7A0..A6 declared as six separate u8 globals (the original loads each through its own sda21 symbol), windowBarGradientDraw taking its two colours by value. Differs only in the stack slots of the first colour pair (temporaries at 0x8/0xc and argument copies at 0x14/0x10 here; 0x14/0xc and 0x10/0x8 in the original). kC0/kC1 are the constants at lbl_804CE2BC (.sdata2, not reference-checked). */
@@ -265,12 +268,21 @@ if (w->b83 != 0) {
 }
 void talkWindowDraw(Win* w) {
     int i;
+#if TARGET_PC
+    fe10_menu_begin(w, w, FE10_DIALOG);
+#endif
     if (w->parentNo >= 0) {
         u8* o = (u8*)faceSlotFindById(w->parentNo);
         if (o != NULL) {
             w->bright = o[0x41] + talkBackgroundDimAmount();
         }
+#if TARGET_PC
+        // At zero the game omits the background but still draws its text.
+        // Keep one transparent endpoint for the last fractional interval.
+        if (w->alpha != 0 || fe10_dialog_fading(w)) {
+#else
         if (w->alpha != 0) {
+#endif
             gfxStateBegin();
             transformSetTranslateScale(0.0f, 0.0f, w->bz, 1.0f);
             if (lbl_804CB878.has(0x200000)) {
@@ -325,5 +337,8 @@ void talkWindowDraw(Win* w) {
         gfxDrawEnd();
     }
     gfxResetState();
+#if TARGET_PC
+    fe10_menu_end();
+#endif
 }
 }

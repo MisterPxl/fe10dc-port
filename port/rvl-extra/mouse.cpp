@@ -789,10 +789,12 @@ bool fe10_mouse_project(float x, float y, float z, float* u, float* v) {
 }
 
 /* rL mapTerrainOverlayDraw (map tile pass, while the map camera is current) */
+void fe10_map_view_sample(const float* view, const float* projection);
 void fe10_mouse_map_drawn(const float* view) {
     std::lock_guard lk{gM};
     memcpy(gView, view, sizeof gView);
     GXGetProjectionv(gProj);
+    fe10_map_view_sample(view, gProj);
     GXGetViewportv(gVp);
     auto fb = aurora::vi::configured_fb_size();
     if (fb.x && fb.y) gFbW = (float)fb.x, gFbH = (float)fb.y;

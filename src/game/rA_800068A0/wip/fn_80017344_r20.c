@@ -1,3 +1,6 @@
+#if TARGET_PC
+#include "fe10/effect_replay.h"
+#endif
 #include "game/names.h"
 /* Round 20 draft, NOT at a counted level (check_regs.py: other): gParticleLinesDraw. Self-contained, complete source. Instruction count ours 186 orig 186. What differs: same size; int-to-float conversions use each other's stack slots and one lha/xoris pair is scheduled across the gfxSetCombinerOpCached call boundary, one fmuls targets f0 instead of f31. */
 #include "game/rA_800068A0/types.h"
@@ -324,11 +327,17 @@ void gParticleLinesDraw(void* a, Seg* s, Part* p) {
         if (!(p->age < 0.0f) && p->a != 0) {
             fn_80312DB4(mv, p, &w);
             fn_80312DB4(rot, &p->v, &v);
+#if TARGET_PC
+            fe10_particle_begin(a, s, p, p->age);
+#endif
             fn_80304314(0xA8, 0, 2);
             gxPos3(w.x, w.y, w.z);
             gxCol4(p->r, p->g, p->b, p->a);
             gxPos3(w.x - v.x * p->size, w.y - v.y * p->size, w.z - v.z * p->size);
             gxCol4(p->r, p->g, p->b, p->a * k);
+#if TARGET_PC
+            fe10_effect_end();
+#endif
         }
     }
 }

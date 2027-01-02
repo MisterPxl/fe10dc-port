@@ -1,4 +1,7 @@
 #include "game/names.h"
+#if TARGET_PC
+#include "fe10/panel_replay.h"
+#endif
 /* noticePopupUpdate: tween update (round 19, exact). The interpolate helper takes the mode first:
    easeValue(u8 mode, f32 from, f32 to, f32 t, f32 dur); that gives the mode load before from/to. */
 #include "game/rB_8002E1C4/types.h"
@@ -176,7 +179,13 @@ void noticePopupUpdate(Tween* w)
         w->t++;
     }
     if (w->x5b != 0 || mapVisualizeIsUnheld() != 0) {
+#if TARGET_PC
+    fe10_menu_begin(w, w->x5c, FE10_NOTICE);
+#endif
         queuedMessageDraw(w->cur[0], w->cur[1], w->cur[2], w->x8b, w->x3c, w->x5c);
         gfxResetState();
+#if TARGET_PC
+    fe10_menu_end();
+#endif
     }
 }

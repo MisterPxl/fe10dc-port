@@ -2,6 +2,7 @@
 /* Draws one coloured map tile: a quad when it is flat, otherwise a fan around its centre. */
 #include "game/rL_80133EB4/types.h"
 #if TARGET_PC
+#include "fe10/effect_replay.h"
 #include "fe10/wgpipe.h" /* host: pipe stores go to the GX layer without a store fault */
 #endif
 #pragma use_lmw_stmw off
@@ -51,6 +52,9 @@ void mapTileQuadDraw(s8 x, s8 y, C4* c, f32 r) {
     f32 az = 1.0f + (f32)y - r;
     f32 bx = ax + r;
     f32 bz = (f32)(y + 1);
+#if TARGET_PC
+    fe10_tile_begin(c, x, y, r);
+#endif
     if (mapFlagGridTest(lbl_803EC898, x, y)) {
         fn_80304314(0x98, 0, 4);
         Pos(ax, az, mapGridCornerHeightChecked(lbl_803EC898, x, y, 0));
@@ -83,5 +87,8 @@ void mapTileQuadDraw(s8 x, s8 y, C4* c, f32 r) {
         Pos(ax, az, mapGridCornerHeightChecked(lbl_803EC898, x, y, 0));
         Col(c[0].r, c[0].g, c[0].b, c[0].a);
     }
+#if TARGET_PC
+    fe10_effect_end();
+#endif
 }
 }

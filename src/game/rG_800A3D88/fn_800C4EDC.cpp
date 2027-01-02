@@ -1,4 +1,7 @@
 #include "game/names.h"
+#if TARGET_PC
+#include "fe10/panel_replay.h"
+#endif
 #include "game/rG_800A3D88/types.h"
 
 // Face portrait frame: draws the texture as six slices with optional fading edges and a scissor for wide screens.
@@ -84,6 +87,9 @@ const GXC* qc;
     th = t->m0;
     x0 = x - (tw >> 1);
     y0 = y - th;
+#if TARGET_PC
+    fe10_portrait_begin(f, f->m30, x, y, a, g);
+#endif
     gfxStateBegin();
     if (flag != 0) transformSetTranslateScale(0.0f, 0.0f, 96.0f + z, 1.0f);
     if ((f->m48 & 0x1000) == 0) renderTextureLoadFromTable(f->m30, 0, f->m40, 0x11);
@@ -211,5 +217,8 @@ const GXC* qc;
         gfxClearStateCallback();
         gfxStateEnd();
     }
+#if TARGET_PC
+    fe10_menu_end();
+#endif
 }
 }

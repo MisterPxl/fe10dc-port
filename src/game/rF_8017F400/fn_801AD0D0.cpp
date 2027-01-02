@@ -1,4 +1,7 @@
 #include "game/names.h"
+#if TARGET_PC
+#include "fe10/panel_replay.h"
+#endif
 #include "game/rF_8017F400/types.h"
 
 #pragma auto_inline off
@@ -208,6 +211,9 @@ void timeiCaptionDraw(TText* p) {
 #else
     f32 w = textWidthEscaped(messageTextResolve((const char*)p->text), -1, 1.0f);
 #endif
+#if TARGET_PC
+    fe10_menu_begin(p, p, FE10_CAPTION);
+#endif
     gfxStateBegin();
     transformSetTranslateScale(0.0f, 0.0f, 930.0f, 1.0f);
     gfxSetAlphaScale(p->alpha);
@@ -216,6 +222,9 @@ void timeiCaptionDraw(TText* p) {
     gfxStateBegin();
     gfxSetAlphaScale(0xFF);
     gfxStateEnd();
+#if TARGET_PC
+    fe10_menu_end();
+#endif
 }
 
 void popupCaptionBoxInit(TText* p) {

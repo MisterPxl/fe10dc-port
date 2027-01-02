@@ -1,4 +1,7 @@
 #include "game/names.h"
+#if TARGET_PC
+#include "fe10/effect_replay.h"
+#endif
 /* Screen effects drawn with GX: fades, weather overlay, sunlight, reflections. */
 #include "game/rL_80133EB4/map3d.h"
 #pragma auto_inline off
@@ -129,6 +132,9 @@ void mapCloudDraw(void) {
         d = gMaterialTexMatrixAlloc();
         fn_80312378(o + 0x3C, m0, m1);
         fn_80307F10(m1, d, 0);
+#if TARGET_PC
+        fe10_cloud_projection(o, o + 0x3C, m1, (u32)(uintptr_t)d);
+#endif
 #if TARGET_PC
         tplGetTextureObject(((void*)fe10_p32(*(u32*)(o + 0x38))), tex, 4);
 #else

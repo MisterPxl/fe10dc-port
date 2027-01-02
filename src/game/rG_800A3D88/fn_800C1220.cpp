@@ -1,4 +1,7 @@
 #include "game/names.h"
+#if TARGET_PC
+#include "fe10/panel_replay.h"
+#endif
 #include "game/rG_800A3D88/types.h"
 
 #pragma auto_inline off
@@ -224,6 +227,9 @@ void statCardPanelsFadeInStart(Title2* t) {
 }
 
 void statCardPanelsDrawSelect(Title2* t) {
+#if TARGET_PC
+    fe10_menu_begin(t, t, FE10_STAT_CARD);
+#endif
     switch (t->m33) {
     case 0:
         statCardPanelsDraw(t);
@@ -232,6 +238,9 @@ void statCardPanelsDrawSelect(Title2* t) {
         compactStatCardPanelsDraw(t);
         break;
     }
+#if TARGET_PC
+    fe10_menu_end();
+#endif
 }
 
 void statCardPanelsFadeOutStart(Title2* t) {
