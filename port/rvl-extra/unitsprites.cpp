@@ -75,6 +75,9 @@ std::map<const void*, Shown> gShown;
    switch just turned off. The key holds the file time, so an edited sheet is read again. */
 std::map<std::string, std::unique_ptr<Sheet>> gSheets;
 
+/* names of the disc (fe10_dvd_host_name) and of a sprite.json are UTF-8, not the code page of host_path */
+fs::path utf8(const std::string& s) { return fs::path(std::u8string(s.begin(), s.end())); }
+
 bool cellOf(const fe10::json::Value& v, Cell& c) {
     auto pair = [&](const char* key, int& a, int& b) {
         const auto* p = v.find(key);
@@ -188,15 +191,15 @@ const Look* lookOf(const std::string& model) {
     if (it != gLooks.end()) return it->second.get();
     auto& slot = gLooks[model];
     for (const auto& root : gRoots)
-        if ((slot = readLook(root / fe10::mods::host_path(model)))) break;
+        if ((slot = readLook(root / utf8(model)))) break;
     return slot.get();
 }
 
 bool open(const Look& look, const std::string& side, const std::string& texture, const std::string& motion, Picture& out) {
     const std::string file = motion + ".png";
     Sheet* sheet = side.empty() ? nullptr : readSheet(look.dir / side / file);
-    if (!sheet && !texture.empty()) sheet = readSheet(look.dir / fe10::mods::host_path(texture) / file);
-    if (!sheet && !look.texture.empty()) sheet = readSheet(look.dir / fe10::mods::host_path(look.texture) / file);
+    if (!sheet && !texture.empty()) sheet = readSheet(look.dir / utf8(texture) / file);
+    if (!sheet && !look.texture.empty()) sheet = readSheet(look.dir / utf8(look.texture) / file);
     if (!sheet) sheet = readSheet(look.dir / file);
     if (!sheet) return false;
     const auto it = look.motions.find(motion);

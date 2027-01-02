@@ -1,4 +1,5 @@
 // Which picture does a unit get? (unitsprites.cpp, docs/port/UNIT_SPRITES.md) No game, GPU or window.
+#include "fe10/mod_catalog.hpp"
 #include "fe10/mods.h"
 #include "fe10/unitsprites.h"
 
@@ -36,8 +37,16 @@ static void text(const fs::path& path, const std::string& value) {
 static void sheet(const fs::path& path, int w, int h) {
     fs::create_directories(path.parent_path());
     SDL_Surface* s = SDL_CreateSurface(w, h, SDL_PIXELFORMAT_RGBA32);
-    CHECK(SDL_SavePNG(s, path.string().c_str()));
+    CHECK(SDL_SavePNG(s, fe10::mods::path_text(path).c_str()));
     SDL_DestroySurface(s);
+}
+// SDL_setenv_unsafe does not reach getenv on Windows
+static void environment(const char* name, const fs::path& value) {
+#ifdef _WIN32
+    CHECK(_putenv_s(name, value.string().c_str()) == 0);
+#else
+    CHECK(setenv(name, value.c_str(), 1) == 0);
+#endif
 }
 static bool close(float a, float b) { return std::fabs(a - b) < 1e-4f; }
 static bool raw(const char* motion, const char* texture, Fe10Sprite& s) {
@@ -78,8 +87,8 @@ int main() {
     text(a / "broken" / "sprite.json", R"({"frame": [16, )");
     text(a / "large" / "sprite.json", R"({"frame": [64, 64]})");
     sheet(a / "large" / "wait_1.png", 32, 32);
-    text(a / "knight1_sp_\xEF\xBD\x86" / "sprite.json", R"({"frame": [8, 8], "directions": 1})");
-    sheet(a / "knight1_sp_\xEF\xBD\x86" / "wait_1.png", 8, 8);
+    text(a / u8"knight1_sp_\uFF46" / "sprite.json", R"({"frame": [8, 8], "directions": 1})");
+    sheet(a / u8"knight1_sp_\uFF46" / "wait_1.png", 8, 8);
     // by class and side, with its own timing; one person of that class looks different
     text(a / "JID_lord" / "sprite.json", R"({"pixels_per_tile": 16, "directions": 3, "mirror": true, "texture": "player", "brightness": 1.5,
         "frame": [16, 16], "origin": [8, 14], "motions": {"wait_1": {"ticks": [30, 5, 30]}}})");
@@ -105,8 +114,8 @@ int main() {
     sheet(a / "JID_pose" / "cursor.png", 48, 16);
     text(a / "JID_word" / "sprite.json", R"({"frame": [16, 16], "restart": 1})");
     sheet(a / "JID_word" / "wait_1.png", 16, 16);
-    SDL_setenv_unsafe("FE10_USER_DIR", (root / "user").string().c_str(), 1);
-    SDL_setenv_unsafe("FE10_MODS_DIR", mods.string().c_str(), 1);
+    environment("FE10_USER_DIR", root / "user");
+    environment("FE10_MODS_DIR", mods);
 
     Fe10Sprite s{};
     CHECK(fe10_sprites_active());
