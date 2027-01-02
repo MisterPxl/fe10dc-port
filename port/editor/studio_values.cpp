@@ -27,7 +27,7 @@ const Values* find(const rd::Catalog& disc, const string& id) {
 std::vector<Record> fighters(const rd::Catalog& disc, const char* type) {
     std::vector<Record> list;
     for (auto& job : disc.jobs)
-        if (auto* values = find(disc,job.id); !job.transforms && values && values->ranks.count(type))
+        if (auto* values = find(disc,job.id); !job.transforms && job.claws.empty() && values && values->ranks.count(type))
             list.push_back({job.id,job.name+"   "+job.id.substr(4)});
     return list;
 }

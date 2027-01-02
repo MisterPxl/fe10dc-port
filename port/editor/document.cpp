@@ -800,7 +800,8 @@ string adopt_item(Project& p, const rd::Catalog& catalog, const string& iid) {
 string weapon_for(const Project& p, const rd::Catalog& catalog, const Character& who) {
     const int at = find_id(p.classes, who.class_id);
     const auto* job = at < 0 || who.base.empty() ? nullptr : catalog.job(p.classes[size_t(at)].base);
-    if (!job || job->natural) return {};
+    const bool beast = job && p.format == 2 && !job->claws.empty(); // a copy has to carry them
+    if (!job || (job->natural && !beast)) return {};
     const auto& role = p.classes[size_t(at)];
     auto order = [](const string& rank) {
         return std::find(std::begin(weapon_ranks), std::end(weapon_ranks), rank) - std::begin(weapon_ranks);
@@ -813,7 +814,7 @@ string weapon_for(const Project& p, const rd::Catalog& catalog, const Character&
     auto ranks = who.own.ranks.empty() ? known(who.base) : who.own.ranks;
     ranks.insert(job->start.begin(), job->start.end());
     string usual;
-    if (const auto* gear = catalog.item(job->weapon)) {
+    if (const auto* gear = catalog.item(beast ? job->claws : job->weapon)) {
         usual = rd::weapon_kind(gear->type);
         if (!usual.empty()) ranks.emplace(usual, gear->rank);
     }

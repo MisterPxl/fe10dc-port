@@ -446,6 +446,12 @@ for table, key, parse in (('classes', 'jid', fe10data.parse_jobs), ('characters'
     for r in db[table]:
         base, made = dict(tables[table][r['base']]), tables[table][key.upper() + '_' + r['id']]
         want = {key: made[key], 'name_msg': 'M%s_%s' % (key.upper(), r['id'])}
+        if table == 'classes' and 'SID_LYCANTHROPE' in base['skills']:  # a beast for good
+            base['skills'] = [s for s in base['skills'] if s not in ('SID_ANIMALIZE', 'SID_LYCANTHROPE')]
+            want.update(alt_job=None, natural_weapon=None)
+        if table == 'items' and 'blow' in base.get('attributes', []):  # which only who has transformed can use
+            words = [w for a in base['attributes'] for w in (['infinity', 'valuable'] if a == 'blow' and 'infinity' not in base['attributes'] else ['valuable'] if a == 'blow' else [a])]
+            base['attributes'] = want['attributes'] = words
         if table == 'classes':
             want['promo_gains'] = dict(base['promo_gains'], **r.get('gains', {}))
             if any('promotes' in c for c in db['classes']):

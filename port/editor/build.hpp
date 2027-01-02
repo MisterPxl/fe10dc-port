@@ -90,9 +90,10 @@ struct Catalog {
         string id, name, weapon; // the one to give, empty when none is needed or known
         int move, hp, cap;
         bool natural = false;    // the game arms its units itself
-        bool transforms = false; // needs a second class: the builder cannot copy it yet
+        bool transforms = false; // needs a second class: the builder only copies that one
         Look look{};
         std::map<string, string> start{}; // the weapon ranks it begins with, by weapon type
+        string claws{};          // of a beast: what its copy in a campaign has to carry
     };
     struct Person {
         string id, name, job;

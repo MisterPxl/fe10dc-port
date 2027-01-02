@@ -1155,6 +1155,9 @@ static int check_stage() {
     CHECK(weapon_for(p, catalog, edward) == "hatchet");
     catalog.jobs[0].natural = true;
     CHECK(weapon_for(p, catalog, edward).empty());
+    catalog.jobs[0].claws = catalog.jobs[0].weapon; // a beast
+    CHECK(weapon_for(p, catalog, edward) == "hatchet");
+    catalog.jobs[0].claws.clear();
     catalog.jobs[0].natural = false;
 
     // A copy stands next to its original, with an ID of the format and outside the army.

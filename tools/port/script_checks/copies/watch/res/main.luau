@@ -20,6 +20,7 @@ local function base_of(kind: any, id: string): number?
 end
 
 -- What the builder changes: the right to seize goes to the unit that the chapter names, and nobody starts with more HP than the class allows.
+local dropped = { SID_HERO = true, SID_ANIMALIZE = true, SID_LYCANTHROPE = true }
 local function expected(record: any, copy: any): any
 	local out, n = {}, 0
 	for field, value in record do
@@ -27,7 +28,7 @@ local function expected(record: any, copy: any): any
 	end
 	for i = 1, 128 do
 		local skill = record["skill_" .. i]
-		if skill and skill ~= "SID_HERO" then
+		if skill and not dropped[skill] then
 			n += 1
 			out["skill_" .. n] = skill
 		end
@@ -45,6 +46,13 @@ local function compare(kind: any, name: string)
 		count += 1
 		local base = data.get(kind, at) :: any
 		if kind == "person" then base = expected(base, copy) end
+		-- A beast is one for good: no person to turn back into, nothing it is born with, and the 20 levels of everybody who does not transform.
+		if kind == "job" and base.alt_job then
+			base = expected(base, copy)
+			base.alt_job, base.natural_weapon, base.max_level_rt = nil, nil, 20
+		end
+		-- Claws and breaths of the disc are for who has transformed (4), copies for everybody.
+		if kind == "item" then base.flags_lo = bit32.band(base.flags_lo, bit32.bnot(4)) end
 		local bad = {}
 		for field, value in base do
 			if not own[field] and not own_of[kind][field] and copy[field] ~= value then table.insert(bad, `{field} {copy[field]} not {value}`) end

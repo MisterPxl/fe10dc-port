@@ -244,7 +244,25 @@ Two rules of the disc show there: Silence and Sleep last five turns, and whoever
 - A member of the army that copies a person with battle models of their own needs one for each class of the line. The builder says which one is missing.
 - Seen in the game (2026-12-28, macOS ARM64, Rev 0): `tools/port/script_checks/promotions/check.sh NEW_FOLDER`. Used and refused, both ways at level 20, the new class in the next chapter and in an animated fight. A class with a new weapon type after its promotion fights with it, seen with the 26 lines of a private campaign. Not tried: the crowns, and a promotion at the base.
 
-<a id="songs"></a>Whoever has `SID_GALLDRER` in its `skills`, or in those of its class, lets others act again, as a bard or a dancer of the GBA games. The herons of the disc cannot be copied, but their song is only this skill:
+<a id="beasts"></a>Beasts. The laguz of the disc have two classes, a person and what it turns into. A class can copy the second one, and is then a beast for good:
+
+```json
+"classes": [{"id": "dragon", "name": "Fire Dragon", "move": 6, "base": "JID_REDDRAGON", "caps": {"hp": 127}, "skills": []}],
+"characters": [{"id": "wyrm", "name": "Wyrm", "class": "dragon", "hp": 120, "base": "PID_GOLDOA_RED", "level": 20, "stats": {"str": 17}}],
+"items": [{"id": "flame", "name": "Flame", "uses": 99, "base": "IID_REDBREATH1", "might": 10, "hit": 100}]
+```
+
+- There is no gauge, no other form and no command to transform, and the statistics are those of the project: the disc doubles them for a beast, the copy does not. The weapon type is `strike`.
+- The unit has to carry its claws or its breath, a copy of an item such as `IID_REDBREATH1`, `IID_WHITEBREATH1`, `IID_BLACKBREATH1`, `IID_TIGERFANG1`, `IID_NAIL1`, `IID_WOLFFANG1` or `IID_CLAW1`. Nobody is born with it, unlike on the disc. It is never used up, and has the attribute `valuable` of the disc's treasures.
+  A breath reaches 1 to 2 tiles. That of a white dragon counts the magic.
+- The `base` of the character is somebody of the person's class: `PID_GOLDOA_RED`, `PID_GOLDOA_WHITE`, `PID_GOON_TIGER`, `PID_GOON_CAT`, `PID_PHOENICIS` for a hawk.
+- `effective` against `dragon` works on them (played with a dragon; not tried for `beast`).
+- A beast has 20 levels like the other classes, not the 40 of the laguz.
+- A class cannot copy the person's class of a laguz. A heron can be copied like the others, which was not tried in the game; its [song](#songs) is a skill that any class can have.
+
+Seen in the running game (2026-12-31, macOS ARM64, Rev 0): `tools/port/script_checks/beasts/check.sh NEW_FOLDER`, with the player and the computer, near and over a tile, and in animated battles; a black dragon, a cat, a wolf and a hawk also fought. Not tried: a beast that gains a level, Windows, Rev 1.
+
+<a id="songs"></a>Whoever has `SID_GALLDRER` in its `skills`, or in those of its class, lets others act again, as a bard or a dancer of the GBA games. The song of the herons is only this skill:
 
 - Next to an ally of the player who has acted in this turn, its menu says **Galdr**, with **Vigor** in it. The ally that the player chooses walks and acts once more. Nobody to sing for: no entry.
 - The song is the singer's action, gives it 10 experience, and can be sung in each turn. It needs no weapon, no item and no transformation.

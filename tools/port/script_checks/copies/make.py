@@ -28,8 +28,8 @@ items = [i['iid'] for i in fe10data.parse_items(data)]
 db = load('database.json')
 db['items'] = [{'id': re.sub('_', '-', i[4:]).lower(), 'name': 'Item %d' % n, 'uses': 1, 'base': i} for n, i in enumerate(items)]
 db['classes'].append({'id': 'healer', 'name': 'Healer', 'move': 5, 'base': 'JID_PRIEST_F', 'ranks': {'staff': 'A'}, 'skills': []})
-# The number in the ID is that of the disc's record. A class that transforms cannot be copied yet, nor someone who has one.
-jobs = {j['jid']: j for j in fe10data.parse_jobs(data) if not j['alt_job']}
+# The number in the ID is that of the disc's record. A class that transforms cannot be copied, nor someone who has one, only what it turns into.
+jobs = {j['jid']: j for j in fe10data.parse_jobs(data) if not j['alt_job'] or 'SID_LYCANTHROPE' in j['skills']}
 people = [p for p in fe10data.parse_persons(data) if p['job'] in jobs]
 db['classes'] += [{'id': 'record-%d' % j['index'], 'name': 'Class %d' % j['index'], 'move': j['move'], 'base': jid} for jid, j in jobs.items()]
 healers = ['disc', 'copy']

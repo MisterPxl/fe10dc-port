@@ -821,7 +821,7 @@ void Studio::unit_details(int index) {
     const bool carries = u.deploy != "forced" && u.deploy != "free"; // else the inventory is the army's
     if (carries && category("Inventory")) {
         const auto* job = of_disc ? disc.job(role.base) : nullptr;
-        if (job && job->natural) wrap("This class fights with its natural weapon.",faint);
+        if (job && job->natural) wrap(doc.army() ? "A copied beast has to carry its claws or its breath." : "This class fights with its natural weapon.",faint);
         for (int i = 0; i < int(u.items.size()); ++i) {
             PushID(i);
             auto item = u.items[i];

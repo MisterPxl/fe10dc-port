@@ -5,6 +5,7 @@ struct Sys { u8 pad[0x1BC8]; u8 lang; };
 #if TARGET_PC
 /* host: Wii layout (32-bit pointer slots). The flags at 0x38 are one u64 elsewhere
    (ItemF.fl in fn_8010F988.cpp), kept as Wii-order words on the host (fe10_wii_u64). */
+extern "C" int fn_80291188(const char* a, const char* b); /* strcmp */
 struct ItemN {
     FE10_P32(char) name;  /* 0 */
     FE10_P32(char) id;    /* 4 */
@@ -113,7 +114,11 @@ void itemSetTypeFlags(ItemN* it) {
         it->fl |= 1;
         break;
     case 5:
+#if TARGET_PC   /* 4, only for who has transformed: the attribute blow says it too, which a campaign's copy has not (port/editor/records.cpp) */
+        it->fl |= fn_80291188(it->name, "IID_FLUTTER") ? 1 : 5; /* the only one of the disc without it */
+#else
         it->fl |= 5;
+#endif
         break;
     case 6:
     case 7:

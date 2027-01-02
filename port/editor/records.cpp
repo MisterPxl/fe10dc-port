@@ -247,6 +247,14 @@ string shown(const Messages& names, const string& label, const string& id) {
 // The weapon to give a unit of a class when nothing says otherwise: the cheapest of the lowest rank of
 // its best type. A staff only for a class with nothing to attack with. Nothing for a class with a natural
 // weapon: the game arms its units itself.
+// Those who transform have two classes, each with the ID of the other.
+enum class Form { One, Person, Beast };
+Form other_form(const Data& data, const Image& image, uint32_t job) {
+    if (data.text(job + 0x18).empty()) return Form::One;
+    for (uint32_t i = 0; i < image.data[job + 0x31]; ++i) if (data.text(job + job_skills + 4*i) == "SID_LYCANTHROPE") return Form::Beast;
+    return Form::Person;
+}
+
 string basic_weapon(const string& natural, const string& ranks, const std::vector<Catalog::Gear>& gear) {
     if (!natural.empty()) return {};
     const string order = "EDCBAS";
@@ -346,7 +354,8 @@ string read_catalog(const Disc& disc, Catalog& out) {
         c.jobs.push_back({id, shown(names, data.text(at + 4), id),
                           basic_weapon(natural, data.text(at + 0x24), c.gear), image.data[at + 0x35],
                           s8(image.data[stats + 8]), image.data[stats], !natural.empty(),
-                          !data.text(at + 0x18).empty(), look(data.text(at + 0x20)), read_ranks(data.text(at + job_ranks))});
+                          other_form(data, image, at) == Form::Person, look(data.text(at + 0x20)), read_ranks(data.text(at + job_ranks)),
+                          other_form(data, image, at) == Form::Beast ? natural : string{}});
         for (uint32_t i = 0; i < image.data[at + 0x31]; ++i) {
             const auto skill = data.text(at + 0x3c + 4*i);
             if (skill == "SID_HIGHER") tiers[id] = 1;
@@ -646,9 +655,19 @@ string add_records(Image& image, const Project& p, const std::map<string, int>& 
     for (auto& c : p.classes) {
         auto found = classes->find(c.base);
         if (found == classes->end()) return "Class " + c.id + ": your disc has no " + c.base + ".";
-        if (!data.text(found->second.first + 0x18).empty())
-            return "Class " + c.id + ": a class that transforms (" + c.base + ") cannot be copied yet.";
+        const auto turns = other_form(data, image, found->second.first);
+        if (turns == Form::Person) return "Class " + c.id + ": a class that transforms (" + c.base + ") cannot be copied, only the one it turns into.";
         auto r = data.take(found->second.first, found->second.second);
+        if (turns == Form::Beast) { // the copy is one for good: no other form, no gauge, and its statistics are not doubled
+            for (uint32_t field : {0x18, 0x1c}) r.pointers.erase(field), set_be(r.bytes, field, 0); // the other form and its claws
+            for (uint32_t i = r.bytes[0x31]; i-- > 0;) {
+                const uint32_t field = job_skills + 4*i;
+                auto kept = r.pointers.find(field);
+                if (const auto skill = kept == r.pointers.end() ? string{} : data.target(kept->second); skill != "SID_ANIMALIZE" && skill != "SID_LYCANTHROPE") continue;
+                r.drop(field);
+                --r.bytes[0x31];
+            }
+        }
         r.text(0, jid(c.id));
         r.text(4, "M" + jid(c.id));
         r.bytes[0x35] = uint8_t(c.move);
@@ -736,6 +755,17 @@ string add_records(Image& image, const Project& p, const std::map<string, int>& 
         r.text(0, iid(i.id));
         r.text(4, "M" + iid(i.id));
         r.bytes[0x2c] = uint8_t(i.uses);
+        for (uint32_t n = r.bytes[0x35]; n-- > 0;) { // claws and breaths ask for somebody who has transformed: a copied beast has not
+            const uint32_t field = 0x38 + 4*n;
+            if (auto kept = r.pointers.find(field); kept == r.pointers.end() || data.target(kept->second) != "blow") continue;
+            r.drop(field);
+            r.insert(field, "valuable"); // the word also says this, and that it is never used up
+            const auto has = [&](const string& word) {
+                for (uint32_t k = 0; k < r.bytes[0x35]; ++k) if (auto own = r.pointers.find(0x38 + 4*k); own != r.pointers.end() && data.target(own->second) == word) return true;
+                return false;
+            };
+            if (!has("infinity")) r.insert(field, "infinity"), ++r.bytes[0x35];
+        }
         if (i.price) { // the record has that of one use
             const int each = *i.price / i.uses;
             r.bytes[item_price] = uint8_t(each >> 8);
@@ -872,6 +902,7 @@ string add_records(Image& image, const Project& p, const std::map<string, int>& 
                 auto own = data.text(at + 0x14);
                 for (int step = 0; step < 4 && own != now->base; ++step) {
                     auto next = classes->find(own);
+                    if (next != classes->end() && data.text(next->second.first + 0x18) == now->base) { own = now->base; break; } // what it turns into
                     own = next == classes->end() ? "" : data.text(next->second.first + 0x14);
                 }
                 if (own != now->base)
