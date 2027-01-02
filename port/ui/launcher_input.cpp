@@ -237,8 +237,7 @@ void Launcher::pick(int choice) {
         renderDirect();
     } else {
         if (button.action != Action::Option || choice < 0 || !draft.set(page, button.index, choice)) return;
-        renderValue(button.index);
-        hint();
+        refreshChoice(button.index);
     }
     audio.play(LauncherSound::Move);
 }
@@ -281,8 +280,7 @@ void Launcher::adjust(int direction) {
     const int row = visible.current().index;
     if (!draft.step(page, row, direction)) return;
     audio.play(LauncherSound::Move);
-    renderValue(row);
-    hint();
+    refreshChoice(row);
 }
 
 // Mouse on a slider. Keyboard and pad reach the same rows through adjust().
@@ -296,7 +294,8 @@ void Launcher::slide(Rml::Element& slider, int value) {
     const int row = slider.GetAttribute<int>("data-row", -1);
     if (page < 0 || page >= (int)pages.size() || row < 0 || row >= (int)pages[page].options.size()) return;
     const int index = visible.indexOf(get("row" + std::to_string(row)));
-    if (index >= 0 && index != visible.index()) focus(index);
+    if (index < 0) return;
+    if (index != visible.index()) focus(index);
     const bool changed = draft.set(page, row, value);
     renderValue(row); // Also puts the slider back when the value is unavailable.
     if (!changed) return;

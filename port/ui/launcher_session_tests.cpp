@@ -421,6 +421,20 @@ void runTest(SDL_Window& window, Rml::ElementDocument& document, const fs::path&
                 click("direct-choice1");
                 require(element("direct-choice1").IsClassSet("on") && !element("direct-choice0").IsClassSet("on"),
                         "A click on On did not turn direct launch on.");
+                click("tab0");
+                require(element("row7-choice0").IsClassSet("on") && !visible("row8"),
+                        "Frame interpolation did not start in Auto.");
+                click("row7-choice7");
+                require(visible("row8") && element("row8").IsClassSet("slider") && contains("value8", "120 FPS"),
+                        "Custom did not reveal the frame rate slider.");
+                press(SDL_SCANCODE_DOWN);
+                press(SDL_SCANCODE_RIGHT);
+                require(contains("value8", "121 FPS"), "The frame rate did not move by one FPS.");
+                press(SDL_SCANCODE_LEFT);
+                press(SDL_SCANCODE_UP);
+                click("row7-choice0");
+                require(!visible("row8") && !element("row7").IsClassSet("changed"),
+                        "Auto did not hide the custom frame rate.");
                 click("tab1");
                 require(element("tab1").IsClassSet("active"), "Audio tab did not open.");
                 // Mute audio: a click on a value picks it, on the current value it changes nothing.

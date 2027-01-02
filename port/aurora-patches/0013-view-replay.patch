@@ -1,6 +1,6 @@
 diff --git a/include/aurora/view_replay.hpp b/include/aurora/view_replay.hpp
 new file mode 100644
-index 0000000..acd1aa4
+index 0000000..0647fed
 --- /dev/null
 +++ b/include/aurora/view_replay.hpp
 @@ -0,0 +1,62 @@
@@ -33,7 +33,7 @@ index 0000000..acd1aa4
 +  unsigned frame;
 +  float phase; // quarters after the previous tick
 +};
-+void enable_view_replay();
++void set_view_replay_enabled(bool enabled);
 +// Screen-space correction from the drawn endpoint back to the previous
 +// sample. Alpha is a relative change so per-vertex shading is preserved.
 +// fadeFrom is an absolute byte value for uniform quads ending at zero.
@@ -253,7 +253,7 @@ index 82e25ea..eaf6fdc 100644
      webgpu::gpu_prof::frame_end();
      webgpu::gpu_prof::after_submit();
 diff --git a/lib/gfx/recording.cpp b/lib/gfx/recording.cpp
-index c2e51f5..0ed5629 100644
+index c2e51f5..1bc65a7 100644
 --- a/lib/gfx/recording.cpp
 +++ b/lib/gfx/recording.cpp
 @@ -1,4 +1,9 @@
@@ -296,7 +296,7 @@ index c2e51f5..0ed5629 100644
 +static bool g_presentEndpoint = true;
 +static std::vector<std::shared_ptr<readback::Job>> g_extraCaptures;
 +
-+void enable_view_replay() { g_trackViews.store(true, std::memory_order_relaxed); }
++void set_view_replay_enabled(bool enabled) { g_trackViews.store(enabled, std::memory_order_relaxed); }
 +void set_extra_views(std::vector<ExtraView> views, uint64_t periodNs, bool presentEndpoint) {
 +  g_extraViews = std::move(views);
 +  g_periodNs = periodNs;

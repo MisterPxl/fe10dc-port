@@ -44,7 +44,8 @@ static bool settings(const fs::path& dir) {
     int audio = -1, volume = -1;
     for (int p = 0; p < (int)pages.size(); ++p) {
         const auto& options = pages[p].options;
-        CHECK(!options.empty() && options.size() <= 7);
+        // The parchment fits nine rows, including the Controls bindings shortcut.
+        CHECK(!options.empty() && options.size() + (p == pageIndex("Controls")) <= 9);
         for (int r = 0; r < (int)options.size(); ++r) {
             const auto& option = options[r];
             CHECK(seen.insert(option.key).second);
@@ -114,6 +115,51 @@ static bool find_option(std::string_view key, int& page, int& row) {
         for (row = 0; row < (int)pages[page].options.size(); ++row)
             if (key == pages[page].options[row].key) return true;
     return false;
+}
+
+static bool interpolationSettings(const fs::path& dir) {
+    using namespace fe10::interpolation;
+    CHECK(targetHz("auto", 120, std::nullopt) == 0);
+    CHECK(targetHz("auto", 120, 0.f) == 0);
+    CHECK(targetHz("auto", 120, 60.f) == 0);
+    CHECK(targetHz("auto", 120, 89.49f) == 0);
+    CHECK(targetHz("auto", 120, 89.99f) == 90);
+    CHECK(targetHz("auto", 120, 119.88f) == 120);
+    CHECK(targetHz("auto", 120, 164.9f) == 165);
+    CHECK(targetHz("auto", 120, 360.f) == 240);
+    CHECK(targetHz("off", 120, 240.f) == 0);
+    CHECK(targetHz("240", 120, 144.f) == 144);
+    CHECK(targetHz("144", 120, 240.f) == 144);
+    CHECK(targetHz("custom", 137, 165.f) == 137);
+    CHECK(targetHz("custom", 137, 60.f) == 0);
+    CHECK(targetHz("custom", 237, std::nullopt) == 237);
+    CHECK(customHz("89") == 120 && customHz("241") == 120 && customHz("137x") == 120);
+
+    int graphics, row, page, rate;
+    CHECK(find_option(modeKey, graphics, row) && find_option(rateKey, page, rate));
+    CHECK(page == graphics && rate == row + 1);
+    const auto previous = readText(dir / "settings.ini");
+    SettingsDraft draft;
+    draft.load();
+    CHECK(std::string(draft.label(page, row)) == "Auto" && !draft.visible(page, rate));
+    CHECK(draft.set(page, row, modeIndex("custom")) && draft.visible(page, rate));
+    CHECK(std::string(draft.label(page, rate)) == "120 FPS");
+    CHECK(draft.set(page, rate, -1) && std::string(draft.label(page, rate)) == "90 FPS");
+    CHECK(draft.set(page, rate, 999) && std::string(draft.label(page, rate)) == "240 FPS");
+    CHECK(draft.set(page, rate, 137 - minHz) && draft.save());
+    fe10_settings_load();
+    draft.load();
+    CHECK(!draft.dirty() && draft.visible(page, rate) && std::string(draft.label(page, rate)) == "137 FPS");
+    CHECK(draft.set(page, row, modeIndex("off")) && !draft.visible(page, rate) && draft.save());
+    fe10_settings_load();
+    CHECK(std::string(fe10_setting(modeKey, "")) == "off" && fe10_setting_int(rateKey, 0) == 137);
+    draft.load();
+    draft.reset(page);
+    CHECK(std::string(draft.label(page, row)) == "Auto" && !draft.visible(page, rate));
+    CHECK(std::string(draft.label(page, rate)) == "120 FPS");
+    std::ofstream(dir / "settings.ini") << previous;
+    fe10_settings_load();
+    return true;
 }
 
 static bool sliders(const fs::path& dir) {
@@ -1714,7 +1760,7 @@ int main() {
 #else
     if (setenv("FE10_USER_DIR", dir.c_str(), 1) != 0) return 1;
 #endif
-    bool ok = settings(dir) && sliders(dir) && extraction_bar() && shader_bar() && progress(dir) && mod_manager(dir) && mod_manifests(dir) && mod_settings(dir) && mod_panel(dir) && binding_model(dir) && controllers(dir) && cloud(dir) && diagnostics(dir);
+    bool ok = settings(dir) && interpolationSettings(dir) && sliders(dir) && extraction_bar() && shader_bar() && progress(dir) && mod_manager(dir) && mod_manifests(dir) && mod_settings(dir) && mod_panel(dir) && binding_model(dir) && controllers(dir) && cloud(dir) && diagnostics(dir);
     fs::remove_all(dir);
     if (!ok) return 1;
     std::puts("Launcher settings, disc progress, mods, controllers, cloud saves and diagnostics passed.");

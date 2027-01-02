@@ -1,5 +1,7 @@
 #pragma once
 
+#include "fe10/interpolation_settings.hpp"
+
 #include <string>
 #include <string_view>
 #include <vector>
@@ -19,11 +21,26 @@ struct Option {
     int defaultIndex = 0;
     const char* (*unavailable)() = nullptr;
     bool slider = false; // Drawn as a slider over the choice indices; Confirm leaves it unchanged.
+    const char* whenPrevious = nullptr; // Only shown for this value of the preceding option.
 };
 
-inline Option slider(Option option) {
+inline Option slider(Option option, const char* whenPrevious = nullptr) {
     option.slider = true;
+    option.whenPrevious = whenPrevious;
     return option;
+}
+
+inline std::vector<Choice> interpolationChoices() {
+    std::vector<Choice> choices;
+    for (auto mode : interpolation::modes) choices.push_back({mode.value, mode.label});
+    return choices;
+}
+
+inline std::vector<Choice> frameRates() {
+    std::vector<Choice> choices;
+    for (int hz = interpolation::minHz; hz <= interpolation::maxHz; ++hz)
+        choices.push_back({std::to_string(hz), std::to_string(hz) + " FPS"});
+    return choices;
 }
 
 inline std::vector<Choice> percentChoices() {
@@ -55,6 +72,9 @@ inline const std::vector<Page> pages = {
          {{"off", "Off"}, {"on", "On"}}},
         {"map.battle_models_on_map", "Battle models on the map", "Use detailed battle models on the map when play begins.",
          {{"on", "On"}, {"off", "Off"}}},
+        {interpolation::modeKey, interpolation::modeLabel, interpolation::help(interpolation::modeHelp), interpolationChoices()},
+        slider({interpolation::rateKey, interpolation::rateLabel, interpolation::help(interpolation::rateHelp), frameRates(),
+                interpolation::defaultHz - interpolation::minHz}, "custom"),
     }},
     {"Audio", {
         slider({"audio.volume", "Master volume", "Adjust the overall volume of music, effects, and dialogue.",

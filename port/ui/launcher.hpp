@@ -136,6 +136,7 @@ private:
     void returnToSettings();
     void refreshGeneral();
     void renderValue(int row);
+    void refreshChoice(int row);
     void renderDirect();
     void pick(int choice); // A click on one of a row's values.
     void hint();

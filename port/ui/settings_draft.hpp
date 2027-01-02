@@ -26,6 +26,10 @@ class SettingsDraft {
     static Value read(const Option& option) {
         const auto& choices = option.choices;
         std::string value = fe10_setting(option.key, choices[option.defaultIndex].value.c_str());
+        if (std::string_view(option.key) == interpolation::modeKey)
+            value = interpolation::modes[interpolation::modeIndex(value)].value;
+        if (std::string_view(option.key) == interpolation::rateKey)
+            value = std::to_string(interpolation::customHz(value));
         const std::string& first = choices.front().value;
         if (first == "off" || first == "on") {
             if (value == "true" || value == "yes" || value == "1") value = "on";
@@ -72,6 +76,14 @@ public:
 
     // The chosen index, or -1 while the saved value is none of the choices.
     int choice(int page, int row) const { return values[page][row].current; }
+
+    bool visible(int page, int row) const {
+        const auto& options = pages[page].options;
+        const char* required = options[row].whenPrevious;
+        if (!required) return true;
+        const int index = row ? choice(page, row - 1) : -1;
+        return index >= 0 && options[row - 1].choices[index].value == required;
+    }
 
     // The slider position: the choice, or the nearest one while the saved value has none.
     int position(int page, int row) const {

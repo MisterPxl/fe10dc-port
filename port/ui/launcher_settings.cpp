@@ -100,8 +100,7 @@ void Launcher::loadSettings() {
 
 void Launcher::resetTab() {
     draft.reset(page);
-    for (int i = 0; i < (int)pages[page].options.size(); ++i) renderValue(i);
-    focus(0);
+    openTab(page);
 }
 
 void Launcher::saveSettings(bool ready) {
@@ -133,7 +132,7 @@ void Launcher::openTab(int index, std::string_view keep) {
     visible.clear();
     for (auto button : buttons) {
         if (button.action == Action::Option) {
-            bool hidden = general || button.index >= (int)pages[page].options.size();
+            bool hidden = general || button.index >= (int)pages[page].options.size() || !draft.visible(page, button.index);
             button.element->SetClass("hidden", hidden);
             if (hidden) continue;
             const auto& option = pages[page].options[button.index];
@@ -209,6 +208,17 @@ void Launcher::refreshGeneral() {
     const bool size = cache.error.empty() && !cache.clearPending;
     get("cache-size")->SetInnerRML(shaderCacheLabel(cache) + (size ? " used" : ""));
     renderDirect();
+}
+
+void Launcher::refreshChoice(int row) {
+    const auto& options = pages[page].options;
+    if (row + 1 < (int)options.size() && options[row + 1].whenPrevious &&
+        get("row" + std::to_string(row + 1))->IsClassSet("hidden") == draft.visible(page, row + 1)) {
+        openTab(page, "row" + std::to_string(row));
+        return;
+    }
+    renderValue(row);
+    hint();
 }
 
 void Launcher::renderValue(int row) {

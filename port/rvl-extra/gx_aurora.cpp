@@ -23,6 +23,7 @@
 #include <aurora/view_replay.hpp>
 #include "map_interpolation.hpp"
 #include "interpolation_cadence.hpp"
+#include "fe10/interpolation_settings.hpp"
 #include "pose_interpolation.hpp"
 #include <array>
 #include <map>
@@ -571,34 +572,60 @@ void samplePalette(MapPalette& pose, const fe10::map_view::Motion& motion,
 std::array<std::vector<aurora::gfx::ExtraArray>, Schedule::capacity> gSkins;
 const void* gSkinActor;
 
-void initInterpolation() {
-    const char* mode = getenv("FE10_INTERPOLATE");
-    if (!mode || !strcmp(mode, "0")) return;
-    char* end = nullptr;
-    long hz = std::strtol(mode, &end, 10);
-    if (hz == 1) hz = 120;
-    if (*end || hz < 90 || hz > 240) {
-        fprintf(stderr, "fe10: FE10_INTERPOLATE expects 0, 1 or an integer from 90 to 240\n");
-        return;
-    }
+// SDL display queries stay on the main thread. The game reads the result
+// under gGfx, at a frame boundary, after consuming the old schedule.
+std::optional<float> gDisplayHz;
+std::optional<int> gOverrideHz;
+bool gPreviousViewValid;
+
+void refreshInterpolationDisplay() {
     if (auto* window = aurora_get_window()) {
         const auto* display = SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(window));
-        if (!display || !(display->refresh_rate >= 89.5f)) {
-            fprintf(stderr, "fe10: interpolation needs a 90 Hz or faster display\n");
-            return;
-        }
-        if (hz > std::lround(display->refresh_rate)) {
-            hz = std::lround(display->refresh_rate);
-            fprintf(stderr, "fe10: %.2f Hz display, using %ld Hz interpolation\n", display->refresh_rate, hz);
-        }
+        gDisplayHz = display ? display->refresh_rate : 0.f;
+    } else {
+        gDisplayHz.reset();
+    }
+}
+
+unsigned interpolationTarget() {
+    using namespace fe10::interpolation;
+    if (gOverrideHz) return targetHz("custom", *gOverrideHz, gDisplayHz);
+    const auto& mode = modes[modeIndex(fe10_setting(modeKey, "auto"))];
+    const int custom = std::string_view(mode.value) == "custom" ? customHz(fe10_setting(rateKey, "")) : defaultHz;
+    return targetHz(mode.value, custom, gDisplayHz);
+}
+
+void applyInterpolation() {
+    const unsigned hz = interpolationTarget();
+    if (hz == gReplayHz) return;
+    // Alternate palettes are prepared one tick ahead for a specific set
+    // of phases. Start a fresh pair instead of reading the old sample slots.
+    gFighters.clear();
+    gUnitSkins.clear();
+    gSockets.clear();
+    gSkinActor = nullptr;
+    gPreviousViewValid = false;
+    gReplayHz = hz;
+    aurora::gfx::set_view_replay_enabled(hz != 0);
+    if (hz) {
+        fprintf(stderr, "fe10: experimental interpolation (%u Hz)\n", hz);
+    } else {
+        fprintf(stderr, "fe10: interpolation off\n");
+    }
+}
+
+void initInterpolation() {
+    refreshInterpolationDisplay();
+    if (const char* mode = getenv("FE10_INTERPOLATE")) {
+        gOverrideHz = !strcmp(mode, "1") ? 120 : fe10::interpolation::parseHz(mode);
+        if (!*gOverrideHz && strcmp(mode, "0"))
+            fprintf(stderr, "fe10: FE10_INTERPOLATE expects 0, 1 or an integer from 90 to 240\n");
     }
     gTraceViews = getenv("FE10_TRACE_INTERPOLATE") != nullptr;
     const char* weather = getenv("FE10_SHOT_WEATHER_AB");
     gWeatherControl = weather && !strcmp(weather, "1");
-    gReplayHz = unsigned(hz);
+    applyInterpolation();
     gSchedule = fe10::interpolation::schedule(gReplayHz, 0);
-    aurora::gfx::enable_view_replay();
-    fprintf(stderr, "fe10: experimental interpolation (%u Hz)\n", gReplayHz);
 }
 
 // FE10_SHOT_RANGE=first,count uses the film readback ring for consecutive QA frames.
@@ -615,7 +642,7 @@ static bool inShotRange(int frame) {
 
 void finishInterpolation(int frame, bool drawn) {
     static fe10::map_view::Sample previous;
-    static bool valid, battle;
+    static bool battle;
     static std::chrono::steady_clock::time_point last;
     const auto now = std::chrono::steady_clock::now();
     // Synchronous disk writes for four offscreen captures can exceed the
@@ -623,7 +650,7 @@ void finishInterpolation(int frame, bool drawn) {
     const bool capturing = inShotRange(frame) && !aurora_get_window();
     const bool continuous = drawn && (capturing || now - last < std::chrono::milliseconds(50));
     std::vector<aurora::gfx::ExtraView> views;
-    if (continuous && gHaveView && valid && battle == gBattleView) {
+    if (continuous && gHaveView && gPreviousViewValid && battle == gBattleView) {
         float zoomRatio = 1;
         auto from = previous;
         // A gradual battle zoom can accompany a continuous shot. Preserve
@@ -693,8 +720,8 @@ void finishInterpolation(int frame, bool drawn) {
         aurora::gfx::set_extra_views(std::move(views), gSchedule.periodNs, gSchedule.endpoint);
     }
     last = now;
-    valid = drawn && gHaveView;
-    if (valid) previous = gViewSample;
+    gPreviousViewValid = drawn && gHaveView;
+    if (gPreviousViewValid) previous = gViewSample;
     battle = gBattleView;
     gHaveView = gBattleView = false;
     gPanelMotion = gEffectMotion = gFadeMotion = false;
@@ -767,6 +794,9 @@ int fe10_gfx_pump(void) {
     for (; ev && ev->type != AURORA_NONE; ++ev)
         if (ev->type == AURORA_EXIT) return 0;
         else if (ev->type == AURORA_SDL_EVENT) {
+            if (ev->sdl.type == SDL_EVENT_WINDOW_DISPLAY_CHANGED ||
+                ev->sdl.type == SDL_EVENT_DISPLAY_CURRENT_MODE_CHANGED)
+                refreshInterpolationDisplay();
             fe10_mods_event(&ev->sdl);
             fe10_input_event(&ev->sdl);
             fe10_touch_event(&ev->sdl);
@@ -1647,6 +1677,7 @@ static unsigned long gRendered, gSkipped, gCopies, gCopiesDropped;
 extern "C" bool fe10_bot_shot_pending(void);
 extern "C" bool fe10_lineup_shot_pending(void);
 extern "C" int fe10_gfx_skipping(void) { return gSkipping; }
+extern "C" unsigned fe10_gfx_interpolation_hz(void) { return gReplayHz; }
 /* On the Wii an EFB copy lands in main memory. Aurora keeps it as a GPU texture under that address
    and binds it for every later texture object there, for ever; but the game frees such buffers and
    loads other textures into them (an old piece of screen in the HP circle of a battle). So a mark is
@@ -1759,7 +1790,8 @@ void fe10_gfx_frame(void) {
     if (gInFrame) fe10_mods_frame();
     ++sFrames;
     gFrameNo = sFrames;
-    if (gReplayHz) gSchedule = fe10::interpolation::schedule(gReplayHz, sFrames);
+    if (!gSkipping) applyInterpolation();
+    gSchedule = fe10::interpolation::schedule(gReplayHz, sFrames);
     if (static bool trace = getenv("FE10_TRACE_PIPELINES") != nullptr; trace && (sFrames == 1 || sFrames % 300 == 0))
         tracePipelines(sFrames);
     fe10_crash_frame(sFrames);   /* crash reports name the frame */

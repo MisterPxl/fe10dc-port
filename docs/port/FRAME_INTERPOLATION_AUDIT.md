@@ -2,7 +2,11 @@
 
 **Full implementation review · 2 January 2027 · RFEE01 revision 0**
 
-**Recommendation — Keep the feature opt-in and start Windows x64 validation.**
+**Status after the audit — Auto is now the default.** The audited build
+used an opt-in environment variable. The launcher and F1 menu now share
+[frame interpolation settings](FRAME_INTERPOLATION.md#graphics-settings).
+Windows x64 validation remains open.
+
 The prototype now covers the rendering path from frame scheduling through
 map navigation, skeletal combat, particles, lighting, menus and weather.
 The strongest evidence comes from native gameplay runs, per-draw traces
@@ -51,7 +55,7 @@ to fade. The render worker skips expired views under load.
 The scheduler checks all 151 integer rates from 90 to 240 over 60,000
 ticks each against absolute deadlines. Computing phases from frame number
 avoids accumulating timing error across skipped draws. The windowed
-host caps the target to the display mode reported at startup.
+host in this test capped the target to the display mode reported at startup.
 
 ### Real-time measurement
 
@@ -280,10 +284,12 @@ checks. No new Dolphin or Windows validation is claimed.
 
 Use a graphics build containing [patch 0013](../../port/aurora-patches/0013-view-replay.patch)
 and a local game extract. Set `FE10_INTERPOLATE=240` at startup. Set it
-to 0 or leave it unset to disable it. Run each check in a fresh directory.
+to 0 to force the original cadence. Leaving it unset uses the saved setting
+or Auto. Run each check in a fresh directory.
 
 ```sh
 P=tools/port/script_checks/interpolation
+bash "$P/settings.sh" build/qa-fps
 bash "$P/check.sh" build/qa-movement 240
 bash "$P/coverage.sh" build/qa-prologue prologue 240
 bash "$P/battle.sh" build/qa-light 240 light

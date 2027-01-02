@@ -76,6 +76,7 @@ void fe10_mods_frame(void);          /* game thread, right after aurora_begin_fr
                                         switches, build the overlay menu (Dear ImGui) */
 int fe10_mods_menu_open(void);       /* the game should ignore its input while this is 1 */
 int fe10_gfx_skipping(void);         /* gx_aurora.cpp: 1 while FE10_RENDER_EVERY drops this frame's draws */
+unsigned fe10_gfx_interpolation_hz(void); /* game thread: current target after the display cap, 0 for native */
 void fe10_mods_menu_toggle(void);    /* open/close the menu (touch overlay menu button, input.cpp) */
 void fe10_mods_flip_textures(void);  /* all texture categories original <-> HD (any thread) */
 int fe10_mods_msaa(void);                     /* samples per pixel of this session (1 or 4) */

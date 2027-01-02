@@ -3,36 +3,86 @@
 See the [team audit](FRAME_INTERPOLATION_AUDIT.md) for the January 2027 findings,
 the evidence behind them and the remaining release checks.
 
-The opt-in graphics path interpolates between two completed game updates.
+The graphics path interpolates between two completed game updates.
 It covers cameras, actor poses and weapons, the map cursor, selected weather
 and impacts, map battle lighting, moving panels and screen animations.
 This trades some latency for known endpoints. Input, AI,
 animations, timers, damage, text and the RNG keep their original update rate.
-The game still advances on its own VI clock. Start with a graphics build containing
-[patch 0013](../../port/aurora-patches/0013-view-replay.patch). From the repository root
-on macOS, with this checkout's build directory, run
+The game still advances on its own VI clock.
+
+### Graphics settings
+
+Open **Settings → Graphics → Frame interpolation** in the launcher or
+**F1 → Graphics** during play. Use **Save and return** in the launcher.
+The in-game menu saves immediately and shows the active target in the
+help text when interpolation is running.
+
+| Choice | Behavior |
+| --- | --- |
+| Auto (default) | Follow the refresh rate of the display containing the window, up to 240 FPS. |
+| Off | Present the original game frames only. |
+| 90, 120, 144, 165, 240 | Select a fixed target in FPS. |
+| Custom | Show a slider from 90 to 240 FPS in steps of one. The initial value is 120. |
+
+The host rounds the SDL display rate to the nearest integer and caps all
+targets to that rate. Below 90 Hz or with no usable display mode it keeps
+the original cadence. A 240 FPS preference on a 144 Hz display requests
+144 FPS and keeps 240 in the profile. SDL display and mode changes trigger
+a fresh check. Actual performance depends on the GPU and scene.
+
+The shared `settings.ini` keys are `[graphics] interpolation` (`auto`, `off`,
+a preset number or `custom`) and `interpolation_fps` (the remembered custom
+value). Switching modes preserves the slider value. Resetting the graphics
+tab restores Auto and 120. With no window, Auto leaves interpolation off.
+An explicit preset or custom target still works for offscreen tests.
+
+Changes take effect between frames. A new target invalidates the previous
+camera sample and the double-buffered actor poses prepared for the old
+cadence. Off also stops Aurora from recording replay offsets. Use a graphics
+build with the current [patch 0013](../../port/aurora-patches/0013-view-replay.patch).
+
+### Test overrides
+
+`FE10_INTERPOLATE` overrides the profile for a single process. Unset the
+variable to use the menu. The following example starts the macOS host
+with a 240 FPS request from the repository root.
 
 ```sh
 FE10_INTERPOLATE=240 build/ci-gfx/fe10_host orig/RFEE01/files
 ```
 
-On Windows use `$env:FE10_INTERPOLATE = "240"` before launching the rebuilt host.
-The setting is read at startup. Offscreen runs bypass the display check.
+On Windows use `$env:FE10_INTERPOLATE = "240"` before launching the host.
+Run `Remove-Item Env:FE10_INTERPOLATE` afterwards to restore menu control.
 
 | FE10_INTERPOLATE | Target | Samples between game updates |
 | --- | --- | --- |
-| unset or 0 | Game rate | None |
+| Unset | Saved setting or Auto | Depends on the display and selection |
+| 0 | Game rate | None |
 | 1 or 120 | 119.88 views/s | 50% |
 | 180 | 179.82 views/s | 33⅓%, 66⅔% |
 | 240 | 239.76 views/s | 25%, 50%, 75% |
 | Other integers from 90 to 240 | Requested Hz, e.g. 144 or 165 | Varying phases, up to four |
 
-The host caps the requested rate at the rounded refresh rate SDL reports for
-the window's display at startup. A missing mode or a rate below 89.5 Hz disables
-interpolation. For example, requesting 240 on a 144 Hz display selects 144.
-On the available 120 Hz Mac display, requesting 240 selected 120 at startup.
-Restart to pick up a display change. A target does not guarantee that the
-hardware sustains that rate.
+Run `bash tools/port/script_checks/interpolation/settings.sh build/qa-fps`
+with a fresh directory, a desktop session and an RmlUi build. The check
+opens two short windowed sessions with a temporary profile, then checks
+live changes and environment overrides offscreen.
+
+On the 120 Hz Mac display a fresh profile selected Auto at 120 Hz. The
+windowed F1 menu test switched through Off and the presets to Custom,
+saved 121 FPS, then read 121 FPS on a second launch while the renderer
+used 120 Hz. Launcher tests cover the choice buttons, slider, profile
+round trip, resetting and simulated display rates. Windows x64, physical
+high-refresh displays above 120 Hz and moving between monitors still
+need hardware validation.
+
+A separate native prologue check changed the target during cursor movement
+and Edward's walk, including Off, 90, Custom at 119, 144, 165 and 240.
+Both runs seeded the gameplay and weather random streams and synchronized
+at frame 30100. The [map check](../../tools/port/script_checks/interpolation/verify.py)
+matched all 1,334 values before and after the move against a run with
+interpolation disabled. Edward crossed the same tiles on frames 30465,
+30474 and 30488. This checks native game state across rate changes.
 
 ### Scheduling
 

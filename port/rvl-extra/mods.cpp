@@ -36,6 +36,7 @@
    Hotkeys (main thread, SDL): F1 opens/closes the menu, F2 flips all texture categories between
    hd and original (A/B comparison). */
 #include "fe10/hdmovie.h"
+#include "fe10/interpolation_settings.hpp"
 #include "fe10/mods.h"
 #include "fe10/unitsprites.h"
 #include "fe10/scripts.h"
@@ -406,6 +407,8 @@ void textMenu(bool& changed) {
    msaa = 1 | 4                           anti-aliasing (WebGPU allows 1 or 4 samples), restart
    anisotropy = 1 | 2 | 4 | 8 | 16        texture filtering, restart
    vsync = on | off                       live
+   interpolation = auto | off | 90 | 120 | 144 | 165 | 240 | custom   live
+   interpolation_fps = 90..240            custom target, default 120
    aspect = stretch | 4:3 | 16:9          screen shape (docs/port/WIDESCREEN.md): stretch and 4:3
                                           switch live; 16:9 changes what the game draws, restart */
 constexpr const char* kResVals[] = {"window", "1", "2", "3", "4", "6", "8"};
@@ -475,6 +478,14 @@ void applyGraphics() {
 }
 int gStartMsaa = 1, gStartAniso = 16;
 
+std::string interpolationHelp() {
+    using namespace fe10::interpolation;
+    if (getenv("FE10_INTERPOLATE")) return overrideHelp;
+    const unsigned hz = fe10_gfx_interpolation_hz();
+    if (!hz) return modeHelp;
+    return "Auto follows your display up to 240 FPS. Current target is " + std::to_string(hz) + " FPS.";
+}
+
 void graphicsMenu(bool& changed) {
     int r = resIndex();
     ImGui::TextUnformatted("Internal resolution");
@@ -523,6 +534,29 @@ void graphicsMenu(bool& changed) {
     if (ImGui::Checkbox("VSync (prevents tearing; turbo turns it off while active)", &vs)) {
         fe10_setting_set("graphics.vsync", vs ? "on" : "off");
         changed = true;
+    }
+    {
+        using namespace fe10::interpolation;
+        int selected = modeIndex(fe10_setting(modeKey, "auto"));
+        if (ImGui::BeginCombo(modeLabel, modes[selected].label)) {
+            for (int i = 0; i < int(std::size(modes)); ++i) {
+                if (ImGui::Selectable(modes[i].label, selected == i)) {
+                    selected = i;
+                    fe10_setting_set(modeKey, modes[i].value);
+                    changed = true;
+                }
+            }
+            ImGui::EndCombo();
+        }
+        if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", interpolationHelp().c_str());
+        if (std::string_view(modes[selected].value) == "custom") {
+            int hz = customHz(fe10_setting(rateKey, ""));
+            if (ImGui::SliderInt(rateLabel, &hz, minHz, maxHz, "%d FPS", ImGuiSliderFlags_AlwaysClamp)) {
+                fe10_setting_set_int(rateKey, hz);
+                changed = true;
+            }
+            if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", help(rateHelp));
+        }
     }
     changed |= onOff("Shader progress bar", "graphics.shader_progress",
                      "Shows a small bar while shaders compile.", 1);
@@ -1037,6 +1071,26 @@ void fe10_rows_graphics(GRows& r) {
         r.push_back(grow_info("Anti-aliasing / texture filter take effect after a restart.", true));
     r.push_back(grow_toggle("Start in fullscreen", "graphics.fullscreen", "The game starts in fullscreen (" + fe10_input_key_name(FE10_ACT_FULLSCREEN) + " switches during play).", 1));
     r.push_back(grow_toggle("VSync", "graphics.vsync", "Prevents tearing. Turbo turns it off while it is active."));
+    {
+        using namespace fe10::interpolation;
+        std::vector<std::string> values, labels;
+        for (auto mode : modes) {
+            values.emplace_back(mode.value);
+            labels.emplace_back(mode.label);
+        }
+        r.push_back(grow_choice(modeLabel, modeKey, std::move(values), std::move(labels), interpolationHelp()));
+        if (std::string_view(modes[r.back().cur].value) == "custom") {
+            std::vector<std::string> rates, names;
+            for (int hz = minHz; hz <= maxHz; ++hz) {
+                rates.push_back(std::to_string(hz));
+                names.push_back(rates.back() + " FPS");
+            }
+            auto rate = grow_choice(rateLabel, rateKey, std::move(rates), std::move(names), help(rateHelp));
+            rate.cur = customHz(fe10_setting(rateKey, "")) - minHz;
+            rate.slider = true;
+            r.push_back(std::move(rate));
+        }
+    }
     r.push_back(grow_toggle("Shader progress bar", "graphics.shader_progress",
                             "Shows a small bar while shaders compile. The game does not wait for them.", 1));
 }
