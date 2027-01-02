@@ -20,7 +20,7 @@ State on 2026-12-29. "Next" is a proposal, not a decision.
 | Structures, script commands | Our `docs/formats/` | Add field names and command descriptions from **PtD decomp** |
 | Bugs of the original game | Found one by one. Two fixed from the list of **PtD decomp** (`script_checks/overflow`) | Go through the rest of that list (`port_hazards.md`) |
 | European disc | Not supported | **PtD decomp** has the differences between the two versions |
-| Fixes of the port | Cenzo port, up to 0.6.0 | Take the fixes we choose from **Cenzo port** |
+| Fixes of the port | Cenzo port, up to 0.6.0, and 12 chosen fixes from 0.7.0, 0.7.1 and its `next` branch (2027-01-02: `git log --grep "cherry picked from"`) | Take the fixes we choose from **Cenzo port** |
 | Graphics, window, sound | Aurora, SDL3 | No change |
 
 ## What the player sees
