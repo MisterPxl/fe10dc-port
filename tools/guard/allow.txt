@@ -7,3 +7,5 @@ assets/objdiff.png
 docs/images/*.png
 assets/launcher/AppIcon.ico
 assets/launcher/AppIcon.png
+# drawn by tools/launcher_art, nothing from the disc
+assets/launcher/ui/*.png

@@ -101,7 +101,7 @@ int main() {
         calm.items[0].reaver = calm.items[0].magic = true;
         calm.items[0].effect = "drains";
         calm.chapters[0].moments = {{"dusk", "turn", 2}, {"gate", "area", 0, {1, 2}, 3, 4, {}, {}, false, {}, {{3, 0}, {0, 1}}}, {"duel", "battle", 0, {}, 1, 1, "sentry", "courier"},
-                                     {"sway", "talk", 0, {}, 1, 1, "courier", "sentry", true, {"beacon_warned"}, {}, {"guide"}}};
+                                     {"sway", "talk", 0, {}, 1, 1, "courier", "sentry", true, {"beacon_warned"}, {}, {}, 0, {"guide"}}};
         CHECK(calm.chapters[0].recruits("sentry") && calm.chapters[0].recruits("guide") && !calm.chapters[0].recruits("courier"));
         calm.chapters[0].events.push_back({"dusk", "nell", "Late.", {}, "left"});
         calm.chapters[0].next = {{"beacon", "beacon_warned", {}, {"beacon_warned"}, 0, 15, {"nell"}, 9, {"nell"}, {"ivo"}, "Go on?", "Yes", "Later"}, {"beacon", {}, "beacon_warned"}, {"beacon"}};
